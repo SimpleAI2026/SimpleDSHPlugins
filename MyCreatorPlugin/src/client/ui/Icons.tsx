@@ -19,6 +19,9 @@ export function ModeIcon({ mode, size = 14 }: { mode: string; size?: number }) {
   if (mode === 'video') {
     return <svg {...common}><rect x="2.5" y="5" width="14" height="14" rx="2.5" /><path d="M16.5 10l5-3v10l-5-3z" /></svg>;
   }
+  if (mode === 'inspiration') {
+    return <svg {...common}><path d="M12 3l1.9 4.9L19 9.8l-5.1 1.9L12 16.6l-1.9-4.9L5 9.8l5.1-1.9z" /><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg>;
+  }
   if (mode === 'game') {
     return <svg {...common}><path d="M6 8h12a4 4 0 0 1 3.8 5.2l-.7 2.3A2.5 2.5 0 0 1 18.7 17c-1 0-1.9-.5-2.4-1.4L15 14H9l-1.3 1.6c-.5.9-1.4 1.4-2.4 1.4a2.5 2.5 0 0 1-2.4-1.5l-.7-2.3A4 4 0 0 1 6 8z" /><path d="M8 10.5v3M6.5 12h3" /></svg>;
   }

@@ -21,25 +21,30 @@ export function createMediaService(
   const registry = createChannelRegistry(initialConfig, () => { modelCache.clear(); clientCache.clear(); }, getDefaultWorkspaceDir);
   const { configure, status, channels, channelById, requireChannel, channelForModel, resolveOutputDir, getConfig } = registry;
 
-  function clientForChannel(channel: NormalizedChannel): CreatorClient {
-    const cached = clientCache.get(channel.id);
-    if (cached) return cached;
+  function createSdkClient(channel: NormalizedChannel): CreatorClient {
     const provider = channel.driver === 'openai-images'
       ? (channel.id === 'siliconflow' ? 'siliconflow' : 'openai')
       : channel.driver === 'minimax' ? (channel.id === 'minimax-cn' ? 'minimax-cn' : 'minimax') : channel.driver;
-    const client = createCreatorClient({
+    return createCreatorClient({
       provider,
       apiKey: channel.apiKey,
       baseUrl: channel.baseUrl,
       pollIntervalMs: getConfig().pollIntervalMs,
     });
+  }
+
+  function clientForChannel(channel: NormalizedChannel): CreatorClient {
+    const cached = clientCache.get(channel.id);
+    if (cached) return cached;
+    const client = createSdkClient(channel);
     clientCache.set(channel.id, client);
     return client;
   }
 
-  const { listModels, modelInfo, discoverModels } = createModelCatalog({
+  const { listModels, modelInfo, probeConnection } = createModelCatalog({
     registry, request, modelCache,
     listSdkModels: (channel) => clientForChannel(channel).listModels(),
+    probeSdkConnection: (channel, signal) => createSdkClient(channel).probeConnection({ signal }),
   });
   const { getTask, getTasks, cancelTask, settle, localTask } = createMediaTasks({
     request,
@@ -129,7 +134,7 @@ export function createMediaService(
     channels,
     channelById,
     listModels,
-    discoverModels,
+    probeConnection,
     modelInfo,
     generateImage,
     generateVideo,

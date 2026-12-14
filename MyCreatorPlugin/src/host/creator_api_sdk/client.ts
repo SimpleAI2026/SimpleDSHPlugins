@@ -1,4 +1,4 @@
-import { createMiniMaxDriver } from './providers/minimax.ts';
+import { createMiniMaxDriver, probeMiniMaxConnection } from './providers/minimax.ts';
 import { createMetasoAdapter } from './providers/metaso.ts';
 import { createOpenAiAdapter } from './providers/openai.ts';
 import { createVolcengineAdapter } from './providers/volcengine.ts';
@@ -29,6 +29,7 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
     provider: preset.provider,
     authScheme: preset.authScheme,
     headers: { ...(preset.headers || {}), ...(config.headers || {}) },
+    timeoutMs: config.timeoutMs,
     fetchImpl: config.fetch,
   };
   const localTasks = new Map<string, { task: MediaTask; channelId: string; at: number }>();
@@ -73,6 +74,7 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
     const driver = createMiniMaxDriver({ request, settle, localTasks });
     adapter = {
       catalog: (current) => driverCatalog(current, preset.models),
+      probeConnection: (current, signal) => probeMiniMaxConnection(current, signal),
       generateImage: async (current, input) => driver.generateImage(current, input) as Promise<MediaTask>,
       generateVideo: async (current, input) => driver.generateVideo(current, input) as Promise<MediaTask>,
       getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal) as Promise<MediaTask>,
@@ -131,6 +133,14 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
       options.signal?.throwIfAborted();
       if (adapter.discoverModels) return adapter.discoverModels(channel, options.signal);
       return adapter.catalog(channel).map((model) => ({ id: model.id, type: model.type }));
+    },
+    async probeConnection(options = {}) {
+      options.signal?.throwIfAborted();
+      if (!adapter.probeConnection) {
+        throw Object.assign(new Error(`${preset.name} 暂不支持自动连接探测`), { code: 'probe_unsupported' });
+      }
+      const result = await adapter.probeConnection(channel, options.signal);
+      return { ...result, provider: preset.id };
     },
     generateImage,
     generateVideo,

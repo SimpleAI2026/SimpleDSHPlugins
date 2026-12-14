@@ -59,7 +59,7 @@
 
 ### Requirement: Host 可选服务容错与生命周期清理
 
-Host 入口 MUST 仅将 `['tools']` 列为顶层强依赖 `inject`，其他可选服务（`skills`、`connection`、`webServer`、`workingDirectory`、`workspaceRegistry`、`credentials`、`approval`、`configEditor`、`agents`、`llm`）MUST 通过 `ctx.get(...)` 与 `ctx.inject([...], ...)` 可选挂载并绑定清理。
+Host 入口 MUST 仅将 `['tools']` 列为顶层强依赖 `inject`，其他可选服务（`skills`、`connection`、`webServer`、`workingDirectory`、`workspaceRegistry`、`credentials`、`approval`、`configEditor`、`agents`、`sessionController`、`llm`）MUST 通过 `ctx.get(...)` 与 `ctx.inject([...], ...)` 可选挂载并绑定清理。
 
 #### Scenario: 缺少 webServer 或 agents 时 Host 工具仍可加载
 
@@ -92,7 +92,7 @@ Host MUST 通过可选 `llm` 服务提供文本模型目录与单次文本生成
 #### Scenario: 缺少 LLM 服务时核心插件仍可用
 
 - **WHEN** 当前 profile 未挂载 `llm` 服务
-- **THEN** 文本模型目录返回不可用状态，媒体与工作台既有能力继续加载，快速生成不伪造结果
+- **THEN** 文本模型目录返回不可用状态，媒体与工作台既有能力继续加载，单次文本请求不伪造结果
 
 #### Scenario: 取消与异常终态可见
 

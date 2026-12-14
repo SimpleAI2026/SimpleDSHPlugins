@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import type { CreatorMode } from '../types.ts';
 import { trimTask } from '../media/task-view.ts';
 import { runPreflight } from '../workspace/preflight.ts';
 import { revealDirectory } from '../media/artifacts.ts';
 import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, scanWorkspace, scaffoldProject, writeWorkspaceText } from '../workspace/projects.ts';
 import { generateDirectText, listDirectTextModels } from '../llm/direct-text.ts';
+import { publicInspirationCatalog } from '../inspiration/catalog.ts';
 
 export const ROUTE_PATH = '/api/mycreator';
 
@@ -123,6 +125,8 @@ export function createRouteHandler({
           });
           return json({ ok: true, models, channels: media.channels() });
         }
+        case 'inspirations':
+          return json({ ok: true, catalog: publicInspirationCatalog() });
         case 'llm_models':
           return json({ ok: true, ...await listDirectTextModels(ctx) });
         case 'llm_generate':
@@ -216,11 +220,12 @@ export function createRouteHandler({
           return json({ ok: true, dir: result.dir, saved: result.saved, task: trimTask(task), revealed, revealError });
         }
         case 'probe': {
-          const result = await media.discoverModels({
+          const result = await media.probeConnection({
             driver: typeof body.driver === 'string' ? body.driver : undefined,
             baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : undefined,
             apiKey: typeof body.apiKey === 'string' ? body.apiKey : undefined,
             channelId: typeof body.channelId === 'string' ? body.channelId : undefined,
+            signal: request.signal,
           });
           return json({ ok: true, ...result });
         }
@@ -300,8 +305,20 @@ export function createRouteHandler({
           const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
           const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
           if (!prompt) return json({ ok: false, error: { message: 'prompt is required' } }, 400);
+          if (!sessionId) return json({ ok: false, error: { message: 'sessionId is required' } }, 400);
+          const sessionController = ctx.get?.('sessionController');
+          if (typeof sessionController?.prompt === 'function') {
+            const requestId = randomUUID();
+            await sessionController.prompt({
+              requestId,
+              sessionId,
+              mode: 'queue',
+              content: [{ type: 'text', text: prompt }],
+            }, request.signal);
+            return json({ ok: true, dispatched: true, via: 'host.sessionController', sessionId, requestId });
+          }
           const agents = ctx.get?.('agents');
-          if (agents && sessionId && typeof agents.get === 'function') {
+          if (agents && typeof agents.get === 'function') {
             const agent = agents.get(sessionId);
             if (agent && typeof agent.followup === 'function') {
               await agent.followup({
@@ -316,7 +333,7 @@ export function createRouteHandler({
             ok: false,
             error: {
               code: 'agent_unavailable',
-              message: '当前会话尚未在 Host 激活，请在工作台抽屉选择已有会话或点击「返回对话」直接发送',
+              message: '目标会话当前不可用，请重新选择已有会话或返回 DeepSeek 对话后重试',
             },
           });
         }

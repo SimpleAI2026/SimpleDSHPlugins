@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -131,7 +131,19 @@ test('Default config uses MiniMax Global and exposes all provider presets withou
   assert.equal(JSON.stringify(data).includes('platform.sgt.site'), false);
 
   const openSchema = tools.get('mycreator_open').parameters.properties.mode.enum;
-  assert.deepEqual(openSchema, ['image', 'video', 'game', 'novel']);
+  assert.deepEqual(openSchema, ['image', 'video', 'inspiration', 'game', 'novel']);
+});
+
+test('README provider catalog matches SDK endpoints, defaults, docs and environment keys', async () => {
+  const { listProviderPresets } = await import(pathToFileURL(new URL('../lib/creator_api_sdk/index.js', import.meta.url).pathname).href);
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  for (const preset of listProviderPresets()) {
+    assert.ok(readme.includes(preset.docsUrl), `${preset.id} docs`);
+    assert.ok(readme.includes(preset.envVar), `${preset.id} env`);
+    assert.ok(readme.includes(preset.baseUrl), `${preset.id} baseUrl`);
+    assert.ok(readme.includes(preset.imageModel), `${preset.id} image model`);
+    if (preset.videoModel) assert.ok(readme.includes(preset.videoModel), `${preset.id} video model`);
+  }
 });
 
 test('Saving channels clears a removed channel reference even when the patch omits it', async (t) => {
@@ -167,7 +179,7 @@ test('Saving channels rejects blank IDs and retains the first duplicate with its
 });
 
 test('Saving defaults validates provider, model type and channel binding', async (t) => {
-  const { callApi } = await setupHost(t);
+  const { callApi, tools } = await setupHost(t);
   const channels = [{ id: 'metaso', name: 'Metaso', driver: 'metaso', baseUrl: 'https://metaso.cn', apiKey: 'metaso-secret', models: ['MiniMax-H3-Image', 'MiniMax-H3'], enabled: true }];
   const valid = await callApi('config', { patch: {
     channels, imageModel: 'MiniMax-H3-Image', videoModel: 'MiniMax-H3', imageChannelId: 'metaso', videoChannelId: 'metaso',
@@ -176,6 +188,18 @@ test('Saving defaults validates provider, model type and channel binding', async
   assert.equal(valid.data.imageModel, 'MiniMax-H3-Image');
   assert.equal(valid.data.videoModel, 'MiniMax-H3');
   assert.equal(JSON.stringify(valid.data).includes('metaso-secret'), false);
+
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/api/minimax/v2/image_generation')) {
+      return new Response(JSON.stringify({ task_id: 'default-metaso-image' }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+  const generated = await tools.get('mycreator_image').execute({ prompt: 'default binding', save: false, wait_seconds: 0 }, {});
+  assert.equal(generated.task.model, 'MiniMax-H3-Image');
+  assert.ok(stub.calls[0].url.endsWith('/api/minimax/v2/image_generation'));
+  assert.equal(stub.calls[0].body.model, 'MiniMax-H3-Image');
 
   const invalid = await callApi('config', { patch: { imageModel: 'image-01' } });
   assert.equal(invalid.res.status, 400);
@@ -187,7 +211,7 @@ function stubMiniMax(handler) {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, init) => {
-    const call = { url: String(url), method: init?.method || 'GET', body: init?.body ? JSON.parse(String(init.body)) : null };
+    const call = { url: String(url), method: init?.method || 'GET', headers: init?.headers || {}, signal: init?.signal, body: init?.body ? JSON.parse(String(init.body)) : null };
     calls.push(call);
     return handler(call);
   };
@@ -455,6 +479,22 @@ test('mycreator_open reports clientReady: false when headless and succeeds when 
   const closeRes = await closeTool.execute({}, {});
   assert.equal(closeRes.ok, true);
   assert.equal(closeRes.seq, 2);
+});
+
+test('mycreator_open 接受 inspiration 模式并回报活动模式', async (t) => {
+  const host = await setupHost(t);
+  await host.callApi('heartbeat', {
+    clientId: 'browser-inspiration',
+    mainSlotReady: true,
+    layoutAvailable: true,
+    activePanelId: null,
+    activeMode: 'image',
+  });
+  const openTool = host.tools.get('mycreator_open');
+  const res = await openTool.execute({ mode: 'inspiration' }, {});
+  assert.equal(res.ok, true);
+  assert.equal(res.clientReady, true);
+  assert.equal(res.mode, 'inspiration');
 });
 
 test('T26 mycreator_close 返回模式、工作区与会话；无客户端时如实失败', async (t) => {
@@ -942,4 +982,273 @@ test('快速生成把 HTTP 取消信号传到模型流并返回中止错误', as
   assert.equal(generated.data.ok, false);
   assert.equal(generated.data.error.code, 'ABORTED');
   assert.equal(modelSignal.aborted, true);
+});
+
+
+test('T37 Host probe 使用存储或临时密钥且不改变配置与生成缓存', async (t) => {
+  const { callApi, tools } = await setupHost(t);
+  const before = (await callApi('state')).data;
+  const stub = stubMiniMax((call) => {
+    if (call.url.includes('/v1/files/list')) {
+      return new Response(JSON.stringify({ base_resp: { status_code: 0 }, files: [] }), { status: 200 });
+    }
+    if (call.url.endsWith('/v1/image_generation')) {
+      return new Response(JSON.stringify({ data: { image_urls: ['https://cdn.example/probe-cache.png'] } }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+
+  const stored = await callApi('probe', { channelId: 'minimax' });
+  assert.equal(stored.data.ok, true);
+  assert.equal(stored.data.provider, 'minimax');
+  assert.equal(Object.hasOwn(stored.data, 'url'), false);
+  assert.equal(JSON.stringify(stored.data).includes('secret-test-key'), false);
+  assert.equal(stub.calls[0].url, 'https://api.minimaxi.com/v1/files/list?purpose=video_generation');
+  assert.equal(stub.calls[0].headers.Authorization, 'Bearer secret-test-key');
+
+  await callApi('probe', { channelId: 'minimax', driver: 'minimax', baseUrl: 'https://api.minimax.io', apiKey: 'temporary-probe-secret' });
+  assert.equal(stub.calls[1].headers.Authorization, 'Bearer temporary-probe-secret');
+  assert.deepEqual((await callApi('state')).data, before);
+
+  await tools.get('mycreator_image').execute({ prompt: 'stored key remains active', save: false, wait_seconds: 0 }, {});
+  const generated = stub.calls.find((call) => call.url.endsWith('/v1/image_generation'));
+  assert.equal(generated.headers.Authorization, 'Bearer secret-test-key');
+  assert.deepEqual((await callApi('state')).data, before);
+});
+
+test('T37 Host probe 将 Request.signal 传到上游', async (t) => {
+  const { callApi } = await setupHost(t);
+  let rejectUpstream;
+  const stub = stubMiniMax(() => new Promise((_, reject) => { rejectUpstream = reject; }));
+  t.after(stub.restore);
+  const controller = new AbortController();
+  const probing = callApi('probe', { channelId: 'minimax' }, { signal: controller.signal });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(stub.calls.length, 1);
+  controller.abort();
+  rejectUpstream(new DOMException('The operation was aborted', 'AbortError'));
+  const { data } = await probing;
+  assert.equal(data.ok, false);
+  assert.equal(stub.calls[0].signal.aborted, true);
+});
+
+
+test('chat_send 通过 Session Controller 恢复冷 Session 并返回受理结果', async (t) => {
+  const prompts = [];
+  let agentLookups = 0;
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        prompt: async (request, signal) => {
+          prompts.push({ request, signal });
+          return { messageId: 'message-cold-1' };
+        },
+      },
+      agents: {
+        get: () => {
+          agentLookups += 1;
+          return null;
+        },
+      },
+    },
+  });
+  const { data } = await host.callApi('chat_send', { sessionId: ' cold-session ', prompt: '  请继续创作  ' });
+  assert.equal(data.ok, true);
+  assert.equal(data.dispatched, true);
+  assert.equal(data.via, 'host.sessionController');
+  assert.equal(data.sessionId, 'cold-session');
+  assert.equal(typeof data.requestId, 'string');
+  assert.equal(agentLookups, 0, 'Session Controller 可用时不应查询内存 Agent');
+  assert.equal(prompts.length, 1);
+  assert.deepEqual(prompts[0].request, {
+    requestId: data.requestId,
+    sessionId: 'cold-session',
+    mode: 'queue',
+    content: [{ type: 'text', text: '请继续创作' }],
+  });
+  assert.equal(Object.hasOwn(prompts[0].request, 'source'), false);
+  assert.equal(prompts[0].signal.aborted, false);
+  assert.equal(JSON.stringify(data).includes('当前会话尚未在 Host 激活'), false);
+});
+
+test('chat_send 将 Request.signal 传到 Session Controller 取消受理', async (t) => {
+  let receivedSignal;
+  let started;
+  const waiting = new Promise((resolve) => { started = resolve; });
+  let followups = 0;
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        prompt: (_request, signal) => {
+          receivedSignal = signal;
+          started();
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(Object.assign(new Error('请求已取消'), { code: 'ABORTED' })), { once: true });
+          });
+        },
+      },
+      agents: { get: () => ({ followup: () => { followups += 1; } }) },
+    },
+  });
+  const controller = new AbortController();
+  const pending = host.callApi('chat_send', { sessionId: 'cold-abort', prompt: '等待取消' }, { signal: controller.signal });
+  await waiting;
+  controller.abort();
+  const { data } = await pending;
+  assert.equal(data.ok, false);
+  assert.equal(data.error.code, 'ABORTED');
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(followups, 0, '取消后不得回退重发');
+});
+
+test('chat_send 在 Session Controller 缺失时兼容已激活 Agent', async (t) => {
+  const messages = [];
+  const host = await setupHost(t, {}, {
+    services: {
+      agents: {
+        get: (sessionId) => ({
+          followup: (message) => messages.push({ sessionId, message }),
+        }),
+      },
+    },
+  });
+  const { data } = await host.callApi('chat_send', { sessionId: 'active-session', prompt: '直接发送' });
+  assert.equal(data.ok, true);
+  assert.equal(data.via, 'host.agents');
+  assert.equal(messages.length, 1);
+  assert.deepEqual(messages[0], {
+    sessionId: 'active-session',
+    message: {
+      role: 'user',
+      content: [{ type: 'text', text: '直接发送' }],
+      source: { kind: 'user' },
+    },
+  });
+});
+
+test('chat_send 的 Session Controller 失败不得回退重发', async (t) => {
+  let followups = 0;
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        prompt: async () => {
+          throw Object.assign(new Error('目标 Session 不存在'), { code: 'session/not-found' });
+        },
+      },
+      agents: { get: () => ({ followup: () => { followups += 1; } }) },
+    },
+  });
+  const { data } = await host.callApi('chat_send', { sessionId: 'missing-session', prompt: '不要重复发送' });
+  assert.equal(data.ok, false);
+  assert.equal(data.error.code, 'session/not-found');
+  assert.match(data.error.message, /目标 Session 不存在/);
+  assert.equal(followups, 0);
+});
+
+test('chat_send 拒绝空参数并在双路径不可用时给出可操作错误', async (t) => {
+  const host = await setupHost(t);
+  const emptyPrompt = await host.callApi('chat_send', { sessionId: 'session-1', prompt: '   ' });
+  assert.equal(emptyPrompt.res.status, 400);
+  assert.equal(emptyPrompt.data.error.message, 'prompt is required');
+  const emptySession = await host.callApi('chat_send', { sessionId: ' ', prompt: '有效提示词' });
+  assert.equal(emptySession.res.status, 400);
+  assert.equal(emptySession.data.error.message, 'sessionId is required');
+  const unavailable = await host.callApi('chat_send', { sessionId: 'cold-session', prompt: '有效提示词' });
+  assert.equal(unavailable.data.ok, false);
+  assert.equal(unavailable.data.error.code, 'agent_unavailable');
+  assert.match(unavailable.data.error.message, /重新选择已有会话或返回 DeepSeek 对话后重试/);
+  assert.equal(unavailable.data.error.message.includes('当前会话尚未在 Host 激活'), false);
+});
+
+test('灵感目录随包内置 500+ 快照、来源元数据与媒体类型归一', async (t) => {
+  const { callApi } = await setupHost(t);
+  const { data } = await callApi('inspirations');
+  assert.equal(data.ok, true);
+  const catalog = data.catalog;
+  assert.equal(catalog.schemaVersion, 1);
+  assert.ok(catalog.total >= 500);
+  assert.equal(catalog.sources.length, 2);
+  const awesome = catalog.sources.find((source) => source.id === 'awesome-gpt-image-2');
+  const handraw = catalog.sources.find((source) => source.id === 'handraw-style');
+  assert.equal(awesome.cases.length, 541);
+  assert.equal(handraw.cases.length, 435);
+  assert.ok(awesome.cases.every((item) => item.mediaType === 'image'), '当前快照缺少媒体类型时应归一为图片');
+  assert.ok(awesome.repository.includes('github.com/freestylefly/awesome-gpt-image-2'));
+  assert.ok(handraw.repository.includes('github.com/yang0/handraw-style'));
+  assert.ok(awesome.license && awesome.attribution);
+  assert.equal(catalog.snapshot.plugin, 'dsh-image-gen');
+  assert.equal(catalog.snapshot.license, 'Apache-2.0');
+  const first = awesome.cases.find((item) => item.id === '544');
+  assert.ok(first && first.prompt.includes('vocabulary'));
+  assert.ok(first.image.startsWith('/images/'));
+  const sourceText = await readFile(new URL('../src/host/inspiration/catalog.ts', import.meta.url), 'utf8');
+  assert.equal(sourceText.includes('thirdparty/'), false, '运行时目录模块不得引用 thirdparty 路径');
+});
+
+test('灵感图片全部压缩为不超过 100KB 的本地 WebP 资产', async (t) => {
+  const { callApi } = await setupHost(t);
+  const { data } = await callApi('inspirations');
+  const catalog = data.catalog;
+  const localRoot = new URL('../assets/inspiration/', import.meta.url);
+  let localCount = 0;
+  for (const source of catalog.sources) {
+    for (const item of source.cases) {
+      const compressed = item.image.replace(/^\/+/, '').replace(/\.[a-z0-9]+$/i, '.webp');
+      const file = new URL(`${source.id}/${compressed}`, localRoot);
+      assert.ok(existsSync(file), `${source.id}/${compressed} 必须随包内置`);
+      const info = await stat(file);
+      assert.ok(info.size > 64 && info.size <= 100 * 1024, `${source.id}/${compressed} 必须在 100KB 以内`);
+      localCount += 1;
+    }
+  }
+  assert.equal(localCount, catalog.total);
+  assert.equal(localCount, 976);
+  const sample = await readFile(new URL('awesome-gpt-image-2/images/case544.webp', localRoot));
+  assert.equal(sample.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(sample.subarray(8, 12).toString('ascii'), 'WEBP');
+});
+
+test('灵感图片路由从本地压缩资产加载且不访问外网', async (t) => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    throw new Error('inspiration images must not use the network');
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const host = await setupHost(t);
+  const route = host.routes.get('/api/mycreator/inspiration-image');
+  assert.ok(route, '必须注册 /api/mycreator/inspiration-image');
+  const file = await route.fetch(new Request('http://127.0.0.1/api/mycreator/inspiration-image?sourceId=awesome-gpt-image-2&caseId=544', { method: 'GET' }));
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get('content-type'), 'image/webp');
+  assert.match(file.headers.get('cache-control'), /max-age/);
+  assert.ok((await file.arrayBuffer()).byteLength > 64);
+  const cold = await route.fetch(new Request('http://127.0.0.1/api/mycreator/inspiration-image?sourceId=awesome-gpt-image-2&caseId=338', { method: 'GET' }));
+  assert.equal(cold.status, 200);
+  assert.equal(fetchCalls, 0, '本地资产均存在时不得发起外部网络请求');
+});
+
+test('灵感图片路由拒绝跨源、任意 URL 与非法案例', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return new Response('unavailable', { status: 502 });
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const host = await setupHost(t);
+  const route = host.routes.get('/api/mycreator/inspiration-image');
+  const base = 'http://127.0.0.1/api/mycreator/inspiration-image';
+  assert.equal((await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=544&url=https://evil.example/a.jpg`))).status, 400);
+  assert.equal((await route.fetch(new Request(`${base}?sourceId=unknown&caseId=544`))).status, 404);
+  assert.equal((await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=unknown`))).status, 404);
+  assert.equal((await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=544`, { headers: { origin: 'https://evil.example' } }))).status, 403);
+  assert.equal(calls.length, 0, '被拒绝的请求不得访问任一上游');
+  const valid = await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=544`));
+  assert.equal(valid.status, 200);
+  assert.equal(calls.length, 0);
+  host.dispose();
+  assert.equal(host.routes.has('/api/mycreator/inspiration-image'), false, '路由应在插件卸载时清理');
 });

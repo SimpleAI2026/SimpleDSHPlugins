@@ -6,6 +6,7 @@
 - 外壳主题事实（`docs/dsh-plugin-dev/.../native-behaviour.md` §6、`plugin-frontend.md` §7）：设计令牌定义在 `body` 与 `body[data-ds-dark-theme]` 上；`alias` 层 78 个令牌中 66 个在暗色下翻转；`ctx.theme` 由 `@deepseek-ai/dsh-client-ui-theme` 提供，`overrideTokens` 值必须是 `{ light, dark }` 对；`ThemePresenter` 属于 `ui-layout`。
 - 仓库内已验证可用的真实令牌：`--dsw-alias-bg-base`、`--dsw-alias-bg-layer-1/2/3`、`--dsw-alias-label-primary/secondary/tertiary`、`--dsw-alias-border-l1/l2`、`--dsw-alias-interactive-bg-hover`、`--dsw-alias-interactive-border-focus`、`--dsw-alias-state-success-primary`、`--dsw-alias-state-warning-primary`、`--dsw-alias-state-error-primary`、`--dsw-alias-bg-mask-1`、`--dsw-alias-label-on-accent`。
 - 本 change 不改布局契约、Host 工具参数与四模式功能边界；在主题、选择控件和设置弹窗之外，新增独立 `creator_api_sdk` 并迁移 Host 媒体协议。`docs/api/` 是厂商接口与文档链接的事实来源。
+- 当前 Client 通过 `CONSOLE_CSS` 注入样式，批量控件规则会覆盖按钮边框；设置页只以空密码框和 placeholder 表示密钥已配置。Host 已有 `action: 'probe'`，MiniMax 使用 `/v1/files/list?purpose=video_generation`，OpenAI 兼容渠道使用模型目录；SDK `discoverModels` 的静态目录回退只表示本地目录可用，不能证明网络连通。
 
 ## Goals / Non-Goals
 
@@ -16,11 +17,12 @@
 3. 选择控件在所有值域下「显示值 = 选项值 = 提交值」，跨渠道同名模型可区分。
 4. 提供可独立导入的 `creator_api_sdk`，常规预设只需 provider + apiKey，统一十一家官方协议与任务结果。
 5. 渠道预置覆盖多服务商，默认 MiniMax，文档链接准确，默认模型可选，写入确定、密钥不丢、引用不悬空。
+6. `style.css` 是唯一样式来源；浅色按钮与输入控件满足白底可读要求，顶部模式继承全局颜色，密钥固定掩码与真实连接探测覆盖完整交互生命周期。
 
 **Non-Goals**
 
 - 不注册自定义 `ctx.theme` 主题、不调用 `overrideTokens`（品牌变量限制在 `.mc-root` 内，不污染其他插件）。
-- 不引入 UI 组件库 / CSS-in-JS 运行时 / 新依赖；样式仍以 `CONSOLE_CSS` 单文件全局注入 + `.mc-*` 前缀。
+- 不引入 UI 组件库 / CSS-in-JS 运行时 / 新依赖；样式以 `style.css` 为唯一源码，经 esbuild `text` loader 嵌入现有 Client bundle，运行时继续使用单个 `<style>` 与 `.mc-*` 前缀。
 - 不删除 `mote.ts`、不迁移 `localStorage` 作品数据结构、不改 Host 工具参数。
 - 不实现主题市场、字体切换、圆角自定义、动效偏好面板。
 - Metaso 首版不接 Context IR、视频再生成、积分、MCP 与兼容协议，只实现原生 V2 媒体生成、查询、模型列表及视频远端取消。
@@ -45,6 +47,12 @@
 | B14 | `SettingsDialog.tsx:50-53` | 驱动下拉暴露 `mote` | 误导用户新增遗留网关渠道 |
 | B15 | `store.ts:214-225` | 保存不去重；空数组静默忽略 | 无反馈、密钥可能串渠道 |
 | B16 | `console.ts:395`、`810` + `JimengSelect.tsx:310` | 弹层 `position: fixed` 但祖先 `.mc-composer` / `.mc-modal-backdrop` 带 `backdrop-filter` | 祖先成为包含块，弹层整体错位，弹窗内还会被裁剪 |
+| B17 | `console.ts:1074-1092` | 批量 `:is(...)` 规则给按钮、主按钮与发送按钮重新加边框 | 浅色出现黑边，前面的 `border: none/transparent` 被高特异性规则覆盖 |
+| B18 | `console.ts:258-284` | 按钮悬停只设背景，主按钮前景与浅色白底要求冲突 | 外壳按钮悬停规则介入后可能白底白字 |
+| B19 | `console.ts:290-353`、`541-554` | 输入框与选择器使用 `--mc-surface-2` / `--mc-search-bg` | 浅色输入控件呈灰底 |
+| B20 | `console.ts:211-233` | 模式按钮使用 muted 文本、硬编码品牌渐变与 inset 边框 | 四个顶部模式与 DSH 全局文本/交互色不一致 |
+| B21 | `SettingsDialog.tsx:247-263` | 已配置密钥只有 placeholder 文案，同行没有探测操作 | 无固定 `********`，无法验证当前或新输入密钥 |
+| B22 | `creator_api_sdk/client.ts:130-134` + `media/catalog.ts:66-131` | SDK 远程发现缺失时回退静态目录，Host 探测仅覆盖部分协议 | 直接复用会把静态目录误报为连接成功，多服务商鉴权也可能错误 |
 
 ## Decisions
 
@@ -62,7 +70,7 @@
 ```
 
 - `--mc-*` 定义一律写成 `var(--dsw-alias-xxx, <兜底>)`，兜底只用于「令牌缺失」而非「浅色适配」。
-- 主题相关属性禁止字面量：新增约束落在 `CONSOLE_CSS` 审查清单 + 单测（正则扫描 `CONSOLE_CSS` 内的 `#0[0-9a-f]{5}`、`rgba(0, 0, 0`、`rgba(255, 255, 255` 是否只出现在允许区段）。允许区段：品牌渐变端点、按钮前景 `#06131f`、暗色兜底块。
+- 主题相关属性禁止字面量：新增约束落在 `style.css` 审查清单 + 单测（正则扫描 `#0[0-9a-f]{5}`、`rgba(0, 0, 0`、`rgba(255, 255, 255` 是否只出现在允许区段）。允许区段仅包括品牌渐变端点、语义令牌浅色/深色定义与兜底块；组件规则必须引用变量，单一来源与按钮/输入/导航增量令牌见 D15。
 - 手动覆盖选择器特异性高于 `body[...]` 版本，保证「外壳深色 + 用户选浅色」时以用户为准；规格上手动模式优先于外壳。
 
 ### D2. 即梦暗色基准与浅色映射表
@@ -75,7 +83,7 @@
 | 次级面 | `--mc-surface-2` | `rgba(255,255,255,.08)` | `#eef1f6` |
 | 浮层底 | `--mc-popover-bg` | `#141a26` | `#ffffff` |
 | 卡片与分隔装饰边框 | `--mc-border` | `rgba(148,163,184,.18)` | `#dde3ec` |
-| 交互控件边框 | `--mc-control-border` | 继承原有控件边框 | `#707e91` |
+| 输入框与选择器边界 | `--mc-control-border` | 继承原有控件边框 | `#707e91`；普通按钮灰色边框与主按钮主题色由 D15 单独定义 |
 | 交互控件焦点边框 | `--mc-control-focus` | 继承原有焦点色 | `#006b54` |
 | 主前景 | `--mc-text` | `#eef3fa` | `#0f172a` |
 | 次前景 | `--mc-muted` | `#8d9bb0` | `#5a6678` |
@@ -88,7 +96,7 @@
 | 遮罩 | `--mc-mask` | `rgba(4,7,14,.72)` | `rgba(15,23,42,.36)` |
 | 阴影 | `--mc-shadow-1/2` | `0 16px 40px rgba(0,0,0,.24)` / `0 24px 64px rgba(0,0,0,.52)` | `0 12px 32px rgba(15,23,42,.08)` / `0 20px 48px rgba(15,23,42,.12)` |
 
-- 品牌渐变 `.mc-btn.primary` / `.mc-send-circle` 前景固定 `#06131f`（薄荷青底两色下都深），符合「品牌色渐变两色一致」的既有例外。
+- 浅色普通按钮使用白色输入表面、全局主文本色与灰色边框；`.mc-btn.primary` / `.mc-send-circle` 使用主题色渐变和 `--mc-on-accent` 高对比前景，正常与悬停均不回落白底。
 - 浅色下 `backdrop-filter` 保留，但玻璃 alpha 降为 `rgba(255,255,255,.72)`，避免糊在浅底上看不出层。
 - 灯箱/标签徽标：暗色 `rgba(8,12,20,.78)` + `#e2e8f0`；浅色 `rgba(255,255,255,.86)` + `#0f172a`。
 
@@ -227,7 +235,7 @@ src/host/creator_api_sdk/
   index.ts                 # createCreatorClient、公开类型与预设导出
   types.ts                 # Provider、ModelSpec、MediaTask、Artifact、错误类型
   presets.ts               # 端点、鉴权、文档、默认模型与能力元数据
-  client.ts                # listModels / generateImage / generateVideo / getTask / waitForTask / cancelTask
+  client.ts                # listModels / probeConnection / generateImage / generateVideo / getTask / waitForTask / cancelTask
   core/{request,tasks,errors}.ts
   providers/{minimax,metaso,openai,volcengine,aliyun,kling,zhipu,vidu,tencent,baidu,google}.ts
 lib/creator_api_sdk/
@@ -239,6 +247,7 @@ lib/creator_api_sdk/
 import { createCreatorClient } from 'dsh-mycreator-plugin/creator_api_sdk';
 
 const client = createCreatorClient({ provider: 'minimax', apiKey });
+const probe = await client.probeConnection({ signal });
 const image = await client.generateImage({ prompt: '一只橘猫', signal });
 const video = await client.generateVideo({ prompt: '纸船漂过池塘', waitSeconds: 0, signal });
 const settled = await client.waitForTask(video.id, { signal });
@@ -283,6 +292,7 @@ const settled = await client.waitForTask(video.id, { signal });
 - MiniMax 任务查询把持久化模型作为版本提示；本进程未知模型时才保留 V2 → V1 回退。OpenAI/Google 返回的 Base64 由 Host 既有 artifact 层嗅探 MIME、写文件和生成资产 URL，SDK 本身不落盘。
 - 独立 SDK 与 Host 均使用共享 `AbortSignal` 请求和睡眠。Host 的本地取消只中断等待；`mote` 与 Metaso 视频可调用各自远端取消接口，只有上游确认后才能声明 `cancelled`，其他 provider 保持仅本地中止。
 - 密钥解析仍是显式配置 > `ctx.credentials` > 环境变量。SDK client 保存在 Host 私有缓存，不进入 `state`、`providerPresets`、工具结果或 Client bundle；错误构造先移除密钥、带密钥 URL 与 Authorization 内容再抛出。
+- 连接探测使用独立临时 client，不进入 `clientCache`，避免未保存的新密钥被后续生成复用；留空探测按 `channelId` 读取 Host 已保存密钥，完整链路见 D17。
 
 ### D14. 迁移步骤与风险控制
 
@@ -291,13 +301,94 @@ const settled = await client.waitForTask(video.id, { signal });
 3. [官方文档之间模型清单不一致] → 只暴露已实现且测试覆盖的模型，把控制台模型广场作为用户最终可用性依据，不用价格页推断 ID。
 4. [临时 URL 过期与 Base64 大响应] → 保持上游/本地产物区分，Host 及时落盘；限制参考素材与响应大小，取消和超时贯穿读取过程。
 5. [真实付费与联调风险] → `npm run verify` 全部使用测试桩，不自动消耗额度；只有用户提供对应 Key 并明确批准后才做真实小参数生成，没有实测的厂商不得标记为已联调验收。
+6. [CSS loader 改变 Client 产物形态] → 只对 Client 启用 `text` loader，构建测试断言仍只有预期 JS 入口且运行时 `<style>` 与 `style.css` 一致，避免产生额外资源请求。
+7. [固定掩码被误保存或真实密钥泄露] → 掩码仅放 placeholder，测试保存 payload、state、probe 响应和错误字符串，确保真实密钥不下发且空值沿用不变。
+8. [静态目录或错误鉴权造成探测假阳性] → `probeConnection` 无适配器即返回 `probe_unsupported`，逐服务商测试路径、鉴权、网络失败和零付费调用，Host 使用独立临时 client。
+9. [切换服务商后的迟到响应覆盖当前状态] → Client 代次守卫与 `AbortController` 并用，Host 继续传递 `Request.signal`，测试延迟成功、延迟失败和卸载后响应。
+
+### D15. `style.css` 单一来源与控件语义令牌
+
+**来源与构建**：将 `CONSOLE_CSS` 内容完整迁移到 `src/client/styles/style.css`，`ConsoleShell` 改为默认导入 CSS 文本；新增 `src/client/styles/css.d.ts` 声明 `*.css` 的字符串默认导出，删除 `styles/console.ts`。Client esbuild 增加 `loader: { '.css': 'text' }`，Host 与 SDK 构建不变。
+
+采用 `text` loader 是因为当前 DSH Client 交付面是单个 `lib/client.js` 加运行时 `<style>` 注入；独立 CSS asset 会引入额外的资源加载和发布路径契约。`text` loader 只产生现有 JS 产物，`check:build` 的内存构建与磁盘比较会自然覆盖 CSS 改动，`check:bundle` 继续验证同一模块加载方式。
+
+```text
+style.css → esbuild text loader → lib/client.js 内字符串 → 单个 <style data-plugin>
+```
+
+- TS/TSX 只保留弹层坐标、动态尺寸与根节点 `style.colorScheme`；所有静态颜色、背景、装饰边框、阴影和状态色都由 `style.css` 管理。测试同时扫描组件内联样式与平行 `CONSOLE_CSS` 来源。
+- 删除末尾 `:is(.mc-btn, .mc-chip, .mc-mode-pill, .mc-send-circle, ...)` 批量边框覆盖，输入边界与按钮装饰边框分别定义。交互规则以 `.mc-root` 提供足够特异性，不使用 `!important` 对抗外壳。
+
+| 语义 | 浅色取值 | 使用位置 |
+| --- | --- | --- |
+| `--mc-button-bg` / `--mc-button-bg-hover` | `var(--dsw-alias-bg-layer-1, #ffffff)` | 普通、图标、主按钮的正常与悬停 |
+| `--mc-button-text` / `--mc-button-text-hover` | `var(--dsw-alias-label-primary, #0f172a)` | 普通按钮文字与 `currentColor` 图标 |
+| `--mc-button-border` | `var(--dsw-alias-border-l2, #d1d5db)` | 普通按钮灰色装饰边框；焦点轮廓单独处理 |
+| `--mc-action-green` / `--mc-action-blue` + `--mc-on-accent` | 主题色渐变与高对比前景 | 「立即生成」「返回对话」等主按钮正常与悬停 |
+| `--mc-input-bg` | `var(--dsw-alias-bg-layer-1, #ffffff)` | 输入、密码、搜索、选择器、单行/多行编辑区 |
+| `--mc-input-text` / `--mc-input-placeholder` | 全局主/次文本令牌 | 输入文本、光标与 placeholder |
+| `--mc-input-border` / `--mc-input-focus` | 全局边界/焦点令牌 | 输入控件静态边界与焦点 |
+| `--mc-nav-text` | `var(--dsw-alias-label-primary, #0f172a)` | 四个顶部模式的文字与图标 |
+| `--mc-nav-hover-bg` / `--mc-nav-active-bg` | 全局 `interactive-bg-hover` / `interactive-bg-active` | 模式悬停与选中背景 |
+
+- 浅色下普通 `.mc-btn` 与 `.mc-icon-btn` 引用按钮背景、文本和灰色边框变量；`.mc-btn.primary` / `.mc-send-circle` 使用主题色渐变、 `--mc-on-accent` 前景及灰色边框，危险按钮只将前景切换为全局错误色。所有按钮 `box-shadow` 不形成黑色视边。
+- `.mc-input`、`.mc-select-trigger`、`.mc-popover-search`、`.mc-textarea`、`.mc-game-prompt`、`.mc-editor` 与协作抽屉文本框统一引用输入变量；禁用态可读性沿用全局语义，正常/悬停/聚焦不得回落 `--mc-surface-2` 或 `--mc-search-bg`。
+- `.mc-mode-pill` 的正常、悬停、`aria-pressed="true"` 只使用导航变量，`ModeIcon` 继续通过 `currentColor` 继承；删除该组件的独立品牌渐变与 inset 边框。
+- 深色外观使用相同变量的深色全局映射，白底黑字约束只作用于浅色外观；所有按钮保留 `:focus-visible` 的全局焦点轮廓。
+
+### D16. 密钥固定掩码与设置页探测状态机
+
+**掩码不作为值提交**：使用 `const KEY_MASK = '********'`。`configured && apiKey === ''` 时密码框 `placeholder={KEY_MASK}`，`value` 始终是用户实际编辑内容；另有「留空沿用已存密钥」说明并通过 `aria-describedby` 关联。相比把掩码写进 `value`，placeholder 不会进入保存 payload，也不会被误认为真实密钥。输入新密钥仍由 `type="password"` 隐藏，清空后恢复固定掩码。
+
+密钥行使用 `.mc-key-row`：输入框弹性占宽、同行 `type="button"` 的「测试连接」与配置状态自适应，窄屏换行。`call` 的 Props 类型补齐与 `ConsoleBridge` 一致的可选第三参 `signal`。中英文文案覆盖 `testingConnection`、`probeUnsupported`、成功模型数量与脱敏失败原因。
+
+```text
+idle ──点击──→ probing ──成功──→ success
+  ↑              ├────失败────→ error
+  │              └────不支持──→ unsupported
+  └──输入/切换/关闭：AbortController.abort + generation++，忽略迟到结果
+```
+
+- `busy` 只表示保存，`probeStatus` 只表示探测；保存时禁止开始探测，探测时禁止保存，避免配置在两次操作之间变化。未配置且无新密钥时探测禁用。
+- `handleProbe` 每次递增 `probeGeneration` 并创建 `AbortController`；`selectPreset`、密钥 `onChange`、弹窗卸载与关闭统一取消旧请求并使代次失效。只有最新代次且组件仍挂载时可写结果。
+- 新密钥只在 `apiKey.trim()` 非空时放入探测 payload，成功不调用 `setConfigured(true)`；留空时省略 `apiKey`，由 Host 按 `channelId` 沿用。保存路径仍提交真实编辑值或空字符串，绝不提交 `KEY_MASK`。
+- 成功只更新本行状态与可选模型数量；不调用 `onUpdated`、不刷新默认绑定、不写入 storage。失败保留当前密钥草稿，方便用户修正后重试。
+
+### D17. SDK 与 Host 的真实非付费探测链路
+
+新增独立调用面，而不复用 `discoverModels` 的成功语义：
+
+```ts
+interface ConnectionProbeResult {
+  provider: string;
+  models: Array<{ id: string; type: string }>;
+}
+
+interface CreatorAdapter {
+  probeConnection?: (channel: SDKChannel, signal?: AbortSignal) => Promise<ConnectionProbeResult>;
+}
+```
+
+`CreatorClient.probeConnection({ signal })` 在适配器没有实现时抛出带 `code: 'probe_unsupported'` 的可读错误；不得退回 `adapter.catalog()` 后报成功。共享 `request` 继续负责鉴权、有限超时、`AbortSignal` 和密钥脱敏，一次探测只发一个轻量请求，不重试、不触发生成。
+
+| 服务商 | 非付费请求 | 成功结果 |
+| --- | --- | --- |
+| MiniMax Global/国内 | `GET /v1/files/list?purpose=video_generation`，15 秒超时 | 文件接口鉴权成功后返回对应内置目录；目录内容不作为网络成功的替代条件 |
+| OpenAI / SiliconFlow | `GET openAiModelsPath(baseUrl)`，20 秒超时 | 返回真实 `data[]` 模型信息 |
+| Metaso | `GET /api/minimax/v1/models`，20 秒超时 | 返回真实模型列表 |
+| 其他 SDK 预设 | 仅在有已核实的官方轻量接口后登记适配器 | 未登记时返回 `probe_unsupported` |
+| 遗留 `mote` | 沿用 `GET /media/v1/models` | 保留 Host 兼容路径 |
+
+Host 保留 `action: 'probe'` 与现有 `channelId/driver/baseUrl/apiKey` 请求字段，内部改为 `media.probeConnection`：`channelId` 找到已存渠道且 Client 未输入新密钥时使用存储值，否则以当前预设构造临时渠道；`openai-images`、`minimax-cn` 等沿用既有 provider 映射。每次创建独立临时 SDK Client，不写 `clientCache`、`modelCache`、配置文件或任务存储。
+
+`routes/api.ts` 将标准 `Request.signal` 传入 Host 与 SDK，Client 关闭或切换时中止 fetch 可继续取消上游请求；全局 `ACTION_FAILURE` 已透传 `error.code`，界面据此识别 `probe_unsupported`。成功响应只返回 `{ ok: true, provider, models }`，不返回密钥、鉴权头或带敏感查询参数的 URL。
 
 ### D8. 验证矩阵与分阶段验收
 
 | 用例 | 层级 | 断言 |
 | --- | --- | --- |
-| T1 主题变量来源 | 单测（读 `CONSOLE_CSS`） | 所有 `--mc-*` 定义含 `var(--dsw-alias-`；出现 `body[data-ds-dark-theme] .mc-root` 与 `body:not([data-ds-dark-theme]) .mc-root` 两段 |
-| T2 硬编码扫描 | 单测 | 主题相关声明中不再出现 B2 列出的字面量（白名单仅品牌渐变/按钮前景/兜底块） |
+| T1 主题变量来源 | 单测（读 `style.css`） | 所有 `--mc-*` 定义含 `var(--dsw-alias-`；出现 `body[data-ds-dark-theme] .mc-root` 与 `body:not([data-ds-dark-theme]) .mc-root` 两段 |
+| T2 硬编码扫描 | 单测 | 主题相关声明中不再出现 B2 列出的字面量（白名单仅品牌渐变、语义令牌浅色/深色定义与兜底块），TS/TSX 无平行硬编码主题色 |
 | T3 渐变标题 | 单测 | `.mc-hero h1` 规则含 `-webkit-text-fill-color: transparent` |
 | T4 外观持久化 | 渲染测试 | 写入 `mycreator.appearance.v1=dark` → `.mc-root[data-mc-scheme="dark"]`；非法值回落 `auto` 且无属性 |
 | T5 跟随系统 | 渲染测试 | mock `matchMedia` 触发 `change` → 根节点 `style.colorScheme` 切换 |
@@ -324,12 +415,21 @@ const settled = await client.waitForTask(video.id, { signal });
 | T26 服务商文档链接 | Client JSDOM | 链接与当前预设一致，`target/_blank` 与安全 rel 完整，切换 Vidu/Google 后同步更新且键盘可聚焦 |
 | T27 默认模型下拉 | Client JSDOM + Host | 两个 JimengSelect 按服务商/类型过滤；切换回落默认；保存模型绑定生效；OpenAI 视频禁用并清空 |
 | T28 Metaso 原生协议 | SDK + Host 测试桩 | 异步图片/视频各自创建与查询正确；同名模型不走 MiniMax；UUID 幂等复用、模型约束、视频 DELETE 远端取消和图片不声明取消符合 `metaso.md` |
+| T29 样式单一来源与构建 | Client 契约 + 构建 | `style.css` 是唯一主题源，`console.ts` 已移除，注入文本与 CSS 一致；CSS 改动未重建时 `check:build` 失败且无额外 CSS 资源请求 |
+| T30 按钮灰色边框与主题主按钮 | Client CSS 契约 + DSH 人工 | 浅色普通/图标按钮正常和 hover 均为白底、全局主文本和灰色边框；立即生成/返回对话使用主题色背景与高对比前景，焦点轮廓 ≥ 3:1 |
+| T31 输入控件白底 | Client CSS 契约 + DSH 人工 | 所有输入、搜索、密码、选择器与多行编辑区正常/hover/focus 使用 `--mc-input-bg`，浅色计算值为白色，文本和 placeholder 可读 |
+| T32 顶部模式全局配色 | Client JSDOM + DSH 人工 | 四个模式及图标使用全局主文本和交互令牌，独立渐变/inset 边框已移除，主题切换同步且 `aria-pressed` 唯一 |
+| T33 固定掩码与密钥沿用 | Client JSDOM + Host | 已配置显示固定 `********`；input 实际值为空；直接保存或清空后保存提交空 `apiKey` 而非掩码，state/响应/错误无真实密钥 |
+| T34 密钥行探测与密钥来源 | Client JSDOM | 按钮同行且 `type="button"`；空密钥禁用；新密钥只在本次 probe 使用且不保存，留空省略 apiKey；loading/success/error/unsupported 与防重复点击正确 |
+| T35 探测取消与竞态 | Client JSDOM | 输入、切换服务商、关闭和卸载会 abort 并增加代次；延迟成功/失败不覆盖新状态，保存与探测不并发 |
+| T36 SDK 真实探测 | SDK 测试桩 | MiniMax/OpenAI/SiliconFlow/Metaso 路径与鉴权正确；静态目录和未支持服务商不成功；一次一个非付费请求，超时/AbortSignal/脱敏符合规格 |
+| T37 Host 探测边界 | Host 契约 | 既有 `action:'probe'` 可用并传递 `Request.signal`；留空读取存储密钥，新密钥使用临时 client，配置、默认绑定、client/model 缓存和任务存储均不变化 |
 
 **分阶段验收**
 
-1. 阶段 A（主题）：T1–T5 通过，`npm run build` 产物在深/浅两色下人工走查四模式 + 设置弹窗 + 灯箱。
+1. 阶段 A（主题）：T1–T5、T29–T32 通过，`npm run build` 产物在深/浅两色下人工走查四模式 + 设置弹窗 + 灯箱；浅色按钮、输入框和顶部导航逐项核对正常、悬停、聚焦与选中状态。
 2. 阶段 B（选择器）：T6–T13 通过，人工验证「双渠道同名模型」「视频分辨率」「弹窗内滚动」三个原始缺陷场景。
-3. 阶段 C（渠道）：T14–T20 通过，用真实 MiniMax / SiliconFlow Key 或 `probe` 做一次端到端探测，确认默认端点与模型目录。
-4. 阶段 E（SDK 核心与迁移）：T21、T24、T25 通过，独立 Node 示例只传 provider + apiKey 在测试桩完成图片/视频闭环，MiniMax/OpenAI 旧测试无回归。
-5. 阶段 F（多服务商与设置）：T22、T23、T26、T27、T28 通过；人工走查截图红框位置的服务商文档链接和两个默认模型下拉，OpenAI 视频不支持状态清晰，Metaso 文档链接与默认 H3 模型正确。
-6. 阶段 G（收尾）：`npm run verify` 与 `openspec validate polish-mycreator-ui-theme-channels --strict`、`--all --strict` 全绿；更新 `MyCreatorPlugin/README.md`。真实厂商仅在用户明确提供 Key 与付费批准后逐家验收，否则交付说明保留「测试桩通过、真实服务未联调」。
+3. 阶段 C（渠道）：T14–T20、T33、T37 通过，用用户指定的 MiniMax / SiliconFlow 测试 Key 在密钥行点击一次「测试连接」，确认固定掩码、留空沿用、默认端点与真实模型目录。
+4. 阶段 E（SDK 核心与迁移）：T21、T24、T25、T36 通过，独立 Node 示例只传 provider + apiKey 在测试桩完成真实探测与图片/视频闭环，MiniMax/OpenAI 旧测试无回归。
+5. 阶段 F（多服务商与设置）：T22、T23、T26、T27、T28、T34、T35 通过；人工走查服务商文档链接、默认模型下拉和密钥行探测，OpenAI 视频不支持状态清晰，Metaso 文档链接与默认 H3 模型正确，延迟响应不会串到另一服务商。
+6. 阶段 G（收尾）：T1–T37 自动化范围、`npm run verify` 与 `openspec validate polish-mycreator-ui-theme-channels --strict`、`--all --strict` 全绿；更新 `MyCreatorPlugin/README.md`。真实非付费探测使用用户指定测试 Key 验收；真实付费生成仍仅在用户明确提供 Key 与付费批准后逐家验收，未实测项如实标注。

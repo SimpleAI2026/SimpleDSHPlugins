@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSpec } from '../domain/model-capabilities.ts';
+import { emptyDraft, type MediaDraft } from '../domain/drafts.ts';
 import type { Appearance } from '../storage/works-storage.ts';
 import { AgentDrawer } from '../features/agent/AgentDrawer.tsx';
 import type { MirrorSource } from '../features/agent/mirror.ts';
 import { SettingsDialog } from '../features/channels/SettingsDialog.tsx';
 import { GameWorkbench } from '../features/game/GameWorkbench.tsx';
+import { InspirationView, type InspirationMediaType } from '../features/inspiration/InspirationView.tsx';
 import { MediaStudio } from '../features/media/MediaStudio.tsx';
 import { NovelWorkbench } from '../features/narrative/NovelWorkbench.tsx';
-import { CONSOLE_CSS } from '../styles/console.ts';
-import { CREATOR_MODES, type CreatorMode } from '../types.ts';
+import consoleCss from '../styles/style.css';
+import { CREATOR_MODES, DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, resolveVisibleMode, type CreatorMode, type ModeVisibility } from '../types.ts';
 import { ModeIcon } from '../ui/Icons.tsx';
 import { JimengSelect } from '../ui/JimengSelect.tsx';
 import { useConsoleTheme } from './useConsoleTheme.ts';
@@ -34,15 +36,25 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const [layoutSize, setLayoutSize] = useState<'compact' | 'narrow' | 'medium' | 'wide'>('wide');
     // 工作台挂载优先用交接快照恢复（5.1）
     const handoff = useMemo(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
-    const [mode, setMode] = useState<CreatorMode>(() => {
-      const saved = handoff?.mode || bridge.storage.loadMode?.();
-      return CREATOR_MODES.some((m) => m.id === saved) ? (saved as CreatorMode) : 'image';
-    });
+    const [modeVisibility, setModeVisibility] = useState<ModeVisibility>(() => normalizeModeVisibility(
+      bridge.storage.loadModeVisibility?.() || DEFAULT_MODE_VISIBILITY,
+    ));
+    const [mode, setMode] = useState<CreatorMode>(() => resolveVisibleMode(
+      handoff?.mode || bridge.storage.loadMode?.(),
+      modeVisibility,
+    ));
     const [workspace, setWorkspace] = useState<string>(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || '');
     const [workspaceInput, setWorkspaceInput] = useState<string>(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || '');
     const [workspaceRevision, setWorkspaceRevision] = useState(0);
     const [state, setState] = useState<any>(null);
     const [models, setModels] = useState<{ image: ModelSpec[]; video: ModelSpec[] }>({ image: [], video: [] });
+    const mediaDraftsRef = useRef<{ image: MediaDraft; video: MediaDraft } | null>(null);
+    if (mediaDraftsRef.current === null) {
+      mediaDraftsRef.current = { image: emptyDraft(), video: emptyDraft() };
+    }
+    const syncMediaDrafts = useCallback((next: { image: MediaDraft; video: MediaDraft }) => {
+      mediaDraftsRef.current = next;
+    }, []);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [drawerPrompt, setDrawerPrompt] = useState('');
@@ -60,6 +72,9 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       getThemeService: bridge.getThemeService,
     }), [bridge]);
     const theme = useConsoleTheme(themeBridge);
+    const visibleModes = useMemo(() => CREATOR_MODES.filter((item) => (
+      item.id === 'image' || item.id === 'video' || item.id === 'inspiration' || modeVisibility[item.id]
+    )), [modeVisibility]);
 
     const wsSnapshot = typeof props?.useWorkspaces === 'function' ? props.useWorkspaces((s: any) => s) : null;
     const sessSnapshot = typeof props?.useSessions === 'function' ? props.useSessions((s: any) => s) : null;
@@ -166,6 +181,16 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       }
     }, [workspace, workspaceChoices]);
 
+    const handleModeVisibilityChange = useCallback((next: ModeVisibility) => {
+      const normalized = normalizeModeVisibility(next);
+      bridge.storage.saveModeVisibility?.(normalized);
+      setModeVisibility(normalized);
+    }, []);
+
+    useEffect(() => {
+      setMode((current) => resolveVisibleMode(current, modeVisibility));
+    }, [modeVisibility]);
+
     useEffect(() => {
       bridge.storage.saveMode?.(mode);
       bridge.storage.saveWorkspace?.(workspace);
@@ -187,6 +212,15 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       if (result === false) return;
       void result.then((ok) => { if (ok) apply(); });
     }, []);
+
+    const handleUsePrompt = useCallback((prompt: string, mediaType: InspirationMediaType) => {
+      const current = mediaDraftsRef.current!;
+      mediaDraftsRef.current = {
+        ...current,
+        [mediaType]: { ...current[mediaType], prompt },
+      };
+      attemptSwitch('mode', () => setMode(mediaType));
+    }, [attemptSwitch]);
 
     const applyWorkspace = useCallback((rawPath: string) => {
       const next = rawPath.trim();
@@ -216,11 +250,12 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     useEffect(() => {
       return bridge.subscribeCommand((cmd) => {
         if (cmd.mode && CREATOR_MODES.some((m) => m.id === cmd.mode)) {
-          attemptSwitch('mode', () => setMode(cmd.mode!));
+          const nextMode = resolveVisibleMode(cmd.mode, modeVisibility);
+          attemptSwitch('mode', () => setMode(nextMode));
         }
         if (cmd.workspace) applyWorkspace(cmd.workspace);
       });
-    }, [applyWorkspace]);
+    }, [applyWorkspace, attemptSwitch, modeVisibility]);
 
     const handleReturnToChat = () => attemptSwitch('close', () => {
       const persisted = bridge.storage.saveHandoff?.({ mode, workspace, sessionId: selectedSessionId }) !== false;
@@ -261,17 +296,16 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         data-mc-scheme={theme.dataScheme}
         style={{ colorScheme: theme.scheme }}
       >
-        <style data-plugin="dsh-mycreator-plugin">{CONSOLE_CSS}</style>
+        <style data-plugin="dsh-mycreator-plugin">{consoleCss}</style>
 
         <header className="mc-header">
           <div className="mc-brand">
             <span className="mc-logo">✦</span>
             <span>{bridge.t('brand')}</span>
-            <span className="mc-brand-sub">{bridge.t('brandSubtitle')}</span>
           </div>
 
           <nav className="mc-modes" aria-label={bridge.t('modesAria')}>
-            {CREATOR_MODES.map((m) => (
+            {visibleModes.map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -381,6 +415,15 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 onOpenSettings={() => setSettingsOpen(true)}
                 onAskAgent={handleAskAgent}
                 say={say}
+                initialDrafts={mediaDraftsRef.current ?? undefined}
+                onDraftsChange={syncMediaDrafts}
+              />
+            ) : mode === 'inspiration' ? (
+              <InspirationView
+                t={bridge.t}
+                call={bridge.call}
+                storage={bridge.storage}
+                onUsePrompt={handleUsePrompt}
               />
             ) : mode === 'game' ? (
               <GameWorkbench
@@ -423,7 +466,6 @@ export function createConsoleShell(bridge: ConsoleBridge) {
               draftPrompt={drawerPrompt}
               onDraftPromptChange={setDrawerPrompt}
               onSend={bridge.sendToSession}
-              call={bridge.call}
               onReturnToChat={handleReturnToChat}
               onClose={() => setDrawerOpen(false)}
               mirror={bridge.mirror}
@@ -438,6 +480,8 @@ export function createConsoleShell(bridge: ConsoleBridge) {
             call={bridge.call}
             appearance={theme.preference}
             onAppearanceChange={theme.setPreference}
+            modeVisibility={modeVisibility}
+            onModeVisibilityChange={handleModeVisibilityChange}
             onClose={() => setSettingsOpen(false)}
             onUpdated={async (saved) => {
               setState(saved);

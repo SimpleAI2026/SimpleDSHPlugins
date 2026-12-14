@@ -1,16 +1,1 @@
 Change 'polish-mycreator-ui-theme-channels' is valid
-
-实施前基线：npm --prefix MyCreatorPlugin run verify
-退出码：2（在 typecheck 阶段停止，未运行构建校验和测试）
-src/client/features/media/MediaStudio.tsx:138 — TS2448: Block-scoped variable 'previewItem' used before its declaration.
-src/host/config/store.ts:239 — TS7006: Parameter 'ch' implicitly has an 'any' type.
-
-本轮检查：npm --prefix MyCreatorPlugin run build 与 npm --prefix MyCreatorPlugin run verify 均通过；契约测试 22 条通过。
-浅色装饰边框保留 #dde3ec；控件边框 #707e91 和焦点色 #006b54 对四种代表性浅色底的最低对比度分别为 3.49:1 和 5.49:1。真实 DSH 桌面视觉验收仍未执行。
-
-H3 与弹层修复轮次：
-- npm --prefix MyCreatorPlugin run verify 通过，契约测试 27 条通过（Host 19 / Client 8）。
-- 新增 H3 接口路径：/v1/images/generations、/v1/images/edits、/v2/video_generation、/v2/query/video_generation/{task_id}；旧 /v1/image_generation 与 /v1/video_generation 回归通过。
-- JimengSelect 弹层改为 createPortal 挂载到 .mc-root，回归用例确认弹层不再位于 .mc-composer / [role="dialog"] 内。
-- 依赖变化：新增开发期类型包 @types/react-dom@19.1.0（runtime 仍为外部 react-dom）。
-- 待人工验收：真实 MiniMax Key 下的 H3 生成 / 编辑 / 视频任务，以及 DSH 桌面内深浅两色与弹层位置。

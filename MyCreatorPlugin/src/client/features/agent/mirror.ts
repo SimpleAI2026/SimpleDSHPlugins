@@ -39,7 +39,7 @@ export interface MirrorSource {
 /** 仅渲染最近 200 条（长历史窗口化） */
 export const MIRROR_WINDOW = 200;
 
-const WINDOW_KEYS = ['events', 'eventWindow', 'window', 'entries', 'records'];
+const WINDOW_KEYS = ['eventSource', 'events', 'eventWindow', 'window', 'entries', 'records'];
 const SNAPSHOT_KEYS = ['snapshot', 'state', 'value', 'store'];
 const SUBSCRIBE_KEYS = ['subscribe', 'on', 'observe', 'addListener'];
 
@@ -162,7 +162,7 @@ export function buildSnapshot(session: any, limit = MIRROR_WINDOW): MirrorSnapsh
 /** 订阅会话实时更新；无可用订阅能力时返回空清理函数（界面仍可显示静态窗口） */
 export function subscribeSession(session: any, listener: () => void): () => void {
   if (!session) return () => {};
-  const holders = [session, session.snapshot, session.observable, session.store, session.events];
+  const holders = [session.eventSource, session, session.snapshot, session.observable, session.store, session.events];
   for (const holder of holders) {
     if (!holder || typeof holder !== 'object') continue;
     for (const key of SUBSCRIBE_KEYS) {

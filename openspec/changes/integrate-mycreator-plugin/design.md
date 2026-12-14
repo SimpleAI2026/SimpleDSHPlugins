@@ -9,6 +9,7 @@
   2. 彻底移除短剧与视频解说，聚焦 **图片、视频、游戏、小说** 四大模式；
   3. 默认内置 **MiniMax** 官方图片/视频 API（`https://api.minimaxi.com`）及 OpenAI Images / SiliconFlow / 智谱 CogView 预设，彻底去除 `platform.sgt.site`；
   4. 界面深度参考即梦 AI 风格（含自定义悬浮 `JimengSelect` 替换全部原生 `<select>`），游戏与小说依据各自上游及实践完整落地。
+- 最新现状：媒体输入框在 `style.css` 中的默认最小高度为 `74px`；`AgentDrawer` 默认快速生成；`chat_send` 仅查询 `ctx.agents.get(sessionId)`。0.2.2-rc.5 文档已列出 `ctx.sessionController` 能力，Session Controller 参考明确 `prompt(request, signal)` 可在解析或恢复普通 Session 后受理提示词，因此修复不自造激活接口。
 
 ## Goals / Non-Goals
 
@@ -97,7 +98,7 @@ MyCreatorPlugin/
 
 - Client 向 `@deepseek-ai/dsh-client-ui-layout` 的 `main`（`key: 'mycreator'`、`root` 作用域）与 `sidebar.panellist`（`id: 'mycreator'`、`label` 为 `() => locale.t('panelLabel')`）注册入口；激活 `'mycreator'` 后整体替代 `main[key=conversation]`。
 - 顶栏「返回对话」调用 `ctx.layout.selectPanel(null)` 切回默认对话视图。
-- `AgentDrawer` 默认收起，显式列出可选目标会话，优先经 `ctx.sessions.binding(sessionId)` 或兜底 `POST /api/mycreator { action: 'chat_send' }`（转发 `ctx.get('agents').get(sessionId).followup(...)`）派发协作消息；无可用会话时诚实提示。
+- `AgentDrawer` 默认收起且只提供 Agent 模式，显式列出可选目标会话，经 `POST /api/mycreator { action: 'chat_send' }` 派发协作消息。Host 优先调用 `ctx.sessionController.prompt(...)` 恢复并受理冷 Session，仅在控制器不可用时回退 `ctx.get('agents').get(sessionId).followup(...)`；具体请求与失败边界见 D14。
 - **Host↔Client 联动（`uiBridge` + 心跳 + `tool.call.toolview`）**：
   - Client 启动后每 `8000ms` 以及切换模式/工作区时向 `/api/mycreator` 发送 `heartbeat`（上报 `clientId`、`mainSlotReady`、`layoutAvailable`、`activePanelId`、`activeMode`、`activeWorkspace`）。
   - Host `mycreator_open` / `mycreator_close` 根据心跳判断 `clientReady`（`mainSlotReady && layoutAvailable`）；未就绪或 headless 时返回 `clientReady: false`，不假绿。
@@ -107,7 +108,7 @@ MyCreatorPlugin/
 
 ```text
 +------------------------------------------------------------------------+
-| MyCreator  [图片][视频][游戏][小说]  [状态] [DeepSeek协作] [设置] [返回对话] |
+| MyCreator  [图片][视频] (+可选游戏/小说) [状态] [DeepSeek协作] [设置] [返回对话] |
 +------------------------------------------------------------------------+
 | (图片/视频) 极光问候 + 磨砂大输入卡(参考图/首尾帧) + JimengSelect参数胶囊  |
 |            + 灵感标签 + 1-4列作品瀑布流 & 详情灯箱(下载/复用提示词)       |
@@ -119,8 +120,8 @@ MyCreatorPlugin/
 ```
 
 - **自定义悬浮选择器（`JimengSelect`）**：彻底替换所有原生 `<select>`，支持分组标题、搜索过滤、自动计算视口上下空间防遮挡、`ArrowUp`/`ArrowDown`/`Enter`/`Escape` 键盘导航及点击外部关闭。
-- **`MediaStudio`**：根据所选模型能力（`domain/model-capabilities.ts`）动态渲染比例可视化胶囊、清晰度/分辨率、时长、张数、参考图（最多 4 张）或视频首帧/尾帧输入，支持 `localStorage` 持久化作品墙与草稿；图片与视频分别使用 6 条独立灵感提示词。
-- **`SettingsDialog`**：仅提供服务预设与 API Key 输入，预置 MiniMax 国内/国际、OpenAI Images、SiliconFlow；接口地址、驱动、模型列表与默认图片/视频模型由预设自动构造，空白密钥保存时沿用旧密钥。`probe`、`confirmSpending` 与自定义渠道仍保留 Host 能力，但不暴露在精简设置表单。
+- **`MediaStudio`**：根据所选模型能力（`domain/model-capabilities.ts`）动态渲染比例可视化胶囊、清晰度/分辨率、时长、张数、参考图（最多 4 张）或视频首帧/尾帧输入，支持 `localStorage` 持久化作品墙与草稿；图片与视频分别使用 6 条独立灵感提示词。媒体主提示词的默认最小高度由 `74px` 调整为 `111px`，作用域仅限 `.mc-composer`。
+- **`SettingsDialog`**：外观区除主题三态外，新增独立的游戏、小说显示开关，默认均关闭并即时本地持久化；渠道区仍提供服务预设与 API Key 输入，预置 MiniMax 国内/国际、OpenAI Images、SiliconFlow。接口地址、驱动、模型列表与默认图片/视频模型由预设自动构造，空白密钥保存时沿用旧密钥。`probe`、`confirmSpending` 与自定义渠道仍保留 Host 能力，但不暴露在精简设置表单。
 
 ### D4. 默认渠道与 MiniMax / 兼容驱动
 
@@ -133,7 +134,7 @@ MyCreatorPlugin/
 
 ### D5. Host 工具面、幂等提交与严格取消
 
-- 顶层 `inject = ['tools']` 保持最小强依赖；`skills`、`connection`、`webServer`、`workingDirectory`、`workspaceRegistry`、`credentials`、`approval`、`configEditor`、`agents`、`llm` 均通过 `ctx.get` / `ctx.inject` 可选获取。
+- 顶层 `inject = ['tools']` 保持最小强依赖；`skills`、`connection`、`webServer`、`workingDirectory`、`workspaceRegistry`、`credentials`、`approval`、`configEditor`、`agents`、`sessionController`、`llm` 均通过 `ctx.get` / `ctx.inject` 可选获取。
 - 注册 7 个 `defineTool` 工具：`mycreator_open`、`mycreator_close`、`mycreator_models`、`mycreator_image`、`mycreator_video`、`mycreator_task`、`mycreator_project`。
 - 媒体生成采用 `submissions.ts` 落盘的 `prepare → generate → status` 幂等状态机（支持多图 `n > 1` 拆分为独立 `submissionId`），底层 `abortableFetch` 与 `abortableSleep` 严格监听 `exec.signal` 中止。
 - 当 `confirmSpending: true` 且 `approval` 服务可用时，`mycreator_image` / `mycreator_video` 在提交付费请求前必须等待用户审批确认。
@@ -189,14 +190,76 @@ MyCreatorPlugin/
 ### D12. 验证与验收矩阵
 
 1. **静态与打包门禁**：`npm run verify`（`tsc --noEmit` + `build.mjs --check` + `check-bundle.mjs` + `node --test test/*.test.mjs`）全通过。
-2. **Host 契约测试（`test/host-contract.test.mjs`）**：覆盖 MiniMax 默认渠道、Schemastery `Config` 失败、`exec.signal` 取消、`connection` 延迟注入与卸载清理、`/api/mycreator/asset` 越界 `403`、`/mycreator/status` 回环安全、状态隔离、工作区扫描/模板构建/ZIP 导出与作用域大纲守卫。
-3. **Client 契约测试（`test/client-contract.test.mjs`）**：JSDOM + `vm` 加载真实 `lib/client.js`，验证 `__ModuleLoader__.load` 协议、四模式渲染、无原生 `<select>` 与 `JimengSelect` Popover 切换、游戏沙箱/小说读写、`tool.call.toolview` 实时态与历史回放不劫持主区、`ctx.layout.selectPanel(null)` 返回对话。
-4. **实机 CLI / 桌面验收**：`dsh plugin --profile mycreator-dev add ./MyCreatorPlugin` + `dsh --profile mycreator-dev --dump-config` 可见配置层与工具正常加载；桌面 App 经「设置 → 插件」人工验证四模式交互。
+2. **Host 契约测试（`test/host-contract.test.mjs`）**：覆盖 MiniMax 默认渠道、Schemastery `Config` 失败、`exec.signal` 取消、`connection` 延迟注入与卸载清理、`/api/mycreator/asset` 越界 `403`、`/mycreator/status` 回环安全、状态隔离、工作区扫描/模板构建/ZIP 导出、作用域大纲守卫，以及 Session Controller 冷 Session 受理、请求取消、已激活 Agent 回退和真实失败。
+3. **Client 契约测试（`test/client-contract.test.mjs`）**：JSDOM + `vm` 加载真实 `lib/client.js`，验证 `__ModuleLoader__.load` 协议、默认图片/视频双 Tab、游戏/小说开关持久化与隐藏模式回退、媒体输入框 `111px` 最小高度、Agent 单模式无快速生成请求、无原生 `<select>`、游戏沙箱/小说读写、`tool.call.toolview` 实时态与历史回放不劫持主区、`ctx.layout.selectPanel(null)` 返回对话。
+4. **实机 CLI / 桌面验收**：`dsh plugin --profile mycreator-dev add ./MyCreatorPlugin` + `dsh --profile mycreator-dev --dump-config` 可见配置层与工具正常加载；桌面 App 经「设置 → 插件」人工验证默认隐藏、开关持久化、两种媒体输入高度、Agent 单模式和冷 Session 实际发送。
 
 ### D13. 轻量直接生成与复杂 Agent 任务分流
 
 - 官方 `llm-streaming` 文档提供 Host `ctx.llm.stream(GenerateOptions)`，支持一次性 user 输入、system、provider/model 与 `AbortSignal`；0.2.2 留档亦存在同一 LLM 适配器模型，因此继续保持现有 `engines.dsh >=0.2.0-0 <0.3.0`，不新增运行时依赖或顶层强 `inject`。
 - Host 新增独立直接文本服务：`llm_models` 从 `listProviders()` / `listModels()` 聚合可选模型，DeepSeek 路由优先，单 provider 目录失败不拖垮其他 provider；`llm_generate` 仅接收已选 provider/model、提示词与创作模式上下文，复用适配器鉴权，不接触 API Key。
 - 第一期使用现有一元 `/api/mycreator` 聚合文本，而非新造浏览器直连或另写 SSE。消费 `text-delta`，并对只提供 `block-end` 的适配器做去重补全；返回 usage 与 max-tokens 截断标记。error/aborted、空文本和 tool-calls 均明确失败，绝不执行工具或补造 Agent Loop；`request.signal` 直达模型流。
-- `AgentDrawer` 默认展示「快速生成」，模型选择、生成 Loading/取消、Markdown 结果与错误均在抽屉内闭环，无 Session 也可使用；切换「Agent 协作」后完整保留原 session 选择、只读镜像、`chat_send` 与完整对话入口。快速生成失败保留草稿，模式切换和卸载取消在途请求。
+- Host 可选 `llm_models` / `llm_generate` 路由为既有 API 兼容保留，但 `AgentDrawer` 不再展示或调用直接文本能力：没有模式 Tab、文本模型目录、快速生成结果及其 Client 请求状态。抽屉始终呈现 Agent 的 Session 选择、只读镜像、`chat_send` 与完整对话入口。
 - 直接结果不自动写工作区、不宣称完成文件修改；需要多步读写、构建、审批与轨迹的任务仍由 Agent 路径处理，避免在插件内重复实现一套低保障 Agent。
+
+
+### D14. 默认模式可见性、媒体输入高度与 Agent 会话修复
+
+**本地偏好与统一回退**
+
+```ts
+type ModeVisibility = { game: boolean; novel: boolean }
+const DEFAULT_MODE_VISIBILITY: ModeVisibility = { game: false, novel: false }
+const MODE_VISIBILITY_KEY = 'mycreator.mode_visibility.v1'
+```
+
+- `types.ts` 提供偏好类型、非法值归一和 `resolveVisibleMode(mode, visibility)`；只有显式布尔 `true` 开启对应模式，缺失、损坏或旧版本数据均回退双关闭。`works-storage.ts` 提供 `loadModeVisibility` / `saveModeVisibility`，不写 Host 渠道配置。
+- `SettingsDialog` 的外观区使用两个带标签的 checkbox，像主题偏好一样即时调用 `onModeVisibilityChange` 并持久化，不依赖渠道保存按钮或 API Key。`ConsoleShell` 按偏好过滤 `CREATOR_MODES`，图片、视频始终保留。
+- 初始模式、交接快照、`subscribeCommand` 外部命令和开关变更都经过同一个 `resolveVisibleMode`。游戏/小说隐藏时返回 `image`，由现有模式持久化与心跳 effect 写回可见状态；不修改 `CREATOR_MODES` 的工具枚举，不删除游戏/小说组件或数据。
+- `index.tsx` 恢复交接快照时也使用同一归一函数，避免尚未挂载工作台时把隐藏模式作为有效命令传播。
+
+**媒体输入区作用域**
+
+在 `style.css` 使用 `.mc-composer .mc-textarea { min-height: 111px; }`，只覆盖 `MediaStudio` 输入卡。既有 `resize: vertical`、字号、行高、焦点与主题变量保持不变；`.mc-game-prompt`、小说编辑器与 `.mc-drawer-textarea` 不受该选择器影响。
+
+**Agent 单模式精简**
+
+- 删除 `AgentDrawer` 的 `drawerMode`、文本模型、快速生成、取消与结果状态，以及不再使用的 `call` prop 和快速生成样式；保留 Session 选择所需的 `JimengSelect` 与镜像所需的 `MarkdownReader`。
+- 镜像 effect 只依赖 `mirror` 与 `selectedSessionId`；`Enter`、重试和主按钮都直接走 `handleSend`，不再分支到快速生成。中英文词典删除 `quick*` 文案，保留 `agentQuick*` 创作快捷指令。
+- 实机发现 `ctx.sessions.binding(sessionId)` 只能借用已存在 generation，冷 Session 发送成功后镜像仍可能无绑定。`mirror.subscribe` 优先通过文档化 `sessions.retain(sessionId, { source: 'mycreator-agent-drawer' })` 建立只读历史连接，`ready` 后读取公开的 `session.eventSource.getSnapshot().entries` 并用 `eventSource.subscribe` 接收更新；切换会话/关闭抽屉时释放订阅与 retain 引用，失败仍按既有原因降级。
+- Host `llm/direct-text.ts` 及其路由和契约测试作为既有可选 API 保留，但 Client 不再发起 `llm_models` / `llm_generate`；测试通过请求日志证明打开抽屉与发送 Agent 消息均不调用这两个动作。
+
+**Host 冷 Session 受理链路**
+
+```ts
+const controller = ctx.get?.('sessionController')
+if (sessionId && typeof controller?.prompt === 'function') {
+  const requestId = randomUUID()
+  await controller.prompt({
+    requestId,
+    sessionId,
+    mode: 'queue',
+    content: [{ type: 'text', text: prompt }],
+  }, request.signal)
+  return { ok: true, dispatched: true, via: 'host.sessionController', sessionId, requestId }
+}
+// 仅控制器缺失时，回退 ctx.agents.get(sessionId).followup(...)
+```
+
+- 实机源码确认 `SessionPromptRequest` 需要 `requestId`、`sessionId`、`mode` 与 `content`；使用 `node:crypto.randomUUID()` 生成每次调用的 `requestId`，普通追加消息使用 `mode: 'queue'`，并返回该 id 便于诊断。消息 `source` 由 Session Controller 根据请求构造，Host 不直接传入；取消信号作为第二个参数传递。`prompt` 的返回表示已受理，不表示 Agent 已完成执行。
+- Session Controller 存在且调用已开始时，其拒绝直接经 `ACTION_FAILURE` 返回真实错误，**不再回退 `followup`**，避免请求可能已受理后重复插入。只有服务或 `prompt` 方法不存在时才使用已激活 Agent 兼容路径。
+- 两条路径都不可用时仍返回 `agent_unavailable`，但文案改为重新选择会话或返回 DeepSeek 对话重试，不再声称只需“在 Host 激活”。空 `sessionId` 与空提示词在调用服务前拒绝。
+- `request.signal` 直达 Session Controller，取消只阻止尚未完成的受理；已受理消息不因 HTTP 断开而伪造回滚。Client 沿用现有发送中、失败保留草稿与重试行为。
+
+## Risks / Trade-offs
+
+- [旧本地模式或外部命令绕过隐藏入口] → 所有恢复与命令入口共享 `resolveVisibleMode`，并分别测试存储、handoff、工具命令和关闭当前模式。
+- [Session Controller 在恢复或受理后失败，回退可能重复发送] → 仅在控制器缺失时回退；控制器抛错直接保留草稿并显示真实错误。
+- [保留 Host 可选 LLM 路由被误解为控制台仍有快速生成] → Client 删除全部入口和调用，README 明确路由兼容边界，Client 契约测试断言零调用。
+- [默认偏好变化影响既有用户] → 缺少偏好即双关闭；用户主动开启后立即持久化，既有模式、作品和项目文件不迁移、不删除。
+
+## Migration Plan
+
+1. 先落地偏好归一、UI 过滤与 Agent/Host 回归测试，再构建双端产物；无需迁移 Host 配置或工作区文件。
+2. 升级后首次打开默认只显示图片/视频，旧的隐藏模式状态自动回退并保存为图片；用户可在外观设置重新开启游戏/小说。
+3. 回滚代码时本地 `mycreator.mode_visibility.v1` 可保留且被旧版本忽略；不回滚任何 Session、媒体、游戏或小说数据。

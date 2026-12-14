@@ -18,6 +18,11 @@ export interface ModelSpec {
   requiresAdvancedInput?: boolean;
 }
 
+export interface ConnectionProbeResult {
+  provider: string;
+  models: Array<{ id: string; type: string }>;
+}
+
 export interface ProviderPreset {
   id: ProviderId;
   provider: string;
@@ -43,6 +48,7 @@ export interface SDKChannel {
   provider?: string;
   authScheme?: AuthScheme;
   headers?: Record<string, string>;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
 
@@ -121,6 +127,7 @@ export interface CreatorAdapter {
   getTask?: (channel: SDKChannel, taskId: string, options?: { model?: string; type?: MediaKind; signal?: AbortSignal }) => Promise<MediaTask>;
   cancelTask?: (channel: SDKChannel, taskId: string, options?: { model?: string; type?: MediaKind; signal?: AbortSignal }) => Promise<MediaTask>;
   discoverModels?: (channel: SDKChannel, signal?: AbortSignal) => Promise<Array<{ id: string; type: string }>>;
+  probeConnection?: (channel: SDKChannel, signal?: AbortSignal) => Promise<ConnectionProbeResult>;
 }
 
 export interface CreatorClient {
@@ -128,6 +135,7 @@ export interface CreatorClient {
   readonly preset: ProviderPreset;
   listModels(options?: { type?: MediaKind; signal?: AbortSignal }): ModelSpec[];
   discoverModels(options?: { signal?: AbortSignal }): Promise<Array<{ id: string; type: string }>>;
+  probeConnection(options?: { signal?: AbortSignal }): Promise<ConnectionProbeResult>;
   generateImage(input: GenerateInput): Promise<MediaTask>;
   generateVideo(input: GenerateInput): Promise<MediaTask>;
   getTask(taskId: string, options?: { model?: string; type?: MediaKind; signal?: AbortSignal }): Promise<MediaTask>;

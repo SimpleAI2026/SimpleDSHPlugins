@@ -87,3 +87,35 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+========================================================================
+4. Inspiration snapshots (dsh-image-gen)
+
+MyCreatorPlugin includes read-only JSON snapshots of the prompt inspiration
+libraries copied from dsh-image-gen 0.13.0. The snapshots are consumed as
+static data at build time; the dsh-image-gen plugin itself is not bundled or
+loaded at runtime.
+
+Plugin: dsh-image-gen
+Version: 0.13.0
+Repository: https://github.com/shanliuling/dsh-image-gen
+License: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+Upstream inspiration data sources referenced by the snapshots:
+
+- awesome-gpt-image-2
+  Repository: https://github.com/freestylefly/awesome-gpt-image-2
+  Snapshot commit: c7d293963b21c60bf338003915438cc5c39dd3ca
+  Cases: 541
+- handraw-style
+  Repository: https://github.com/yang0/handraw-style
+  Snapshot commit: 50998b094866e22007001161bca12c892a3796b1
+  Cases: 435
+
+Case prompts, titles, and images remain the work of their original authors;
+source attribution and links are preserved in the inspiration catalog metadata
+and shown in the console. The referenced images are downloaded and compressed
+into WebP files no larger than about 100KB each under assets/inspiration/, and
+are served locally by the plugin without runtime network requests. The
+download and compression pipeline is documented in
+scripts/download-inspiration-assets.mjs and scripts/compress-inspiration-assets.py.

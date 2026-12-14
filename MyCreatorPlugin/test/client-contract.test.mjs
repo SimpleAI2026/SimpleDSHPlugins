@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,6 +11,62 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 
 const clientUrl = new URL('../lib/client.js', import.meta.url);
+const MODE_VISIBILITY_KEY = 'mycreator.mode_visibility.v1';
+const ALL_MODES_VISIBILITY = { game: true, novel: true };
+
+const TEST_INSPIRATION_CATALOG = {
+  schemaVersion: 1,
+  snapshot: { plugin: 'dsh-image-gen', version: '0.13.0', repository: 'https://github.com/shanliuling/dsh-image-gen', license: 'Apache-2.0' },
+  total: 3,
+  sources: [
+    {
+      id: 'awesome-gpt-image-2',
+      label: 'GPT Image 2 案例库',
+      repository: 'https://github.com/freestylefly/awesome-gpt-image-2',
+      version: 'c7d293963b21c60bf338003915438cc5c39dd3ca',
+      updatedAt: '2026-08-28T10:24:55Z',
+      license: 'Apache-2.0',
+      attribution: 'dsh-image-gen / awesome-gpt-image-2',
+      categories: ['Posters & Typography', 'Architecture & Spaces'],
+      styles: ['Poster', '3D'],
+      scenes: ['Creative'],
+      cases: [
+        {
+          id: '544', title: '幼儿词汇拆解学习卡', image: '/images/case544.jpg', imageAlt: '幼儿词汇拆解学习卡',
+          prompt: 'Create a clean, child-friendly educational vocabulary poster.', promptPreview: 'Create a clean...',
+          category: 'Posters & Typography', styles: ['Poster'], scenes: ['Creative'], featured: true, mediaType: 'image',
+          sourceLabel: '@Naiknelofar788', sourceUrl: 'https://x.com/Naiknelofar788/status/1',
+        },
+        {
+          id: 'video-1', title: '视频灵感示例', image: '/images/case545.jpg', imageAlt: '视频灵感示例',
+          prompt: 'A cinematic video prompt for a floating train at night.', promptPreview: 'A cinematic...',
+          category: 'Architecture & Spaces', styles: ['3D'], scenes: ['Creative'], featured: false, mediaType: 'video',
+        },
+      ],
+    },
+    {
+      id: 'handraw-style',
+      label: '手绘风格图鉴',
+      repository: 'https://github.com/yang0/handraw-style',
+      version: '50998b094866e22007001161bca12c892a3796b1',
+      updatedAt: '2026-09-27T14:24:28+08:00',
+      imageRevision: '3',
+      license: 'Apache-2.0',
+      attribution: 'dsh-image-gen / handraw-style',
+      categories: ['风格 · A 国际社论漫画 / 幽默手绘'],
+      styles: ['Playful Deadpan Doodle'],
+      scenes: [],
+      cases: [
+        {
+          id: 's-001', title: '#001 Playful Deadpan Doodle', image: '/images/individual/001-200/001.webp', imageAlt: '手绘风格 001 Playful Deadpan Doodle',
+          prompt: '手绘风格 #001 · Playful Deadpan Doodle（原参考：Gemma Correll）。', promptPreview: 'Playful Deadpan Doodle',
+          category: '风格 · A 国际社论漫画 / 幽默手绘', styles: ['Playful Deadpan Doodle'], scenes: [], featured: false, mediaType: 'image',
+        },
+      ],
+    },
+  ],
+};
+
 
 const TEST_PROVIDER_PRESETS = [
   { id: 'minimax', provider: 'minimax', name: 'MiniMax Global', baseUrl: 'https://api.minimax.io', docsUrl: 'https://platform.minimax.io/docs', imageModel: 'image-01', videoModel: 'MiniMax-Hailuo-2.3', models: [{ id: 'image-01', type: 'image' }, { id: 'image-01-live', type: 'image' }, { id: 'MiniMax-Hailuo-2.3', type: 'video' }, { id: 'MiniMax-H3', type: 'video' }] },
@@ -22,7 +78,7 @@ const TEST_PROVIDER_PRESETS = [
   { id: 'siliconflow', provider: 'siliconflow', name: 'SiliconFlow', baseUrl: 'https://api.siliconflow.cn/v1', docsUrl: 'https://docs.siliconflow.cn/', imageModel: 'Kwai-Kolors/Kolors', videoModel: '', models: [{ id: 'Kwai-Kolors/Kolors', type: 'image' }] },
 ];
 
-async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplicateImage = false, duplicateOption = false, seed = {}, handlers = {}, innerWidth = 0, fakeTimers = false, sessionBindings = {}, matchMedia, theme } = {}) {
+async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplicateImage = false, duplicateOption = false, seed = {}, handlers = {}, innerWidth = 0, fakeTimers = false, sessionBindings = {}, sessionRetain, matchMedia, theme } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="mount"></div></body></html>', {
     url: 'http://127.0.0.1:3080/',
     pretendToBeVisual: true,
@@ -74,6 +130,9 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplic
       if (duplicateImage && cat === 'image') models.push({ ...models[0], channelId: 'second', channelName: 'MiniMax Second' });
       if (duplicateOption && cat === 'image') models.push({ ...models[0] });
       return new Response(JSON.stringify({ ok: true, models }), { status: 200 });
+    }
+    if (body.action === 'inspirations') {
+      return new Response(JSON.stringify({ ok: true, catalog: TEST_INSPIRATION_CATALOG }), { status: 200 });
     }
     if (body.action === 'heartbeat') {
       return new Response(JSON.stringify({ ok: true, heartbeat: {}, uiCommand: null }), { status: 200 });
@@ -151,7 +210,7 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplic
         };
       }
       if (name === 'sessions') {
-        return { binding: (id) => sessionBindings[id] };
+        return { binding: (id) => sessionBindings[id], retain: sessionRetain };
       }
       return undefined;
     },
@@ -188,8 +247,8 @@ test('Client registers main, sidebar.panellist, locale, and all toolviews cleanl
   ]);
 });
 
-test('Workbench renders 4 modes (image/video/game/novel), uses custom JimengSelect (no native <select>), toggles Agent drawer, and returns to chat', async (t) => {
-  const h = await loadClientHarness();
+test('Workbench renders 5 modes (image/video/inspiration/game/novel), uses custom JimengSelect (no native <select>), toggles Agent drawer, and returns to chat', async (t) => {
+  const h = await loadClientHarness({ seed: { [MODE_VISIBILITY_KEY]: JSON.stringify(ALL_MODES_VISIBILITY) } });
   t.after(() => h.dom.window.close());
 
   const main = h.registrations.find((r) => r.options.name === 'main');
@@ -201,7 +260,7 @@ test('Workbench renders 4 modes (image/video/game/novel), uses custom JimengSele
   });
 
   const modeButtons = [...container.querySelectorAll('.mc-mode-pill')];
-  assert.equal(modeButtons.length, 4, 'only 4 creator modes (图片/视频/游戏/小说) must render');
+  assert.equal(modeButtons.length, 5, 'only 5 creator modes (图片/视频/灵感/游戏/小说) must render');
   const modeTexts = modeButtons.map((b) => b.textContent);
   assert.equal(modeTexts.some((txt) => txt.includes('短剧') || txt.includes('解说')), false, 'drama and recap must be completely removed');
 
@@ -234,8 +293,13 @@ test('Workbench renders 4 modes (image/video/game/novel), uses custom JimengSele
   await act(async () => { root.unmount(); });
 });
 
-async function mountWorkbench(t, options) {
-  const h = await loadClientHarness(options);
+async function mountWorkbench(t, options = {}) {
+  const { allModes = true, ...rest } = options;
+  const seed = {
+    ...(allModes ? { [MODE_VISIBILITY_KEY]: JSON.stringify(ALL_MODES_VISIBILITY) } : {}),
+    ...(rest.seed || {}),
+  };
+  const h = await loadClientHarness({ ...rest, seed });
   const container = h.dom.window.document.getElementById('mount');
   const root = createRoot(container);
   t.after(async () => {
@@ -252,6 +316,91 @@ async function mountWorkbench(t, options) {
   await act(async () => root.render(React.createElement(main.Component, sessionProps)));
   return { ...h, container };
 }
+
+test('默认展示图片、视频和灵感，外观开关缺省为关闭', async (t) => {
+  const { container } = await mountWorkbench(t, { allModes: false });
+  assert.deepEqual([...container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感']);
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  assert.equal(dialog.querySelector('input[aria-label="显示游戏"]').checked, false);
+  assert.equal(dialog.querySelector('input[aria-label="显示小说"]').checked, false);
+});
+
+test('损坏的模式偏好回退双关闭，已保存的隐藏模式回退图片', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: {
+      [MODE_VISIBILITY_KEY]: '{broken',
+      'mycreator.active_mode.v1': 'novel',
+    },
+  });
+  await flush();
+  assert.deepEqual([...container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感']);
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
+});
+
+test('游戏和小说开关独立持久化，关闭当前模式立即回退且不保存渠道', async (t) => {
+  const { container, dom, fetchCalls } = await mountWorkbench(t, { allModes: false });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const gameToggle = dialog.querySelector('input[aria-label="显示游戏"]');
+  const novelToggle = dialog.querySelector('input[aria-label="显示小说"]');
+  await click(gameToggle);
+  assert.deepEqual(JSON.parse(dom.window.localStorage.getItem(MODE_VISIBILITY_KEY)), { game: true, novel: false });
+  assert.equal(novelToggle.checked, false);
+  assert.deepEqual([...container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感', '游戏']);
+  assert.equal(fetchCalls.some((body) => body.action === 'config'), false);
+
+  await click([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '游戏'));
+  const savedVisibility = dom.window.localStorage.getItem(MODE_VISIBILITY_KEY);
+  const reloaded = await mountWorkbench(t, {
+    allModes: false,
+    seed: {
+      [MODE_VISIBILITY_KEY]: savedVisibility,
+      'mycreator.active_mode.v1': 'game',
+    },
+  });
+  assert.deepEqual([...reloaded.container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感', '游戏']);
+  assert.equal(reloaded.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '游戏');
+
+  await click(reloaded.container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  await click(reloaded.container.querySelector('[role="dialog"] input[aria-label="显示游戏"]'));
+  await flush();
+  assert.deepEqual([...reloaded.container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感']);
+  assert.equal(reloaded.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
+  assert.equal(reloaded.dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
+});
+
+test('交接快照中的隐藏模式回退图片并保留工作区', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: {
+      'mycreator.handoff.v1': JSON.stringify({ mode: 'novel', workspace: '/tmp/hidden-novel', sessionId: 'session-hidden' }),
+    },
+  });
+  await flush();
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_workspace.v1'), '/tmp/hidden-novel');
+});
+
+test('外部打开命令指向隐藏模式时回退图片', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    handlers: {
+      heartbeat: () => ({
+        ok: true,
+        heartbeat: {},
+        uiCommand: { action: 'open', mode: 'game', seq: 1 },
+      }),
+    },
+  });
+  await flush();
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
+  assert.equal(container.querySelector('.mc-workspace-bar'), null);
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
+});
 
 async function loadJimengSelectComponent() {
   const result = await bundleSource({
@@ -400,9 +549,10 @@ test('Light appearance separates control outlines from decorative borders', asyn
       assert.ok((luminance(bg) + 0.05) / (luminance(color) + 0.05) >= 3, `${name} on #${bg}`);
     }
   }
-  const rule = css.match(/:is\(\.mc-btn,[^{}]+\)\s*\{[^{}]*border:\s*1px solid var\(--mc-control-border\)/)?.[0];
+  const rule = css.match(/:is\(\.mc-input,[^{}]+\)\s*\{[^{}]*border:\s*1px solid var\(--mc-control-border\)/)?.[0];
   assert.ok(rule);
   for (const selector of ['.mc-input', '.mc-select-trigger', '.mc-popover-search']) assert.ok(rule.includes(selector), selector);
+  assert.equal(rule.includes('.mc-btn'), false, '按钮不得再由批量规则添加装饰边框');
   assert.equal(rule.includes('.mc-textarea'), false, '主提示词输入框不得再叠加控件边框');
   assert.match(css, /\.mc-textarea:focus, \.mc-textarea:focus-visible\s*\{[^}]*outline:\s*none/);
   assert.match(css, /--mc-border: var\(--dsw-alias-border-l2, #dde3ec\)/);
@@ -425,10 +575,10 @@ test('Theme tokens cover dark shell, light skin, media surfaces and gradient tit
   const hero = css.match(/\.mc-hero h1\s*\{([^}]+)\}/)?.[1] || '';
   assert.match(hero, /-webkit-text-fill-color: transparent/);
   assert.equal(/(^|;)\s*color:\s*(?!var\()/m.test(hero), false);
-  for (const selector of ['.mc-lightbox-media', '.mc-editor']) {
-    const rule = css.match(new RegExp(`\\${selector}[^{}]*\\{([^}]+)\\}`, 'm'))?.[1] || '';
-    assert.match(rule, /var\(--mc-(media|editor)-bg\)/, `${selector} 必须使用主题媒体变量`);
-  }
+  const lightbox = css.match(/\.mc-lightbox-media\s*\{([^}]+)\}/)?.[1] || '';
+  assert.match(lightbox, /var\(--mc-media-bg\)/, '灯箱必须使用主题媒体变量');
+  const editor = css.match(/\.mc-editor\s*\{([^}]+)\}/)?.[1] || '';
+  assert.match(editor, /var\(--mc-input-bg\)/, '编辑器必须使用统一输入底色');
   assert.match(css, /\.mc-slot-thumb\s*\{[^}]*var\(--mc-hover\)/);
 });
 
@@ -988,10 +1138,11 @@ test('T5 头部可换行：compact 宽度下模式入口与返回对话均可点
   await flush();
   assert.equal(container.querySelector('.mc-root').getAttribute('data-layout'), 'compact');
   const pills = [...container.querySelectorAll('.mc-mode-pill')];
-  assert.equal(pills.length, 4, '四个模式入口必须都在');
-  await click(pills[3]);
+  assert.equal(pills.length, 5, '五个模式入口必须都在');
+  const gamePill = pills.find((node) => node.textContent === '游戏');
+  await click(gamePill);
   await flush();
-  assert.equal(container.querySelectorAll('.mc-mode-pill')[3].getAttribute('aria-pressed'), 'true', '模式入口必须可点击');
+  assert.equal([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '游戏').getAttribute('aria-pressed'), 'true', '模式入口必须可点击');
 
   const back = [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('返回对话'));
   assert.ok(back, '返回对话按钮必须可见');
@@ -1127,12 +1278,12 @@ test('T18 小说：切章节/切工作区/切模式/关闭前必须先处理未�
   assert.equal(fetchCalls.some((b) => b.action === 'workspace_scan' && b.workspace === '/tmp/other'), false, '取消后不得切换工作区');
 
   const pills = [...container.querySelectorAll('.mc-mode-pill')];
-  await click(pills[2]);
+  await click(pills.find((node) => node.textContent === '游戏'));
   await flush();
   assert.ok(container.querySelector('.mc-modal'), '切换模式前必须询问');
   await click(dialogAction(container, 'cancel'));
   await flush();
-  assert.equal(pills[3].getAttribute('aria-pressed'), 'true', '取消后停留在小说模式');
+  assert.equal([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '小说').getAttribute('aria-pressed'), 'true', '取消后停留在小说模式');
 
   await click(btnByText(container, '返回对话'));
   await flush();
@@ -1467,7 +1618,7 @@ test('T23 返回对话：优先恢复 handoff，持久化后切主区；布局�
     handlers: { workspace_scan: () => novelScan([chapter(1)]) },
   });
   await flush();
-  assert.equal(restored.container.querySelectorAll('.mc-mode-pill')[3].getAttribute('aria-pressed'), 'true');
+  assert.equal([...restored.container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '小说').getAttribute('aria-pressed'), 'true');
   assert.equal(restored.container.querySelector('.mc-workspace-bar .mc-input').value, '/tmp/handoff-novel');
   await click(btnByText(restored.container, '返回对话'));
   await flush();
@@ -1496,7 +1647,6 @@ test('T24 抽屉降级：无绑定时说明原因、声明非原生 ChatView 并
   });
   await flush();
   await click(btnByText(container, 'DeepSeek 协作'));
-  await click(btnByText(container.querySelector('.mc-drawer'), 'Agent 协作'));
   await flush();
   const drawer = container.querySelector('.mc-drawer');
   assert.match(drawer.textContent, /尚未在客户端建立绑定/);
@@ -1522,7 +1672,6 @@ test('T24 对话镜像：渲染用户、Markdown 助手、工具与流式事件�
   });
   await flush();
   await click(btnByText(container, 'DeepSeek 协作'));
-  await click(btnByText(container.querySelector('.mc-drawer'), 'Agent 协作'));
   await flush();
   const drawer = container.querySelector('.mc-drawer');
   assert.match(drawer.querySelector('.mc-msg.user').textContent, /请检查项目/);
@@ -1541,6 +1690,56 @@ test('T24 对话镜像：渲染用户、Markdown 助手、工具与流式事件�
   assert.equal(snapshot.truncated, true);
 });
 
+test('Agent 镜像通过 retain 建立冷会话绑定、追加事件并在关闭时释放', async (t) => {
+  const events = [
+    { type: 'event', seq: 1, time: 1000, event: { type: 'user/message', data: { role: 'user', content: [{ type: 'text', text: '冷会话历史' }] } } },
+  ];
+  const sessionBindings = {};
+  const retainCalls = [];
+  let subscriber = () => {};
+  let releases = 0;
+  let unsubscriptions = 0;
+  const { container } = await mountWorkbench(t, {
+    sessionRows: [{ id: 'session-cold-mirror', title: 'Cold Mirror', cwd: '/tmp/demo' }],
+    sessionBindings,
+    sessionRetain: (id, options) => {
+      retainCalls.push({ id, options });
+      return {
+        ready: Promise.resolve().then(() => {
+          sessionBindings[id] = {
+            session: {
+              eventSource: {
+                getSnapshot: () => ({ entries: events }),
+                subscribe: (listener) => {
+                  subscriber = listener;
+                  return () => { unsubscriptions += 1; };
+                },
+              },
+            },
+          };
+        }),
+        release: () => { releases += 1; },
+      };
+    },
+  });
+  await flush();
+  await click(btnByText(container, 'DeepSeek 协作'));
+  await flush();
+  assert.equal(retainCalls.length, 1);
+  assert.equal(retainCalls[0].id, 'session-cold-mirror');
+  assert.equal(retainCalls[0].options.source, 'mycreator-agent-drawer');
+  assert.match(container.querySelector('.mc-mirror .mc-msg.user').textContent, /冷会话历史/);
+
+  events.push({ type: 'event', seq: 2, time: 2000, event: { type: 'assistant/message', data: { role: 'assistant', content: '恢复后的回复' } } });
+  await act(async () => { subscriber(); });
+  await flush();
+  assert.match(container.querySelector('.mc-mirror .mc-msg.assistant').textContent, /恢复后的回复/);
+
+  await click(btnByText(container.querySelector('.mc-drawer-head'), '关闭'));
+  assert.equal(releases, 1);
+  assert.equal(unsubscriptions, 1);
+});
+
 test('T25 抽屉键盘发送：Shift+Enter 不发送，失败保留草稿，重试期间禁止重复发送', async (t) => {
   let attempts = 0;
   let release;
@@ -1557,7 +1756,6 @@ test('T25 抽屉键盘发送：Shift+Enter 不发送，失败保留草稿，重�
   });
   await flush();
   await click(btnByText(container, 'DeepSeek 协作'));
-  await click(btnByText(container.querySelector('.mc-drawer'), 'Agent 协作'));
   await flush();
   const drawer = container.querySelector('.mc-drawer');
   const textarea = drawer.querySelector('.mc-drawer-textarea');
@@ -1781,14 +1979,15 @@ test('生成中的作品卡片中央显示旋转 Loading 和本地化状态', as
   assert.match(css, /\.mc-loading-spinner\s*\{[^}]*animation:\s*mc-loading-spin/);
 });
 
-test('输入与搜索框只有单焦点边界，绿色主按钮统一白字', async (t) => {
+test('输入与搜索框只有单焦点边界，主题主按钮使用高对比前景', async (t) => {
   const { container } = await mountWorkbench(t);
   const css = container.querySelector('style[data-plugin]').textContent;
   assert.equal(css.includes(':is(button, .mc-input):focus-visible'), false, 'input 不得再叠加全局 outline');
   assert.match(css, /\.mc-input:focus, \.mc-input:focus-visible\s*\{[^}]*outline:\s*none/);
   assert.match(css, /\.mc-popover-search:focus-within\s*\{[^}]*outline:\s*none/);
-  assert.match(css, /--mc-on-accent:\s*var\(--dsw-alias-label-on-accent, #ffffff\)/);
   assert.match(css, /\.mc-btn\.primary\s*\{[^}]*background:\s*linear-gradient\(135deg, var\(--mc-action-green\), var\(--mc-action-blue\)\)/);
+  assert.match(css, /\.mc-btn\.primary\s*\{[^}]*color:\s*var\(--mc-on-accent\)/);
+  assert.match(css, /\.mc-send-circle\s*\{[^}]*background:\s*linear-gradient\(135deg, var\(--mc-action-green\), var\(--mc-action-blue\)\)/);
   assert.match(css, /\.mc-send-circle\s*\{[^}]*color:\s*var\(--mc-on-accent\)/);
 });
 
@@ -1886,7 +2085,7 @@ test('JSON 游戏模板优先展示并自动填充作品名、项目名和 DeepS
 });
 
 
-test('媒体作品按当前模式过滤，紧凑卡片只显示类型与状态粗点且清理不跨类型', async (t) => {
+test('媒体作品按当前模式过滤，紧凑卡片只显示状态粗点且清理不跨类型', async (t) => {
   const works = [
     { id: 'image-ok', submissionId: 'image-ok', type: 'image', status: 'succeeded', prompt: '成功图片', createdAt: 4, artifacts: [{ url: 'https://example.com/image-ok.png', state: 'available', kind: 'image' }] },
     { id: 'image-failed', submissionId: 'image-failed', type: 'image', status: 'failed', prompt: '失败图片', createdAt: 3, artifacts: [], error: { message: 'failed' } },
@@ -1904,8 +2103,9 @@ test('媒体作品按当前模式过滤，紧凑卡片只显示类型与状态�
   assert.equal(container.querySelectorAll('.mc-tile').length, 2, '图片模式只显示两张图片');
   assert.match(container.querySelector('.mc-gallery-head h2').textContent, /我的作品 \(2\)/);
   const badges = [...container.querySelectorAll('.mc-tile .mc-work-badge')];
-  assert.deepEqual(badges.map((badge) => badge.textContent), ['图片', '图片']);
-  assert.equal(badges.some((badge) => /succeeded|failed/.test(badge.textContent)), false, '标签不得拼接原始状态');
+  assert.equal(badges.every((badge) => badge.textContent.trim() === ''), true, '作品卡片右上角只保留状态粗点，不得再显示图片/视频文字');
+  assert.equal(badges.every((badge) => badge.querySelector('.mc-tile-status-dot') !== null), true);
+  assert.equal(badges.some((badge) => /图片|视频|succeeded|failed/.test(badge.textContent)), false, '徽标不得拼接类型或原始状态');
   assert.equal(container.querySelectorAll('.mc-tile-status-dot.failed').length, 1, '失败图片使用红色粗点');
   assert.equal(container.querySelectorAll('.mc-tile-status-dot:not(.failed)').length, 1, '成功图片使用绿色粗点');
   const css = container.querySelector('style[data-plugin]').textContent;
@@ -1918,7 +2118,7 @@ test('媒体作品按当前模式过滤，紧凑卡片只显示类型与状态�
   await flush();
   assert.equal(container.querySelectorAll('.mc-tile').length, 2, '视频模式只显示两条视频');
   assert.match(container.querySelector('.mc-gallery-head h2').textContent, /我的作品 \(2\)/);
-  assert.deepEqual([...container.querySelectorAll('.mc-tile .mc-work-badge')].map((badge) => badge.textContent), ['视频', '视频']);
+  assert.equal([...container.querySelectorAll('.mc-tile .mc-work-badge')].every((badge) => badge.textContent.trim() === ''), true, '视频作品卡片同样只保留状态粗点');
   await click(btnByText(container, '清理已完成'));
   await flush();
   assert.equal(container.querySelectorAll('.mc-tile').length, 1, '视频已完成被清理，生成中视频保留');
@@ -2092,6 +2292,10 @@ test('OpenAI 与 SiliconFlow 禁用视频默认，百度显示高级输入要求
   assert.equal(saved.patch.videoChannelId, '');
 
   await click(service);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('SiliconFlow')));
+  assert.equal(dialog.querySelector('[aria-label="默认视频模型"]').disabled, true);
+
+  await click(service);
   await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('百度千帆')));
   assert.match(dialog.textContent, /人物、分镜、音频和台词/);
 });
@@ -2116,8 +2320,9 @@ test('渠道设置只需预设和 API Key，并自动构造默认图片与视频
   await flush();
   await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
   const dialog = container.querySelector('[role="dialog"]');
-  assert.equal(dialog.querySelectorAll('input').length, 1, '设置页只保留一个 API Key 输入框');
-  assert.equal(dialog.querySelector('input').type, 'password');
+  assert.equal(dialog.querySelectorAll('input[type="password"]').length, 1, '设置页只保留一个 API Key 输入框');
+  assert.equal(dialog.querySelector('input[type="password"]').type, 'password');
+  assert.equal(dialog.querySelectorAll('input[type="checkbox"]').length, 2, '外观区提供游戏和小说两个独立开关');
   assert.equal(dialog.querySelector('input[aria-label="接口地址"]'), null);
   assert.equal(dialog.querySelector('input[aria-label="模型列表（逗号分隔）"]'), null);
   assert.equal(btnByText(dialog, '保存').disabled, true, '未配置且未填密钥时不能保存');
@@ -2139,102 +2344,498 @@ test('渠道设置只需预设和 API Key，并自动构造默认图片与视频
 });
 
 
-test('快速生成无需 Session，直接调用所选文本模型并在抽屉展示 Markdown 结果', async (t) => {
-  let generationRequest;
-  let agentCalls = 0;
-  const { container, dom } = await mountWorkbench(t, {
+test('Agent 控制台默认单模式，保留镜像和快捷指令且不调用直接文本生成', async (t) => {
+  const events = [
+    { type: 'event', seq: 1, time: 1000, event: { type: 'user/message', data: { role: 'user', content: [{ type: 'text', text: '已有创作问题' }] } } },
+  ];
+  const { container, fetchCalls } = await mountWorkbench(t, {
+    sessionRows: [{ id: 'session-agent', title: 'Agent Session', cwd: '/tmp/demo' }],
+    sessionBindings: { 'session-agent': { session: { events, subscribe: () => () => {} } } },
+  });
+  await flush();
+  await click(btnByText(container, 'DeepSeek 协作'));
+  await flush();
+  const drawer = container.querySelector('.mc-drawer');
+  assert.equal(drawer.querySelector('[role="tablist"]'), null);
+  assert.equal(drawer.querySelector('.mc-drawer-modes'), null);
+  assert.equal(drawer.querySelector('[aria-label="文本模型"]'), null);
+  assert.equal(drawer.textContent.includes('快速生成'), false);
+  assert.ok(drawer.querySelector('[aria-label="目标会话"]'));
+  assert.match(drawer.querySelector('.mc-msg.user').textContent, /已有创作问题/);
+
+  await click(btnByText(drawer, '提示词电影感润色'));
+  assert.match(drawer.querySelector('.mc-drawer-textarea').value, /高细节摄影\/电影感提示词/);
+  assert.equal(fetchCalls.some((body) => body.action === 'llm_models' || body.action === 'llm_generate'), false);
+});
+
+test('Agent Enter 发送失败保留草稿，重试成功且零直接文本请求', async (t) => {
+  let attempts = 0;
+  const { container, dom, fetchCalls } = await mountWorkbench(t, {
+    sessionRows: [{ id: 'session-agent-send', title: 'Agent Send', cwd: '/tmp/demo' }],
+    sessionBindings: { 'session-agent-send': { session: { events: [] } } },
     handlers: {
-      llm_models: () => ({
-        ok: true,
-        available: true,
-        models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat', provider: 'deepseek-official', providerName: 'DeepSeek API' }],
-        errors: [],
-      }),
-      llm_generate: (body) => {
-        generationRequest = body;
-        return { ok: true, result: { text: '**控制台内直接结果**', provider: body.provider, model: body.model, truncated: false } };
-      },
       chat_send: () => {
-        agentCalls += 1;
-        return { ok: true, dispatched: true };
+        attempts += 1;
+        return attempts === 1
+          ? { ok: false, error: { message: '会话恢复失败，请重试' } }
+          : { ok: true, dispatched: true, sessionId: 'session-agent-send' };
       },
     },
   });
   await flush();
   await click(btnByText(container, 'DeepSeek 协作'));
-  await flush();
   const drawer = container.querySelector('.mc-drawer');
-  assert.equal(drawer.querySelector('[role="tab"][aria-selected="true"]').textContent, '快速生成');
-  assert.equal(drawer.textContent.includes('目标会话'), false);
-  assert.equal(drawer.querySelector('[aria-label="文本模型"]').textContent.includes('DeepSeek Chat'), true);
-
   const textarea = drawer.querySelector('.mc-drawer-textarea');
-  await act(async () => { setInputValue(dom, textarea, '润色这句创作文案'); });
-  await click(drawer.querySelector('.mc-btn.primary.grow'));
+  await act(async () => { setInputValue(dom, textarea, '重试这条 Agent 指令'); });
+  await act(async () => {
+    textarea.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  });
   await flush();
-  assert.equal(generationRequest.provider, 'deepseek-official');
-  assert.equal(generationRequest.model, 'deepseek-chat');
-  assert.equal(generationRequest.prompt, '润色这句创作文案');
-  assert.equal(generationRequest.sessionId, undefined);
-  assert.equal(agentCalls, 0);
-  assert.match(drawer.querySelector('.mc-quick-result').textContent, /控制台内直接结果/);
-  assert.ok(drawer.querySelector('.mc-quick-result strong'));
+  assert.equal(attempts, 1);
+  assert.equal(textarea.value, '重试这条 Agent 指令');
+  assert.match(drawer.querySelector('.mc-notice.error').textContent, /会话恢复失败/);
+
+  await click(btnByText(drawer, '重试发送'));
+  await flush();
+  assert.equal(attempts, 2);
   assert.equal(textarea.value, '');
+  assert.match(drawer.querySelector('.mc-inline-note').textContent, /已发送到当前会话/);
+  assert.equal(fetchCalls.some((body) => body.action === 'llm_models' || body.action === 'llm_generate'), false);
 });
 
-test('快速生成失败保留草稿并允许重试，模型不可用时仍可切换 Agent', async (t) => {
+test('T29 style.css 是唯一主题来源且原样注入 Client', async (t) => {
+  const source = await readFile(new URL('../src/client/styles/style.css', import.meta.url), 'utf8');
+  const { container } = await mountWorkbench(t);
+  const injected = container.querySelector('style[data-plugin="dsh-mycreator-plugin"]').textContent;
+  assert.equal(injected.trim(), source.trim());
+  await assert.rejects(readFile(new URL('../src/client/styles/console.ts', import.meta.url), 'utf8'));
+  assert.equal(injected.includes('export const CONSOLE_CSS'), false);
+  const libFiles = await readdir(new URL('../lib', import.meta.url));
+  assert.equal(libFiles.includes('style.css'), false, 'CSS 应嵌入 client.js，不产生额外资源请求');
+
+  const { checkArtifacts } = await import('../scripts/build.mjs');
+  const original = await readFile(clientUrl, 'utf8');
+  try {
+    await writeFile(clientUrl, `${original}\n// stale style.css artifact\n`, 'utf8');
+    await assert.rejects(checkArtifacts(), /lib\/client\.js is missing or out of date/);
+  } finally {
+    await writeFile(clientUrl, original, 'utf8');
+  }
+  await checkArtifacts();
+});
+
+test('T30 普通按钮使用灰色边框，立即生成与返回对话使用主题色', async (t) => {
+  const { container } = await mountWorkbench(t);
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.match(css, /--mc-button-bg:\s*var\(--dsw-alias-bg-layer-1, #ffffff\)/);
+  assert.match(css, /--mc-button-bg-hover:\s*var\(--dsw-alias-bg-layer-1, #ffffff\)/);
+  assert.match(css, /--mc-button-text:\s*var\(--dsw-alias-label-primary, #0f172a\)/);
+  assert.match(css, /--mc-button-border:\s*var\(--dsw-alias-border-l2, #d1d5db\)/);
+  assert.match(css, /\.mc-btn\s*\{[^}]*border:\s*1px solid var\(--mc-button-border\)[^}]*background:\s*var\(--mc-button-bg\)[^}]*color:\s*var\(--mc-button-text\)/);
+  assert.match(css, /\.mc-btn:hover:not\(:disabled\)\s*\{[^}]*background:\s*var\(--mc-button-bg-hover\)[^}]*color:\s*var\(--mc-button-text-hover\)[^}]*border-color:\s*var\(--mc-button-border\)/);
+  assert.match(css, /\.mc-btn\.primary\s*\{[^}]*background:\s*linear-gradient\(135deg, var\(--mc-action-green\), var\(--mc-action-blue\)\)[^}]*color:\s*var\(--mc-on-accent\)/);
+  assert.match(css, /\.mc-btn\.primary:hover:not\(:disabled\)\s*\{[^}]*background:\s*linear-gradient[^}]*color:\s*var\(--mc-on-accent\)/);
+  assert.match(css, /\.mc-send-circle\s*\{[^}]*background:\s*linear-gradient\(135deg, var\(--mc-action-green\), var\(--mc-action-blue\)\)[^}]*color:\s*var\(--mc-on-accent\)/);
+  assert.match(css, /\.mc-send-circle:hover:not\(:disabled\)\s*\{[^}]*background:\s*linear-gradient[^}]*color:\s*var\(--mc-on-accent\)/);
+  assert.ok(btnByText(container, '立即生成').classList.contains('mc-send-circle'));
+  assert.ok(btnByText(container, '返回对话').classList.contains('primary'));
+  assert.equal(css.includes(':is(.mc-btn,'), false, '批量规则不得重新给按钮加黑边');
+});
+
+test('T31 全部输入控件共享白色输入语义', async (t) => {
+  const { container } = await mountWorkbench(t);
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.match(css, /--mc-input-bg:\s*var\(--dsw-alias-bg-layer-1, #ffffff\)/);
+  assert.match(css, /--mc-input-text:\s*var\(--dsw-alias-label-primary, #0f172a\)/);
+  assert.match(css, /--mc-input-placeholder:\s*var\(--dsw-alias-label-secondary, #5a6678\)/);
+  for (const selector of ['mc-input', 'mc-select-trigger', 'mc-popover-search', 'mc-textarea', 'mc-game-prompt', 'mc-editor']) {
+    const rule = css.match(new RegExp(`\\.${selector}\\s*\\{([^}]+)\\}`))?.[1] || '';
+    assert.match(rule, /background:\s*var\(--mc-input-bg\)/, selector);
+    assert.match(rule, /color:\s*var\(--mc-input-text\)/, selector);
+  }
+  assert.match(css, /\.mc-drawer-textarea\s*\{[^}]*background:\s*var\(--mc-input-bg\)/);
+});
+
+test('T32 顶部五模式使用全局文本与交互颜色', async (t) => {
+  const { container } = await mountWorkbench(t);
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.match(css, /--mc-nav-text:\s*var\(--dsw-alias-label-primary, #0f172a\)/);
+  assert.match(css, /\.mc-mode-pill\s*\{[^}]*color:\s*var\(--mc-nav-text\)/);
+  assert.match(css, /\.mc-mode-pill:hover\s*\{[^}]*color:\s*var\(--mc-nav-text\)[^}]*background:\s*var\(--mc-nav-hover-bg\)/);
+  const active = css.match(/\.mc-mode-pill\[aria-pressed="true"\]\s*\{([^}]+)\}/)?.[1] || '';
+  assert.match(active, /background:\s*var\(--mc-nav-active-bg\)/);
+  assert.match(active, /color:\s*var\(--mc-nav-text\)/);
+  assert.equal(/linear-gradient|box-shadow/.test(active), false);
+  const modes = [...container.querySelectorAll('.mc-mode-pill')];
+  assert.equal(modes.length, 5);
+  for (const [index, mode] of modes.entries()) {
+    assert.equal(mode.querySelector('svg').getAttribute('stroke'), 'currentColor');
+    await click(mode);
+    assert.equal(container.querySelectorAll('.mc-mode-pill[aria-pressed="true"]').length, 1);
+    assert.equal(container.querySelectorAll('.mc-mode-pill')[index].getAttribute('aria-pressed'), 'true');
+  }
+});
+
+test('图片和视频提示词输入框增高 50%，其他编辑区保持原高度', async (t) => {
+  const { container } = await mountWorkbench(t);
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.match(css, /\.mc-composer \.mc-textarea\s*\{[^}]*min-height:\s*111px/);
+  assert.match(css, /\.mc-textarea\s*\{[^}]*min-height:\s*74px[^}]*resize:\s*vertical/);
+  assert.match(css, /\.mc-game-prompt\s*\{[^}]*min-height:\s*104px/);
+  assert.match(css, /\.mc-drawer-textarea\s*\{[^}]*min-height:\s*140px/);
+
+  for (const label of ['图片', '视频']) {
+    await click([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === label));
+    const textarea = container.querySelector('.mc-composer .mc-textarea');
+    assert.ok(textarea, `${label}模式应显示媒体提示词输入框`);
+    assert.equal(textarea.closest('.mc-composer') !== null, true);
+  }
+  await click(btnByText(container, 'DeepSeek 协作'));
+  assert.equal(container.querySelector('.mc-drawer-textarea').closest('.mc-composer'), null);
+});
+
+test('T33 已配置密钥显示固定掩码且保存不会提交掩码', async (t) => {
+  let configRequest;
   const { container, dom } = await mountWorkbench(t, {
     handlers: {
-      llm_models: () => ({
-        ok: true,
-        available: true,
-        models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat', provider: 'deepseek-official', providerName: 'DeepSeek API' }],
-      }),
-      llm_generate: () => ({ ok: false, error: { code: 'RATE_LIMIT', message: '模型限流，请稍后重试' } }),
+      config: (body) => {
+        configRequest = body;
+        return { ok: true, configured: true, ...body.patch, channels: body.patch.channels.map((channel) => ({ ...channel, configured: channel.enabled })) };
+      },
+    },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const input = dialog.querySelector('#mc-channel-api-key');
+  assert.equal(input.placeholder, '********');
+  assert.equal(input.value, '');
+  assert.ok(input.getAttribute('aria-describedby'));
+  await act(async () => { setInputValue(dom, input, 'replacement-secret'); });
+  await act(async () => { setInputValue(dom, input, ''); });
+  assert.equal(input.placeholder, '********');
+  await click(btnByText(dialog, '保存'));
+  const minimax = configRequest.patch.channels.find((channel) => channel.id === 'minimax');
+  assert.equal(minimax.apiKey, '');
+  assert.notEqual(minimax.apiKey, '********');
+  assert.equal(JSON.stringify(configRequest).includes('replacement-secret'), false);
+});
+
+test('T34 密钥行探测分别使用已存密钥与新密钥且不自动保存', async (t) => {
+  const probes = [];
+  let configCalls = 0;
+  const { container, dom } = await mountWorkbench(t, {
+    handlers: {
+      probe: (body) => {
+        probes.push(body);
+        return { ok: true, provider: 'minimax', models: [{ id: 'image-01', type: 'image' }] };
+      },
+      config: () => { configCalls += 1; return { ok: true }; },
+    },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const input = dialog.querySelector('#mc-channel-api-key');
+  const probeButton = btnByText(dialog, '测试连接');
+  assert.equal(probeButton.type, 'button');
+  assert.ok(probeButton.closest('.mc-key-row').contains(input));
+  await click(probeButton);
+  assert.equal(Object.hasOwn(probes[0], 'apiKey'), false);
+  assert.match(dialog.textContent, /连接成功.*1/);
+  assert.equal(configCalls, 0);
+
+  const service = dialog.querySelector('.mc-channel-card .mc-select-trigger[aria-label="服务商"]');
+  await click(service);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('OpenAI Images')));
+  await act(async () => { setInputValue(dom, input, 'new-unsaved-secret'); });
+  await click(btnByText(dialog, '测试连接'));
+  assert.equal(probes[1].channelId, 'openai');
+  assert.equal(probes[1].driver, 'openai-images');
+  assert.equal(probes[1].apiKey, 'new-unsaved-secret');
+  assert.equal(configCalls, 0);
+  assert.ok(dialog.querySelector('.mc-key-row .mc-status-pill').textContent.includes('未配置密钥'), '新密钥探测成功不得写成已保存');
+});
+
+test('T35 切换服务商会取消旧探测并忽略迟到结果', async (t) => {
+  let resolveProbe;
+  let probeSignal;
+  const { container } = await mountWorkbench(t, {
+    handlers: {
+      probe: (_body, init) => {
+        probeSignal = init.signal;
+        return new Promise((resolve) => { resolveProbe = resolve; });
+      },
+    },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  await click(btnByText(dialog, '测试连接'));
+  assert.equal(btnByText(dialog, '测试中…').disabled, true, '探测中不得重复发起');
+  assert.equal(btnByText(dialog, '保存').disabled, true, '探测与保存不得并发');
+  const service = dialog.querySelector('.mc-channel-card .mc-select-trigger[aria-label="服务商"]');
+  await click(service);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('秘塔 AI（Metaso）')));
+  assert.equal(probeSignal.aborted, true);
+  await act(async () => { resolveProbe({ ok: true, provider: 'minimax', models: [{ id: 'late', type: 'image' }] }); });
+  await flush();
+  assert.equal(dialog.textContent.includes('连接成功'), false);
+});
+
+
+test('T34 探测失败与不支持状态均可见且不会误报成功', async (t) => {
+  const results = [
+    { ok: false, error: { message: '鉴权失败', code: 'authorization_failed' } },
+    { ok: false, error: { message: 'unsupported', code: 'probe_unsupported' } },
+  ];
+  const { container } = await mountWorkbench(t, {
+    handlers: { probe: () => results.shift() },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  await click(btnByText(dialog, '测试连接'));
+  assert.match(dialog.querySelector('.mc-probe-result.error').textContent, /探测失败.*鉴权失败/);
+  await click(btnByText(dialog, '测试连接'));
+  assert.match(dialog.querySelector('.mc-probe-result.unsupported').textContent, /暂不支持自动探测/);
+  assert.equal(dialog.textContent.includes('连接成功'), false);
+});
+
+test('T35 关闭弹窗会取消探测并忽略卸载后的响应', async (t) => {
+  let resolveProbe;
+  let probeSignal;
+  const { container } = await mountWorkbench(t, {
+    handlers: {
+      probe: (_body, init) => {
+        probeSignal = init.signal;
+        return new Promise((resolve) => { resolveProbe = resolve; });
+      },
+    },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  await click(btnByText(dialog, '测试连接'));
+  await click(btnByText(dialog, '关闭'));
+  assert.equal(probeSignal.aborted, true);
+  assert.equal(container.querySelector('[role="dialog"]'), null);
+  await act(async () => { resolveProbe({ ok: true, provider: 'minimax', models: [{ id: 'late', type: 'image' }] }); });
+  await flush();
+  assert.equal(container.textContent.includes('连接成功'), false);
+});
+
+/* ===== 灵感模式与做同款 ===== */
+
+test('灵感模式常驻、不受游戏小说开关影响且可持久化恢复', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  assert.deepEqual([...container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感']);
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '灵感');
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'inspiration');
+
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  await click(container.querySelector('[role="dialog"] input[aria-label="显示游戏"]'));
+  await flush();
+  assert.deepEqual([...container.querySelectorAll('.mc-mode-pill')].map((node) => node.textContent), ['图片', '视频', '灵感', '游戏']);
+  assert.equal([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '灵感').getAttribute('aria-pressed'), 'true');
+
+  const reloaded = await mountWorkbench(t, { allModes: false });
+  await flush();
+  await click([...reloaded.container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '灵感'));
+  await flush();
+  assert.equal(reloaded.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '灵感');
+  assert.equal(reloaded.dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'inspiration');
+
+  const fromHandoff = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.handoff.v1': JSON.stringify({ mode: 'inspiration', workspace: '/tmp/insp-workspace', sessionId: '' }) },
+  });
+  await flush();
+  assert.equal(fromHandoff.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '灵感');
+  assert.equal(fromHandoff.dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'inspiration');
+});
+
+test('灵感页使用 MyCreator 控件与主题，支持来源切换、检索筛选、收藏和键盘可达的做同款按钮', async (t) => {
+  const { container, dom, fetchCalls } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  assert.ok(section, '灵感模式应渲染素材库');
+  assert.equal(container.querySelectorAll('select').length, 0, '灵感页不得出现原生 select');
+  assert.equal(section.querySelectorAll('.mc-insp-toolbar .mc-select-trigger').length, 1, '搜索区只保留分类 JimengSelect，不得再提供全部风格/全部场景选择');
+  assert.equal(section.textContent.includes('全部风格'), false);
+  assert.equal(section.textContent.includes('全部场景'), false);
+  assert.deepEqual([...section.querySelectorAll('.mc-insp-source')].map((node) => node.textContent), ['GPT Image 2 案例库', '手绘风格图鉴']);
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 2);
+  assert.equal(section.querySelectorAll('.mc-insp-card [data-action="make-same"]').length, 2);
+  const firstMake = section.querySelector('.mc-insp-card [data-action="make-same"]');
+  assert.equal(firstMake.tagName, 'BUTTON', '做同款标签必须是可聚焦按钮');
+  assert.equal(firstMake.disabled, false);
+  firstMake.focus();
+  assert.equal(dom.window.document.activeElement, firstMake, '做同款按钮可聚焦');
+  assert.equal(section.querySelector('.mc-insp-head'), null, '不得显示顶部标题说明区');
+  assert.equal(section.textContent.includes('Prompt inspiration'), false);
+  assert.equal(section.textContent.includes('灵感素材'), false);
+  assert.equal(section.querySelectorAll('.mc-insp-toolbar > *').length, 3, '搜索区只保留搜索、收藏筛选与分类三个控件');
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.match(css, /\.mc-insp-card\s*\{/);
+  assert.equal(css.includes('.dsh-ig-'), false, '不得复用参考页样式前缀');
+  assert.match(css, /\.mc-insp-toolbar\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) max-content minmax\(150px, 200px\)/);
+  assert.match(css, /\.mc-insp-toolbar \.mc-insp-search, \.mc-insp-toolbar \.mc-select-wrap\s*\{[^}]*width:\s*100%/);
+  assert.match(css, /\.mc-insp-toolbar \.mc-select-trigger\s*\{[^}]*width:\s*100%/);
+  assert.match(section.querySelector('.mc-insp-visual img').getAttribute('src'), /\/api\/mycreator\/inspiration-image\?sourceId=awesome-gpt-image-2&caseId=544/);
+
+  const search = section.querySelector('.mc-insp-search input');
+  await act(async () => { setInputValue(dom, search, 'floating train'); });
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1, '搜索必须匹配完整 Prompt');
+  await act(async () => { setInputValue(dom, search, ''); });
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 2);
+
+  const categoryTrigger = section.querySelector('.mc-insp-toolbar .mc-select-trigger[aria-label="全部分类"]');
+  await click(categoryTrigger);
+  const categoryOption = [...container.querySelectorAll('.mc-popover .mc-popover-item')].find((node) => node.textContent?.includes('海报排版'));
+  assert.ok(categoryOption, '分类 JimengSelect 必须显示翻译后的分类');
+  await click(categoryOption);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1, '分类筛选必须收敛结果');
+
+  await click(section.querySelectorAll('.mc-insp-source')[1]);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1, '切换来源后使用新来源案例');
+  assert.ok(section.querySelector('.mc-insp-card-title').textContent.includes('Playful Deadpan Doodle'));
+  assert.equal(section.querySelector('.mc-insp-search input').value, '', '切换来源必须清空搜索与筛选');
+
+  const favoriteButton = section.querySelector('.mc-insp-card-fav');
+  await click(favoriteButton);
+  await flush();
+  const storedFavorites = JSON.parse(dom.window.localStorage.getItem('mycreator.inspiration_favorites.v1'));
+  assert.deepEqual(storedFavorites, ['handraw-style::s-001']);
+  assert.ok(section.querySelector('.mc-insp-card-fav').classList.contains('active'));
+  await click(section.querySelector('.mc-insp-fav-filter'));
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1);
+  assert.equal(fetchCalls.some((body) => body.action === 'generate'), false, '浏览与收藏不得触发生成');
+
+  const reloaded = await mountWorkbench(t, {
+    allModes: false,
+    seed: {
+      'mycreator.active_mode.v1': 'inspiration',
+      'mycreator.inspiration_favorites.v1': JSON.stringify(storedFavorites),
     },
   });
   await flush();
-  await click(btnByText(container, 'DeepSeek 协作'));
+  await click(reloaded.container.querySelectorAll('.mc-insp-source')[1]);
   await flush();
-  const drawer = container.querySelector('.mc-drawer');
-  const textarea = drawer.querySelector('.mc-drawer-textarea');
-  await act(async () => { setInputValue(dom, textarea, '失败时保留这段草稿'); });
-  await click(drawer.querySelector('.mc-btn.primary.grow'));
-  await flush();
-  assert.equal(textarea.value, '失败时保留这段草稿');
-  assert.match(drawer.querySelector('.mc-notice.error').textContent, /模型限流/);
-  assert.ok(btnByText(drawer, '重试生成'));
-  await click(btnByText(drawer, 'Agent 协作'));
-  await flush();
-  assert.equal(drawer.querySelector('[role="tab"][aria-selected="true"]').textContent, 'Agent 协作');
-  assert.match(drawer.textContent, /暂无可用会话/);
+  assert.ok(reloaded.container.querySelector('.mc-insp-card-fav').classList.contains('active'), '收藏必须跨重新打开保留');
 });
 
-test('快速生成显示圆圈 Loading，取消后保留草稿并显示取消状态', async (t) => {
-  const { container, dom } = await mountWorkbench(t, {
-    handlers: {
-      llm_models: () => ({
-        ok: true,
-        available: true,
-        models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat', provider: 'deepseek-official', providerName: 'DeepSeek API' }],
-      }),
-      llm_generate: (_body, init) => new Promise((resolve) => {
-        init.signal.addEventListener('abort', () => resolve({ ok: false, error: { code: 'ABORTED', message: '请求已取消' } }), { once: true });
-      }),
-    },
+test('灵感卡片做同款按图片/视频媒体类型切换并带入提示词，不触发生成', async (t) => {
+  const { container, fetchCalls } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
   });
   await flush();
-  await click(btnByText(container, 'DeepSeek 协作'));
+  const imageMake = container.querySelector('[data-inspiration-id="awesome-gpt-image-2::544"] [data-action="make-same"]');
+  await click(imageMake);
   await flush();
-  const drawer = container.querySelector('.mc-drawer');
-  const textarea = drawer.querySelector('.mc-drawer-textarea');
-  await act(async () => { setInputValue(dom, textarea, '等待取消的草稿'); });
-  await click(drawer.querySelector('.mc-btn.primary.grow'));
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_CATALOG.sources[0].cases[0].prompt);
+  assert.equal(fetchCalls.some((body) => body.action === 'generate'), false);
+
+  await click([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '灵感'));
   await flush();
-  const loading = drawer.querySelector('.mc-quick-loading[role="status"]');
-  assert.ok(loading.querySelector('.mc-loading-spinner'));
-  await click(btnByText(loading, '取消生成'));
+  assert.equal(fetchCalls.filter((body) => body.action === 'inspirations').length, 1, '灵感目录成功加载后应在会话内复用');
+  const videoMake = container.querySelector('[data-inspiration-id="awesome-gpt-image-2::video-1"] [data-action="make-same"]');
+  assert.ok(videoMake, '视频媒体类型的灵感卡片必须显示做同款');
+  await click(videoMake);
   await flush();
-  assert.equal(textarea.value, '等待取消的草稿');
-  assert.match(drawer.querySelector('.mc-inline-note').textContent, /已取消本次生成/);
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '视频');
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_CATALOG.sources[0].cases[1].prompt);
+  assert.equal(fetchCalls.some((body) => body.action === 'generate'), false);
+});
+
+test('从灵感做同款回到图片模式时保留模型比例等草稿参数', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'image' },
+  });
+  await flush();
+  const ratioTrigger = container.querySelector('.mc-composer .mc-select-trigger[aria-label*="比例"]');
+  assert.ok(ratioTrigger);
+  await click(ratioTrigger);
+  const ratioOption = [...container.querySelectorAll('.mc-popover .mc-popover-item')].find((node) => node.textContent?.trim() === '16:9');
+  assert.ok(ratioOption);
+  await click(ratioOption);
+  await flush();
+  assert.match(ratioTrigger.textContent, /16:9/);
+
+  await click([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '灵感'));
+  await flush();
+  const imageMake = container.querySelector('[data-inspiration-id="awesome-gpt-image-2::544"] [data-action="make-same"]');
+  await click(imageMake);
+  await flush();
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_CATALOG.sources[0].cases[0].prompt);
+  assert.match(container.querySelector('.mc-composer .mc-select-trigger[aria-label*="比例"]').textContent, /16:9/, '做同款只更新提示词，不得重置比例');
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
+});
+
+test('灵感图片加载失败显示占位和重试，不阻断 Prompt 浏览', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  const image = section.querySelector('.mc-insp-visual img');
+  await act(async () => { image.dispatchEvent(new dom.window.Event('error', { bubbles: true })); });
+  await flush();
+  const fallback = section.querySelector('.mc-insp-visual .mc-insp-image-fail');
+  assert.ok(fallback, '图片失败时必须显示占位');
+  assert.match(fallback.textContent, /图片暂时无法读取/);
+  const retry = fallback.querySelector('.mc-insp-image-retry');
+  assert.ok(retry, '图片失败时必须提供重试');
+  await click(retry);
+  await flush();
+  const retried = section.querySelector('.mc-insp-visual img');
+  assert.match(retried.getAttribute('src'), /retry=1/);
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 2, '图片失败不得隐藏 Prompt 案例');
+});
+
+test('顶栏品牌只展示 MyCreator，我的作品类型标签缩小且不影响通用徽标', async (t) => {
+  const { container } = await mountWorkbench(t, { allModes: false });
+  assert.equal(container.querySelector('.mc-brand-sub'), null, '顶栏不得再渲染副标题徽标');
+  assert.equal(container.querySelector('.mc-brand').textContent.includes('DeepSeek'), false);
+  assert.ok(container.querySelector('.mc-brand').textContent.includes('MyCreator'));
+  const sources = await readClientSources();
+  assert.equal(sources.includes('brandSubtitle'), false, '源码不得残留 brandSubtitle');
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.equal(css.includes('mc-brand-sub'), false, '构建样式不得残留副标题规则');
+  assert.match(css, /\.mc-work-badge\s*\{[^}]*gap:\s*4px[^}]*padding:\s*2px 6px[^}]*font-size:\s*10px/);
+  assert.match(css, /\.mc-tile-actions \.mc-btn\s*\{[^}]*padding:\s*3px 9px[^}]*font-size:\s*11px/);
+  assert.match(css, /\.mc-insp-make\s*\{[^}]*padding:\s*3px 9px[^}]*font-size:\s*11px/);
+  assert.match(css, /\.mc-work-badge \.mc-tile-status-dot\s*\{[^}]*width:\s*6px[^}]*height:\s*6px/);
+  assert.match(css, /\.mc-tile-badge\s*\{[^}]*padding:\s*3px 9px[^}]*font-size:\s*11px/);
+  assert.match(css, /\.mc-tile-status-dot\s*\{[^}]*width:\s*10px[^}]*height:\s*10px/);
+});
+
+test('灵感灯箱支持关闭按钮与 Escape 并回焦到触发图片', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const trigger = container.querySelector('.mc-insp-visual');
+  trigger.focus();
+  await click(trigger);
+  await flush();
+  const lightbox = container.querySelector('.mc-insp-lightbox');
+  assert.ok(lightbox, '点击图片打开灯箱');
+  await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  await flush();
+  assert.equal(container.querySelector('.mc-insp-lightbox'), null, 'Escape 必须关闭灯箱');
+  assert.equal(dom.window.document.activeElement, trigger, '关闭后必须回焦触发图片');
 });

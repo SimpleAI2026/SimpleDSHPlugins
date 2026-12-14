@@ -61,7 +61,7 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
   registerBundledSkills(ctx, packageRoot);
   registerOutlineGuard(ctx);
   registerTools({ ctx, media, submissions, uiBridge, getDefaultWorkspace });
-  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, getDefaultWorkspace });
+  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, getDefaultWorkspace, packageRoot });
 }
 
 export default { name, inject, Config, apply };

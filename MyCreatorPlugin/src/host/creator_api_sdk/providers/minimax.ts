@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { SDKChannel as NormalizedChannel, ModelSpec } from '../types.ts';
-import { compact } from '../core/request.ts';
+import type { ConnectionProbeResult, SDKChannel as NormalizedChannel, ModelSpec } from '../types.ts';
+import { compact, redact, request } from '../core/request.ts';
 import { inlineReferences, toReferences } from '../core/references.ts';
 
 export const MINIMAX_CN_BASE = 'https://api.minimaxi.com';
@@ -198,6 +198,22 @@ function mapVideoStatus(rawStatus: string): string {
     default:
       return 'running';
   }
+}
+
+export async function probeMiniMaxConnection(channel: NormalizedChannel, signal?: AbortSignal): Promise<ConnectionProbeResult> {
+  const data = await request(channel, '/v1/files/list?purpose=video_generation', {
+    signal,
+    timeoutMs: channel.timeoutMs ?? 15000,
+  });
+  const status = data?.base_resp?.status_code;
+  if (typeof status === 'number' && status !== 0) {
+    const reason = data.base_resp.status_msg || '请检查 API Key';
+    throw Object.assign(new Error(redact(`MiniMax 鉴权失败 (${status}): ${reason}`, channel.apiKey)), { code: String(status) });
+  }
+  return {
+    provider: channel.provider || 'minimax',
+    models: minimaxCatalog(channel).map((model) => ({ id: model.id, type: model.type })),
+  };
 }
 
 export function createMiniMaxDriver({

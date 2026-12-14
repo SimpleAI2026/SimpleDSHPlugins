@@ -15,7 +15,6 @@ interface Props {
   draftPrompt: string;
   onDraftPromptChange: (v: string) => void;
   onSend: (sessionId: string, text: string) => Promise<void>;
-  call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   onReturnToChat: () => void;
   onClose: () => void;
   /** 只读对话镜像来源；缺省时抽屉诚实降级 */
@@ -31,6 +30,7 @@ const MODE_PROMPTS: Record<CreatorMode, Array<{ labelKey: string; textKey: strin
     { labelKey: 'agentQuickVideoShot', textKey: 'agentQuickVideoShotText' },
     { labelKey: 'agentQuickVideoTransition', textKey: 'agentQuickVideoTransitionText' },
   ],
+  inspiration: [],
   game: [
     { labelKey: 'agentQuickGameLevel', textKey: 'agentQuickGameLevelText' },
     { labelKey: 'agentQuickGameArt', textKey: 'agentQuickGameArtText' },
@@ -64,7 +64,6 @@ export function AgentDrawer({
   draftPrompt,
   onDraftPromptChange,
   onSend,
-  call,
   onReturnToChat,
   onClose,
   mirror,
@@ -72,14 +71,6 @@ export function AgentDrawer({
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
   const [failed, setFailed] = useState(false);
-  const [drawerMode, setDrawerMode] = useState<'quick' | 'agent'>('quick');
-  const [textModels, setTextModels] = useState<any[]>([]);
-  const [modelKey, setModelKey] = useState('');
-  const [modelsLoading, setModelsLoading] = useState(false);
-  const [modelError, setModelError] = useState('');
-  const [generating, setGenerating] = useState(false);
-  const [quickResult, setQuickResult] = useState<any>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const [snapshot, setSnapshot] = useState<MirrorSnapshot | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -94,48 +85,9 @@ export function AgentDrawer({
     [sessions],
   );
 
-  const modelOptions = useMemo(() => textModels.map((model) => ({
-    value: JSON.stringify([model.provider, model.id]),
-    label: model.name || model.id,
-    description: model.providerName || model.provider,
-  })), [textModels]);
-
-  useEffect(() => {
-    if (drawerMode !== 'quick') return undefined;
-    let active = true;
-    setModelsLoading(true);
-    setModelError('');
-    void call('llm_models').then((res) => {
-      if (!active) return;
-      const nextModels = Array.isArray(res.models) ? res.models : [];
-      setTextModels(nextModels);
-      setModelKey((current) => nextModels.some((model: any) => JSON.stringify([model.provider, model.id]) === current)
-        ? current
-        : nextModels[0] ? JSON.stringify([nextModels[0].provider, nextModels[0].id]) : '');
-      if (!res.available || nextModels.length === 0) setModelError(t('quickUnavailable'));
-    }).catch((error) => {
-      if (!active) return;
-      setTextModels([]);
-      setModelKey('');
-      setModelError(error?.message || t('quickUnavailable'));
-    }).finally(() => {
-      if (active) setModelsLoading(false);
-    });
-    return () => { active = false; };
-  }, [call, drawerMode]);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  const switchDrawerMode = (next: 'quick' | 'agent') => {
-    if (next !== drawerMode) abortRef.current?.abort();
-    setNotice('');
-    setFailed(false);
-    setDrawerMode(next);
-  };
-
   // 只读镜像：读取事件窗口并订阅实时更新（不另建消息存储）
   useEffect(() => {
-    if (drawerMode !== 'agent' || !mirror || !selectedSessionId) {
+    if (!mirror || !selectedSessionId) {
       setSnapshot(null);
       return undefined;
     }
@@ -145,7 +97,7 @@ export function AgentDrawer({
     return () => {
       off?.();
     };
-  }, [drawerMode, mirror, selectedSessionId]);
+  }, [mirror, selectedSessionId]);
 
   // 默认锚定最新；用户向上滚动后暂停锚定
   useEffect(() => {
@@ -153,34 +105,6 @@ export function AgentDrawer({
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [snapshot, atBottom]);
-
-  const handleQuickGenerate = async () => {
-    const text = draftPrompt.trim();
-    if (!text || !modelKey || generating) return;
-    const [provider, model] = JSON.parse(modelKey) as [string, string];
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setGenerating(true);
-    setNotice('');
-    setFailed(false);
-    setQuickResult(null);
-    try {
-      const res = await call('llm_generate', { provider, model, prompt: text, mode }, controller.signal);
-      if (controller.signal.aborted) return;
-      setQuickResult(res.result);
-      onDraftPromptChange('');
-    } catch (err: any) {
-      const cancelled = controller.signal.aborted || err?.name === 'AbortError' || err?.code === 'ABORTED' || err?.code === 'llm_aborted';
-      setFailed(!cancelled);
-      setNotice(cancelled ? t('quickCancelled') : err?.message || t('quickFailed'));
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setGenerating(false);
-      }
-    }
-  };
 
   const handleSend = async () => {
     const text = draftPrompt.trim();
@@ -200,50 +124,6 @@ export function AgentDrawer({
       setSending(false);
     }
   };
-
-  const renderQuick = () => (
-    <div className="mc-stack gap-6 mc-quick-generate">
-      <div className="mc-drawer-hint">{t('quickHint')}</div>
-      {modelsLoading ? (
-        <div className="mc-quick-loading" role="status" aria-live="polite">
-          <span className="mc-loading-spinner" aria-hidden="true" />
-          <span>{t('quickModelsLoading')}</span>
-        </div>
-      ) : null}
-      {!modelsLoading && modelOptions.length > 0 ? (
-        <div className="mc-stack gap-6">
-          <span>{t('quickModel')}</span>
-          <JimengSelect
-            value={modelKey}
-            options={modelOptions}
-            onChange={setModelKey}
-            width={310}
-            searchable={modelOptions.length > 5}
-            searchPlaceholder={t('quickModelSearch')}
-            ariaLabel={t('quickModel')}
-            disabled={generating}
-          />
-        </div>
-      ) : null}
-      {!modelsLoading && modelOptions.length === 0 ? (
-        <div className="mc-drawer-empty">{modelError || t('quickUnavailable')}</div>
-      ) : null}
-      {generating ? (
-        <div className="mc-quick-loading" role="status" aria-live="polite">
-          <span className="mc-loading-spinner" aria-hidden="true" />
-          <span>{t('quickGenerating')}</span>
-          <button type="button" className="mc-btn compact" onClick={() => abortRef.current?.abort()}>{t('quickCancel')}</button>
-        </div>
-      ) : null}
-      {quickResult ? (
-        <section className="mc-quick-result" aria-label={t('quickResult')}>
-          <strong>{t('quickResult')}</strong>
-          <MarkdownReader content={quickResult.text} />
-          {quickResult.truncated ? <span className="mc-inline-note">{t('quickTruncated')}</span> : null}
-        </section>
-      ) : null}
-    </div>
-  );
 
   const renderMirror = () => {
     if (!mirror || !selectedSessionId) {
@@ -350,46 +230,33 @@ export function AgentDrawer({
         <button type="button" className="mc-btn" onClick={onClose}>{t('close')}</button>
       </div>
       <div className="mc-drawer-body">
-        <div className="mc-drawer-modes" role="tablist" aria-label={t('agentDrawerTitle')}>
-          <button type="button" role="tab" aria-selected={drawerMode === 'quick'} className={drawerMode === 'quick' ? 'active' : ''} onClick={() => switchDrawerMode('quick')}>
-            {t('quickMode')}
-          </button>
-          <button type="button" role="tab" aria-selected={drawerMode === 'agent'} className={drawerMode === 'agent' ? 'active' : ''} onClick={() => switchDrawerMode('agent')}>
-            {t('agentMode')}
-          </button>
+        <div className="mc-drawer-hint">{t('agentMirrorHint')}</div>
+        <div className="mc-stack gap-6">
+          <span>{t('agentTargetSession')}</span>
+          {sessions.length > 0 ? (
+            <JimengSelect
+              value={selectedSessionId}
+              options={sessionOptions}
+              onChange={onSelectSession}
+              width={310}
+              searchable={sessions.length > 5}
+              searchPlaceholder={t('agentSearchSessions')}
+              ariaLabel={t('agentTargetSession')}
+            />
+          ) : (
+            <div className="mc-drawer-empty">
+              {t('agentNoSession')}
+            </div>
+          )}
         </div>
 
-        {drawerMode === 'quick' ? renderQuick() : (
-          <>
-            <div className="mc-drawer-hint">{t('agentMirrorHint')}</div>
-            <div className="mc-stack gap-6">
-              <span>{t('agentTargetSession')}</span>
-              {sessions.length > 0 ? (
-                <JimengSelect
-                  value={selectedSessionId}
-                  options={sessionOptions}
-                  onChange={onSelectSession}
-                  width={310}
-                  searchable={sessions.length > 5}
-                  searchPlaceholder={t('agentSearchSessions')}
-                  ariaLabel={t('agentTargetSession')}
-                />
-              ) : (
-                <div className="mc-drawer-empty">
-                  {t('agentNoSession')}
-                </div>
-              )}
-            </div>
+        {activeWorkspace ? (
+          <div className="mc-meta">
+            {t('agentCurrentWorkspace')}: <code className="mc-code">{activeWorkspace}</code>
+          </div>
+        ) : null}
 
-            {activeWorkspace ? (
-              <div className="mc-meta">
-                {t('agentCurrentWorkspace')}: <code className="mc-code">{activeWorkspace}</code>
-              </div>
-            ) : null}
-
-            {renderMirror()}
-          </>
-        )}
+        {renderMirror()}
 
         <div className="mc-stack gap-6">
           <span className="mc-meta">{t('agentQuickPrompts')}</span>
@@ -414,7 +281,7 @@ export function AgentDrawer({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void (drawerMode === 'quick' ? handleQuickGenerate() : handleSend());
+              void handleSend();
             }
           }}
           placeholder={t('agentPromptPlaceholder')}
@@ -427,10 +294,10 @@ export function AgentDrawer({
               <button
                 type="button"
                 className="mc-btn compact"
-                disabled={sending || generating}
-                onClick={() => void (drawerMode === 'quick' ? handleQuickGenerate() : handleSend())}
+                disabled={sending}
+                onClick={() => void handleSend()}
               >
-                {t(drawerMode === 'quick' ? 'quickRetry' : 'agentSendRetry')}
+                {t('agentSendRetry')}
               </button>
             ) : null}
           </div>
@@ -440,14 +307,10 @@ export function AgentDrawer({
           <button
             type="button"
             className="mc-btn primary grow"
-            disabled={drawerMode === 'quick'
-              ? generating || !modelKey || !draftPrompt.trim()
-              : sending || !selectedSessionId || !draftPrompt.trim()}
-            onClick={() => void (drawerMode === 'quick' ? handleQuickGenerate() : handleSend())}
+            disabled={sending || !selectedSessionId || !draftPrompt.trim()}
+            onClick={() => void handleSend()}
           >
-            {drawerMode === 'quick'
-              ? generating ? t('quickGenerating') : t('quickGenerate')
-              : sending ? t('agentSending') : t('agentSend')}
+            {sending ? t('agentSending') : t('agentSend')}
           </button>
           <button type="button" className="mc-btn" onClick={onReturnToChat}>
             {t('agentOpenFullChat')}

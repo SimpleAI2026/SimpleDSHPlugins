@@ -49,11 +49,11 @@ export function registerTools({
 
   register(defineTool({
     name: 'mycreator_open',
-    description: 'Open the MyCreator Creator Console in the connected DSH Web/Desktop Client (replacing the default chat main area) and optionally select a creation mode (image, video, game, novel). Reports clientReady: false honestly when running headless or when no browser client is connected.',
+    description: 'Open the MyCreator Creator Console in the connected DSH Web/Desktop Client (replacing the default chat main area) and optionally select a creation mode (image, video, inspiration, game, novel). Reports clientReady: false honestly when running headless or when no browser client is connected.',
     parameters: {
       mode: {
         type: 'string',
-        enum: ['image', 'video', 'game', 'novel'],
+        enum: ['image', 'video', 'inspiration', 'game', 'novel'],
         description: 'Target workbench mode to focus.',
       },
       workspace: {

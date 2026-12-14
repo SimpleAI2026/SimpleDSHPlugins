@@ -1,9 +1,13 @@
+import { DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, type ModeVisibility } from '../types.ts';
+
 const WORKS_KEY = 'mycreator.works.v1';
 const HIDDEN_CHAT_KEY = 'mycreator.hidden_chat.v1';
 const MODE_KEY = 'mycreator.active_mode.v1';
 const WORKSPACE_KEY = 'mycreator.active_workspace.v1';
 const APPEARANCE_KEY = 'mycreator.appearance.v1';
 const HANDOFF_KEY = 'mycreator.handoff.v1';
+const MODE_VISIBILITY_KEY = 'mycreator.mode_visibility.v1';
+const INSPIRATION_FAVORITES_KEY = 'mycreator.inspiration_favorites.v1';
 
 export type Appearance = 'auto' | 'light' | 'dark';
 
@@ -87,6 +91,29 @@ export function createWorksStorage() {
     }
   }
 
+
+  function loadInspirationFavorites(): string[] {
+    const store = safeStorage();
+    if (!store) return [];
+    try {
+      const raw = JSON.parse(store.getItem(INSPIRATION_FAVORITES_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string').slice(-2000) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveInspirationFavorites(ids: string[]): boolean {
+    const store = safeStorage();
+    if (!store) return false;
+    try {
+      store.setItem(INSPIRATION_FAVORITES_KEY, JSON.stringify(Array.from(new Set(ids)).slice(-2000)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** 返回对话交接快照：模式 / 工作区 / 目标会话（5.1） */
   function loadHandoff(): { mode: string; workspace: string; sessionId: string } | null {
     const store = safeStorage();
@@ -120,6 +147,20 @@ export function createWorksStorage() {
     }
   }
 
+  function loadModeVisibility(): ModeVisibility {
+    const raw = loadPref(MODE_VISIBILITY_KEY);
+    if (!raw) return { ...DEFAULT_MODE_VISIBILITY };
+    try {
+      return normalizeModeVisibility(JSON.parse(raw));
+    } catch {
+      return { ...DEFAULT_MODE_VISIBILITY };
+    }
+  }
+
+  function saveModeVisibility(visibility: ModeVisibility): void {
+    savePref(MODE_VISIBILITY_KEY, JSON.stringify(normalizeModeVisibility(visibility)));
+  }
+
   return {
     loadItems,
     loadHandoff,
@@ -133,5 +174,9 @@ export function createWorksStorage() {
     saveWorkspace: (w: string) => savePref(WORKSPACE_KEY, w),
     loadAppearance: (): Appearance => normalizeAppearance(loadPref(APPEARANCE_KEY, 'auto')),
     saveAppearance: (a: Appearance) => savePref(APPEARANCE_KEY, a),
+    loadModeVisibility,
+    saveModeVisibility,
+    loadInspirationFavorites,
+    saveInspirationFavorites,
   };
 }

@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Appearance } from '../../storage/works-storage.ts';
+import type { ModeVisibility } from '../../types.ts';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
+
+const KEY_MASK = '********';
+type ProbeStatus = 'idle' | 'probing' | 'success' | 'error' | 'unsupported';
 
 interface Props {
   t: (key: string) => string;
   state: any;
-  call: (action: string, payload?: Record<string, unknown>) => Promise<any>;
+  call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   appearance: Appearance;
   onAppearanceChange: (next: Appearance) => void;
+  modeVisibility: ModeVisibility;
+  onModeVisibilityChange: (next: ModeVisibility) => void;
   onClose: () => void;
   onUpdated: (nextState: any) => Promise<void>;
 }
@@ -56,7 +62,7 @@ function initialModel(presets: any[], presetId: string, saved: unknown, kind: 'i
     : kind === 'image' ? preset.imageModel : preset.videoModel;
 }
 
-export function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClose, onUpdated }: Props) {
+export function SettingsDialog({ t, state, call, appearance, onAppearanceChange, modeVisibility, onModeVisibilityChange, onClose, onUpdated }: Props) {
   const existing = Array.isArray(state?.channels) ? state.channels : [];
   const presets = Array.isArray(state?.providerPresets) && state.providerPresets.length > 0
     ? state.providerPresets
@@ -70,6 +76,10 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
   const [imageModel, setImageModel] = useState(() => initialModel(presets, initialId, state?.imageModel, 'image'));
   const [videoModel, setVideoModel] = useState(() => initialModel(presets, initialId, state?.videoModel, 'video'));
   const [busy, setBusy] = useState(false);
+  const [probeStatus, setProbeStatus] = useState<ProbeStatus>('idle');
+  const [probeMessage, setProbeMessage] = useState('');
+  const probeGeneration = useRef(0);
+  const probeController = useRef<AbortController | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const titleId = 'mc-settings-title';
@@ -88,6 +98,25 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     }));
   const imageOptions = modelOptions('image');
   const videoOptions = modelOptions('video');
+  const legacyMote = existing.find((channel: any) => channel.driver === 'mote');
+
+  const invalidateProbe = () => {
+    probeGeneration.current += 1;
+    probeController.current?.abort();
+    probeController.current = null;
+    setProbeStatus('idle');
+    setProbeMessage('');
+  };
+  const handleClose = () => {
+    invalidateProbe();
+    onClose();
+  };
+
+  useEffect(() => () => {
+    probeGeneration.current += 1;
+    probeController.current?.abort();
+    probeController.current = null;
+  }, []);
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -97,7 +126,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
       if (e.key === 'Escape') {
         if (dialog.querySelector('.mc-select-trigger[aria-expanded="true"]')) return;
         e.preventDefault();
-        onClose();
+        handleClose();
       } else if (e.key === 'Tab') {
         const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]'))
           .filter((el) => el.tabIndex >= 0 && !el.hidden);
@@ -132,6 +161,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
   }, [onClose]);
 
   const selectPreset = (next: string) => {
+    invalidateProbe();
     const nextPreset = presets.find((item: any) => item.id === next) || presets[0];
     setPresetId(nextPreset.id);
     setImageModel(nextPreset.imageModel);
@@ -142,8 +172,42 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     setError('');
   };
 
+  const handleProbe = async () => {
+    const nextKey = apiKey.trim();
+    if (busy || probeController.current || probeStatus === 'probing' || (!configured && !nextKey)) return;
+    const generation = ++probeGeneration.current;
+    const controller = new AbortController();
+    probeController.current = controller;
+    setProbeStatus('probing');
+    setProbeMessage('');
+    setMessage('');
+    setError('');
+    try {
+      const result = await call('probe', {
+        channelId: preset.id,
+        driver: driverForPreset(preset),
+        baseUrl: preset.baseUrl,
+        ...(nextKey ? { apiKey: nextKey } : {}),
+      }, controller.signal);
+      if (generation !== probeGeneration.current) return;
+      const models = Array.isArray(result?.models) ? result.models : [];
+      setProbeStatus('success');
+      setProbeMessage(models.length > 0
+        ? t('probeSuccessWithCount').replace('{count}', String(models.length))
+        : t('probeSuccess'));
+    } catch (err: any) {
+      if (generation !== probeGeneration.current) return;
+      const unsupported = err?.code === 'probe_unsupported';
+      setProbeStatus(unsupported ? 'unsupported' : 'error');
+      setProbeMessage(unsupported ? t('probeUnsupported') : `${t('probeFailed')}: ${err?.message || t('hostStateFailed')}`);
+    } finally {
+      if (generation === probeGeneration.current) probeController.current = null;
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy || probeController.current || probeStatus === 'probing') return;
     if (!configured && !apiKey.trim()) {
       setError(t('channelApiKeyRequired'));
       return;
@@ -187,6 +251,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
       await onUpdated(saved);
       setConfigured(true);
       setApiKey('');
+      invalidateProbe();
       setMessage(t('saveSuccess'));
     } catch (err: any) {
       setError(err?.message || t('saveFailed'));
@@ -207,7 +272,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
       >
         <div className="mc-modal-head">
           <span id={titleId}>{t('settingsTitle')}</span>
-          <button type="button" className="mc-btn" onClick={onClose}>{t('close')}</button>
+          <button type="button" className="mc-btn" onClick={handleClose}>{t('close')}</button>
         </div>
         <form className="mc-modal-body" onSubmit={handleSubmit}>
           <div className="mc-hint">{t('channelSettingsDesc')}</div>
@@ -224,6 +289,24 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
               onChange={(next) => onAppearanceChange(next as Appearance)}
               ariaLabel={t('appearanceTitle')}
             />
+            <label className="mc-toggle-row">
+              <input
+                type="checkbox"
+                checked={modeVisibility.game}
+                onChange={(event) => onModeVisibilityChange({ ...modeVisibility, game: event.target.checked })}
+                aria-label={t('appearanceShowGame')}
+              />
+              <span>{t('appearanceShowGame')}</span>
+            </label>
+            <label className="mc-toggle-row">
+              <input
+                type="checkbox"
+                checked={modeVisibility.novel}
+                onChange={(event) => onModeVisibilityChange({ ...modeVisibility, novel: event.target.checked })}
+                aria-label={t('appearanceShowNovel')}
+              />
+              <span>{t('appearanceShowNovel')}</span>
+            </label>
           </fieldset>
 
           <fieldset className="mc-fieldset mc-channel-card">
@@ -245,22 +328,37 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
             </div>
             <div className="mc-field-stack">
               <label htmlFor="mc-channel-api-key">{t('channelApiKeyLabel')}</label>
-              <div className="mc-row">
+              <div className="mc-row mc-key-row">
                 <input
                   id="mc-channel-api-key"
                   className="mc-input tall wide"
                   type="password"
                   value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder={configured ? t('channelApiKeyKeep') : t('channelApiKeyInput')}
+                  onChange={(e) => {
+                    invalidateProbe();
+                    setApiKey(e.target.value);
+                  }}
+                  placeholder={configured && apiKey === '' ? KEY_MASK : t('channelApiKeyInput')}
+                  aria-describedby={configured ? 'mc-channel-api-key-hint' : undefined}
                   autoComplete="off"
                 />
+                <button
+                  type="button"
+                  className="mc-btn mc-probe-button"
+                  onClick={handleProbe}
+                  disabled={busy || probeStatus === 'probing' || (!configured && !apiKey.trim())}
+                >
+                  {probeStatus === 'probing' ? t('testingConnection') : t('testConnection')}
+                </button>
                 <span className="mc-status-pill">
                   <span className={`mc-dot ${configured ? 'ok' : 'bad'}`} />
                   {configured ? t('channelConfigured') : t('channelNotConfigured')}
                 </span>
               </div>
+              {probeMessage ? <div className={`mc-hint mc-probe-result ${probeStatus}`} role="status" aria-live="polite">{probeMessage}</div> : null}
+              {configured ? <div id="mc-channel-api-key-hint" className="mc-hint">{t('channelApiKeyKeep')}</div> : null}
             </div>
+            {legacyMote ? <div className="mc-meta">{t('legacyMoteChannel')}</div> : null}
           </fieldset>
 
           <fieldset className="mc-fieldset">
@@ -298,8 +396,8 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
               {state?.canEditConfig ? t('configStorageProfile') : t('configStorageHint')}
             </span>
             <div className="mc-row">
-              <button type="button" className="mc-btn" onClick={onClose}>{t('cancel')}</button>
-              <button type="submit" className="mc-btn primary" disabled={busy || (!configured && !apiKey.trim())}>{t('save')}</button>
+              <button type="button" className="mc-btn" onClick={handleClose}>{t('cancel')}</button>
+              <button type="submit" className="mc-btn primary" disabled={busy || probeStatus === 'probing' || (!configured && !apiKey.trim())}>{t('save')}</button>
             </div>
           </div>
         </form>

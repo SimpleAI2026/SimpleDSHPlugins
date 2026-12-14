@@ -5,7 +5,7 @@ import { createToolViewComponents } from './features/chat/ToolViews.tsx';
 import { buildSnapshot, subscribeSession, type MirrorSource } from './features/agent/mirror.ts';
 import { LOCALE_NS, sharedConsoleLocale } from './i18n.ts';
 import { createWorksStorage } from './storage/works-storage.ts';
-import { CREATOR_MODES, type CreatorMode } from './types.ts';
+import { CREATOR_MODES, resolveVisibleMode, type CreatorMode } from './types.ts';
 import { PanelIcon } from './ui/Icons.tsx';
 
 const PANEL_KEY = 'mycreator';
@@ -57,6 +57,9 @@ export function apply(ctx: Context) {
         };
       }
     }
+    if (snapshot?.mode) {
+      snapshot = { ...snapshot, mode: resolveVisibleMode(snapshot.mode, storage.loadModeVisibility()) };
+    }
     if (snapshot && (snapshot.mode || snapshot.workspace)) {
       for (const fn of listeners) fn(snapshot);
     }
@@ -82,6 +85,31 @@ export function apply(ctx: Context) {
       return buildSnapshot(binding?.session ?? binding);
     },
     subscribe: (sessionId: string, listener: () => void) => {
+      const sessions = getSessions();
+      if (sessions && typeof sessions.retain === 'function') {
+        let reference: any = null;
+        try {
+          reference = sessions.retain(sessionId, { source: 'mycreator-agent-drawer' });
+        } catch {
+          reference = null;
+        }
+        if (reference) {
+          let active = true;
+          let off = () => {};
+          const attach = () => {
+            if (!active) return;
+            const binding = resolveBinding(sessionId);
+            off = subscribeSession(binding?.session ?? binding, listener);
+            listener();
+          };
+          void Promise.resolve(reference.ready).then(attach, attach);
+          return () => {
+            active = false;
+            off();
+            reference.release?.();
+          };
+        }
+      }
       const binding = resolveBinding(sessionId);
       return subscribeSession(binding?.session ?? binding, listener);
     },

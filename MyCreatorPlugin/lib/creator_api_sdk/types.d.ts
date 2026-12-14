@@ -20,6 +20,13 @@ export interface ModelSpec {
     providerOptions: Record<string, any> | null;
     requiresAdvancedInput?: boolean;
 }
+export interface ConnectionProbeResult {
+    provider: string;
+    models: Array<{
+        id: string;
+        type: string;
+    }>;
+}
 export interface ProviderPreset {
     id: ProviderId;
     provider: string;
@@ -44,6 +51,7 @@ export interface SDKChannel {
     provider?: string;
     authScheme?: AuthScheme;
     headers?: Record<string, string>;
+    timeoutMs?: number;
     fetchImpl?: typeof fetch;
 }
 export interface MediaArtifact {
@@ -130,6 +138,7 @@ export interface CreatorAdapter {
         id: string;
         type: string;
     }>>;
+    probeConnection?: (channel: SDKChannel, signal?: AbortSignal) => Promise<ConnectionProbeResult>;
 }
 export interface CreatorClient {
     readonly provider: ProviderId;
@@ -144,6 +153,9 @@ export interface CreatorClient {
         id: string;
         type: string;
     }>>;
+    probeConnection(options?: {
+        signal?: AbortSignal;
+    }): Promise<ConnectionProbeResult>;
     generateImage(input: GenerateInput): Promise<MediaTask>;
     generateVideo(input: GenerateInput): Promise<MediaTask>;
     getTask(taskId: string, options?: {

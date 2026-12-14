@@ -116,6 +116,23 @@ async function generateOpenAiImage(
 export function createOpenAiAdapter(localTasks: Map<string, { task: MediaTask; channelId: string; at: number }>): CreatorAdapter {
   return {
     catalog: openAiCatalog,
+    async probeConnection(channel, signal) {
+      const data = await request(channel, openAiModelsPath(channel.baseUrl), {
+        signal,
+        timeoutMs: channel.timeoutMs ?? 20000,
+      });
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      return {
+        provider: channel.provider || 'openai',
+        models: rows.map((row: any) => {
+          const id = String(row?.id || '').trim();
+          return {
+            id,
+            type: typeof row?.type === 'string' ? row.type : IMAGE_ID_HINTS.test(id) ? 'image' : 'other',
+          };
+        }).filter((row: any) => row.id !== ''),
+      };
+    },
     generateImage: (channel, input) => generateOpenAiImage(channel, input, localTasks),
   };
 }

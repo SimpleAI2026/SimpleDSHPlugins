@@ -2,7 +2,7 @@
 
 ## Purpose
 
-规定 `creator_api_sdk` 作为可独立导入的图片/视频创作者 SDK 所具有的初始化、模型目录、媒体任务、异步查询、取消与错误安全契约，并保证 MyCreator Host 与外部 Node.js 调用方复用同一套厂商协议实现。
+规定 `creator_api_sdk` 作为可独立导入的图片/视频创作者 SDK 所具有的初始化、模型目录、媒体任务、异步查询、真实非付费连接探测、取消与错误安全契约，并保证 MyCreator Host 与外部 Node.js 调用方复用同一套厂商协议实现。
 
 ## ADDED Requirements
 
@@ -170,3 +170,37 @@ SDK MUST 为异步任务提供单次查询与可取消等待，按服务商真�
 
 - **WHEN** 同一测试桩分别接收 Host 工具与独立 SDK 发起的相同 MiniMax 或 OpenAI 请求
 - **THEN** 两者产生一致的上游协议与规范化结果，Host 仅额外负责审批、持久化、作品路由和产物落盘
+
+
+### Requirement: 真实非付费连接探测
+
+SDK MUST 提供 `probeConnection({ signal })`，使用当前服务商的默认端点与鉴权方式调用已核实的官方轻量接口，并在真实响应成功后返回服务商与可用模型信息。探测 MUST NOT 调用图片/视频生成、创建任务、写入配置或把静态模型目录直接视为连接成功。
+
+#### Scenario: 已支持服务商通过各自轻量接口探测
+
+- **WHEN** 调用方分别对 MiniMax、OpenAI、SiliconFlow 或 Metaso 发起连接探测
+- **THEN** MiniMax 调用 `/v1/files/list?purpose=video_generation`，OpenAI/SiliconFlow 调用对应版本的模型目录路径，Metaso 调用 `/api/minimax/v1/models`，鉴权头与生成请求一致且未调用任何付费创建接口
+
+#### Scenario: 静态目录不能伪装连接成功
+
+- **WHEN** 某服务商只有随包内置模型目录而没有已核实的非付费探测接口
+- **THEN** SDK 返回 `probe_unsupported` 且不发送生成请求或报告连接成功，调用方可据此展示明确的不支持状态
+
+#### Scenario: 一次探测只产生一次轻量请求
+
+- **WHEN** 调用方发起一次连接探测且上游返回 HTTP 或业务失败
+- **THEN** SDK 返回脱敏后的失败结果，不自动提交生成任务、不写入配置，也不以重复请求制造多次成功或失败回调
+
+### Requirement: 探测超时、取消与结果安全
+
+连接探测 MUST 具有有限超时并响应 `AbortSignal`；超时或中止后 MUST 终止当前请求并返回可识别错误。探测结果与错误 MUST 保留服务商、HTTP/业务状态等定位信息，MUST NOT 包含 API Key、完整鉴权头或可还原密钥的序列化内容。
+
+#### Scenario: 用户中止进行中的探测
+
+- **WHEN** 上游探测请求尚未完成时调用方中止 `AbortSignal`
+- **THEN** 当前网络请求立即终止并返回中止错误，不继续等待、不返回连接成功，也不改变任何媒体任务状态
+
+#### Scenario: 探测错误不包含密钥
+
+- **WHEN** 上游鉴权失败或测试桩抛出包含原始请求头和 API Key 的错误
+- **THEN** 返回错误保留可定位的状态码与脱敏原因，任何结果字符串、日志和序列化错误均不包含真实 API Key

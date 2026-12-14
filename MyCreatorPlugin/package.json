@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "MyCreatorPlugin: unified DeepSeek Creator Console for DeepSeek Harness (image, video, game, and novel modes).",
+  "description": "MyCreatorPlugin: unified DeepSeek Creator Console for DeepSeek Harness (image, video, inspiration, game, and novel modes).",
   "license": "MIT",
   "keywords": [
     "deepseek-harness",
@@ -14,7 +14,8 @@
     "image-generation",
     "video-generation",
     "game-studio",
-    "novel"
+    "novel",
+    "prompt-inspiration"
   ],
   "main": "./lib/index.js",
   "exports": {
@@ -30,6 +31,7 @@
   },
   "files": [
     "lib/",
+    "assets/",
     "skills/",
     "locale/*.json",
     "icon.svg",
@@ -41,6 +43,9 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "templates:games": "node scripts/convert-game-templates.mjs",
+    "assets:inspiration": "npm run assets:inspiration:download && npm run assets:inspiration:compress",
+    "assets:inspiration:download": "node scripts/download-inspiration-assets.mjs",
+    "assets:inspiration:compress": "python3 scripts/compress-inspiration-assets.py",
     "check:build": "node scripts/build.mjs --check",
     "check:bundle": "node scripts/check-bundle.mjs",
     "typecheck": "tsc --noEmit",

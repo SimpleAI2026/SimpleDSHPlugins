@@ -1,6 +1,7 @@
 import { ASSET_PATH } from '../media/artifacts.ts';
 import { ROUTE_PATH, createRouteHandler } from './api.ts';
 import { serveAsset } from './assets.ts';
+import { createInspirationImageHandler, INSPIRATION_IMAGE_PATH } from './inspiration-image.ts';
 
 export function registerRoutes({
   ctx,
@@ -10,6 +11,7 @@ export function registerRoutes({
   submissions,
   uiBridge,
   getDefaultWorkspace,
+  packageRoot,
 }: {
   ctx: any;
   media: any;
@@ -18,9 +20,11 @@ export function registerRoutes({
   submissions: any;
   uiBridge: any;
   getDefaultWorkspace: () => string | undefined;
+  packageRoot: string;
 }) {
   let disposeRoute: (() => void) | null = null;
   let disposeAsset: (() => void) | null = null;
+  let disposeInspiration: (() => void) | null = null;
 
   const installAsset = (connection: any) => {
     if (disposeAsset !== null) return;
@@ -36,6 +40,20 @@ export function registerRoutes({
     }
   };
 
+  const installInspiration = (connection: any) => {
+    if (disposeInspiration !== null) return;
+    try {
+      disposeInspiration = connection.fetch.register({
+        path: INSPIRATION_IMAGE_PATH,
+        methods: ['GET'],
+        requestBody: 'buffered',
+        fetch: createInspirationImageHandler({ assetsRoot: packageRoot }),
+      });
+    } catch (error) {
+      diag.error = error instanceof Error ? error.message : String(error);
+    }
+  };
+
   const install = (scope: any) => {
     const connection = scope?.get?.('connection');
     diag.connection = Boolean(connection);
@@ -44,6 +62,7 @@ export function registerRoutes({
       return;
     }
     installAsset(connection);
+    installInspiration(connection);
     if (diag.registered) return;
     try {
       disposeRoute = connection.fetch.register({
@@ -71,7 +90,7 @@ export function registerRoutes({
   }
 
   ctx.effect(() => () => {
-    for (const dispose of [disposeRoute, disposeAsset]) {
+    for (const dispose of [disposeRoute, disposeAsset, disposeInspiration]) {
       if (dispose === null) continue;
       try {
         dispose();
@@ -81,6 +100,7 @@ export function registerRoutes({
     }
     disposeRoute = null;
     disposeAsset = null;
+    disposeInspiration = null;
     diag.registered = false;
   }, 'mycreator: route cleanup');
 

@@ -105,7 +105,142 @@ function createHostClient({
 }
 
 // src/client/app/ConsoleShell.tsx
-var import_react10 = require("react");
+var import_react11 = require("react");
+
+// src/client/domain/model-capabilities.ts
+function modelOptionValue(m) {
+  return `${m.channelId}::${m.id}`;
+}
+function parseModelOptionValue(value) {
+  const raw = String(value || "");
+  const idx = raw.indexOf("::");
+  if (idx < 0) return { channelId: "", modelId: raw };
+  return { channelId: raw.slice(0, idx), modelId: raw.slice(idx + 2) };
+}
+function modelById(models, type, value) {
+  const list = models?.[type] || [];
+  if (!value) return list[0] || null;
+  const { channelId, modelId } = parseModelOptionValue(value);
+  if (channelId) {
+    const exact = list.find((m) => m.channelId === channelId && m.id === modelId);
+    if (exact) return exact;
+  }
+  return list.find((m) => m.id === modelId) || null;
+}
+function resolveEnum(options, value) {
+  if (typeof value !== "string" || value === "") return "";
+  const hit = options.find((o) => o.toLowerCase() === value.toLowerCase());
+  return hit ?? "";
+}
+function capabilityOptions(model, type) {
+  const p = model?.parameters || {};
+  const ratios = p.aspect_ratio?.enum || ["1:1", "16:9", "9:16", "3:4", "4:3", "21:9"];
+  const resolutions = p.resolution?.enum || (type === "video" ? ["768P", "1080P"] : ["1K", "2K"]);
+  const durations = p.duration?.enum || [6, 10];
+  return { ratios, resolutions, durations };
+}
+function defaultParams(model) {
+  if (!model) {
+    return { aspectRatio: "16:9", resolution: "2K", duration: 5, generateAudio: false, watermark: false };
+  }
+  const p = model.parameters || {};
+  const ratios = p.aspect_ratio?.enum || ["1:1", "16:9", "9:16", "3:4", "4:3"];
+  const resolutions = p.resolution?.enum || (model.type === "video" ? ["768P", "1080P"] : ["1K", "2K"]);
+  return {
+    aspectRatio: resolveEnum(ratios, p.aspect_ratio?.default) || ratios[0] || "16:9",
+    resolution: resolveEnum(resolutions, p.resolution?.default) || resolutions[0] || (model.type === "video" ? "768P" : "2K"),
+    duration: p.duration?.default || durationsDefault(model),
+    generateAudio: Boolean(p.generate_audio?.default),
+    watermark: false
+  };
+}
+function durationsDefault(model) {
+  const list = model?.parameters?.duration?.enum;
+  return Array.isArray(list) && list.length > 0 ? list[0] : 6;
+}
+function paramsForModel(model, params) {
+  const out = {};
+  const spec = model?.parameters || {};
+  if (params.aspectRatio) {
+    const list = spec.aspect_ratio?.enum;
+    if (Array.isArray(list) && list.length > 0) {
+      const canonical = resolveEnum(list, params.aspectRatio);
+      if (canonical) out.aspect_ratio = canonical;
+    } else {
+      out.aspect_ratio = params.aspectRatio;
+    }
+  }
+  if (params.resolution) {
+    const list = spec.resolution?.enum;
+    if (Array.isArray(list) && list.length > 0) {
+      const canonical = resolveEnum(list, params.resolution);
+      if (canonical) out.resolution = canonical;
+    } else {
+      out.resolution = params.resolution;
+    }
+  }
+  if (model?.type === "video") {
+    if (Number.isFinite(params.duration)) {
+      const list = spec.duration?.enum;
+      if (Array.isArray(list) && list.length > 0) {
+        const hit = list.find((d) => Number(d) === Number(params.duration));
+        if (hit !== void 0) out.duration = Number(hit);
+      } else {
+        out.duration = params.duration;
+      }
+    }
+    if (spec.generate_audio !== void 0) out.generateAudio = Boolean(params.generateAudio);
+  }
+  if (typeof params.watermark === "boolean") {
+    out.providerOptions = { watermark: params.watermark };
+  }
+  return out;
+}
+function referenceLimits(model, type) {
+  if (model?.driver === "openai-images") return { maxRefs: 0, supportsFrames: false };
+  const refs = Array.isArray(model?.references) ? model.references : [];
+  if (refs.length === 0) {
+    return { maxRefs: type === "image" ? 4 : 3, supportsFrames: type === "video" };
+  }
+  const refRule = refs.find((r) => r.role === "reference");
+  const firstRule = refs.find((r) => r.role === "first_frame");
+  return {
+    maxRefs: refRule?.max_items ?? 4,
+    supportsFrames: type === "video" && Boolean(firstRule || refs.length > 0)
+  };
+}
+
+// src/client/domain/drafts.ts
+function emptyDraft() {
+  return {
+    modelId: null,
+    params: defaultParams(null),
+    imageCount: 1,
+    prompt: "",
+    refs: [],
+    frames: { first: null, last: null }
+  };
+}
+function draftIssueOf(draft, model, type) {
+  const limits = referenceLimits(model, type);
+  if (draft.refs.length > limits.maxRefs) {
+    return limits.maxRefs === 0 ? { key: "issueRefsUnsupported" } : { key: "issueRefsLimit", count: limits.maxRefs };
+  }
+  if (type === "video" && (draft.frames.first || draft.frames.last) && !limits.supportsFrames) {
+    return { key: "issueFramesUnsupported" };
+  }
+  if (type === "video" && draft.frames.last && !draft.frames.first) {
+    return { key: "issueLastFrameNeedsFirst" };
+  }
+  if (type === "video" && (draft.frames.first || draft.frames.last) && draft.refs.length > 0) {
+    return { key: "issueFramesAndRefs" };
+  }
+  return null;
+}
+function draftIssueText(t, issue) {
+  if (!issue) return null;
+  return issue.count === void 0 ? t(issue.key) : `${t(issue.key)} (${issue.count})`;
+}
 
 // src/client/features/agent/AgentDrawer.tsx
 var import_react3 = require("react");
@@ -118,9 +253,9 @@ var import_react_dom = require("react-dom");
 var ZH = {
   panelLabel: "创作控制台",
   brand: "MyCreator",
-  brandSubtitle: "DeepSeek 创作控制台",
   modeImage: "图片",
   modeVideo: "视频",
+  modeInspiration: "灵感",
   modeGame: "游戏",
   modeNovel: "小说",
   returnToChat: "返回对话",
@@ -133,21 +268,6 @@ var ZH = {
   agentSent: "已发送到当前会话",
   agentOpenFullChat: "切回完整对话",
   agentPromptPlaceholder: "向 DeepSeek 描述你想修改、续写或生成的创作指令...",
-  quickMode: "快速生成",
-  agentMode: "Agent 协作",
-  quickHint: "直接调用已配置的文本模型，不创建会话、不执行工具；复杂项目请切换 Agent 协作。",
-  quickModel: "文本模型",
-  quickModelSearch: "搜索文本模型...",
-  quickModelsLoading: "正在加载文本模型…",
-  quickUnavailable: "当前 DSH 未提供可用文本模型，请先在模型设置中配置，或切换 Agent 协作。",
-  quickGenerate: "快速生成",
-  quickGenerating: "正在生成…",
-  quickCancel: "取消生成",
-  quickCancelled: "已取消本次生成，草稿已保留。",
-  quickResult: "生成结果",
-  quickTruncated: "结果达到模型输出上限，内容可能不完整。",
-  quickFailed: "生成失败",
-  quickRetry: "重试生成",
   agentMirrorHint: "只读镜像目标会话的事件窗口；此抽屉不是原生 ChatView，审批与完整轨迹请在 DeepSeek 对话中查看。",
   agentMirrorUnsupported: "当前客户端未提供会话镜像能力。",
   agentMirrorNoBinding: "目标会话尚未在客户端建立绑定，暂不可镜像。",
@@ -195,6 +315,35 @@ var ZH = {
   removeFirstFrame: "删除首帧",
   removeLastFrame: "删除尾帧",
   inspirationTitle: "灵感提示词",
+  inspirationLoading: "正在读取素材库…",
+  inspirationLoadFailed: "素材库读取失败，请稍后重试。",
+  inspirationRetry: "重新加载",
+  inspirationSearchPlaceholder: "搜索案例、Prompt、风格…",
+  inspirationOnlyFavorites: "仅看收藏",
+  inspirationAllCategories: "全部分类",
+  inspirationCategoryNav: "分类导航",
+  inspirationResults: "找到 {n} 个案例",
+  inspirationNoResults: "没有匹配的素材，换个关键词或筛选条件试试。",
+  inspirationNoFavorites: "暂无收藏的灵感案例，浏览时点击星标即可收藏。",
+  inspirationFeatured: "精选",
+  inspirationFavorite: "收藏",
+  inspirationFavorited: "已收藏",
+  inspirationMakeSame: "做同款",
+  inspirationCopy: "复制 Prompt",
+  inspirationCopied: "已复制",
+  inspirationCopyFailed: "复制失败",
+  inspirationSource: "查看原来源",
+  inspirationSourcesAria: "素材来源",
+  inspirationPromptLabel: "完整 Prompt",
+  inspirationSelectHint: "选择一张素材，查看完整 Prompt 并带回工作台。",
+  inspirationZoomHint: "点击放大查看",
+  inspirationClose: "关闭",
+  inspirationImageFailed: "图片暂时无法读取",
+  inspirationAllLoaded: "已展示全部 {n} 个案例",
+  inspirationLoadMore: "加载更多",
+  inspirationSourceAwesome: "GPT Image 2 案例库",
+  inspirationSourceHandraw: "手绘风格图鉴",
+  inspirationFooterAttribution: "素材来源：dsh-image-gen 快照（Apache-2.0）及上游案例库；图片已压缩并随插件内置",
   cardTextToImage: "文生图创作",
   cardTextToImageDesc: "MiniMax Image-01 / 多渠道高画质出图",
   cardImageToImage: "参考图生图",
@@ -257,6 +406,9 @@ var ZH = {
   close: "关闭",
   save: "保存",
   testConnection: "测试连接",
+  testingConnection: "测试中…",
+  probeSuccessWithCount: "连接成功，发现 {count} 个模型",
+  probeUnsupported: "当前服务商暂不支持自动探测",
   channelSettingsDesc: "选择服务预设并填写 API Key 即可。接口地址、驱动和模型列表由预设自动配置，密钥仅保存在 Host 安全状态目录或 DSH Profile。",
   channelPresetLabel: "服务商",
   channelApiKeyRequired: "请输入 API Key",
@@ -267,10 +419,13 @@ var ZH = {
   defaultModelsHint: "从当前服务商的模型目录选择默认值，保存后即可在创作区使用。",
   viewProviderDocs: "查看官方文档",
   providerAdvancedInput: "百度人物分镜视频需要人物、分镜、音频和台词等结构化输入，不能仅用普通提示词。",
+  legacyMoteChannel: "检测到旧 mote 渠道：保留只读兼容，不提供新增入口。",
   appearanceTitle: "外观",
   appearanceAuto: "跟随系统",
   appearanceLight: "浅色",
   appearanceDark: "深色",
+  appearanceShowGame: "显示游戏",
+  appearanceShowNovel: "显示小说",
   presetTitle: "服务预设",
   presetAdded: "已添加",
   addCustomChannel: "添加自定义渠道",
@@ -513,9 +668,9 @@ var ZH = {
 var EN = {
   panelLabel: "Creation Console",
   brand: "MyCreator",
-  brandSubtitle: "DeepSeek Creator Console",
   modeImage: "Image",
   modeVideo: "Video",
+  modeInspiration: "Inspiration",
   modeGame: "Game",
   modeNovel: "Novel",
   returnToChat: "Back to Chat",
@@ -528,21 +683,6 @@ var EN = {
   agentSent: "Dispatched to session",
   agentOpenFullChat: "Open Full Chat",
   agentPromptPlaceholder: "Describe what you want DeepSeek to refine, continue, or generate...",
-  quickMode: "Quick Generate",
-  agentMode: "Agent Collaboration",
-  quickHint: "Call a configured text model directly without creating a session or running tools. Use Agent Collaboration for complex projects.",
-  quickModel: "Text model",
-  quickModelSearch: "Search text models...",
-  quickModelsLoading: "Loading text models…",
-  quickUnavailable: "No text model is available in DSH. Configure one in Model Settings or switch to Agent Collaboration.",
-  quickGenerate: "Generate text",
-  quickGenerating: "Generating…",
-  quickCancel: "Cancel generation",
-  quickCancelled: "Generation cancelled. Your draft was kept.",
-  quickResult: "Generated text",
-  quickTruncated: "The model reached its output limit, so this result may be incomplete.",
-  quickFailed: "Generation failed",
-  quickRetry: "Retry generation",
   agentMirrorHint: "Read-only projection of the target session event window. This drawer is not the native ChatView; use DeepSeek chat for approvals and full traces.",
   agentMirrorUnsupported: "This client does not provide session mirroring.",
   agentMirrorNoBinding: "The target session is not bound in this client, so it cannot be mirrored.",
@@ -590,6 +730,35 @@ var EN = {
   removeFirstFrame: "Remove first frame",
   removeLastFrame: "Remove last frame",
   inspirationTitle: "Prompt Ideas",
+  inspirationLoading: "Loading inspiration…",
+  inspirationLoadFailed: "Could not load the inspiration library.",
+  inspirationRetry: "Retry",
+  inspirationSearchPlaceholder: "Search examples, prompts, styles…",
+  inspirationOnlyFavorites: "Favorites only",
+  inspirationAllCategories: "All categories",
+  inspirationCategoryNav: "Categories",
+  inspirationResults: "{n} examples",
+  inspirationNoResults: "No matching examples. Try another keyword or filter.",
+  inspirationNoFavorites: "No favorited examples yet. Click the star icon on any card to save.",
+  inspirationFeatured: "Featured",
+  inspirationFavorite: "Favorite",
+  inspirationFavorited: "Favorited",
+  inspirationMakeSame: "Create similar",
+  inspirationCopy: "Copy prompt",
+  inspirationCopied: "Copied",
+  inspirationCopyFailed: "Copy failed",
+  inspirationSource: "View source",
+  inspirationSourcesAria: "Sources",
+  inspirationPromptLabel: "Full prompt",
+  inspirationSelectHint: "Choose an example to read its full prompt and use it in the studio.",
+  inspirationZoomHint: "Click to zoom in",
+  inspirationClose: "Close",
+  inspirationImageFailed: "Image is temporarily unavailable",
+  inspirationAllLoaded: "All {n} examples displayed",
+  inspirationLoadMore: "Load more",
+  inspirationSourceAwesome: "GPT Image 2 Examples",
+  inspirationSourceHandraw: "Hand-drawn Style Guide",
+  inspirationFooterAttribution: "Inspiration snapshots from dsh-image-gen (Apache-2.0) and upstream libraries; images are compressed and bundled locally",
   cardTextToImage: "Text to Image",
   cardTextToImageDesc: "MiniMax Image-01 & multi-channel image generation",
   cardImageToImage: "Reference Image",
@@ -651,7 +820,10 @@ var EN = {
   cancel: "Cancel",
   close: "Close",
   save: "Save",
-  testConnection: "Test Channel",
+  testConnection: "Test Connection",
+  testingConnection: "Testing…",
+  probeSuccessWithCount: "Connection successful, {count} models found",
+  probeUnsupported: "Automatic connection probing is not supported for this provider",
   channelSettingsDesc: "Choose a service preset and enter its API key. Endpoint, driver, and models are configured automatically; keys stay in the Host state directory or DSH profile.",
   channelPresetLabel: "Service",
   channelApiKeyRequired: "Enter an API key",
@@ -662,10 +834,13 @@ var EN = {
   defaultModelsHint: "Choose defaults from this provider's catalog, save once, and start creating.",
   viewProviderDocs: "View official docs",
   providerAdvancedInput: "Baidu storyboard video requires structured personas, shots, audio, and dialogue; a plain prompt is not enough.",
+  legacyMoteChannel: "Legacy mote channel detected: read-only compatibility is retained; no new entry is offered.",
   appearanceTitle: "Appearance",
   appearanceAuto: "Follow System",
   appearanceLight: "Light",
   appearanceDark: "Dark",
+  appearanceShowGame: "Show game",
+  appearanceShowNovel: "Show novel",
   presetTitle: "Service Preset",
   presetAdded: "Added",
   addCustomChannel: "Add Custom Channel",
@@ -1466,6 +1641,7 @@ var MODE_PROMPTS = {
     { labelKey: "agentQuickVideoShot", textKey: "agentQuickVideoShotText" },
     { labelKey: "agentQuickVideoTransition", textKey: "agentQuickVideoTransitionText" }
   ],
+  inspiration: [],
   game: [
     { labelKey: "agentQuickGameLevel", textKey: "agentQuickGameLevelText" },
     { labelKey: "agentQuickGameArt", textKey: "agentQuickGameArtText" }
@@ -1496,7 +1672,6 @@ function AgentDrawer({
   draftPrompt,
   onDraftPromptChange,
   onSend,
-  call,
   onReturnToChat,
   onClose,
   mirror
@@ -1504,14 +1679,6 @@ function AgentDrawer({
   const [sending, setSending] = (0, import_react3.useState)(false);
   const [notice, setNotice] = (0, import_react3.useState)("");
   const [failed, setFailed] = (0, import_react3.useState)(false);
-  const [drawerMode, setDrawerMode] = (0, import_react3.useState)("quick");
-  const [textModels, setTextModels] = (0, import_react3.useState)([]);
-  const [modelKey, setModelKey] = (0, import_react3.useState)("");
-  const [modelsLoading, setModelsLoading] = (0, import_react3.useState)(false);
-  const [modelError, setModelError] = (0, import_react3.useState)("");
-  const [generating, setGenerating] = (0, import_react3.useState)(false);
-  const [quickResult, setQuickResult] = (0, import_react3.useState)(null);
-  const abortRef = (0, import_react3.useRef)(null);
   const [snapshot, setSnapshot] = (0, import_react3.useState)(null);
   const [atBottom, setAtBottom] = (0, import_react3.useState)(true);
   const scrollRef = (0, import_react3.useRef)(null);
@@ -1524,43 +1691,8 @@ function AgentDrawer({
     })),
     [sessions]
   );
-  const modelOptions = (0, import_react3.useMemo)(() => textModels.map((model) => ({
-    value: JSON.stringify([model.provider, model.id]),
-    label: model.name || model.id,
-    description: model.providerName || model.provider
-  })), [textModels]);
   (0, import_react3.useEffect)(() => {
-    if (drawerMode !== "quick") return void 0;
-    let active = true;
-    setModelsLoading(true);
-    setModelError("");
-    void call("llm_models").then((res) => {
-      if (!active) return;
-      const nextModels = Array.isArray(res.models) ? res.models : [];
-      setTextModels(nextModels);
-      setModelKey((current) => nextModels.some((model) => JSON.stringify([model.provider, model.id]) === current) ? current : nextModels[0] ? JSON.stringify([nextModels[0].provider, nextModels[0].id]) : "");
-      if (!res.available || nextModels.length === 0) setModelError(t("quickUnavailable"));
-    }).catch((error) => {
-      if (!active) return;
-      setTextModels([]);
-      setModelKey("");
-      setModelError(error?.message || t("quickUnavailable"));
-    }).finally(() => {
-      if (active) setModelsLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [call, drawerMode]);
-  (0, import_react3.useEffect)(() => () => abortRef.current?.abort(), []);
-  const switchDrawerMode = (next) => {
-    if (next !== drawerMode) abortRef.current?.abort();
-    setNotice("");
-    setFailed(false);
-    setDrawerMode(next);
-  };
-  (0, import_react3.useEffect)(() => {
-    if (drawerMode !== "agent" || !mirror || !selectedSessionId) {
+    if (!mirror || !selectedSessionId) {
       setSnapshot(null);
       return void 0;
     }
@@ -1570,39 +1702,12 @@ function AgentDrawer({
     return () => {
       off?.();
     };
-  }, [drawerMode, mirror, selectedSessionId]);
+  }, [mirror, selectedSessionId]);
   (0, import_react3.useEffect)(() => {
     if (!atBottom) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [snapshot, atBottom]);
-  const handleQuickGenerate = async () => {
-    const text = draftPrompt.trim();
-    if (!text || !modelKey || generating) return;
-    const [provider, model] = JSON.parse(modelKey);
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setGenerating(true);
-    setNotice("");
-    setFailed(false);
-    setQuickResult(null);
-    try {
-      const res = await call("llm_generate", { provider, model, prompt: text, mode }, controller.signal);
-      if (controller.signal.aborted) return;
-      setQuickResult(res.result);
-      onDraftPromptChange("");
-    } catch (err) {
-      const cancelled = controller.signal.aborted || err?.name === "AbortError" || err?.code === "ABORTED" || err?.code === "llm_aborted";
-      setFailed(!cancelled);
-      setNotice(cancelled ? t("quickCancelled") : err?.message || t("quickFailed"));
-    } finally {
-      if (abortRef.current === controller) {
-        abortRef.current = null;
-        setGenerating(false);
-      }
-    }
-  };
   const handleSend = async () => {
     const text = draftPrompt.trim();
     if (!text || !selectedSessionId || sending) return;
@@ -1620,40 +1725,6 @@ function AgentDrawer({
       setSending(false);
     }
   };
-  const renderQuick = () => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-stack gap-6 mc-quick-generate", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-drawer-hint", children: t("quickHint") }),
-    modelsLoading ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-quick-loading", role: "status", "aria-live": "polite", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "mc-loading-spinner", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: t("quickModelsLoading") })
-    ] }) : null,
-    !modelsLoading && modelOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-stack gap-6", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: t("quickModel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-        JimengSelect,
-        {
-          value: modelKey,
-          options: modelOptions,
-          onChange: setModelKey,
-          width: 310,
-          searchable: modelOptions.length > 5,
-          searchPlaceholder: t("quickModelSearch"),
-          ariaLabel: t("quickModel"),
-          disabled: generating
-        }
-      )
-    ] }) : null,
-    !modelsLoading && modelOptions.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-drawer-empty", children: modelError || t("quickUnavailable") }) : null,
-    generating ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-quick-loading", role: "status", "aria-live": "polite", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "mc-loading-spinner", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: t("quickGenerating") }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => abortRef.current?.abort(), children: t("quickCancel") })
-    ] }) : null,
-    quickResult ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "mc-quick-result", "aria-label": t("quickResult"), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("strong", { children: t("quickResult") }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(MarkdownReader, { content: quickResult.text }),
-      quickResult.truncated ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "mc-inline-note", children: t("quickTruncated") }) : null
-    ] }) : null
-  ] });
   const renderMirror = () => {
     if (!mirror || !selectedSessionId) {
       return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-drawer-empty", children: [
@@ -1737,34 +1808,28 @@ function AgentDrawer({
       /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "mc-btn", onClick: onClose, children: t("close") })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-drawer-body", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-drawer-modes", role: "tablist", "aria-label": t("agentDrawerTitle"), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", role: "tab", "aria-selected": drawerMode === "quick", className: drawerMode === "quick" ? "active" : "", onClick: () => switchDrawerMode("quick"), children: t("quickMode") }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", role: "tab", "aria-selected": drawerMode === "agent", className: drawerMode === "agent" ? "active" : "", onClick: () => switchDrawerMode("agent"), children: t("agentMode") })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-drawer-hint", children: t("agentMirrorHint") }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-stack gap-6", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: t("agentTargetSession") }),
+        sessions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          JimengSelect,
+          {
+            value: selectedSessionId,
+            options: sessionOptions,
+            onChange: onSelectSession,
+            width: 310,
+            searchable: sessions.length > 5,
+            searchPlaceholder: t("agentSearchSessions"),
+            ariaLabel: t("agentTargetSession")
+          }
+        ) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-drawer-empty", children: t("agentNoSession") })
       ] }),
-      drawerMode === "quick" ? renderQuick() : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-drawer-hint", children: t("agentMirrorHint") }),
-        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-stack gap-6", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: t("agentTargetSession") }),
-          sessions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
-            JimengSelect,
-            {
-              value: selectedSessionId,
-              options: sessionOptions,
-              onChange: onSelectSession,
-              width: 310,
-              searchable: sessions.length > 5,
-              searchPlaceholder: t("agentSearchSessions"),
-              ariaLabel: t("agentTargetSession")
-            }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-drawer-empty", children: t("agentNoSession") })
-        ] }),
-        activeWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-meta", children: [
-          t("agentCurrentWorkspace"),
-          ": ",
-          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { className: "mc-code", children: activeWorkspace })
-        ] }) : null,
-        renderMirror()
-      ] }),
+      activeWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-meta", children: [
+        t("agentCurrentWorkspace"),
+        ": ",
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { className: "mc-code", children: activeWorkspace })
+      ] }) : null,
+      renderMirror(),
       /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "mc-stack gap-6", children: [
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "mc-meta", children: t("agentQuickPrompts") }),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "mc-chip-list", children: (MODE_PROMPTS[mode] || []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
@@ -1787,7 +1852,7 @@ function AgentDrawer({
           onKeyDown: (e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void (drawerMode === "quick" ? handleQuickGenerate() : handleSend());
+              void handleSend();
             }
           },
           placeholder: t("agentPromptPlaceholder")
@@ -1800,9 +1865,9 @@ function AgentDrawer({
           {
             type: "button",
             className: "mc-btn compact",
-            disabled: sending || generating,
-            onClick: () => void (drawerMode === "quick" ? handleQuickGenerate() : handleSend()),
-            children: t(drawerMode === "quick" ? "quickRetry" : "agentSendRetry")
+            disabled: sending,
+            onClick: () => void handleSend(),
+            children: t("agentSendRetry")
           }
         ) : null
       ] }) : null,
@@ -1812,9 +1877,9 @@ function AgentDrawer({
           {
             type: "button",
             className: "mc-btn primary grow",
-            disabled: drawerMode === "quick" ? generating || !modelKey || !draftPrompt.trim() : sending || !selectedSessionId || !draftPrompt.trim(),
-            onClick: () => void (drawerMode === "quick" ? handleQuickGenerate() : handleSend()),
-            children: drawerMode === "quick" ? generating ? t("quickGenerating") : t("quickGenerate") : sending ? t("agentSending") : t("agentSend")
+            disabled: sending || !selectedSessionId || !draftPrompt.trim(),
+            onClick: () => void handleSend(),
+            children: sending ? t("agentSending") : t("agentSend")
           }
         ),
         /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "mc-btn", onClick: onReturnToChat, children: t("agentOpenFullChat") })
@@ -1826,6 +1891,7 @@ function AgentDrawer({
 // src/client/features/channels/SettingsDialog.tsx
 var import_react4 = require("react");
 var import_jsx_runtime4 = require("react/jsx-runtime");
+var KEY_MASK = "********";
 var FALLBACK_PRESET = {
   id: "minimax",
   provider: "minimax",
@@ -1861,7 +1927,7 @@ function initialModel(presets, presetId, saved, kind) {
   const value = typeof saved === "string" ? saved : "";
   return preset.models.some((model) => model.type === kind && model.id === value) ? value : kind === "image" ? preset.imageModel : preset.videoModel;
 }
-function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClose, onUpdated }) {
+function SettingsDialog({ t, state, call, appearance, onAppearanceChange, modeVisibility, onModeVisibilityChange, onClose, onUpdated }) {
   const existing = Array.isArray(state?.channels) ? state.channels : [];
   const presets = Array.isArray(state?.providerPresets) && state.providerPresets.length > 0 ? state.providerPresets : [FALLBACK_PRESET];
   const dialogRef = (0, import_react4.useRef)(null);
@@ -1873,6 +1939,10 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
   const [imageModel, setImageModel] = (0, import_react4.useState)(() => initialModel(presets, initialId, state?.imageModel, "image"));
   const [videoModel, setVideoModel] = (0, import_react4.useState)(() => initialModel(presets, initialId, state?.videoModel, "video"));
   const [busy, setBusy] = (0, import_react4.useState)(false);
+  const [probeStatus, setProbeStatus] = (0, import_react4.useState)("idle");
+  const [probeMessage, setProbeMessage] = (0, import_react4.useState)("");
+  const probeGeneration = (0, import_react4.useRef)(0);
+  const probeController = (0, import_react4.useRef)(null);
   const [message, setMessage] = (0, import_react4.useState)("");
   const [error, setError] = (0, import_react4.useState)("");
   const titleId = "mc-settings-title";
@@ -1889,6 +1959,23 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
   }));
   const imageOptions = modelOptions("image");
   const videoOptions = modelOptions("video");
+  const legacyMote = existing.find((channel) => channel.driver === "mote");
+  const invalidateProbe = () => {
+    probeGeneration.current += 1;
+    probeController.current?.abort();
+    probeController.current = null;
+    setProbeStatus("idle");
+    setProbeMessage("");
+  };
+  const handleClose = () => {
+    invalidateProbe();
+    onClose();
+  };
+  (0, import_react4.useEffect)(() => () => {
+    probeGeneration.current += 1;
+    probeController.current?.abort();
+    probeController.current = null;
+  }, []);
   (0, import_react4.useEffect)(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKeyDown = (e) => {
@@ -1897,7 +1984,7 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
       if (e.key === "Escape") {
         if (dialog.querySelector('.mc-select-trigger[aria-expanded="true"]')) return;
         e.preventDefault();
-        onClose();
+        handleClose();
       } else if (e.key === "Tab") {
         const focusable = Array.from(dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter((el) => el.tabIndex >= 0 && !el.hidden);
         const first = focusable[0];
@@ -1930,6 +2017,7 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
     };
   }, [onClose]);
   const selectPreset = (next) => {
+    invalidateProbe();
     const nextPreset = presets.find((item) => item.id === next) || presets[0];
     setPresetId(nextPreset.id);
     setImageModel(nextPreset.imageModel);
@@ -1939,8 +2027,39 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
     setMessage("");
     setError("");
   };
+  const handleProbe = async () => {
+    const nextKey = apiKey.trim();
+    if (busy || probeController.current || probeStatus === "probing" || !configured && !nextKey) return;
+    const generation = ++probeGeneration.current;
+    const controller = new AbortController();
+    probeController.current = controller;
+    setProbeStatus("probing");
+    setProbeMessage("");
+    setMessage("");
+    setError("");
+    try {
+      const result = await call("probe", {
+        channelId: preset.id,
+        driver: driverForPreset(preset),
+        baseUrl: preset.baseUrl,
+        ...nextKey ? { apiKey: nextKey } : {}
+      }, controller.signal);
+      if (generation !== probeGeneration.current) return;
+      const models = Array.isArray(result?.models) ? result.models : [];
+      setProbeStatus("success");
+      setProbeMessage(models.length > 0 ? t("probeSuccessWithCount").replace("{count}", String(models.length)) : t("probeSuccess"));
+    } catch (err) {
+      if (generation !== probeGeneration.current) return;
+      const unsupported = err?.code === "probe_unsupported";
+      setProbeStatus(unsupported ? "unsupported" : "error");
+      setProbeMessage(unsupported ? t("probeUnsupported") : `${t("probeFailed")}: ${err?.message || t("hostStateFailed")}`);
+    } finally {
+      if (generation === probeGeneration.current) probeController.current = null;
+    }
+  };
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (busy || probeController.current || probeStatus === "probing") return;
     if (!configured && !apiKey.trim()) {
       setError(t("channelApiKeyRequired"));
       return;
@@ -1982,6 +2101,7 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
       await onUpdated(saved);
       setConfigured(true);
       setApiKey("");
+      invalidateProbe();
       setMessage(t("saveSuccess"));
     } catch (err) {
       setError(err?.message || t("saveFailed"));
@@ -2001,7 +2121,7 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
       children: [
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-modal-head", children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { id: titleId, children: t("settingsTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mc-btn", onClick: onClose, children: t("close") })
+          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mc-btn", onClick: handleClose, children: t("close") })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("form", { className: "mc-modal-body", onSubmit: handleSubmit, children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-hint", children: t("channelSettingsDesc") }),
@@ -2018,7 +2138,31 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
                 onChange: (next) => onAppearanceChange(next),
                 ariaLabel: t("appearanceTitle")
               }
-            )
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "mc-toggle-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                "input",
+                {
+                  type: "checkbox",
+                  checked: modeVisibility.game,
+                  onChange: (event) => onModeVisibilityChange({ ...modeVisibility, game: event.target.checked }),
+                  "aria-label": t("appearanceShowGame")
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: t("appearanceShowGame") })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "mc-toggle-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                "input",
+                {
+                  type: "checkbox",
+                  checked: modeVisibility.novel,
+                  onChange: (event) => onModeVisibilityChange({ ...modeVisibility, novel: event.target.checked }),
+                  "aria-label": t("appearanceShowNovel")
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: t("appearanceShowNovel") })
+            ] })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("fieldset", { className: "mc-fieldset mc-channel-card", children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("legend", { children: t("presetTitle") }),
@@ -2040,7 +2184,7 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-field-stack", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("label", { htmlFor: "mc-channel-api-key", children: t("channelApiKeyLabel") }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-row", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-row mc-key-row", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
                   "input",
                   {
@@ -2048,17 +2192,34 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
                     className: "mc-input tall wide",
                     type: "password",
                     value: apiKey,
-                    onChange: (e) => setApiKey(e.target.value),
-                    placeholder: configured ? t("channelApiKeyKeep") : t("channelApiKeyInput"),
+                    onChange: (e) => {
+                      invalidateProbe();
+                      setApiKey(e.target.value);
+                    },
+                    placeholder: configured && apiKey === "" ? KEY_MASK : t("channelApiKeyInput"),
+                    "aria-describedby": configured ? "mc-channel-api-key-hint" : void 0,
                     autoComplete: "off"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "mc-btn mc-probe-button",
+                    onClick: handleProbe,
+                    disabled: busy || probeStatus === "probing" || !configured && !apiKey.trim(),
+                    children: probeStatus === "probing" ? t("testingConnection") : t("testConnection")
                   }
                 ),
                 /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "mc-status-pill", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: `mc-dot ${configured ? "ok" : "bad"}` }),
                   configured ? t("channelConfigured") : t("channelNotConfigured")
                 ] })
-              ] })
-            ] })
+              ] }),
+              probeMessage ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: `mc-hint mc-probe-result ${probeStatus}`, role: "status", "aria-live": "polite", children: probeMessage }) : null,
+              configured ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { id: "mc-channel-api-key-hint", className: "mc-hint", children: t("channelApiKeyKeep") }) : null
+            ] }),
+            legacyMote ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-meta", children: t("legacyMoteChannel") }) : null
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("fieldset", { className: "mc-fieldset", children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("legend", { children: t("defaultModelsTitle") }),
@@ -2098,8 +2259,8 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
           /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-modal-foot", children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "mc-meta", children: state?.canEditConfig ? t("configStorageProfile") : t("configStorageHint") }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-row", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mc-btn", onClick: onClose, children: t("cancel") }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "submit", className: "mc-btn primary", disabled: busy || !configured && !apiKey.trim(), children: t("save") })
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "mc-btn", onClick: handleClose, children: t("cancel") }),
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "submit", className: "mc-btn primary", disabled: busy || probeStatus === "probing" || !configured && !apiKey.trim(), children: t("save") })
             ] })
           ] })
         ] })
@@ -3060,180 +3221,683 @@ ${t("gameFixAskTail")}`),
   ] });
 }
 
-// src/client/features/media/MediaStudio.tsx
-var import_react7 = require("react");
-
-// src/client/domain/model-capabilities.ts
-function modelOptionValue(m) {
-  return `${m.channelId}::${m.id}`;
+// src/client/features/inspiration/InspirationView.tsx
+var import_react6 = require("react");
+var import_jsx_runtime6 = require("react/jsx-runtime");
+var FAVORITES_PAGE_LIMIT = 60;
+var catalogCache = null;
+var catalogPromise = null;
+var HAYSTACK_CACHE = /* @__PURE__ */ new WeakMap();
+var TAG_MAP_ZH = {
+  "Architecture & Spaces": "建筑空间",
+  "Brand & Logos": "品牌 Logo",
+  "Characters & People": "角色人物",
+  "Charts & Infographics": "图表信息图",
+  "Documents & Publishing": "文档出版",
+  "History & Classical Themes": "历史古典",
+  "Illustration & Art": "插画艺术",
+  "Other Use Cases": "其他案例",
+  "Photography & Realism": "摄影写真",
+  "Posters & Typography": "海报排版",
+  "Products & E-commerce": "产品电商",
+  "Scenes & Storytelling": "场景故事",
+  "UI & Interfaces": "UI 界面",
+  "3D": "3D 渲染",
+  "Architecture": "建筑空间",
+  "Brand": "品牌视觉",
+  "Character": "角色人物",
+  "Characters": "人物群像",
+  "Charts": "图表图解",
+  "Classical": "古典艺术",
+  "Documents": "文档出版",
+  "History": "历史人文",
+  "Illustration": "插画手绘",
+  "Infographic": "信息图表",
+  "Photography": "摄影写真",
+  "Poster": "海报封面",
+  "Product": "产品设计",
+  "Products": "商业产品",
+  "Realistic": "写实逼真",
+  "Scenes": "场景概念",
+  "UI": "UI 界面",
+  "Commerce": "商业电商",
+  "Creative": "创意设计",
+  "Education": "教育科普",
+  "Fashion": "时尚潮流",
+  "Food": "美食餐饮",
+  "Social": "社媒传播",
+  "Story": "故事剧情",
+  "Tech": "科技未来",
+  "Travel": "旅游出行",
+  "Art": "艺术创作",
+  "Minimalist": "极简主义",
+  "Vintage": "复古胶片",
+  "Cyberpunk": "赛博朋克",
+  "Anime": "二次元日系",
+  "Watercolor": "水彩手绘",
+  "Oil Painting": "油画质感"
+};
+function translateTag(name2, language) {
+  return language === "zh" ? TAG_MAP_ZH[name2] ?? name2 : name2;
 }
-function parseModelOptionValue(value) {
-  const raw = String(value || "");
-  const idx = raw.indexOf("::");
-  if (idx < 0) return { channelId: "", modelId: raw };
-  return { channelId: raw.slice(0, idx), modelId: raw.slice(idx + 2) };
+function caseKey(sourceId, caseId) {
+  return `${sourceId}::${caseId}`;
 }
-function modelById(models, type, value) {
-  const list = models?.[type] || [];
-  if (!value) return list[0] || null;
-  const { channelId, modelId } = parseModelOptionValue(value);
-  if (channelId) {
-    const exact = list.find((m) => m.channelId === channelId && m.id === modelId);
-    if (exact) return exact;
+function sourceName(source, t) {
+  if (source.id === "awesome-gpt-image-2") return t("inspirationSourceAwesome");
+  if (source.id === "handraw-style") return t("inspirationSourceHandraw");
+  return source.label;
+}
+function buildHaystack(item) {
+  const cached = HAYSTACK_CACHE.get(item);
+  if (cached !== void 0) return cached;
+  const text = [
+    item.title,
+    item.prompt,
+    item.category,
+    translateTag(item.category, "zh"),
+    ...item.styles,
+    ...item.styles.map((value) => translateTag(value, "zh")),
+    ...item.scenes,
+    ...item.scenes.map((value) => translateTag(value, "zh"))
+  ].join("\n").toLowerCase();
+  HAYSTACK_CACHE.set(item, text);
+  return text;
+}
+function imageUrl(sourceId, caseId, attempt) {
+  const query = `sourceId=${encodeURIComponent(sourceId)}&caseId=${encodeURIComponent(caseId)}${attempt > 0 ? `&retry=${attempt}` : ""}`;
+  const fallback = `/api/mycreator/inspiration-image?${query}`;
+  try {
+    const base = typeof document !== "undefined" ? document.baseURI || "" : "";
+    if (base && base.endsWith("/")) return new URL(`api/mycreator/inspiration-image?${query}`, base).href;
+  } catch {
   }
-  return list.find((m) => m.id === modelId) || null;
+  return fallback;
 }
-function resolveEnum(options, value) {
-  if (typeof value !== "string" || value === "") return "";
-  const hit = options.find((o) => o.toLowerCase() === value.toLowerCase());
-  return hit ?? "";
+function isCatalog(value) {
+  return Boolean(value) && value.schemaVersion === 1 && Array.isArray(value.sources) && value.sources.length > 0 && value.sources.every((source) => Array.isArray(source?.cases) && typeof source?.id === "string");
 }
-function capabilityOptions(model, type) {
-  const p = model?.parameters || {};
-  const ratios = p.aspect_ratio?.enum || ["1:1", "16:9", "9:16", "3:4", "4:3", "21:9"];
-  const resolutions = p.resolution?.enum || (type === "video" ? ["768P", "1080P"] : ["1K", "2K"]);
-  const durations = p.duration?.enum || [6, 10];
-  return { ratios, resolutions, durations };
+function validCatalogFromResponse(response) {
+  const candidate = response?.catalog ?? response;
+  if (!isCatalog(candidate)) throw new Error("invalid inspiration catalog");
+  return candidate;
 }
-function defaultParams(model) {
-  if (!model) {
-    return { aspectRatio: "16:9", resolution: "2K", duration: 5, generateAudio: false, watermark: false };
-  }
-  const p = model.parameters || {};
-  const ratios = p.aspect_ratio?.enum || ["1:1", "16:9", "9:16", "3:4", "4:3"];
-  const resolutions = p.resolution?.enum || (model.type === "video" ? ["768P", "1080P"] : ["1K", "2K"]);
-  return {
-    aspectRatio: resolveEnum(ratios, p.aspect_ratio?.default) || ratios[0] || "16:9",
-    resolution: resolveEnum(resolutions, p.resolution?.default) || resolutions[0] || (model.type === "video" ? "768P" : "2K"),
-    duration: p.duration?.default || durationsDefault(model),
-    generateAudio: Boolean(p.generate_audio?.default),
-    watermark: false
-  };
+function loadCatalog(call) {
+  if (catalogCache) return Promise.resolve(catalogCache);
+  if (catalogPromise) return catalogPromise;
+  catalogPromise = call("inspirations").then((response) => {
+    const catalog = validCatalogFromResponse(response);
+    catalogCache = catalog;
+    return catalog;
+  }).finally(() => {
+    catalogPromise = null;
+  });
+  return catalogPromise;
 }
-function durationsDefault(model) {
-  const list = model?.parameters?.duration?.enum;
-  return Array.isArray(list) && list.length > 0 ? list[0] : 6;
-}
-function paramsForModel(model, params) {
-  const out = {};
-  const spec = model?.parameters || {};
-  if (params.aspectRatio) {
-    const list = spec.aspect_ratio?.enum;
-    if (Array.isArray(list) && list.length > 0) {
-      const canonical = resolveEnum(list, params.aspectRatio);
-      if (canonical) out.aspect_ratio = canonical;
-    } else {
-      out.aspect_ratio = params.aspectRatio;
+async function writeClipboard(text) {
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return true;
     }
+  } catch {
   }
-  if (params.resolution) {
-    const list = spec.resolution?.enum;
-    if (Array.isArray(list) && list.length > 0) {
-      const canonical = resolveEnum(list, params.resolution);
-      if (canonical) out.resolution = canonical;
-    } else {
-      out.resolution = params.resolution;
+  try {
+    if (typeof document !== "undefined" && typeof document.execCommand === "function") {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
     }
+  } catch {
   }
-  if (model?.type === "video") {
-    if (Number.isFinite(params.duration)) {
-      const list = spec.duration?.enum;
-      if (Array.isArray(list) && list.length > 0) {
-        const hit = list.find((d) => Number(d) === Number(params.duration));
-        if (hit !== void 0) out.duration = Number(hit);
-      } else {
-        out.duration = params.duration;
+  return false;
+}
+function InspirationMedia({
+  sourceId,
+  item,
+  t,
+  alt,
+  className
+}) {
+  const [failed, setFailed] = (0, import_react6.useState)(false);
+  const [attempt, setAttempt] = (0, import_react6.useState)(0);
+  const src = imageUrl(sourceId, item.id, attempt);
+  if (failed) {
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: `mc-insp-image-fail${className ? ` ${className}` : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationImageFailed") }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "mc-insp-image-retry",
+          onClick: (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          },
+          children: t("inspirationRetry")
+        }
+      )
+    ] });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+    "img",
+    {
+      className,
+      src,
+      alt: alt ?? item.imageAlt,
+      loading: "lazy",
+      onError: () => setFailed(true)
+    }
+  );
+}
+function InspirationView({ t, call, storage, onUsePrompt }) {
+  const [catalog, setCatalog] = (0, import_react6.useState)(() => catalogCache);
+  const [loading, setLoading] = (0, import_react6.useState)(() => catalogCache === null);
+  const [loadError, setLoadError] = (0, import_react6.useState)("");
+  const [activeSourceId, setActiveSourceId] = (0, import_react6.useState)("");
+  const [search, setSearch] = (0, import_react6.useState)("");
+  const [category, setCategory] = (0, import_react6.useState)("");
+  const [onlyFavorites, setOnlyFavorites] = (0, import_react6.useState)(false);
+  const [visibleLimit, setVisibleLimit] = (0, import_react6.useState)(FAVORITES_PAGE_LIMIT);
+  const [selectedKey, setSelectedKey] = (0, import_react6.useState)("");
+  const [favorites, setFavorites] = (0, import_react6.useState)(() => {
+    const loaded = storage?.loadInspirationFavorites?.();
+    return new Set(Array.isArray(loaded) ? loaded : []);
+  });
+  const [lightbox, setLightbox] = (0, import_react6.useState)(null);
+  const [copyFeedback, setCopyFeedback] = (0, import_react6.useState)(null);
+  const sentinelRef = (0, import_react6.useRef)(null);
+  const mounted = (0, import_react6.useRef)(true);
+  const language = t("modeImage") === "Image" ? "en" : "zh";
+  const retryLoad = (0, import_react6.useCallback)(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const next = await loadCatalog(call);
+      if (!mounted.current) return;
+      setCatalog(next);
+    } catch {
+      if (!mounted.current) return;
+      setLoadError(t("inspirationLoadFailed"));
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }, [call, t]);
+  (0, import_react6.useEffect)(() => {
+    mounted.current = true;
+    if (catalogCache) {
+      setCatalog(catalogCache);
+      setLoading(false);
+      return () => {
+        mounted.current = false;
+      };
+    }
+    void retryLoad();
+    return () => {
+      mounted.current = false;
+    };
+  }, [retryLoad]);
+  (0, import_react6.useEffect)(() => {
+    if (!copyFeedback) return void 0;
+    const timer = window.setTimeout(() => setCopyFeedback(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [copyFeedback]);
+  const source = (0, import_react6.useMemo)(() => catalog?.sources.find((item) => item.id === activeSourceId) ?? catalog?.sources[0] ?? null, [catalog, activeSourceId]);
+  (0, import_react6.useEffect)(() => {
+    if (!source) {
+      setSelectedKey("");
+      return;
+    }
+    setSearch("");
+    setCategory("");
+    setOnlyFavorites(false);
+    setVisibleLimit(FAVORITES_PAGE_LIMIT);
+    const first = source.cases.find((item) => item.featured) ?? source.cases[0];
+    setSelectedKey(first ? caseKey(source.id, first.id) : "");
+  }, [source?.id]);
+  (0, import_react6.useEffect)(() => {
+    setVisibleLimit(FAVORITES_PAGE_LIMIT);
+  }, [search, category, onlyFavorites]);
+  const baseFiltered = (0, import_react6.useMemo)(() => {
+    if (!source) return [];
+    const query = search.trim().toLowerCase();
+    return source.cases.filter((item) => {
+      if (onlyFavorites && !favorites.has(caseKey(source.id, item.id))) return false;
+      if (!query) return true;
+      return buildHaystack(item).includes(query);
+    });
+  }, [source, search, onlyFavorites, favorites]);
+  const matchingCases = (0, import_react6.useMemo)(
+    () => category ? baseFiltered.filter((item) => item.category === category) : baseFiltered,
+    [baseFiltered, category]
+  );
+  const categoryCounts = (0, import_react6.useMemo)(() => {
+    const counts = /* @__PURE__ */ new Map();
+    for (const item of baseFiltered) counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+    return counts;
+  }, [baseFiltered]);
+  const visibleCases = matchingCases.slice(0, visibleLimit);
+  const visibleGroups = (0, import_react6.useMemo)(() => {
+    if (!source) return [];
+    const groups = /* @__PURE__ */ new Map();
+    for (const item of visibleCases) {
+      const bucket = groups.get(item.category);
+      if (bucket) bucket.push(item);
+      else groups.set(item.category, [item]);
+    }
+    const ordered = [
+      ...source.categories,
+      ...Array.from(groups.keys()).filter((name2) => !source.categories.includes(name2))
+    ];
+    return ordered.flatMap((name2) => {
+      const items = groups.get(name2);
+      return items ? [{ name: name2, items }] : [];
+    });
+  }, [source, visibleCases]);
+  (0, import_react6.useEffect)(() => {
+    const el = sentinelRef.current;
+    if (!el || visibleCases.length >= matchingCases.length) return void 0;
+    if (typeof IntersectionObserver !== "function") return void 0;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisibleLimit((value) => value + FAVORITES_PAGE_LIMIT);
       }
-    }
-    if (spec.generate_audio !== void 0) out.generateAudio = Boolean(params.generateAudio);
-  }
-  if (typeof params.watermark === "boolean") {
-    out.providerOptions = { watermark: params.watermark };
-  }
-  return out;
-}
-function referenceLimits(model, type) {
-  if (model?.driver === "openai-images") return { maxRefs: 0, supportsFrames: false };
-  const refs = Array.isArray(model?.references) ? model.references : [];
-  if (refs.length === 0) {
-    return { maxRefs: type === "image" ? 4 : 3, supportsFrames: type === "video" };
-  }
-  const refRule = refs.find((r) => r.role === "reference");
-  const firstRule = refs.find((r) => r.role === "first_frame");
-  return {
-    maxRefs: refRule?.max_items ?? 4,
-    supportsFrames: type === "video" && Boolean(firstRule || refs.length > 0)
+    }, { rootMargin: "200px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visibleCases.length, matchingCases.length]);
+  const selectedCase = (0, import_react6.useMemo)(() => {
+    if (!source || !selectedKey) return null;
+    return source.cases.find((item) => caseKey(source.id, item.id) === selectedKey) ?? null;
+  }, [source, selectedKey]);
+  const favoriteCount = (0, import_react6.useMemo)(() => {
+    if (!source) return 0;
+    const prefix = `${source.id}::`;
+    let count = 0;
+    for (const key of favorites) if (key.startsWith(prefix)) count += 1;
+    return count;
+  }, [favorites, source]);
+  const lightboxRef = useDialogFocus(lightbox !== null, () => setLightbox(null));
+  const toggleFavorite = (key) => {
+    setFavorites((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      storage?.saveInspirationFavorites?.([...next]);
+      return next;
+    });
   };
+  const copyPrompt = async (key, prompt) => {
+    const ok = await writeClipboard(prompt);
+    setCopyFeedback(ok ? { key, status: "copied" } : { key, status: "failed" });
+  };
+  const selectSource = (id) => {
+    if (id === source?.id) return;
+    setActiveSourceId(id);
+    setLightbox(null);
+    setCopyFeedback(null);
+  };
+  const categoryOptions = source ? [{ value: "", label: t("inspirationAllCategories") }, ...source.categories.map((name2) => ({ value: name2, label: translateTag(name2, language) }))] : [];
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "mc-insp", "aria-label": t("modeInspiration"), children: [
+    loading ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", role: "status", children: t("inspirationLoading") }) : loadError ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-empty error", role: "alert", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: loadError }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void retryLoad(), children: t("inspirationRetry") })
+    ] }) : source === null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", children: t("inspirationLoadFailed") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-sources", role: "tablist", "aria-label": t("inspirationSourcesAria"), children: (catalog?.sources ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          "aria-selected": item.id === source.id,
+          className: `mc-insp-source${item.id === source.id ? " active" : ""}`,
+          onClick: () => selectSource(item.id),
+          children: sourceName(item, t)
+        },
+        item.id
+      )) }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-toolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("label", { className: "mc-insp-search", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { "aria-hidden": "true", children: "⌕" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+            "input",
+            {
+              type: "search",
+              value: search,
+              onChange: (event) => setSearch(event.target.value),
+              placeholder: t("inspirationSearchPlaceholder"),
+              "aria-label": t("inspirationSearchPlaceholder")
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+          "button",
+          {
+            type: "button",
+            className: `mc-insp-fav-filter${onlyFavorites ? " active" : ""}`,
+            "aria-pressed": onlyFavorites,
+            onClick: () => setOnlyFavorites((value) => !value),
+            children: [
+              onlyFavorites ? "★" : "☆",
+              " ",
+              t("inspirationOnlyFavorites"),
+              favoriteCount > 0 ? ` (${favoriteCount})` : ""
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+          JimengSelect,
+          {
+            label: t("inspirationAllCategories"),
+            hideLabel: true,
+            value: category,
+            options: categoryOptions,
+            width: 170,
+            searchable: true,
+            onChange: setCategory,
+            ariaLabel: t("inspirationAllCategories")
+          }
+        )
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("nav", { className: "mc-insp-catnav", "aria-label": t("inspirationCategoryNav"), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+          "button",
+          {
+            type: "button",
+            className: `mc-insp-chip${category === "" ? " active" : ""}`,
+            onClick: () => setCategory(""),
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationAllCategories") }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: baseFiltered.length })
+            ]
+          }
+        ),
+        source.categories.map((name2) => {
+          const count = categoryCounts.get(name2) ?? 0;
+          return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+            "button",
+            {
+              type: "button",
+              disabled: count === 0,
+              className: `mc-insp-chip${category === name2 ? " active" : ""}`,
+              onClick: () => setCategory(name2),
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(name2, language) }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: count })
+              ]
+            },
+            name2
+          );
+        })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-layout", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-results", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-summary", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("strong", { children: t("inspirationResults").replace("{n}", String(matchingCases.length)) }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: source.version.slice(0, 8) })
+          ] }),
+          matchingCases.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", children: onlyFavorites ? t("inspirationNoFavorites") : t("inspirationNoResults") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-list", children: visibleGroups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "mc-insp-group", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("h3", { className: "mc-insp-group-head", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(group.name, language) }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: categoryCounts.get(group.name) ?? group.items.length })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-grid", children: group.items.map((item) => {
+                const key = caseKey(source.id, item.id);
+                const selected = key === selectedKey;
+                const favorited = favorites.has(key);
+                return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("article", { className: `mc-insp-card${selected ? " selected" : ""}`, "data-inspiration-id": key, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+                    "div",
+                    {
+                      className: "mc-insp-visual",
+                      role: "button",
+                      tabIndex: 0,
+                      "aria-label": `${item.title} ${t("inspirationZoomHint")}`,
+                      onClick: (event) => {
+                        event.currentTarget.focus();
+                        setSelectedKey(key);
+                        setLightbox({ sourceId: source.id, item });
+                      },
+                      onKeyDown: (event) => {
+                        if (event.key !== "Enter" && event.key !== " ") return;
+                        event.preventDefault();
+                        event.currentTarget.focus();
+                        setSelectedKey(key);
+                        setLightbox({ sourceId: source.id, item });
+                      },
+                      children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { sourceId: source.id, item, t }),
+                        item.featured ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-featured", children: t("inspirationFeatured") }) : null
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: `mc-insp-card-fav${favorited ? " active" : ""}`,
+                      "aria-label": `${t(favorited ? "inspirationFavorited" : "inspirationFavorite")} ${item.title}`,
+                      title: t(favorited ? "inspirationFavorited" : "inspirationFavorite"),
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        toggleFavorite(key);
+                      },
+                      children: favorited ? "★" : "☆"
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-card-body", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "mc-insp-card-title",
+                        title: item.title,
+                        onClick: () => setSelectedKey(key),
+                        children: item.title
+                      }
+                    ),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-card-meta", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(item.category, language) }),
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: item.mediaType === "video" ? t("kindVideo") : t("kindImage") })
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-card-foot", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                      "button",
+                      {
+                        type: "button",
+                        className: "mc-insp-make",
+                        "data-action": "make-same",
+                        onClick: (event) => {
+                          event.stopPropagation();
+                          onUsePrompt(item.prompt, item.mediaType);
+                        },
+                        children: t("inspirationMakeSame")
+                      }
+                    ) })
+                  ] })
+                ] }, key);
+              }) })
+            ] }, group.name)) }),
+            visibleCases.length < matchingCases.length ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { ref: sentinelRef, className: "mc-insp-sentinel", "aria-hidden": "true" }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-more", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setVisibleLimit((value) => value + FAVORITES_PAGE_LIMIT), children: t("inspirationLoadMore") }) })
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-end-hint", children: t("inspirationAllLoaded").replace("{n}", String(matchingCases.length)) })
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("aside", { className: "mc-insp-inspector", "aria-label": t("inspirationPromptLabel"), children: selectedCase === null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-inspector-empty", children: t("inspirationSelectHint") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+            "div",
+            {
+              className: "mc-insp-inspector-image",
+              role: "button",
+              tabIndex: 0,
+              "aria-label": `${selectedCase.title} ${t("inspirationZoomHint")}`,
+              onClick: (event) => {
+                event.currentTarget.focus();
+                setLightbox({ sourceId: source.id, item: selectedCase });
+              },
+              onKeyDown: (event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                event.preventDefault();
+                event.currentTarget.focus();
+                setLightbox({ sourceId: source.id, item: selectedCase });
+              },
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { sourceId: source.id, item: selectedCase, t, alt: selectedCase.imageAlt }),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-zoom-hint", children: t("inspirationZoomHint") })
+              ]
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-inspector-body", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-inspector-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h2", { children: selectedCase.title }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: `mc-insp-inspector-fav${favorites.has(caseKey(source.id, selectedCase.id)) ? " active" : ""}`,
+                  "aria-label": t(favorites.has(caseKey(source.id, selectedCase.id)) ? "inspirationFavorited" : "inspirationFavorite"),
+                  title: t(favorites.has(caseKey(source.id, selectedCase.id)) ? "inspirationFavorited" : "inspirationFavorite"),
+                  onClick: () => toggleFavorite(caseKey(source.id, selectedCase.id)),
+                  children: favorites.has(caseKey(source.id, selectedCase.id)) ? "★" : "☆"
+                }
+              )
+            ] }),
+            selectedCase.sourceLabel ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-origin", children: selectedCase.sourceLabel }) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-tags", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(selectedCase.category, language) }),
+              selectedCase.styles.slice(0, 3).map((name2) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(name2, language) }, name2))
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-prompt-label", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationPromptLabel") }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: selectedCase.prompt.length })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-prompt", children: selectedCase.prompt }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => void copyPrompt(caseKey(source.id, selectedCase.id), selectedCase.prompt),
+                  children: copyFeedback?.key === caseKey(source.id, selectedCase.id) ? copyFeedback.status === "copied" ? t("inspirationCopied") : t("inspirationCopyFailed") : t("inspirationCopy")
+                }
+              ),
+              selectedCase.sourceUrl ?? selectedCase.githubUrl ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                "a",
+                {
+                  className: "mc-insp-source-link",
+                  href: selectedCase.sourceUrl ?? selectedCase.githubUrl,
+                  target: "_blank",
+                  rel: "noreferrer",
+                  children: t("inspirationSource")
+                }
+              ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", {}),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "primary mc-insp-make-large",
+                  "data-action": "make-same",
+                  onClick: () => onUsePrompt(selectedCase.prompt, selectedCase.mediaType),
+                  children: t("inspirationMakeSame")
+                }
+              )
+            ] })
+          ] })
+        ] }) })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("footer", { className: "mc-insp-footer", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationFooterAttribution") }),
+        catalog?.snapshot ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("a", { href: catalog.snapshot.repository, target: "_blank", rel: "noreferrer", children: [
+          catalog.snapshot.plugin,
+          " ",
+          catalog.snapshot.version
+        ] }) : null,
+        (catalog?.sources ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { href: item.repository, target: "_blank", rel: "noreferrer", children: sourceName(item, t) }, item.id))
+      ] })
+    ] }),
+    lightbox ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      "div",
+      {
+        className: "mc-insp-lightbox",
+        ref: lightboxRef,
+        role: "dialog",
+        "aria-modal": "true",
+        "aria-label": lightbox.item.title,
+        onClick: () => setLightbox(null),
+        children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-lightbox-panel", onClick: (event) => event.stopPropagation(), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "mc-insp-lightbox-close",
+              "aria-label": t("inspirationClose"),
+              title: t("inspirationClose"),
+              onClick: () => setLightbox(null),
+              children: "×"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-image", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { sourceId: lightbox.sourceId, item: lightbox.item, t, alt: lightbox.item.imageAlt }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-caption", children: lightbox.item.title })
+        ] })
+      }
+    ) : null
+  ] });
 }
 
-// src/client/domain/drafts.ts
-function emptyDraft() {
-  return {
-    modelId: null,
-    params: defaultParams(null),
-    imageCount: 1,
-    prompt: "",
-    refs: [],
-    frames: { first: null, last: null }
-  };
-}
-function draftIssueOf(draft, model, type) {
-  const limits = referenceLimits(model, type);
-  if (draft.refs.length > limits.maxRefs) {
-    return limits.maxRefs === 0 ? { key: "issueRefsUnsupported" } : { key: "issueRefsLimit", count: limits.maxRefs };
-  }
-  if (type === "video" && (draft.frames.first || draft.frames.last) && !limits.supportsFrames) {
-    return { key: "issueFramesUnsupported" };
-  }
-  if (type === "video" && draft.frames.last && !draft.frames.first) {
-    return { key: "issueLastFrameNeedsFirst" };
-  }
-  if (type === "video" && (draft.frames.first || draft.frames.last) && draft.refs.length > 0) {
-    return { key: "issueFramesAndRefs" };
-  }
-  return null;
-}
-function draftIssueText(t, issue) {
-  if (!issue) return null;
-  return issue.count === void 0 ? t(issue.key) : `${t(issue.key)} (${issue.count})`;
-}
+// src/client/features/media/MediaStudio.tsx
+var import_react8 = require("react");
 
 // src/client/ui/Icons.tsx
-var import_jsx_runtime6 = require("react/jsx-runtime");
+var import_jsx_runtime7 = require("react/jsx-runtime");
 function PanelIcon(props) {
   const size = props && Number.isFinite(props.size) ? props.size : 20;
   const opacity = props?.active ? 1 : 0.85;
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true", style: { display: "block", opacity }, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "2.5", y: "3.5", width: "19", height: "17", rx: "4", fill: "none", stroke: "currentColor", strokeWidth: "1.6" }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M8 9.5l2.5 2.5L8 14.5", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M12.5 14.5h3.5", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round" }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { cx: "17.5", cy: "8.5", r: "1.4", fill: "currentColor" })
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true", style: { display: "block", opacity }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: "2.5", y: "3.5", width: "19", height: "17", rx: "4", fill: "none", stroke: "currentColor", strokeWidth: "1.6" }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M8 9.5l2.5 2.5L8 14.5", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M12.5 14.5h3.5", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round" }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { cx: "17.5", cy: "8.5", r: "1.4", fill: "currentColor" })
   ] });
 }
 function ModeIcon({ mode, size = 14 }) {
   const common = { viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
   if (mode === "image") {
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { ...common, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "3", y: "4", width: "18", height: "16", rx: "3" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("circle", { cx: "8.5", cy: "9.5", r: "1.5" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M4 17l5-5 4 3.5 3-3 4 4.5" })
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { ...common, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: "3", y: "4", width: "18", height: "16", rx: "3" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("circle", { cx: "8.5", cy: "9.5", r: "1.5" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M4 17l5-5 4 3.5 3-3 4 4.5" })
     ] });
   }
   if (mode === "video") {
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { ...common, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("rect", { x: "2.5", y: "5", width: "14", height: "14", rx: "2.5" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M16.5 10l5-3v10l-5-3z" })
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { ...common, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("rect", { x: "2.5", y: "5", width: "14", height: "14", rx: "2.5" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M16.5 10l5-3v10l-5-3z" })
+    ] });
+  }
+  if (mode === "inspiration") {
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { ...common, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M12 3l1.9 4.9L19 9.8l-5.1 1.9L12 16.6l-1.9-4.9L5 9.8l5.1-1.9z" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" })
     ] });
   }
   if (mode === "game") {
-    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { ...common, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M6 8h12a4 4 0 0 1 3.8 5.2l-.7 2.3A2.5 2.5 0 0 1 18.7 17c-1 0-1.9-.5-2.4-1.4L15 14H9l-1.3 1.6c-.5.9-1.4 1.4-2.4 1.4a2.5 2.5 0 0 1-2.4-1.5l-.7-2.3A4 4 0 0 1 6 8z" }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M8 10.5v3M6.5 12h3" })
+    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { ...common, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M6 8h12a4 4 0 0 1 3.8 5.2l-.7 2.3A2.5 2.5 0 0 1 18.7 17c-1 0-1.9-.5-2.4-1.4L15 14H9l-1.3 1.6c-.5.9-1.4 1.4-2.4 1.4a2.5 2.5 0 0 1-2.4-1.5l-.7-2.3A4 4 0 0 1 6 8z" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M8 10.5v3M6.5 12h3" })
     ] });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { ...common, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: "M8 7h8M8 11h8M8 15h5" })
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("path", { d: "M8 7h8M8 11h8M8 15h5" })
   ] });
 }
 function RatioBoxIcon({ ratio }) {
@@ -3252,7 +3916,7 @@ function RatioBoxIcon({ ratio }) {
     w = 10;
     h = 13;
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
     "span",
     {
       "aria-hidden": "true",
@@ -3263,17 +3927,17 @@ function RatioBoxIcon({ ratio }) {
 }
 
 // src/client/features/media/DirectoryPickerDialog.tsx
-var import_react6 = require("react");
-var import_jsx_runtime7 = require("react/jsx-runtime");
+var import_react7 = require("react");
+var import_jsx_runtime8 = require("react/jsx-runtime");
 function DirectoryPickerDialog({ t, call, onClose, onSelect }) {
-  const [listing, setListing] = (0, import_react6.useState)(null);
-  const [folderName, setFolderName] = (0, import_react6.useState)("");
-  const [busy, setBusy] = (0, import_react6.useState)(true);
-  const [selecting, setSelecting] = (0, import_react6.useState)(false);
-  const [error, setError] = (0, import_react6.useState)("");
-  const requestId = (0, import_react6.useRef)(0);
+  const [listing, setListing] = (0, import_react7.useState)(null);
+  const [folderName, setFolderName] = (0, import_react7.useState)("");
+  const [busy, setBusy] = (0, import_react7.useState)(true);
+  const [selecting, setSelecting] = (0, import_react7.useState)(false);
+  const [error, setError] = (0, import_react7.useState)("");
+  const requestId = (0, import_react7.useRef)(0);
   const dialogRef = useDialogFocus(true, onClose);
-  const load = (0, import_react6.useCallback)(async (path) => {
+  const load = (0, import_react7.useCallback)(async (path) => {
     const id = ++requestId.current;
     setBusy(true);
     setError("");
@@ -3286,7 +3950,7 @@ function DirectoryPickerDialog({ t, call, onClose, onSelect }) {
       if (id === requestId.current) setBusy(false);
     }
   }, [call, t]);
-  (0, import_react6.useEffect)(() => {
+  (0, import_react7.useEffect)(() => {
     void load();
   }, [load]);
   const createFolder = async () => {
@@ -3314,31 +3978,31 @@ function DirectoryPickerDialog({ t, call, onClose, onSelect }) {
       setSelecting(false);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-modal-backdrop", role: "presentation", onClick: (e) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-modal-backdrop", role: "presentation", onClick: (e) => {
     if (e.target === e.currentTarget && !selecting) onClose();
-  }, children: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-modal mc-directory-modal", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-label": t("chooseSaveDirectory"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-modal-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: t("chooseSaveDirectory") }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "mc-btn", disabled: selecting, onClick: onClose, children: t("close") })
+  }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-modal mc-directory-modal", ref: dialogRef, role: "dialog", "aria-modal": "true", "aria-label": t("chooseSaveDirectory"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-modal-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("chooseSaveDirectory") }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", disabled: selecting, onClick: onClose, children: t("close") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-modal-body", children: [
-      error ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-notice error", children: error }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-directory-crumbs", children: listing?.crumbs.map((crumb, index) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "mc-directory-crumb", children: [
-        index > 0 ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { "aria-hidden": "true", children: "/" }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "mc-btn mini", disabled: busy, onClick: () => void load(crumb.path), children: crumb.name })
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-modal-body", children: [
+      error ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-notice error", children: error }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-directory-crumbs", children: listing?.crumbs.map((crumb, index) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "mc-directory-crumb", children: [
+        index > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { "aria-hidden": "true", children: "/" }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn mini", disabled: busy, onClick: () => void load(crumb.path), children: crumb.name })
       ] }, crumb.path)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-directory-current", title: listing?.path || "", children: listing?.path || t("workspaceLoading") }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-directory-list", "aria-busy": busy, children: [
-        listing?.entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("button", { type: "button", className: "mc-directory-entry", disabled: busy, onClick: () => void load(entry.path), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { "aria-hidden": "true", children: "▸" }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { children: entry.name })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-directory-current", title: listing?.path || "", children: listing?.path || t("workspaceLoading") }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-directory-list", "aria-busy": busy, children: [
+        listing?.entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "mc-directory-entry", disabled: busy, onClick: () => void load(entry.path), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { "aria-hidden": "true", children: "▸" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: entry.name })
         ] }, entry.path)),
-        !busy && listing?.entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-empty-inline", children: t("directoryEmpty") }) : null,
-        busy ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-empty-inline", children: t("workspaceLoading") }) : null
+        !busy && listing?.entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-empty-inline", children: t("directoryEmpty") }) : null,
+        busy ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-empty-inline", children: t("workspaceLoading") }) : null
       ] }),
-      listing?.truncated ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "mc-meta", children: t("directoryTruncated") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+      listing?.truncated ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-meta", children: t("directoryTruncated") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
           "input",
           {
             className: "mc-input wide",
@@ -3349,13 +4013,13 @@ function DirectoryPickerDialog({ t, call, onClose, onSelect }) {
             disabled: busy || selecting
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "mc-btn", disabled: busy || selecting || !folderName.trim(), onClick: () => void createFolder(), children: t("createFolder") })
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", disabled: busy || selecting || !folderName.trim(), onClick: () => void createFolder(), children: t("createFolder") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-modal-foot", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "mc-meta", children: t("chooseSaveDirectoryHint") }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "mc-row", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "mc-btn", disabled: selecting, onClick: onClose, children: t("cancel") }),
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || selecting || !listing, onClick: () => void choose(), children: selecting ? t("savingFiles") : t("selectThisDirectory") })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-modal-foot", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-meta", children: t("chooseSaveDirectoryHint") }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", disabled: selecting, onClick: onClose, children: t("cancel") }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || selecting || !listing, onClick: () => void choose(), children: selecting ? t("savingFiles") : t("selectThisDirectory") })
         ] })
       ] })
     ] })
@@ -3363,7 +4027,7 @@ function DirectoryPickerDialog({ t, call, onClose, onSelect }) {
 }
 
 // src/client/features/media/MediaStudio.tsx
-var import_jsx_runtime8 = require("react/jsx-runtime");
+var import_jsx_runtime9 = require("react/jsx-runtime");
 var MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 function createAbortController() {
   const Ctor = typeof AbortController !== "undefined" ? AbortController : typeof window !== "undefined" ? window.AbortController : void 0;
@@ -3380,44 +4044,49 @@ function MediaStudio({
   storage,
   onOpenSettings,
   onAskAgent,
-  say
+  say,
+  initialDrafts,
+  onDraftsChange
 }) {
-  const [drafts, setDrafts] = (0, import_react7.useState)(() => ({
-    image: emptyDraft(),
-    video: emptyDraft()
+  const [drafts, setDrafts] = (0, import_react8.useState)(() => ({
+    image: initialDrafts?.image ?? emptyDraft(),
+    video: initialDrafts?.video ?? emptyDraft()
   }));
-  const [items, setItems] = (0, import_react7.useState)(() => normalizeWorks(storage.loadItems()));
-  const [searchQuery, setSearchQuery] = (0, import_react7.useState)("");
-  const [statusFilter, setStatusFilter] = (0, import_react7.useState)("all");
-  const [busy, setBusy] = (0, import_react7.useState)(false);
-  const [error, setError] = (0, import_react7.useState)("");
-  const [saveWarning, setSaveWarning] = (0, import_react7.useState)("");
-  const [confirmRetryId, setConfirmRetryId] = (0, import_react7.useState)("");
-  const [preview, setPreview] = (0, import_react7.useState)(null);
-  const [browseSaveItem, setBrowseSaveItem] = (0, import_react7.useState)(null);
-  const [savingId, setSavingId] = (0, import_react7.useState)("");
-  const [waterfallColumns, setWaterfallColumns] = (0, import_react7.useState)(4);
-  const itemsRef = (0, import_react7.useRef)(items);
-  const modelsRef = (0, import_react7.useRef)(models);
-  const mounted = (0, import_react7.useRef)(true);
-  const polling = (0, import_react7.useRef)(false);
-  const submitting = (0, import_react7.useRef)(false);
-  const saveTimer = (0, import_react7.useRef)(null);
-  const hiddenChat = (0, import_react7.useRef)(new Set(storage.loadHiddenChat?.() || []));
-  const chatSignature = (0, import_react7.useRef)("");
-  const textareaRef = (0, import_react7.useRef)(null);
-  const waterfallRef = (0, import_react7.useRef)(null);
+  const [items, setItems] = (0, import_react8.useState)(() => normalizeWorks(storage.loadItems()));
+  const [searchQuery, setSearchQuery] = (0, import_react8.useState)("");
+  const [statusFilter, setStatusFilter] = (0, import_react8.useState)("all");
+  const [busy, setBusy] = (0, import_react8.useState)(false);
+  const [error, setError] = (0, import_react8.useState)("");
+  const [saveWarning, setSaveWarning] = (0, import_react8.useState)("");
+  const [confirmRetryId, setConfirmRetryId] = (0, import_react8.useState)("");
+  const [preview, setPreview] = (0, import_react8.useState)(null);
+  const [browseSaveItem, setBrowseSaveItem] = (0, import_react8.useState)(null);
+  const [savingId, setSavingId] = (0, import_react8.useState)("");
+  const [waterfallColumns, setWaterfallColumns] = (0, import_react8.useState)(4);
+  (0, import_react8.useEffect)(() => {
+    onDraftsChange?.(drafts);
+  }, [drafts, onDraftsChange]);
+  const itemsRef = (0, import_react8.useRef)(items);
+  const modelsRef = (0, import_react8.useRef)(models);
+  const mounted = (0, import_react8.useRef)(true);
+  const polling = (0, import_react8.useRef)(false);
+  const submitting = (0, import_react8.useRef)(false);
+  const saveTimer = (0, import_react8.useRef)(null);
+  const hiddenChat = (0, import_react8.useRef)(new Set(storage.loadHiddenChat?.() || []));
+  const chatSignature = (0, import_react8.useRef)("");
+  const textareaRef = (0, import_react8.useRef)(null);
+  const waterfallRef = (0, import_react8.useRef)(null);
   itemsRef.current = items;
   modelsRef.current = models;
   const draft = drafts[kind];
-  const patchDraft = (0, import_react7.useCallback)((targetKind, updater) => {
+  const patchDraft = (0, import_react8.useCallback)((targetKind, updater) => {
     setDrafts((prev) => {
       const cur = prev[targetKind];
       const patch = typeof updater === "function" ? updater(cur) : updater;
       return { ...prev, [targetKind]: { ...cur, ...patch } };
     });
   }, []);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     setDrafts((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -3439,7 +4108,7 @@ function MediaStudio({
       return changed ? next : prev;
     });
   }, [models, state]);
-  const commitWorks = (0, import_react7.useCallback)((updater, durable = false) => {
+  const commitWorks = (0, import_react8.useCallback)((updater, durable = false) => {
     if (!mounted.current) return;
     const next = updater(itemsRef.current);
     if (durable && storage.saveItems(next) === false) {
@@ -3448,13 +4117,13 @@ function MediaStudio({
     itemsRef.current = next;
     setItems(next);
   }, [storage]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     const updateColumns = () => {
       const element = waterfallRef.current;
       const width = element?.parentElement?.clientWidth || element?.getBoundingClientRect().width || window.innerWidth;
@@ -3470,7 +4139,7 @@ function MediaStudio({
     };
   }, []);
   const lightboxRef = useDialogFocus(Boolean(preview), () => setPreview(null));
-  const persistNow = (0, import_react7.useCallback)(() => {
+  const persistNow = (0, import_react8.useCallback)(() => {
     if (saveTimer.current) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
@@ -3478,14 +4147,14 @@ function MediaStudio({
     const ok = storage.saveItems(itemsRef.current);
     if (mounted.current) setSaveWarning(ok === false ? t("worksNotSaved") : "");
   }, [storage, t]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
       if (storage.saveItems(itemsRef.current) === false) setSaveWarning(t("worksNotSaved"));
     }, 300);
   }, [items, storage, t]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     const onVisibility = () => {
       if (document.hidden) persistNow();
     };
@@ -3495,7 +4164,7 @@ function MediaStudio({
       persistNow();
     };
   }, [persistNow]);
-  const syncChat = (0, import_react7.useCallback)(async () => {
+  const syncChat = (0, import_react8.useCallback)(async () => {
     try {
       const result = await call("chat_works");
       if (!mounted.current || !Array.isArray(result.submissions)) return;
@@ -3506,10 +4175,10 @@ function MediaStudio({
     } catch {
     }
   }, [call, commitWorks]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     void syncChat();
   }, [syncChat]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     const BASE = 3e3;
     const MAX = 3e4;
     let disposed = false;
@@ -3821,7 +4490,7 @@ function MediaStudio({
     say(t("refAdded"));
   };
   const matchesKind = (item) => kind === "video" ? item.type === "video" : item.type !== "video";
-  const filteredItems = (0, import_react7.useMemo)(() => {
+  const filteredItems = (0, import_react8.useMemo)(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       if (!matchesKind(item)) return false;
@@ -3832,7 +4501,7 @@ function MediaStudio({
       return `${item.prompt || ""} ${item.model || ""} ${item.channelId || ""}`.toLowerCase().includes(q);
     }).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
   }, [items, searchQuery, statusFilter, kind]);
-  const waterfallItems = (0, import_react7.useMemo)(() => {
+  const waterfallItems = (0, import_react8.useMemo)(() => {
     const columns = Array.from({ length: waterfallColumns }, () => []);
     filteredItems.forEach((item, index) => {
       columns[index % waterfallColumns].push(item);
@@ -3848,7 +4517,7 @@ function MediaStudio({
     { value: "image", label: t("kindImage"), description: t("typeImageDesc") },
     { value: "video", label: t("kindVideo"), description: t("typeVideoDesc") }
   ];
-  const modelOptions = (0, import_react7.useMemo)(() => {
+  const modelOptions = (0, import_react8.useMemo)(() => {
     const list = models[kind] || [];
     if (list.length === 0) return [];
     const byChannel = /* @__PURE__ */ new Map();
@@ -3870,7 +4539,7 @@ function MediaStudio({
   const ratioOptions = ratios.map((r) => ({
     value: r,
     label: r,
-    icon: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(RatioBoxIcon, { ratio: r })
+    icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(RatioBoxIcon, { ratio: r })
   }));
   const resolutionOptions = resolutions.map((r) => ({ value: r, label: r }));
   const countOptions = [1, 2, 4].map((n) => ({ value: String(n), label: `${n} ${t("countUnit")}` }));
@@ -3880,18 +4549,18 @@ function MediaStudio({
   const selectedDuration = String(
     durations.find((d) => String(d) === String(draft.params.duration)) ?? durations[0] ?? 6
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-wrap", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: `mc-hero${hasWorks ? " compact" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h1", { children: t("greeting") }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { children: t("greetingSubtitle") })
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-wrap", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: `mc-hero${hasWorks ? " compact" : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h1", { children: t("greeting") }),
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { children: t("greetingSubtitle") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "mc-composer", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-composer-top", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-ref-strip", children: [
-          kind === "video" && limits.supportsFrames ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
-            draft.frames.first ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-ref-slot filled", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("img", { src: draft.frames.first.url, alt: t("firstFrame") }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-composer", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-composer-top", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-strip", children: [
+          kind === "video" && limits.supportsFrames ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+            draft.frames.first ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-slot filled", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: draft.frames.first.url, alt: t("firstFrame") }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                 "button",
                 {
                   type: "button",
@@ -3906,16 +4575,16 @@ function MediaStudio({
                   children: "×"
                 }
               )
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "mc-ref-slot", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "mc-ref-slot", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
                 "+ ",
                 t("firstFrame")
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "first") })
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "first") })
             ] }),
-            draft.frames.last ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-ref-slot filled", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("img", { src: draft.frames.last.url, alt: t("lastFrame") }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+            draft.frames.last ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-slot filled", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: draft.frames.last.url, alt: t("lastFrame") }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                 "button",
                 {
                   type: "button",
@@ -3930,17 +4599,17 @@ function MediaStudio({
                   children: "×"
                 }
               )
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "mc-ref-slot", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "mc-ref-slot", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
                 "+ ",
                 t("lastFrame")
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "last") })
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "last") })
             ] })
           ] }) : null,
-          draft.refs.map((ref, idx) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-ref-slot filled", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("img", { src: ref.url, alt: ref.name }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          draft.refs.map((ref, idx) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-slot filled", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: ref.url, alt: ref.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
               "button",
               {
                 type: "button",
@@ -3956,15 +4625,15 @@ function MediaStudio({
               }
             )
           ] }, `${ref.url.slice(0, 48)}-${idx}`)),
-          limits.maxRefs > 0 && draft.refs.length < limits.maxRefs ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "mc-ref-slot", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+          limits.maxRefs > 0 && draft.refs.length < limits.maxRefs ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "mc-ref-slot", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
               "+ ",
               t("addRef")
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "ref") })
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "ref") })
           ] }) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           "textarea",
           {
             ref: textareaRef,
@@ -3981,10 +4650,10 @@ function MediaStudio({
           }
         )
       ] }),
-      error ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-notice error", children: error }) : null,
-      draftIssue ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-notice warning", children: draftIssue }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-composer-bar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+      error ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice error", children: error }) : null,
+      draftIssue ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice warning", children: draftIssue }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-composer-bar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           JimengSelect,
           {
             label: t("typeLabel"),
@@ -3996,7 +4665,7 @@ function MediaStudio({
             ariaLabel: t("typeLabel")
           }
         ),
-        noModels ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+        noModels ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
           "button",
           {
             type: "button",
@@ -4005,11 +4674,11 @@ function MediaStudio({
             onClick: onOpenSettings,
             title: t("needKey"),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-select-value", children: t("notConfigured") }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("svg", { className: "mc-select-chevron", viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", stroke: "currentColor", strokeWidth: "1.8", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: "M4 6l4 4 4-4", strokeLinecap: "round", strokeLinejoin: "round" }) })
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-select-value", children: t("notConfigured") }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("svg", { className: "mc-select-chevron", viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", stroke: "currentColor", strokeWidth: "1.8", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M4 6l4 4 4-4", strokeLinecap: "round", strokeLinejoin: "round" }) })
             ]
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           JimengSelect,
           {
             label: t("modelLabel"),
@@ -4027,7 +4696,7 @@ function MediaStudio({
             ariaLabel: t("modelLabel")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           JimengSelect,
           {
             label: t("ratioLabel"),
@@ -4035,12 +4704,12 @@ function MediaStudio({
             value: selectedRatio,
             options: ratioOptions,
             width: 150,
-            icon: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(RatioBoxIcon, { ratio: selectedRatio }),
+            icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(RatioBoxIcon, { ratio: selectedRatio }),
             onChange: (val) => patchDraft(kind, { params: { ...draft.params, aspectRatio: val } }),
             ariaLabel: t("ratioLabel")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           JimengSelect,
           {
             label: t("qualityLabel"),
@@ -4052,7 +4721,7 @@ function MediaStudio({
             ariaLabel: t("qualityLabel")
           }
         ),
-        kind === "image" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        kind === "image" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           JimengSelect,
           {
             label: t("countLabel"),
@@ -4063,8 +4732,8 @@ function MediaStudio({
             onChange: (val) => patchDraft("image", { imageCount: Number(val) || 1 }),
             ariaLabel: t("countLabel")
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             JimengSelect,
             {
               label: t("durationLabel"),
@@ -4076,7 +4745,7 @@ function MediaStudio({
               ariaLabel: t("durationLabel")
             }
           ),
-          activeModel?.parameters?.generate_audio !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+          activeModel?.parameters?.generate_audio !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
             "button",
             {
               type: "button",
@@ -4086,7 +4755,7 @@ function MediaStudio({
             }
           ) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
           "button",
           {
             type: "button",
@@ -4100,7 +4769,7 @@ ${draft.prompt}`),
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           "button",
           {
             type: "button",
@@ -4112,54 +4781,54 @@ ${draft.prompt}`),
         )
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "mc-ideas", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "mc-section-label", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-ideas", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-section-label", children: [
         t("inspirationTitle"),
         ":"
       ] }),
-      getIdeas(kind).map((idea, idx) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-idea", title: idea, onClick: () => patchDraft(kind, { prompt: idea }), children: idea }, idx))
+      getIdeas(kind).map((idea, idx) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-idea", title: idea, onClick: () => patchDraft(kind, { prompt: idea }), children: idea }, idx))
     ] }),
-    !hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "mc-cards-grid", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+    !hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-cards-grid", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("image");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-title", children: t("cardTextToImage") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToImageDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardTextToImage") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToImageDesc") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("image");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-title", children: t("cardImageToImage") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-desc", children: t("cardImageToImageDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardImageToImage") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardImageToImageDesc") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("video");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-title", children: t("cardTextToVideo") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToVideoDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardTextToVideo") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToVideoDesc") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("video");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-title", children: t("cardFrames") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-quick-desc", children: t("cardFramesDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardFrames") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardFramesDesc") })
       ] })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "mc-gallery", children: [
-      saveWarning ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-notice warning", children: saveWarning }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-gallery-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("h2", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-gallery", children: [
+      saveWarning ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice warning", children: saveWarning }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-gallery-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("h2", { children: [
           t("galleryTitle"),
           " (",
           filteredItems.length,
           ")"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-spacer" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-spacer" }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           "input",
           {
             className: "mc-input mc-search-input",
@@ -4168,7 +4837,7 @@ ${draft.prompt}`),
             placeholder: t("searchWorksPlaceholder")
           }
         ),
-        ["all", "succeeded", "pending", "failed"].map((f) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        ["all", "succeeded", "pending", "failed"].map((f) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           "button",
           {
             type: "button",
@@ -4178,7 +4847,7 @@ ${draft.prompt}`),
           },
           f
         )),
-        hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+        hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
           "button",
           {
             type: "button",
@@ -4188,10 +4857,10 @@ ${draft.prompt}`),
           }
         ) : null
       ] }),
-      filteredItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-empty", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { children: t("emptyWorksTitle") }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("emptyWorksDesc") })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+      filteredItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-empty", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("emptyWorksTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("emptyWorksDesc") })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
         "div",
         {
           ref: waterfallRef,
@@ -4200,11 +4869,11 @@ ${draft.prompt}`),
             gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, 1fr))`,
             width: `${waterfallWidth(waterfallColumns)}px`
           },
-          children: waterfallItems.map((column, columnIndex) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-waterfall-column", children: column.map((item) => {
+          children: waterfallItems.map((column, columnIndex) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-waterfall-column", children: column.map((item) => {
             const media = primaryMedia(item);
-            return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("article", { className: "mc-tile", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: `mc-tile-media${media ? "" : " empty"}`, onClick: () => setPreview(item), children: [
-                media ? media.video ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+            return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("article", { className: "mc-tile", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: `mc-tile-media${media ? "" : " empty"}`, onClick: () => setPreview(item), children: [
+                media ? media.video ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                   "video",
                   {
                     src: media.url,
@@ -4217,45 +4886,42 @@ ${draft.prompt}`),
                     },
                     onMouseLeave: (e) => e.currentTarget.pause()
                   }
-                ) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("img", { src: media.url, alt: item.prompt || "work", loading: "lazy" }) : isPending(item) ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-tile-loading", role: "status", "aria-live": "polite", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-loading-spinner", "aria-hidden": "true" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t(
+                ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: media.url, alt: item.prompt || "work", loading: "lazy" }) : isPending(item) ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-loading", role: "status", "aria-live": "polite", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-loading-spinner", "aria-hidden": "true" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t(
                     item.status === "prepared" ? "prepared" : item.status === "submitting" ? "submitting" : item.status === "queued" ? "workQueued" : item.status === "reconciling" ? "workReconciling" : "workRunning"
                   ) })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-tile-fallback", children: item.error?.message || item.status }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "mc-tile-badge mc-work-badge", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
-                    "span",
-                    {
-                      className: `mc-tile-status-dot${item.status === "failed" || item.status === "submission_unknown" || item.status === "cancelled" || item.status === "canceled" || item.recoveryRequired || item.error || item.queryError ? " failed" : ""}`,
-                      "aria-hidden": "true"
-                    }
-                  ),
-                  item.type === "video" ? t("kindVideo") : t("kindImage")
-                ] })
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-tile-fallback", children: item.error?.message || item.status }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-tile-badge mc-work-badge", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  "span",
+                  {
+                    className: `mc-tile-status-dot${item.status === "failed" || item.status === "submission_unknown" || item.status === "cancelled" || item.status === "canceled" || item.recoveryRequired || item.error || item.queryError ? " failed" : ""}`,
+                    "aria-hidden": "true"
+                  }
+                ) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-tile-body", children: [
-                item.queryError ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-notice warning", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-body", children: [
+                item.queryError ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-notice warning", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
                     t("queryFailed"),
                     ": ",
                     item.queryError.message
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn mini", onClick: () => void recoverOne(item), children: t("retryQuery") })
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn mini", onClick: () => void recoverOne(item), children: t("retryQuery") })
                 ] }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-tile-prompt", children: item.prompt || "(no prompt)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-tile-meta", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: item.model || "-" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: item.channelId || "" })
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-tile-prompt", children: item.prompt || "(no prompt)" }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-meta", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: item.model || "-" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: item.channelId || "" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-tile-actions", children: [
-                  item.status === "prepared" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void submitSnapshot(null, item.submissionId), children: t("continueSubmission") }) : null,
-                  item.status === "submission_unknown" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void recoverOne(item), children: t("recover") }) : null,
-                  item.status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: `mc-btn${confirmRetryId === item.id ? " primary" : ""}`, onClick: () => void retryOne(item), children: confirmRetryId === item.id ? t("retryConfirm") : t("retry") }) : null,
-                  media && !media.video ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", onClick: () => useAsRef(item), children: t("reuse") }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void editOne(item), children: t("editAgain") }),
-                  media ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === item.id, onClick: () => void downloadOne(item), children: savingId === item.id ? t("savingFiles") : t("download") }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-actions", children: [
+                  item.status === "prepared" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void submitSnapshot(null, item.submissionId), children: t("continueSubmission") }) : null,
+                  item.status === "submission_unknown" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void recoverOne(item), children: t("recover") }) : null,
+                  item.status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: `mc-btn${confirmRetryId === item.id ? " primary" : ""}`, onClick: () => void retryOne(item), children: confirmRetryId === item.id ? t("retryConfirm") : t("retry") }) : null,
+                  media && !media.video ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => useAsRef(item), children: t("reuse") }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void editOne(item), children: t("editAgain") }),
+                  media ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === item.id, onClick: () => void downloadOne(item), children: savingId === item.id ? t("savingFiles") : t("download") }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                     "button",
                     {
                       type: "button",
@@ -4277,7 +4943,7 @@ ${draft.prompt}`),
         }
       )
     ] }),
-    browseSaveItem ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+    browseSaveItem ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
       DirectoryPickerDialog,
       {
         t,
@@ -4289,7 +4955,7 @@ ${draft.prompt}`),
         }
       }
     ) : null,
-    previewItem ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+    previewItem ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
       "div",
       {
         className: "mc-modal-backdrop",
@@ -4297,23 +4963,23 @@ ${draft.prompt}`),
         onClick: (e) => {
           if (e.target === e.currentTarget) setPreview(null);
         },
-        children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-modal mc-work-modal", ref: lightboxRef, role: "dialog", "aria-modal": "true", "aria-label": t("workDetails"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-modal-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: t("workDetails") }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setPreview(null), children: t("close") })
+        children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal mc-work-modal", ref: lightboxRef, role: "dialog", "aria-modal": "true", "aria-label": t("workDetails"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("workDetails") }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setPreview(null), children: t("close") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-lightbox-grid", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-lightbox-media", children: (() => {
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-lightbox-grid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-lightbox-media", children: (() => {
               const m = primaryMedia(previewItem);
-              if (!m) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "mc-meta", children: previewItem.error?.message || previewItem.status });
-              return m.video ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("video", { src: m.url, controls: true, autoPlay: true }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("img", { src: m.url, alt: previewItem.prompt || t("workPreviewAlt") });
+              if (!m) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-meta", children: previewItem.error?.message || previewItem.status });
+              return m.video ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("video", { src: m.url, controls: true, autoPlay: true }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: m.url, alt: previewItem.prompt || t("workPreviewAlt") });
             })() }),
-            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-stack mc-lightbox-meta", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("strong", { className: "mc-lightbox-label", children: t("promptLabel") }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-lightbox-prompt", children: previewItem.prompt })
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-stack mc-lightbox-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { className: "mc-lightbox-label", children: t("promptLabel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-lightbox-prompt", children: previewItem.prompt })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-meta", children: [
                 t("lightboxModel"),
                 ": ",
                 previewItem.model || "-",
@@ -4326,11 +4992,11 @@ ${draft.prompt}`),
                 ": ",
                 previewItem.status
               ] }),
-              previewItem.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "mc-notice error", children: previewItem.error.message }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "mc-lightbox-actions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn primary", onClick: () => void editOne(previewItem), children: t("editAgain") }),
-                primaryMedia(previewItem) ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === previewItem.id, onClick: () => void downloadOne(previewItem), children: savingId === previewItem.id ? t("savingFiles") : t("download") }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
+              previewItem.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice error", children: previewItem.error.message }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-lightbox-actions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn primary", onClick: () => void editOne(previewItem), children: t("editAgain") }),
+                primaryMedia(previewItem) ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === previewItem.id, onClick: () => void downloadOne(previewItem), children: savingId === previewItem.id ? t("savingFiles") : t("download") }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
                   "button",
                   {
                     type: "button",
@@ -4353,8 +5019,8 @@ ${draft.prompt}`),
 }
 
 // src/client/features/narrative/NovelWorkbench.tsx
-var import_react8 = require("react");
-var import_jsx_runtime9 = require("react/jsx-runtime");
+var import_react9 = require("react");
+var import_jsx_runtime10 = require("react/jsx-runtime");
 var GROUP_LABELS = [
   { view: "outline", titleKey: "novelGroupOutline" },
   { view: "settings", titleKey: "novelGroupSettings" },
@@ -4396,7 +5062,7 @@ function copyPathOf(rel) {
 }
 function PromptDialog({ title, description, actions, onDismiss }) {
   const ref = useDialogFocus(true, onDismiss);
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
     "div",
     {
       className: "mc-modal-backdrop",
@@ -4404,10 +5070,10 @@ function PromptDialog({ title, description, actions, onDismiss }) {
       onClick: (e) => {
         if (e.target === e.currentTarget) onDismiss();
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal", role: "dialog", "aria-modal": "true", "aria-label": title, ref, tabIndex: -1, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: title }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { className: "mc-hint", children: description }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-modal-foot", children: actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-modal", role: "dialog", "aria-modal": "true", "aria-label": title, ref, tabIndex: -1, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: title }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { className: "mc-hint", children: description }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-modal-foot", children: actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "button",
           {
             type: "button",
@@ -4424,46 +5090,46 @@ function PromptDialog({ title, description, actions, onDismiss }) {
   );
 }
 function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say, onRegisterGuard, onPickWorkspace }) {
-  const [scan, setScan] = (0, import_react8.useState)(null);
-  const [scanReason, setScanReason] = (0, import_react8.useState)("");
-  const [scanLoading, setScanLoading] = (0, import_react8.useState)(false);
-  const [selectedPath, setSelectedPath] = (0, import_react8.useState)("");
-  const [content, setContent] = (0, import_react8.useState)("");
-  const [savedContent, setSavedContent] = (0, import_react8.useState)("");
-  const [viewMode, setViewMode] = (0, import_react8.useState)("read");
-  const [busy, setBusy] = (0, import_react8.useState)(false);
-  const [error, setError] = (0, import_react8.useState)("");
-  const [guardPrompt, setGuardPrompt] = (0, import_react8.useState)(null);
-  const [draftPrompt, setDraftPrompt] = (0, import_react8.useState)(null);
-  const [conflict, setConflict] = (0, import_react8.useState)(null);
-  const mounted = (0, import_react8.useRef)(true);
-  const scanGen = (0, import_react8.useRef)(0);
-  const readGen = (0, import_react8.useRef)(0);
-  const writeGen = (0, import_react8.useRef)(0);
-  const scanAbort = (0, import_react8.useRef)(null);
-  const readAbort = (0, import_react8.useRef)(null);
-  const writeAbort = (0, import_react8.useRef)(null);
-  const autoOpened = (0, import_react8.useRef)("");
-  const guardResolver = (0, import_react8.useRef)(null);
-  const pendingDraft = (0, import_react8.useRef)(null);
-  const workspaceRef = (0, import_react8.useRef)(workspace);
-  const pathRef = (0, import_react8.useRef)(selectedPath);
-  const contentRef = (0, import_react8.useRef)(content);
-  const savedRef = (0, import_react8.useRef)(savedContent);
+  const [scan, setScan] = (0, import_react9.useState)(null);
+  const [scanReason, setScanReason] = (0, import_react9.useState)("");
+  const [scanLoading, setScanLoading] = (0, import_react9.useState)(false);
+  const [selectedPath, setSelectedPath] = (0, import_react9.useState)("");
+  const [content, setContent] = (0, import_react9.useState)("");
+  const [savedContent, setSavedContent] = (0, import_react9.useState)("");
+  const [viewMode, setViewMode] = (0, import_react9.useState)("read");
+  const [busy, setBusy] = (0, import_react9.useState)(false);
+  const [error, setError] = (0, import_react9.useState)("");
+  const [guardPrompt, setGuardPrompt] = (0, import_react9.useState)(null);
+  const [draftPrompt, setDraftPrompt] = (0, import_react9.useState)(null);
+  const [conflict, setConflict] = (0, import_react9.useState)(null);
+  const mounted = (0, import_react9.useRef)(true);
+  const scanGen = (0, import_react9.useRef)(0);
+  const readGen = (0, import_react9.useRef)(0);
+  const writeGen = (0, import_react9.useRef)(0);
+  const scanAbort = (0, import_react9.useRef)(null);
+  const readAbort = (0, import_react9.useRef)(null);
+  const writeAbort = (0, import_react9.useRef)(null);
+  const autoOpened = (0, import_react9.useRef)("");
+  const guardResolver = (0, import_react9.useRef)(null);
+  const pendingDraft = (0, import_react9.useRef)(null);
+  const workspaceRef = (0, import_react9.useRef)(workspace);
+  const pathRef = (0, import_react9.useRef)(selectedPath);
+  const contentRef = (0, import_react9.useRef)(content);
+  const savedRef = (0, import_react9.useRef)(savedContent);
   workspaceRef.current = workspace;
   pathRef.current = selectedPath;
   contentRef.current = content;
   savedRef.current = savedContent;
   const dirty = content !== savedContent;
-  const dirtyRef = (0, import_react8.useRef)(dirty);
+  const dirtyRef = (0, import_react9.useRef)(dirty);
   dirtyRef.current = dirty;
-  const flushDraft = (0, import_react8.useCallback)(() => {
+  const flushDraft = (0, import_react9.useCallback)(() => {
     const pending = pendingDraft.current;
     if (!pending) return;
     writeDraftByKey(pending.key, pending.content);
     pendingDraft.current = null;
   }, []);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -4473,14 +5139,14 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
       flushDraft();
     };
   }, [flushDraft]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     const onVisibility = () => {
       if (typeof document !== "undefined" && document.hidden) flushDraft();
     };
     window.addEventListener("visibilitychange", onVisibility);
     return () => window.removeEventListener("visibilitychange", onVisibility);
   }, [flushDraft]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     if (!selectedPath) return void 0;
     if (content === savedContent) {
       clearDraftByKey(draftKey(workspace, selectedPath));
@@ -4495,26 +5161,26 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
     }, 400);
     return () => window.clearTimeout(timer);
   }, [content, savedContent, selectedPath, workspace]);
-  const requestGuard = (0, import_react8.useCallback)((reason) => new Promise((resolve) => {
+  const requestGuard = (0, import_react9.useCallback)((reason) => new Promise((resolve) => {
     guardResolver.current = resolve;
     setGuardPrompt({ reason });
   }), []);
-  const settleGuard = (0, import_react8.useCallback)((value) => {
+  const settleGuard = (0, import_react9.useCallback)((value) => {
     setGuardPrompt(null);
     const resolve = guardResolver.current;
     guardResolver.current = null;
     resolve?.(value);
   }, []);
-  const guardFn = (0, import_react8.useRef)(() => true);
+  const guardFn = (0, import_react9.useRef)(() => true);
   guardFn.current = (reason) => {
     if (!dirtyRef.current || !pathRef.current) return true;
     return requestGuard(reason);
   };
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     onRegisterGuard?.((reason) => guardFn.current(reason));
     return () => onRegisterGuard?.(null);
   }, [onRegisterGuard]);
-  const loadScan = (0, import_react8.useCallback)(async () => {
+  const loadScan = (0, import_react9.useCallback)(async () => {
     const ws = workspaceRef.current;
     if (!ws) {
       setScan(null);
@@ -4539,7 +5205,7 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
       if (mounted.current && gen === scanGen.current) setScanLoading(false);
     }
   }, [call, t]);
-  const openFile = (0, import_react8.useCallback)(async (relPath, opts = {}) => {
+  const openFile = (0, import_react9.useCallback)(async (relPath, opts = {}) => {
     const ws = workspaceRef.current;
     if (!ws || !relPath) return;
     if (!opts.auto && dirtyRef.current && pathRef.current && relPath !== pathRef.current) {
@@ -4567,7 +5233,7 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
       setError(err?.message || t("novelReadFailed"));
     }
   }, [call, t, requestGuard]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     scanGen.current += 1;
     readGen.current += 1;
     scanAbort.current?.abort();
@@ -4587,7 +5253,7 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
       readAbort.current?.abort();
     };
   }, [workspace, workspaceRevision, loadScan]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     if (!workspace || !scan || scanLoading) return;
     if (autoOpened.current === workspace) return;
     autoOpened.current = workspace;
@@ -4663,69 +5329,69 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
       if (mounted.current) setBusy(false);
     }
   };
-  const files = (0, import_react8.useMemo)(() => Array.isArray(scan?.files) ? scan.files : [], [scan]);
-  const sortedFiles = (0, import_react8.useMemo)(
+  const files = (0, import_react9.useMemo)(() => Array.isArray(scan?.files) ? scan.files : [], [scan]);
+  const sortedFiles = (0, import_react9.useMemo)(
     () => files.slice().sort((a, b) => NATURAL.compare(String(a.path), String(b.path))),
     [files]
   );
-  const grouped = (0, import_react8.useMemo)(() => {
+  const grouped = (0, import_react9.useMemo)(() => {
     return GROUP_LABELS.map((g) => ({
       ...g,
       items: sortedFiles.filter((f) => (f.view || "other") === g.view)
     })).filter((g) => g.items.length > 0);
   }, [sortedFiles]);
-  const bodyChapters = (0, import_react8.useMemo)(() => sortedFiles.filter((f) => f.view === "body"), [sortedFiles]);
+  const bodyChapters = (0, import_react9.useMemo)(() => sortedFiles.filter((f) => f.view === "body"), [sortedFiles]);
   const chapterIndex = bodyChapters.findIndex((f) => f.path === selectedPath);
   const prevChapter = chapterIndex > 0 ? bodyChapters[chapterIndex - 1] : null;
   const nextChapter = chapterIndex >= 0 && chapterIndex < bodyChapters.length - 1 ? bodyChapters[chapterIndex + 1] : null;
-  const uncounted = (0, import_react8.useMemo)(() => files.filter((f) => typeof f.words !== "number"), [files]);
-  const currentWords = (0, import_react8.useMemo)(() => content.replace(/\s+/g, "").length, [content]);
+  const uncounted = (0, import_react9.useMemo)(() => files.filter((f) => typeof f.words !== "number"), [files]);
+  const currentWords = (0, import_react9.useMemo)(() => content.replace(/\s+/g, "").length, [content]);
   const totalWords = scan?.summary?.totalWords ?? 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-wrap", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-workbench-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-bar-title", children: t("novelBarTitle") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-status-pill", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-wrap", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-workbench-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-bar-title", children: t("novelBarTitle") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "mc-status-pill", children: [
         t("novelFileCount"),
         " ",
         scan?.summary?.fileCount ?? 0
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-status-pill", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "mc-status-pill", children: [
         t("novelTotalWords"),
         " ",
         totalWords
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-spacer" }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", disabled: busy || scanLoading || !workspace, onClick: () => void loadScan(), children: t("novelRefresh") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-btn", disabled: busy || !workspace, onClick: () => void handleScaffold(), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-spacer" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", disabled: busy || scanLoading || !workspace, onClick: () => void loadScan(), children: t("novelRefresh") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "mc-btn", disabled: busy || !workspace, onClick: () => void handleScaffold(), children: [
         "+ ",
         t("novelInit")
       ] })
     ] }),
-    uncounted.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice info", children: t("novelStatsCaliber").replace("{n}", String(uncounted.length)) }) : null,
-    !workspace ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("workspaceMissing") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("novelConventions") })
-    ] }) : error ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice error", children: error }) : null,
-    workspace && scanReason ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: scanReason === "permission" ? t("workspaceNoPermission") : t("workspaceNotFound") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: workspace }),
-      onPickWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: onPickWorkspace, children: t("workspaceReselect") }) : null
+    uncounted.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-notice info", children: t("novelStatsCaliber").replace("{n}", String(uncounted.length)) }) : null,
+    !workspace ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: t("workspaceMissing") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("novelConventions") })
+    ] }) : error ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-notice error", children: error }) : null,
+    workspace && scanReason ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: scanReason === "permission" ? t("workspaceNoPermission") : t("workspaceNotFound") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: workspace }),
+      onPickWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", onClick: onPickWorkspace, children: t("workspaceReselect") }) : null
     ] }) : null,
-    workspace && !scanReason && !scan && scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("workspaceLoading") }) }) : null,
-    workspace && !scanReason && scan && files.length === 0 && !scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("novelEmptyTitle") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("novelEmptyDesc") })
+    workspace && !scanReason && !scan && scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("workspaceLoading") }) }) : null,
+    workspace && !scanReason && scan && files.length === 0 && !scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: t("novelEmptyTitle") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("novelEmptyDesc") })
     ] }) : null,
-    bodyChapters.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-gallery mc-project-gallery", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-gallery-head", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("h2", { children: [
+    bodyChapters.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "mc-gallery mc-project-gallery", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-gallery-head", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("h2", { children: [
         t("galleryTitle"),
         " (",
         bodyChapters.length,
         ")"
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-project-grid", children: bodyChapters.map((file, index) => {
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-project-grid", children: bodyChapters.map((file, index) => {
         const selected = file.path === selectedPath;
-        return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
           "button",
           {
             type: "button",
@@ -4733,11 +5399,11 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
             "aria-pressed": selected,
             onClick: () => void openFile(file.path),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-novel-card-index", children: String(index + 1).padStart(2, "0") }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-project-body", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { className: "mc-ellipsis", children: file.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("code", { className: "mc-project-path", children: file.path }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-project-status ready", children: typeof file.words === "number" ? `${file.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((file.size || 0) / 1024))} KB` })
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-novel-card-index", children: String(index + 1).padStart(2, "0") }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "mc-project-body", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { className: "mc-ellipsis", children: file.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("code", { className: "mc-project-path", children: file.path }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-project-status ready", children: typeof file.words === "number" ? `${file.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((file.size || 0) / 1024))} KB` })
               ] })
             ]
           },
@@ -4745,15 +5411,15 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
         );
       }) })
     ] }) : null,
-    workspace && !scanReason && files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-split files-first", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-pane", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-pane-head", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("novelTreeTitle") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-pane-body tight", children: grouped.map((g) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-file-group", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-group-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t(g.titleKey) }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: g.items.length })
+    workspace && !scanReason && files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-split files-first", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-pane", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-pane-head", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("novelTreeTitle") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-pane-body tight", children: grouped.map((g) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-file-group", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-group-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t(g.titleKey) }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: g.items.length })
           ] }),
-          g.items.map((f) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+          g.items.map((f) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
             "button",
             {
               type: "button",
@@ -4761,22 +5427,22 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
               "aria-current": selectedPath === f.path ? "true" : void 0,
               onClick: () => void openFile(f.path),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-ellipsis", children: f.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-file-meta", children: typeof f.words === "number" ? `${f.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((f.size || 0) / 1024))}KB` })
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-ellipsis", children: f.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-file-meta", children: typeof f.words === "number" ? `${f.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((f.size || 0) / 1024))}KB` })
               ]
             },
             f.path
           ))
         ] }, g.view)) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-pane", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-pane-head wrap", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-pane", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-pane-head wrap", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
               selectedPath || t("novelNoFile"),
               dirty ? " *" : ""
             ] }),
-            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-meta", children: [
+            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "mc-meta", children: [
               "(",
               currentWords,
               " ",
@@ -4784,10 +5450,10 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
               ")"
             ] }) : null
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-row gap-6", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: `mc-btn${viewMode === "read" ? " active" : ""}`, onClick: () => setViewMode("read"), children: t("novelReadView") }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: `mc-btn${viewMode === "edit" ? " active" : ""}`, onClick: () => setViewMode("edit"), children: t("novelEditView") }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-row gap-6", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: `mc-btn${viewMode === "read" ? " active" : ""}`, onClick: () => setViewMode("read"), children: t("novelReadView") }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: `mc-btn${viewMode === "edit" ? " active" : ""}`, onClick: () => setViewMode("edit"), children: t("novelEditView") }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               "button",
               {
                 type: "button",
@@ -4797,7 +5463,7 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
                 children: t("novelPrevChapter")
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               "button",
               {
                 type: "button",
@@ -4807,7 +5473,7 @@ function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say
                 children: t("novelNextChapter")
               }
             ),
-            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               "button",
               {
                 type: "button",
@@ -4818,10 +5484,10 @@ ${content.slice(0, 1600)}`),
                 children: t("novelSendAi")
               }
             ) : null,
-            selectedPath && viewMode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || !dirty, onClick: () => void handleSave(), children: t("novelSave") }) : null
+            selectedPath && viewMode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || !dirty, onClick: () => void handleSave(), children: t("novelSave") }) : null
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-pane-body", children: viewMode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(MarkdownReader, { content }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-pane-body", children: viewMode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(MarkdownReader, { content }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "textarea",
           {
             className: "mc-editor",
@@ -4838,7 +5504,7 @@ ${content.slice(0, 1600)}`),
         ) })
       ] })
     ] }) : null,
-    guardPrompt ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    guardPrompt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       PromptDialog,
       {
         title: t("novelUnsavedTitle"),
@@ -4870,7 +5536,7 @@ ${content.slice(0, 1600)}`),
         ]
       }
     ) : null,
-    draftPrompt ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    draftPrompt ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       PromptDialog,
       {
         title: t("novelDraftTitle"),
@@ -4898,7 +5564,7 @@ ${content.slice(0, 1600)}`),
         ]
       }
     ) : null,
-    conflict ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    conflict ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       PromptDialog,
       {
         title: t("novelConflictTitle"),
@@ -4944,8 +5610,8 @@ ${content.slice(0, 1600)}`),
   ] });
 }
 
-// src/client/styles/console.ts
-var CONSOLE_CSS = `
+// src/client/styles/style.css
+var style_default = `
 /* ===== 1. Theme token chain: --dsw-alias-* → .mc-root brand vars → dark fallback ===== */
 .mc-root {
   --mc-bg: var(--dsw-alias-bg-base, #0b0f17);
@@ -4986,6 +5652,19 @@ var CONSOLE_CSS = `
   --mc-divider: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.14));
   --mc-control-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
   --mc-control-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));
+  --mc-button-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));
+  --mc-button-bg-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));
+  --mc-button-text: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-button-text-hover: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-button-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
+  --mc-input-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));
+  --mc-input-text: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-input-placeholder: var(--dsw-alias-label-secondary, #8d9bb0);
+  --mc-input-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
+  --mc-input-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));
+  --mc-nav-text: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));
+  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));
   --mc-space-1: 4px;
   --mc-space-2: 8px;
   --mc-space-3: 12px;
@@ -5051,6 +5730,19 @@ body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]),
   --mc-shadow-pop: 0 12px 36px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.14));
   --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.05));
   --mc-divider: var(--dsw-alias-border-l1, #e6eaf1);
+  --mc-button-bg: var(--dsw-alias-bg-layer-1, #ffffff);
+  --mc-button-bg-hover: var(--dsw-alias-bg-layer-1, #ffffff);
+  --mc-button-text: var(--dsw-alias-label-primary, #0f172a);
+  --mc-button-text-hover: var(--dsw-alias-label-primary, #0f172a);
+  --mc-button-border: var(--dsw-alias-border-l2, #d1d5db);
+  --mc-input-bg: var(--dsw-alias-bg-layer-1, #ffffff);
+  --mc-input-text: var(--dsw-alias-label-primary, #0f172a);
+  --mc-input-placeholder: var(--dsw-alias-label-secondary, #5a6678);
+  --mc-input-border: var(--dsw-alias-border-l2, #707e91);
+  --mc-input-focus: var(--dsw-alias-interactive-border-focus, #006b54);
+  --mc-nav-text: var(--dsw-alias-label-primary, #0f172a);
+  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));
+  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.1));
   color-scheme: light;
 }
 
@@ -5085,6 +5777,19 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   --mc-divider: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.14));
   --mc-control-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
   --mc-control-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));
+  --mc-button-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));
+  --mc-button-bg-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));
+  --mc-button-text: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-button-text-hover: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-button-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
+  --mc-input-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));
+  --mc-input-text: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-input-placeholder: var(--dsw-alias-label-secondary, #8d9bb0);
+  --mc-input-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
+  --mc-input-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));
+  --mc-nav-text: var(--dsw-alias-label-primary, #eef3fa);
+  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));
+  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));
   color-scheme: dark;
 }
 
@@ -5106,7 +5811,6 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   z-index: var(--mc-z-sticky);
 }
 .mc-root[data-layout="compact"] .mc-header { padding: var(--mc-space-2) var(--mc-space-3); gap: 6px; }
-.mc-root[data-layout="compact"] .mc-brand-sub { display: none; }
 .mc-root[data-layout="compact"] .mc-mode-pill { padding: 5px 10px; }
 .mc-root[data-layout="compact"] .mc-status-pill { padding: 5px 8px; }
 .mc-root[data-layout="compact"] .mc-status-pill span:last-child { display: none; }
@@ -5131,15 +5835,6 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   border: 1px solid rgba(94, 242, 192, 0.42);
   box-shadow: 0 2px 10px rgba(94, 242, 192, 0.16);
 }
-.mc-brand-sub {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--mc-muted);
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--mc-border);
-  background: var(--mc-surface);
-}
 
 /* Segmented Mode Switcher (Jimeng Pill Bar) */
 .mc-modes {
@@ -5163,20 +5858,19 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   border-radius: 999px;
   border: none;
   background: transparent;
-  color: var(--mc-muted);
+  color: var(--mc-nav-text);
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  transition: background 150ms ease, color 150ms ease;
 }
-.mc-mode-pill:hover { color: var(--mc-text); background: var(--mc-hover); }
+.mc-mode-pill:hover { color: var(--mc-nav-text); background: var(--mc-nav-hover-bg); }
 .mc-mode-pill[aria-pressed="true"] {
-  background: linear-gradient(135deg, rgba(94, 242, 192, 0.22), rgba(56, 189, 248, 0.2));
-  color: var(--mc-text);
+  background: var(--mc-nav-active-bg);
+  color: var(--mc-nav-text);
   font-weight: 600;
-  box-shadow: inset 0 0 0 1px var(--mc-focus);
 }
 
 .mc-spacer { flex: 1; min-width: 8px; }
@@ -5208,27 +5902,36 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   gap: 6px;
   padding: 6px 12px;
   border-radius: 999px;
-  border: 1px solid var(--mc-border);
-  background: var(--mc-surface);
-  color: var(--mc-text);
+  border: 1px solid var(--mc-button-border);
+  background: var(--mc-button-bg);
+  color: var(--mc-button-text);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
-.mc-btn:hover:not(:disabled) { background: var(--mc-hover); border-color: var(--mc-muted); }
+.mc-btn:hover:not(:disabled) {
+  background: var(--mc-button-bg-hover);
+  color: var(--mc-button-text-hover);
+  border-color: var(--mc-button-border);
+}
 .mc-btn:active:not(:disabled) { transform: scale(0.98); }
 .mc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .mc-btn.primary {
   background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));
   color: var(--mc-on-accent);
-  border-color: transparent;
+  border-color: var(--mc-button-border);
   font-weight: 700;
-  box-shadow: 0 4px 16px rgba(94, 242, 192, 0.22);
+  box-shadow: none;
 }
-.mc-btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
-.mc-btn.active { background: var(--mc-active); border-color: var(--mc-focus); color: var(--mc-mint); }
+.mc-btn.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));
+  color: var(--mc-on-accent);
+  border-color: var(--mc-button-border);
+  filter: brightness(1.06);
+}
+.mc-btn.active { background: var(--mc-button-bg-hover); border-color: var(--mc-button-border); color: var(--mc-button-text); }
 .mc-btn.danger { color: var(--mc-danger); }
 .mc-icon-btn { padding: 6px 10px; }
 
@@ -5241,9 +5944,9 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   height: 32px;
   padding: 0 11px;
   border-radius: 999px;
-  border: 1px solid var(--mc-border);
-  background: var(--mc-surface-2);
-  color: var(--mc-text);
+  border: 1px solid var(--mc-input-border);
+  background: var(--mc-input-bg);
+  color: var(--mc-input-text);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -5253,10 +5956,10 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
 }
 .mc-select-trigger:hover:not(:disabled),
 .mc-select-trigger.open {
-  border-color: var(--mc-focus);
-  background: var(--mc-hover);
+  border-color: var(--mc-input-focus);
+  background: var(--mc-input-bg);
 }
-.mc-select-trigger:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; }
+.mc-select-trigger:focus-visible { outline: 2px solid var(--mc-input-focus); outline-offset: 2px; }
 .mc-select-trigger:disabled { opacity: 0.48; cursor: not-allowed; }
 .mc-select-trigger.mc-select-trigger--unknown { color: var(--mc-muted); border-style: dashed; }
 .mc-select-icon { display: inline-flex; align-items: center; color: var(--mc-mint); flex-shrink: 0; }
@@ -5284,9 +5987,9 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   padding: 6px 9px;
   margin-bottom: 5px;
   border-radius: 8px;
-  border: 1px solid var(--mc-border);
-  background: var(--mc-search-bg);
-  color: var(--mc-muted);
+  border: 1px solid var(--mc-input-border);
+  background: var(--mc-input-bg);
+  color: var(--mc-input-text);
 }
 .mc-popover-search input {
   flex: 1;
@@ -5294,10 +5997,11 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   border: none;
   outline: none;
   background: transparent;
-  color: var(--mc-text);
+  color: var(--mc-input-text);
   font: inherit;
   font-size: 12px;
 }
+.mc-popover-search input::placeholder { color: var(--mc-input-placeholder); }
 .mc-popover-list {
   overflow-y: auto;
   display: flex;
@@ -5415,7 +6119,7 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   flex-wrap: wrap;
   padding: 8px 10px;
   border-radius: var(--mc-radius-md);
-  background: var(--mc-search-bg);
+  background: var(--mc-input-bg);
 }
 .mc-ref-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mc-ref-slot {
@@ -5468,14 +6172,15 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   resize: vertical;
   border: none;
   outline: none;
-  background: transparent;
-  color: var(--mc-text);
+  background: var(--mc-input-bg);
+  color: var(--mc-input-text);
   font: inherit;
   font-size: 14.5px;
   line-height: 1.6;
 }
+.mc-composer .mc-textarea { min-height: 111px; }
 .mc-textarea:focus, .mc-textarea:focus-visible { outline: none; border: none; }
-.mc-textarea::placeholder { color: var(--mc-muted); }
+.mc-textarea::placeholder { color: var(--mc-input-placeholder); }
 
 .mc-composer-bar {
   display: flex;
@@ -5489,16 +6194,17 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--mc-border);
-  background: var(--mc-surface-2);
-  color: var(--mc-text);
+  border: 1px solid var(--mc-input-border);
+  background: var(--mc-input-bg);
+  color: var(--mc-input-text);
   font: inherit;
   font-size: 12px;
   outline: none;
 }
-.mc-input:focus, .mc-input:focus-visible { border-color: var(--mc-control-focus); outline: none; }
-.mc-popover-search:focus-within { border-color: var(--mc-control-focus); outline: none; }
-.mc-input::placeholder { color: var(--mc-muted); }
+.mc-input:hover:not(:disabled) { background: var(--mc-input-bg); }
+.mc-input:focus, .mc-input:focus-visible { border-color: var(--mc-input-focus); outline: none; background: var(--mc-input-bg); }
+.mc-popover-search:focus-within { border-color: var(--mc-input-focus); outline: none; background: var(--mc-input-bg); }
+.mc-input::placeholder { color: var(--mc-input-placeholder); }
 .mc-send-circle {
   margin-left: auto;
   display: inline-flex;
@@ -5507,17 +6213,23 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   padding: 0 18px;
   height: 36px;
   border-radius: 999px;
-  border: none;
+  border: 1px solid var(--mc-button-border);
   background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));
   color: var(--mc-on-accent);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(94, 242, 192, 0.25);
-  transition: filter 140ms ease, transform 120ms ease;
+  box-shadow: none;
+  transition: background 140ms ease, color 140ms ease, filter 140ms ease, transform 120ms ease;
 }
-.mc-send-circle:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+.mc-send-circle:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));
+  color: var(--mc-on-accent);
+  border-color: var(--mc-button-border);
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
 .mc-send-circle:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
 
 /* Ideas & Quick Cards */
@@ -5644,13 +6356,15 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   border: 1px solid var(--mc-border);
 }
 .mc-tile-media .mc-tile-badge { left: auto; right: 9px; }
-.mc-work-badge { display: inline-flex; align-items: center; gap: 6px; }
+.mc-work-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 10px; }
 .mc-tile-status-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--mc-mint); }
+.mc-work-badge .mc-tile-status-dot { width: 6px; height: 6px; }
 .mc-tile-status-dot.failed { background: var(--mc-danger); }
 .mc-tile-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; }
 .mc-tile-prompt { font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mc-tile-meta { font-size: 11px; color: var(--mc-muted); display: flex; justify-content: space-between; gap: 6px; }
 .mc-tile-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.mc-tile-actions .mc-btn { padding: 3px 9px; font-size: 11px; gap: 4px; font-weight: 600; }
 .mc-lightbox-media {
   background: var(--mc-media-bg);
   border-radius: var(--mc-radius-md);
@@ -5792,16 +6506,18 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   flex: 1;
   padding: 12px 14px;
   border-radius: var(--mc-radius-md);
-  border: 1px solid var(--mc-border);
-  background: var(--mc-editor-bg);
-  color: var(--mc-text);
+  border: 1px solid var(--mc-input-border);
+  background: var(--mc-input-bg);
+  color: var(--mc-input-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   line-height: 1.65;
   resize: vertical;
   outline: none;
 }
-.mc-editor:focus { border-color: var(--mc-focus); }
+.mc-editor:hover { background: var(--mc-input-bg); }
+.mc-editor:focus { border-color: var(--mc-input-focus); background: var(--mc-input-bg); }
+.mc-editor::placeholder { color: var(--mc-input-placeholder); }
 
 /* DeepSeek Agent Collaboration Drawer */
 .mc-drawer {
@@ -5861,6 +6577,13 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.mc-key-row .mc-input { flex: 1 1 240px; min-width: 0; }
+.mc-key-row .mc-probe-button { flex: 0 0 auto; }
+.mc-probe-result { margin: 0; }
+.mc-probe-result.success { color: var(--mc-mint); }
+.mc-probe-result.error { color: var(--mc-danger); }
+.mc-probe-result.unsupported { color: var(--mc-muted); }
+
 .mc-channel-card {
   padding: 12px;
   border-radius: 12px;
@@ -5948,7 +6671,7 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
 .mc-create-modal { width: min(1040px, 96vw); max-height: 92vh; }
 .mc-template-controls .mc-select-wrap, .mc-template-controls .mc-select-trigger { width: 100%; max-width: none; }
 .mc-template-summary { flex-direction: column; gap: var(--mc-space-1); }
-.mc-game-prompt { width: 100%; min-height: 104px; padding: 12px; border-radius: var(--mc-radius-md); background: var(--mc-search-bg); resize: vertical; }
+.mc-game-prompt { width: 100%; min-height: 104px; padding: 12px; border-radius: var(--mc-radius-md); background: var(--mc-input-bg); color: var(--mc-input-text); resize: vertical; }
 .mc-asset-picker { display: flex; flex-direction: column; gap: var(--mc-space-2); }
 .mc-asset-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mc-space-3); }
 .mc-root[data-layout="medium"] .mc-asset-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -6019,7 +6742,7 @@ body[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),
 }
 
 :is(body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="light"])
-:is(.mc-btn, .mc-chip, .mc-mode-pill, .mc-send-circle, .mc-idea, .mc-input, .mc-select-trigger, .mc-popover-search) {
+:is(.mc-input, .mc-select-trigger, .mc-popover-search) {
   border: 1px solid var(--mc-control-border);
 }
 :is(body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="light"])
@@ -6029,7 +6752,7 @@ button:focus-visible {
 }
 
 :is(.mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="dark"])
-:is(.mc-btn, .mc-chip, .mc-mode-pill, .mc-send-circle, .mc-idea, .mc-input, .mc-select-trigger, .mc-popover-search) {
+:is(.mc-input, .mc-select-trigger, .mc-popover-search) {
   border: 1px solid var(--mc-control-border);
 }
 :is(.mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="dark"])
@@ -6072,7 +6795,7 @@ button:focus-visible {
 .mc-btn.mini { padding: 2px 8px; font-size: 11px; }
 .mc-btn.grow { flex: 1; justify-content: center; }
 .mc-drawer-empty { font-size: 12px; color: var(--mc-muted); padding: 8px 10px; border-radius: var(--mc-radius-md); border: 1px dashed var(--mc-border); }
-.mc-drawer-textarea { min-height: 140px; font-family: inherit; }
+.mc-drawer-textarea { min-height: 140px; font-family: inherit; background: var(--mc-input-bg); color: var(--mc-input-text); }
 .mc-inline-note { font-size: 12px; color: var(--mc-mint); }
 .mc-tile-fallback { padding: 24px; font-size: 12px; color: var(--mc-muted); text-align: center; }
 .mc-lightbox-label { font-size: 12px; }
@@ -6091,6 +6814,8 @@ button:focus-visible {
 .mc-row.gap-6 { gap: 6px; }
 .mc-field-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .mc-field-stack { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.mc-toggle-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mc-text); cursor: pointer; }
+.mc-toggle-row input { width: 16px; height: 16px; margin: 0; accent-color: var(--mc-control-focus); }
 .mc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .mc-input.tall { height: 36px; }
 .mc-input.wide { flex: 1 1 220px; }
@@ -6127,15 +6852,6 @@ button:focus-visible {
 .mc-novel-reader .mc-markdown-code { margin: var(--mc-space-2) 0; padding: var(--mc-space-3); overflow-x: auto; border: 1px solid var(--mc-divider); border-radius: var(--mc-radius-sm); background: var(--mc-editor-bg); }
 .mc-novel-reader .mc-markdown-code code { display: block; padding: 0; background: transparent; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre; }
 
-.mc-drawer-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-surface); }
-.mc-drawer-modes button { border: 0; border-radius: var(--mc-radius-sm); padding: 7px 8px; background: transparent; color: var(--mc-muted); font: inherit; font-size: 12px; cursor: pointer; }
-.mc-drawer-modes button.active { background: var(--mc-surface-alt); color: var(--mc-text); box-shadow: var(--mc-shadow-sm); }
-.mc-quick-generate { min-height: 0; }
-.mc-quick-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--mc-space-2); padding: var(--mc-space-4); color: var(--mc-muted); font-size: 12px; }
-.mc-quick-result { max-height: 420px; overflow-y: auto; padding: var(--mc-space-3); border: 1px solid var(--mc-divider); border-radius: var(--mc-radius-md); background: var(--mc-surface); }
-.mc-quick-result > strong { display: block; margin-bottom: var(--mc-space-2); font-size: 12px; }
-.mc-quick-result .mc-novel-reader { max-width: none; font-size: 13px; line-height: 1.65; }
-
 .mc-doc-link { flex: 0 0 auto; color: var(--mc-accent); font-size: 12px; text-decoration: none; white-space: nowrap; }
 .mc-doc-link:hover { text-decoration: underline; }
 .mc-doc-link:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 3px; border-radius: var(--mc-radius-sm); }
@@ -6143,18 +6859,129 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .mc-root * { transition: none !important; animation: none !important; }
 }
+
+/* ===== Inspiration Gallery ===== */
+.mc-insp { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 4px 2px 24px; }
+.mc-insp-sources { display: flex; flex-wrap: wrap; gap: 7px; }
+.mc-insp-source { height: 30px; padding: 0 13px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background 140ms ease; }
+.mc-insp-source:hover { border-color: var(--mc-focus); color: var(--mc-text); }
+.mc-insp-source.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }
+.mc-insp-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(150px, 200px); align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-surface); }
+.mc-insp-toolbar .mc-insp-search, .mc-insp-toolbar .mc-select-wrap { width: 100%; }
+.mc-insp-toolbar .mc-select-wrap { display: block; }
+.mc-insp-toolbar .mc-select-trigger { width: 100%; max-width: none; justify-content: space-between; }
+.mc-insp-search { display: flex; align-items: center; gap: 7px; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid var(--mc-input-border); border-radius: var(--mc-radius-pill); background: var(--mc-input-bg); color: var(--mc-muted); }
+.mc-insp-search:focus-within { border-color: var(--mc-input-focus); }
+.mc-insp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mc-input-text); font: inherit; font-size: 12px; }
+.mc-insp-search input::placeholder { color: var(--mc-input-placeholder); }
+.mc-insp-fav-filter { height: 34px; padding: 0 12px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.mc-insp-fav-filter:hover { border-color: var(--mc-focus); color: var(--mc-text); }
+.mc-insp-fav-filter.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }
+.mc-insp-catnav { display: flex; flex-wrap: wrap; gap: 6px; }
+.mc-insp-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.mc-insp-chip em { font-style: normal; font-size: 10px; opacity: 0.75; }
+.mc-insp-chip:hover:not(:disabled) { border-color: var(--mc-focus); color: var(--mc-text); }
+.mc-insp-chip.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }
+.mc-insp-chip:disabled { opacity: 0.4; cursor: default; }
+.mc-insp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); gap: 18px; align-items: start; }
+.mc-insp-results { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.mc-insp-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 11.5px; }
+.mc-insp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.mc-insp-group { margin: 0 0 16px; }
+.mc-insp-group:last-child { margin-bottom: 0; }
+.mc-insp-group-head { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 2px 0; color: var(--mc-text); font-size: 12px; font-weight: 700; }
+.mc-insp-group-head em { font-style: normal; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }
+.mc-insp-card { position: relative; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-lg); background: var(--mc-surface); overflow: hidden; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.mc-insp-card:hover { border-color: var(--mc-focus); box-shadow: var(--mc-shadow-1); transform: translateY(-1px); }
+.mc-insp-card.selected { border-color: var(--mc-control-focus); box-shadow: 0 0 0 2px var(--mc-active); }
+.mc-insp-visual { position: relative; aspect-ratio: 1 / 1; width: 100%; overflow: hidden; background: var(--mc-stage-bg); cursor: pointer; }
+.mc-insp-visual:focus-visible, .mc-insp-inspector-image:focus-visible { outline: 2px solid var(--mc-input-focus); outline-offset: 2px; }
+.mc-insp-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mc-insp-featured { position: absolute; top: 8px; left: 8px; z-index: var(--mc-z-sticky); padding: 2px 6px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 10px; font-weight: 600; }
+.mc-insp-card-fav { position: absolute; top: 8px; right: 8px; z-index: var(--mc-z-sticky); width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--mc-border); background: var(--mc-badge-bg); color: var(--mc-badge-text); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.mc-insp-card-fav:hover { border-color: var(--mc-focus); color: var(--mc-accent); }
+.mc-insp-card-fav.active { color: var(--mc-accent); border-color: var(--mc-focus); }
+.mc-insp-card-body { display: flex; flex-direction: column; gap: 6px; padding: 10px; min-width: 0; }
+.mc-insp-card-title { width: 100%; padding: 0; border: 0; background: transparent; color: var(--mc-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-insp-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--mc-muted); font-size: 10.5px; }
+.mc-insp-card-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-insp-card-foot { display: flex; justify-content: flex-end; }
+.mc-insp-make { padding: 3px 9px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-focus); background: var(--mc-active); color: var(--mc-text); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.mc-insp-make:hover { border-color: var(--mc-accent); color: var(--mc-accent); }
+.mc-insp-image-fail { width: 100%; height: 100%; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px; background: var(--mc-surface-2); color: var(--mc-muted); font-size: 11px; line-height: 1.4; text-align: center; }
+.mc-insp-image-retry { padding: 2px 8px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-pill); background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 10.5px; cursor: pointer; }
+.mc-insp-image-retry:hover { border-color: var(--mc-focus); }
+.mc-insp-inspector { position: sticky; top: 0; min-width: 0; overflow: hidden; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-lg); background: var(--mc-surface); box-shadow: var(--mc-shadow-1); }
+.mc-insp-inspector-empty { min-height: 300px; display: grid; place-items: center; padding: 24px; color: var(--mc-muted); font-size: 12px; text-align: center; }
+.mc-insp-inspector-image { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--mc-stage-bg); cursor: zoom-in; }
+.mc-insp-inspector-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mc-insp-zoom-hint { position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 10px; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.mc-insp-inspector-image:hover .mc-insp-zoom-hint { opacity: 1; }
+.mc-insp-inspector-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.mc-insp-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.mc-insp-inspector-head h2 { flex: 1; margin: 0; font-size: 14px; line-height: 1.4; }
+.mc-insp-inspector-fav { flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.mc-insp-inspector-fav:hover, .mc-insp-inspector-fav.active { border-color: var(--mc-focus); color: var(--mc-accent); }
+.mc-insp-origin { margin: 0; color: var(--mc-muted); font-size: 11px; }
+.mc-insp-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.mc-insp-tags span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-muted); font-size: 10px; }
+.mc-insp-prompt-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }
+.mc-insp-prompt { max-height: 155px; margin: 0; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-text); font-size: 11px; line-height: 1.55; }
+.mc-insp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }
+.mc-insp-actions button, .mc-insp-source-link { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.mc-insp-actions button:hover, .mc-insp-source-link:hover { border-color: var(--mc-focus); color: var(--mc-accent); }
+.mc-insp-actions .primary { grid-column: 1 / -1; border-color: var(--mc-button-border); background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue)); color: var(--mc-on-accent); }
+.mc-insp-actions .primary:hover { border-color: var(--mc-button-border); color: var(--mc-on-accent); filter: brightness(1.06); }
+.mc-insp-more { display: flex; justify-content: center; padding: 4px 0 2px; }
+.mc-insp-end-hint { padding: 18px 0 10px; color: var(--mc-muted); font-size: 11.5px; text-align: center; }
+.mc-insp-sentinel { height: 1px; }
+.mc-insp-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 260px; padding: 30px; border: 1px dashed var(--mc-border); border-radius: var(--mc-radius-md); color: var(--mc-muted); font-size: 12px; text-align: center; }
+.mc-insp-empty.error { border-color: var(--mc-danger); }
+.mc-insp-empty p { margin: 0; }
+.mc-insp-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 12px; border-top: 1px solid var(--mc-divider); color: var(--mc-muted); font-size: 10.5px; }
+.mc-insp-footer a { color: var(--mc-accent); text-decoration: none; }
+.mc-insp-footer a:hover { text-decoration: underline; }
+.mc-insp-lightbox { position: fixed; inset: 0; z-index: var(--mc-z-modal); display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--mc-mask); backdrop-filter: blur(8px); }
+.mc-insp-lightbox-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 90vw; max-height: 90vh; }
+.mc-insp-lightbox-close { position: absolute; top: -14px; right: -14px; z-index: var(--mc-z-sticky); width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: 50%; background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: var(--mc-shadow-1); }
+.mc-insp-lightbox-close:hover { border-color: var(--mc-focus); }
+.mc-insp-lightbox-image { display: flex; align-items: center; justify-content: center; max-width: 85vw; max-height: 82vh; overflow: hidden; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-stage-bg); box-shadow: var(--mc-shadow-2); }
+.mc-insp-lightbox-image img { display: block; width: auto; height: auto; max-width: 85vw; max-height: 82vh; object-fit: contain; }
+.mc-insp-lightbox-image .mc-insp-image-fail { min-width: 320px; min-height: 240px; }
+.mc-insp-lightbox-caption { padding: 5px 12px; border-radius: var(--mc-radius-pill); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 12px; }
+.mc-root[data-layout="narrow"] .mc-insp-layout,
+.mc-root[data-layout="compact"] .mc-insp-layout { grid-template-columns: 1fr; }
+.mc-root[data-layout="narrow"] .mc-insp-inspector,
+.mc-root[data-layout="compact"] .mc-insp-inspector { position: static; }
+.mc-root[data-layout="narrow"] .mc-insp-grid,
+.mc-root[data-layout="compact"] .mc-insp-grid { grid-template-columns: 1fr; }
+.mc-root[data-layout="compact"] .mc-insp-toolbar > * { min-width: 0; }
 `;
 
 // src/client/types.ts
 var CREATOR_MODES = [
   { id: "image", labelKey: "modeImage" },
   { id: "video", labelKey: "modeVideo" },
+  { id: "inspiration", labelKey: "modeInspiration" },
   { id: "game", labelKey: "modeGame" },
   { id: "novel", labelKey: "modeNovel" }
 ];
+var DEFAULT_MODE_VISIBILITY = { game: false, novel: false };
+function normalizeModeVisibility(raw) {
+  const value = raw && typeof raw === "object" ? raw : {};
+  return {
+    game: value.game === true,
+    novel: value.novel === true
+  };
+}
+function resolveVisibleMode(raw, visibility) {
+  if (raw === "game" || raw === "novel") return visibility[raw] ? raw : "image";
+  if (raw === "video" || raw === "inspiration") return raw;
+  return "image";
+}
 
 // src/client/app/useConsoleTheme.ts
-var import_react9 = require("react");
+var import_react10 = require("react");
 
 // src/client/storage/works-storage.ts
 var WORKS_KEY = "mycreator.works.v1";
@@ -6163,6 +6990,8 @@ var MODE_KEY = "mycreator.active_mode.v1";
 var WORKSPACE_KEY = "mycreator.active_workspace.v1";
 var APPEARANCE_KEY = "mycreator.appearance.v1";
 var HANDOFF_KEY = "mycreator.handoff.v1";
+var MODE_VISIBILITY_KEY = "mycreator.mode_visibility.v1";
+var INSPIRATION_FAVORITES_KEY = "mycreator.inspiration_favorites.v1";
 function normalizeAppearance(raw) {
   return raw === "light" || raw === "dark" ? raw : "auto";
 }
@@ -6232,6 +7061,26 @@ function createWorksStorage() {
     } catch {
     }
   }
+  function loadInspirationFavorites() {
+    const store = safeStorage();
+    if (!store) return [];
+    try {
+      const raw = JSON.parse(store.getItem(INSPIRATION_FAVORITES_KEY) || "[]");
+      return Array.isArray(raw) ? raw.filter((item) => typeof item === "string").slice(-2e3) : [];
+    } catch {
+      return [];
+    }
+  }
+  function saveInspirationFavorites(ids) {
+    const store = safeStorage();
+    if (!store) return false;
+    try {
+      store.setItem(INSPIRATION_FAVORITES_KEY, JSON.stringify(Array.from(new Set(ids)).slice(-2e3)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function loadHandoff() {
     const store = safeStorage();
     if (!store) return null;
@@ -6262,6 +7111,18 @@ function createWorksStorage() {
       return false;
     }
   }
+  function loadModeVisibility() {
+    const raw = loadPref(MODE_VISIBILITY_KEY);
+    if (!raw) return { ...DEFAULT_MODE_VISIBILITY };
+    try {
+      return normalizeModeVisibility(JSON.parse(raw));
+    } catch {
+      return { ...DEFAULT_MODE_VISIBILITY };
+    }
+  }
+  function saveModeVisibility(visibility) {
+    savePref(MODE_VISIBILITY_KEY, JSON.stringify(normalizeModeVisibility(visibility)));
+  }
   return {
     loadItems,
     loadHandoff,
@@ -6274,7 +7135,11 @@ function createWorksStorage() {
     loadWorkspace: () => loadPref(WORKSPACE_KEY, ""),
     saveWorkspace: (w) => savePref(WORKSPACE_KEY, w),
     loadAppearance: () => normalizeAppearance(loadPref(APPEARANCE_KEY, "auto")),
-    saveAppearance: (a) => savePref(APPEARANCE_KEY, a)
+    saveAppearance: (a) => savePref(APPEARANCE_KEY, a),
+    loadModeVisibility,
+    saveModeVisibility,
+    loadInspirationFavorites,
+    saveInspirationFavorites
   };
 }
 
@@ -6302,16 +7167,16 @@ function readThemeService(getThemeService) {
   return null;
 }
 function useConsoleTheme(bridge) {
-  const [preference, setPrefState] = (0, import_react9.useState)(() => normalizeAppearance(bridge.loadAppearance()));
-  const [shellDark, setShellDark] = (0, import_react9.useState)(() => readShellDark());
-  const mounted = (0, import_react9.useRef)(true);
-  (0, import_react9.useEffect)(() => {
+  const [preference, setPrefState] = (0, import_react10.useState)(() => normalizeAppearance(bridge.loadAppearance()));
+  const [shellDark, setShellDark] = (0, import_react10.useState)(() => readShellDark());
+  const mounted = (0, import_react10.useRef)(true);
+  (0, import_react10.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (preference !== "auto") return void 0;
     const disposers = [];
     const theme = bridge.getThemeService?.();
@@ -6366,9 +7231,9 @@ function useConsoleTheme(bridge) {
       }
     };
   }, [preference, bridge]);
-  const themeScheme = (0, import_react9.useMemo)(() => readThemeService(bridge.getThemeService), [bridge, shellDark]);
+  const themeScheme = (0, import_react10.useMemo)(() => readThemeService(bridge.getThemeService), [bridge, shellDark]);
   const scheme = preference === "auto" ? themeScheme ?? (shellDark ? "dark" : "light") : preference;
-  const setPreference = (0, import_react9.useCallback)((next) => {
+  const setPreference = (0, import_react10.useCallback)((next) => {
     const normalized = normalizeAppearance(next);
     bridge.saveAppearance(normalized);
     if (mounted.current) setPrefState(normalized);
@@ -6382,51 +7247,62 @@ function useConsoleTheme(bridge) {
 }
 
 // src/client/app/ConsoleShell.tsx
-var import_jsx_runtime10 = require("react/jsx-runtime");
+var import_jsx_runtime11 = require("react/jsx-runtime");
 function createConsoleShell(bridge) {
   function MyCreatorWorkbench(props) {
-    const rootRef = (0, import_react10.useRef)(null);
-    const [layoutSize, setLayoutSize] = (0, import_react10.useState)("wide");
-    const handoff = (0, import_react10.useMemo)(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
-    const [mode, setMode] = (0, import_react10.useState)(() => {
-      const saved = handoff?.mode || bridge.storage.loadMode?.();
-      return CREATOR_MODES.some((m) => m.id === saved) ? saved : "image";
-    });
-    const [workspace, setWorkspace] = (0, import_react10.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
-    const [workspaceInput, setWorkspaceInput] = (0, import_react10.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
-    const [workspaceRevision, setWorkspaceRevision] = (0, import_react10.useState)(0);
-    const [state, setState] = (0, import_react10.useState)(null);
-    const [models, setModels] = (0, import_react10.useState)({ image: [], video: [] });
-    const [settingsOpen, setSettingsOpen] = (0, import_react10.useState)(false);
-    const [drawerOpen, setDrawerOpen] = (0, import_react10.useState)(false);
-    const [drawerPrompt, setDrawerPrompt] = (0, import_react10.useState)("");
-    const [selectedSessionId, setSelectedSessionId] = (0, import_react10.useState)(() => handoff?.sessionId || "");
-    const [toast, setToast] = (0, import_react10.useState)("");
-    const [layoutWarning, setLayoutWarning] = (0, import_react10.useState)("");
-    const toastTimer = (0, import_react10.useRef)(null);
-    const mounted = (0, import_react10.useRef)(true);
-    const wsInputRef = (0, import_react10.useRef)(null);
-    const guardRef = (0, import_react10.useRef)(null);
-    const themeBridge = (0, import_react10.useMemo)(() => ({
+    const rootRef = (0, import_react11.useRef)(null);
+    const [layoutSize, setLayoutSize] = (0, import_react11.useState)("wide");
+    const handoff = (0, import_react11.useMemo)(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
+    const [modeVisibility, setModeVisibility] = (0, import_react11.useState)(() => normalizeModeVisibility(
+      bridge.storage.loadModeVisibility?.() || DEFAULT_MODE_VISIBILITY
+    ));
+    const [mode, setMode] = (0, import_react11.useState)(() => resolveVisibleMode(
+      handoff?.mode || bridge.storage.loadMode?.(),
+      modeVisibility
+    ));
+    const [workspace, setWorkspace] = (0, import_react11.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
+    const [workspaceInput, setWorkspaceInput] = (0, import_react11.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
+    const [workspaceRevision, setWorkspaceRevision] = (0, import_react11.useState)(0);
+    const [state, setState] = (0, import_react11.useState)(null);
+    const [models, setModels] = (0, import_react11.useState)({ image: [], video: [] });
+    const mediaDraftsRef = (0, import_react11.useRef)(null);
+    if (mediaDraftsRef.current === null) {
+      mediaDraftsRef.current = { image: emptyDraft(), video: emptyDraft() };
+    }
+    const syncMediaDrafts = (0, import_react11.useCallback)((next) => {
+      mediaDraftsRef.current = next;
+    }, []);
+    const [settingsOpen, setSettingsOpen] = (0, import_react11.useState)(false);
+    const [drawerOpen, setDrawerOpen] = (0, import_react11.useState)(false);
+    const [drawerPrompt, setDrawerPrompt] = (0, import_react11.useState)("");
+    const [selectedSessionId, setSelectedSessionId] = (0, import_react11.useState)(() => handoff?.sessionId || "");
+    const [toast, setToast] = (0, import_react11.useState)("");
+    const [layoutWarning, setLayoutWarning] = (0, import_react11.useState)("");
+    const toastTimer = (0, import_react11.useRef)(null);
+    const mounted = (0, import_react11.useRef)(true);
+    const wsInputRef = (0, import_react11.useRef)(null);
+    const guardRef = (0, import_react11.useRef)(null);
+    const themeBridge = (0, import_react11.useMemo)(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? "auto",
       saveAppearance: (next) => bridge.storage.saveAppearance?.(next),
       getThemeService: bridge.getThemeService
     }), [bridge]);
     const theme = useConsoleTheme(themeBridge);
+    const visibleModes = (0, import_react11.useMemo)(() => CREATOR_MODES.filter((item) => item.id === "image" || item.id === "video" || item.id === "inspiration" || modeVisibility[item.id]), [modeVisibility]);
     const wsSnapshot = typeof props?.useWorkspaces === "function" ? props.useWorkspaces((s) => s) : null;
     const sessSnapshot = typeof props?.useSessions === "function" ? props.useSessions((s) => s) : null;
-    const workspaceChoices = (0, import_react10.useMemo)(() => {
+    const workspaceChoices = (0, import_react11.useMemo)(() => {
       const items = Array.isArray(wsSnapshot?.items) ? wsSnapshot.items : [];
       return items.map((w) => ({
         path: w?.cwd || w?.path || w?.root || "",
         name: w?.name || (w?.cwd || w?.path || "").split(/[\\/]/).pop() || ""
       })).filter((w) => w.path);
     }, [wsSnapshot]);
-    const workspaceOptions = (0, import_react10.useMemo)(
+    const workspaceOptions = (0, import_react11.useMemo)(
       () => workspaceChoices.map((w) => ({ value: w.path, label: w.name, description: w.path })),
       [workspaceChoices]
     );
-    const sessionList = (0, import_react10.useMemo)(() => {
+    const sessionList = (0, import_react11.useMemo)(() => {
       const byId = sessSnapshot?.byId && typeof sessSnapshot.byId === "object" ? sessSnapshot.byId : {};
       return Object.values(byId).map((s) => ({
         id: String(s?.id || ""),
@@ -6434,25 +7310,25 @@ function createConsoleShell(bridge) {
         cwd: s?.cwd || s?.workingDirectory
       })).filter((s) => s.id);
     }, [sessSnapshot]);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       if (!selectedSessionId && sessionList.length > 0) {
         setSelectedSessionId(sessionList[0].id);
       }
     }, [sessionList, selectedSessionId]);
-    const say = (0, import_react10.useCallback)((message) => {
+    const say = (0, import_react11.useCallback)((message) => {
       if (!mounted.current) return;
       setToast(message);
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
       toastTimer.current = window.setTimeout(() => setToast(""), 4200);
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       mounted.current = true;
       return () => {
         mounted.current = false;
         if (toastTimer.current) window.clearTimeout(toastTimer.current);
       };
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       const el = rootRef.current;
       if (!el) return;
       const update = (w) => setLayoutSize(w < 500 ? "compact" : w < 780 ? "narrow" : w < 1140 ? "medium" : "wide");
@@ -6467,10 +7343,10 @@ function createConsoleShell(bridge) {
       }
       return void 0;
     }, []);
-    const catalogGen = (0, import_react10.useRef)(0);
-    const workspaceRef = (0, import_react10.useRef)(workspace);
+    const catalogGen = (0, import_react11.useRef)(0);
+    const workspaceRef = (0, import_react11.useRef)(workspace);
     workspaceRef.current = workspace;
-    const loadCatalog = (0, import_react10.useCallback)(async () => {
+    const loadCatalog2 = (0, import_react11.useCallback)(async () => {
       const gen = ++catalogGen.current;
       try {
         const res = await bridge.call("state");
@@ -6496,21 +7372,29 @@ function createConsoleShell(bridge) {
         say(err?.message || bridge.t("hostStateFailed"));
       }
     }, [say]);
-    (0, import_react10.useEffect)(() => {
-      void loadCatalog();
-    }, [loadCatalog]);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
+      void loadCatalog2();
+    }, [loadCatalog2]);
+    (0, import_react11.useEffect)(() => {
       if (!workspace && workspaceChoices.length > 0) {
         setWorkspace(workspaceChoices[0].path);
         setWorkspaceInput(workspaceChoices[0].path);
       }
     }, [workspace, workspaceChoices]);
-    (0, import_react10.useEffect)(() => {
+    const handleModeVisibilityChange = (0, import_react11.useCallback)((next) => {
+      const normalized = normalizeModeVisibility(next);
+      bridge.storage.saveModeVisibility?.(normalized);
+      setModeVisibility(normalized);
+    }, []);
+    (0, import_react11.useEffect)(() => {
+      setMode((current) => resolveVisibleMode(current, modeVisibility));
+    }, [modeVisibility]);
+    (0, import_react11.useEffect)(() => {
       bridge.storage.saveMode?.(mode);
       bridge.storage.saveWorkspace?.(workspace);
       bridge.reportActiveState(mode, workspace, selectedSessionId);
     }, [mode, workspace, selectedSessionId]);
-    const attemptSwitch = (0, import_react10.useCallback)((reason, apply2) => {
+    const attemptSwitch = (0, import_react11.useCallback)((reason, apply2) => {
       const guard = guardRef.current;
       if (!guard) {
         apply2();
@@ -6526,7 +7410,15 @@ function createConsoleShell(bridge) {
         if (ok) apply2();
       });
     }, []);
-    const applyWorkspace = (0, import_react10.useCallback)((rawPath) => {
+    const handleUsePrompt = (0, import_react11.useCallback)((prompt, mediaType) => {
+      const current = mediaDraftsRef.current;
+      mediaDraftsRef.current = {
+        ...current,
+        [mediaType]: { ...current[mediaType], prompt }
+      };
+      attemptSwitch("mode", () => setMode(mediaType));
+    }, [attemptSwitch]);
+    const applyWorkspace = (0, import_react11.useCallback)((rawPath) => {
       const next = rawPath.trim();
       if (!next) {
         setLayoutWarning(bridge.t("workspacePathRequired"));
@@ -6541,21 +7433,22 @@ function createConsoleShell(bridge) {
         say(`${bridge.t("workspaceSwitched")}: ${next}`);
       });
     }, [attemptSwitch, say]);
-    const registerGuard = (0, import_react10.useCallback)((guard) => {
+    const registerGuard = (0, import_react11.useCallback)((guard) => {
       guardRef.current = guard;
     }, []);
-    const handlePickWorkspace = (0, import_react10.useCallback)(() => {
+    const handlePickWorkspace = (0, import_react11.useCallback)(() => {
       setWorkspaceInput("");
       wsInputRef.current?.focus();
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       return bridge.subscribeCommand((cmd) => {
         if (cmd.mode && CREATOR_MODES.some((m) => m.id === cmd.mode)) {
-          attemptSwitch("mode", () => setMode(cmd.mode));
+          const nextMode = resolveVisibleMode(cmd.mode, modeVisibility);
+          attemptSwitch("mode", () => setMode(nextMode));
         }
         if (cmd.workspace) applyWorkspace(cmd.workspace);
       });
-    }, [applyWorkspace]);
+    }, [applyWorkspace, attemptSwitch, modeVisibility]);
     const handleReturnToChat = () => attemptSwitch("close", () => {
       const persisted = bridge.storage.saveHandoff?.({ mode, workspace, sessionId: selectedSessionId }) !== false;
       const left = bridge.returnToChat();
@@ -6576,14 +7469,14 @@ function createConsoleShell(bridge) {
       setDrawerPrompt(promptText);
       setDrawerOpen(true);
     };
-    const handleDispatchAgent = (0, import_react10.useCallback)(async (promptText) => {
+    const handleDispatchAgent = (0, import_react11.useCallback)(async (promptText) => {
       setDrawerPrompt(promptText);
       setDrawerOpen(true);
       if (!selectedSessionId) throw new Error(bridge.t("agentNoSession"));
       await bridge.sendToSession(selectedSessionId, promptText);
     }, [selectedSessionId]);
     const showWorkspaceBar = mode === "game" || mode === "novel";
-    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
       "div",
       {
         className: "mc-root",
@@ -6592,14 +7485,13 @@ function createConsoleShell(bridge) {
         "data-mc-scheme": theme.dataScheme,
         style: { colorScheme: theme.scheme },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("style", { "data-plugin": "dsh-mycreator-plugin", children: CONSOLE_CSS }),
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("header", { className: "mc-header", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-brand", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-logo", children: "✦" }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: bridge.t("brand") }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-brand-sub", children: bridge.t("brandSubtitle") })
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("style", { "data-plugin": "dsh-mycreator-plugin", children: style_default }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("header", { className: "mc-header", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-brand", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-logo", children: "✦" }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: bridge.t("brand") })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("nav", { className: "mc-modes", "aria-label": bridge.t("modesAria"), children: CREATOR_MODES.map((m) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("nav", { className: "mc-modes", "aria-label": bridge.t("modesAria"), children: visibleModes.map((m) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
               "button",
               {
                 type: "button",
@@ -6607,19 +7499,19 @@ function createConsoleShell(bridge) {
                 "aria-pressed": mode === m.id,
                 onClick: () => attemptSwitch("mode", () => setMode(m.id)),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(ModeIcon, { mode: m.id, size: 13 }),
-                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: bridge.t(m.labelKey) })
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(ModeIcon, { mode: m.id, size: 13 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: bridge.t(m.labelKey) })
                 ]
               },
               m.id
             )) }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-spacer" }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-header-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "mc-status-pill", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: `mc-dot ${state?.configured ? "ok" : "bad"}` }),
-                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: state?.configured ? bridge.t("connected") : bridge.t("notConfigured") })
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-spacer" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-header-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "mc-status-pill", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: `mc-dot ${state?.configured ? "ok" : "bad"}` }),
+                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: state?.configured ? bridge.t("connected") : bridge.t("notConfigured") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6628,7 +7520,7 @@ function createConsoleShell(bridge) {
                   children: bridge.t("agentDrawer")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6639,7 +7531,7 @@ function createConsoleShell(bridge) {
                   children: "⚙"
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6650,13 +7542,13 @@ function createConsoleShell(bridge) {
               )
             ] })
           ] }),
-          layoutWarning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-banner", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: layoutWarning }),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLayoutWarning(""), children: bridge.t("close") })
+          layoutWarning ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-banner", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: layoutWarning }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLayoutWarning(""), children: bridge.t("close") })
           ] }) : null,
-          showWorkspaceBar ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-banner workspace", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-workspace-bar", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-workspace-label", children: bridge.t("workspaceLabel") }),
-            workspaceOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+          showWorkspaceBar ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-banner workspace", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-workspace-bar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-workspace-label", children: bridge.t("workspaceLabel") }),
+            workspaceOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               JimengSelect,
               {
                 value: workspace,
@@ -6667,7 +7559,7 @@ function createConsoleShell(bridge) {
                 ariaLabel: bridge.t("workspaceLabel")
               }
             ) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               "input",
               {
                 ref: wsInputRef,
@@ -6683,7 +7575,7 @@ function createConsoleShell(bridge) {
                 placeholder: "/path/to/workspace"
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               "button",
               {
                 type: "button",
@@ -6693,8 +7585,8 @@ function createConsoleShell(bridge) {
               }
             )
           ] }) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-body-wrap", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("main", { className: "mc-scroll", children: mode === "image" || mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-body-wrap", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("main", { className: "mc-scroll", children: mode === "image" || mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               MediaStudio,
               {
                 t: bridge.t,
@@ -6707,9 +7599,19 @@ function createConsoleShell(bridge) {
                 storage: bridge.storage,
                 onOpenSettings: () => setSettingsOpen(true),
                 onAskAgent: handleAskAgent,
-                say
+                say,
+                initialDrafts: mediaDraftsRef.current ?? void 0,
+                onDraftsChange: syncMediaDrafts
               }
-            ) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            ) : mode === "inspiration" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              InspirationView,
+              {
+                t: bridge.t,
+                call: bridge.call,
+                storage: bridge.storage,
+                onUsePrompt: handleUsePrompt
+              }
+            ) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               GameWorkbench,
               {
                 t: bridge.t,
@@ -6722,7 +7624,7 @@ function createConsoleShell(bridge) {
                 say,
                 onPickWorkspace: handlePickWorkspace
               }
-            ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            ) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               NovelWorkbench,
               {
                 t: bridge.t,
@@ -6735,8 +7637,8 @@ function createConsoleShell(bridge) {
                 onPickWorkspace: handlePickWorkspace
               }
             ) }),
-            drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-drawer-mask", role: "presentation", onClick: () => setDrawerOpen(false) }) : null,
-            drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-drawer-mask", role: "presentation", onClick: () => setDrawerOpen(false) }) : null,
+            drawerOpen ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
               AgentDrawer,
               {
                 t: bridge.t,
@@ -6748,14 +7650,13 @@ function createConsoleShell(bridge) {
                 draftPrompt: drawerPrompt,
                 onDraftPromptChange: setDrawerPrompt,
                 onSend: bridge.sendToSession,
-                call: bridge.call,
                 onReturnToChat: handleReturnToChat,
                 onClose: () => setDrawerOpen(false),
                 mirror: bridge.mirror
               }
             ) : null
           ] }),
-          settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+          settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
             SettingsDialog,
             {
               t: bridge.t,
@@ -6763,14 +7664,16 @@ function createConsoleShell(bridge) {
               call: bridge.call,
               appearance: theme.preference,
               onAppearanceChange: theme.setPreference,
+              modeVisibility,
+              onModeVisibilityChange: handleModeVisibilityChange,
               onClose: () => setSettingsOpen(false),
               onUpdated: async (saved) => {
                 setState(saved);
-                await loadCatalog();
+                await loadCatalog2();
               }
             }
           ) : null,
-          toast ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-toast", children: toast }) : null
+          toast ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-toast", children: toast }) : null
         ]
       }
     );
@@ -6779,25 +7682,25 @@ function createConsoleShell(bridge) {
 }
 
 // src/client/features/chat/ToolViews.tsx
-var import_react11 = require("react");
-var import_jsx_runtime11 = require("react/jsx-runtime");
+var import_react12 = require("react");
+var import_jsx_runtime12 = require("react/jsx-runtime");
 function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
   function UiControlToolView(props) {
     const { phase, block, toolName } = props;
-    const firstPhase = (0, import_react11.useRef)(phase);
+    const firstPhase = (0, import_react12.useRef)(phase);
     const meta = phase === "result" ? block?.meta : void 0;
     const action = meta?.uiAction === "close" ? "close" : meta?.uiAction === "open" ? "open" : void 0;
     const mode = meta?.mode;
     const ok = meta?.ok === true;
-    (0, import_react11.useEffect)(() => {
+    (0, import_react12.useEffect)(() => {
       if (phase !== "result" || firstPhase.current === "result" || !ok || !action) return;
       onLiveUiCommand(action, mode);
     }, [phase, ok, action, mode]);
     const label = toolName === "mycreator_close" ? phase === "result" ? ok ? t("toolCloseRequested") : t("toolCloseNoClient") : t("toolClosing") : phase === "result" ? ok ? `${t("toolOpenOk")}${mode ? ` (${mode})` : ""}` : t("toolOpenNoClient") : t("toolOpening");
-    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "✦" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: label }),
-      toolName === "mycreator_open" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") }) : null
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "✦" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: label }),
+      toolName === "mycreator_open" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") }) : null
     ] });
   }
   function MediaToolView(props) {
@@ -6807,19 +7710,19 @@ function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
     const artifacts = Array.isArray(meta?.task?.artifacts) ? meta.task.artifacts : [];
     const firstImg = artifacts.find((a) => a && a.kind !== "video" && a.url);
     const summary = meta?.summary || (failed ? t("toolGenerateFailed") : phase === "result" ? t("toolDone") : t("toolCalling"));
-    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: toolName === "mycreator_video" ? "▶" : "◈" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: summary }),
-      firstImg ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("img", { className: "mc-tool-thumb", src: firstImg.url, alt: t("toolPreviewAlt") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolViewInConsole") })
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: toolName === "mycreator_video" ? "▶" : "◈" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: summary }),
+      firstImg ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("img", { className: "mc-tool-thumb", src: firstImg.url, alt: t("toolPreviewAlt") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolViewInConsole") })
     ] });
   }
   function ProjectToolView(props) {
     const { phase, toolName } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: "⌘" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: phase === "result" ? t("toolProjectDone") : t("toolProjectRunning") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") })
+    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "⌘" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: phase === "result" ? t("toolProjectDone") : t("toolProjectRunning") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") })
     ] });
   }
   return { UiControlToolView, MediaToolView, ProjectToolView };
@@ -6827,7 +7730,7 @@ function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
 
 // src/client/features/agent/mirror.ts
 var MIRROR_WINDOW = 200;
-var WINDOW_KEYS = ["events", "eventWindow", "window", "entries", "records"];
+var WINDOW_KEYS = ["eventSource", "events", "eventWindow", "window", "entries", "records"];
 var SNAPSHOT_KEYS = ["snapshot", "state", "value", "store"];
 var SUBSCRIBE_KEYS = ["subscribe", "on", "observe", "addListener"];
 function readValue(value) {
@@ -6936,7 +7839,7 @@ function buildSnapshot(session, limit = MIRROR_WINDOW) {
 function subscribeSession(session, listener) {
   if (!session) return () => {
   };
-  const holders = [session, session.snapshot, session.observable, session.store, session.events];
+  const holders = [session.eventSource, session, session.snapshot, session.observable, session.store, session.events];
   for (const holder of holders) {
     if (!holder || typeof holder !== "object") continue;
     for (const key of SUBSCRIBE_KEYS) {
@@ -6998,6 +7901,9 @@ function apply(ctx) {
         };
       }
     }
+    if (snapshot?.mode) {
+      snapshot = { ...snapshot, mode: resolveVisibleMode(snapshot.mode, storage.loadModeVisibility()) };
+    }
     if (snapshot && (snapshot.mode || snapshot.workspace)) {
       for (const fn of listeners) fn(snapshot);
     }
@@ -7019,6 +7925,32 @@ function apply(ctx) {
       return buildSnapshot(binding?.session ?? binding);
     },
     subscribe: (sessionId, listener) => {
+      const sessions = getSessions();
+      if (sessions && typeof sessions.retain === "function") {
+        let reference = null;
+        try {
+          reference = sessions.retain(sessionId, { source: "mycreator-agent-drawer" });
+        } catch {
+          reference = null;
+        }
+        if (reference) {
+          let active = true;
+          let off = () => {
+          };
+          const attach = () => {
+            if (!active) return;
+            const binding2 = resolveBinding(sessionId);
+            off = subscribeSession(binding2?.session ?? binding2, listener);
+            listener();
+          };
+          void Promise.resolve(reference.ready).then(attach, attach);
+          return () => {
+            active = false;
+            off();
+            reference.release?.();
+          };
+        }
+      }
       const binding = resolveBinding(sessionId);
       return subscribeSession(binding?.session ?? binding, listener);
     }

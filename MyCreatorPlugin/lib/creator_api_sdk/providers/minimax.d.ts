@@ -1,4 +1,4 @@
-import type { SDKChannel as NormalizedChannel, ModelSpec } from '../types.ts';
+import type { ConnectionProbeResult, SDKChannel as NormalizedChannel, ModelSpec } from '../types.ts';
 export declare const MINIMAX_CN_BASE = "https://api.minimaxi.com";
 export declare const MINIMAX_GLOBAL_BASE = "https://api.minimax.io";
 export declare const MINIMAX_IMAGE_MODELS: {
@@ -91,6 +91,7 @@ export declare const MINIMAX_VIDEO_MODELS: {
     }[];
 }[];
 export declare function minimaxCatalog(channel: NormalizedChannel): ModelSpec[];
+export declare function probeMiniMaxConnection(channel: NormalizedChannel, signal?: AbortSignal): Promise<ConnectionProbeResult>;
 export declare function createMiniMaxDriver({ request, settle, localTasks, }: {
     request: (channel: NormalizedChannel, path: string, opts?: any) => Promise<any>;
     settle: (task: any, waitSeconds: number, channel: NormalizedChannel, signal?: AbortSignal) => Promise<any>;

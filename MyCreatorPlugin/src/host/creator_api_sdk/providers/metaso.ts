@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { CreatorAdapter, GenerateInput, MediaTask } from '../types.ts';
+import type { CreatorAdapter, GenerateInput, MediaTask, SDKChannel } from '../types.ts';
 import { request } from '../core/request.ts';
 import { createTask, normalizeStatus, requireTaskId, taskError } from '../core/tasks.ts';
 import { acceptedTask, acceptTask, catalogFrom, prepareReferences, referenceUrls, urlsToArtifacts } from './helpers.ts';
@@ -25,6 +25,17 @@ function content(input: GenerateInput, references: any[]) {
   return rows;
 }
 
+async function listRemoteModels(channel: SDKChannel, signal?: AbortSignal) {
+  const data = await request(channel, '/api/minimax/v1/models', {
+    signal,
+    timeoutMs: channel.timeoutMs ?? 20000,
+  });
+  return (Array.isArray(data?.data) ? data.data : []).map((row: any) => ({
+    id: String(row?.id || ''),
+    type: /image/i.test(String(row?.id || '')) ? 'image' : 'video',
+  })).filter((row: any) => row.id);
+}
+
 export function createMetasoAdapter(localTasks: Map<string, { task: MediaTask; channelId: string; at: number }>): CreatorAdapter {
   const submissions = new Map<string, string>();
 
@@ -42,12 +53,9 @@ export function createMetasoAdapter(localTasks: Map<string, { task: MediaTask; c
 
   return {
     catalog: (channel) => catalogFrom(channel, DEFINITIONS),
-    async discoverModels(channel, signal) {
-      const data = await request(channel, '/api/minimax/v1/models', { signal });
-      return (Array.isArray(data?.data) ? data.data : []).map((row: any) => ({
-        id: String(row?.id || ''),
-        type: /image/i.test(String(row?.id || '')) ? 'image' : 'video',
-      })).filter((row: any) => row.id);
+    discoverModels: (channel, signal) => listRemoteModels(channel, signal),
+    async probeConnection(channel, signal) {
+      return { provider: 'metaso', models: await listRemoteModels(channel, signal) };
     },
     async generateImage(channel, input) {
       const prepared = await prepareReferences(input);

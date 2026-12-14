@@ -1,6 +1,6 @@
 import type { ProviderId } from './creator_api_sdk/types.ts';
 
-export type CreatorMode = 'image' | 'video' | 'game' | 'novel';
+export type CreatorMode = 'image' | 'video' | 'inspiration' | 'game' | 'novel';
 
 export type ChannelDriver = Exclude<ProviderId, 'openai' | 'siliconflow'> | 'openai-images' | 'mote';
 

@@ -292,3 +292,61 @@ test('Baidu rejects simplified video input before any network request', async ()
   await assert.rejects(client.generateVideo({ prompt: 'person speaking' }), /结构化输入/);
   assert.equal(stub.calls.length, 0);
 });
+
+
+test('T36 SDK 使用真实非付费接口探测且静态目录不支持伪成功', async () => {
+  const cases = [
+    { provider: 'minimax', url: 'https://api.minimax.io/v1/files/list?purpose=video_generation', response: { base_resp: { status_code: 0 }, files: [] } },
+    { provider: 'openai', url: 'https://api.openai.com/v1/models', response: { data: [{ id: 'gpt-image-2.6-flare', type: 'image' }] } },
+    { provider: 'siliconflow', url: 'https://api.siliconflow.cn/v1/models', response: { data: [{ id: 'Kwai-Kolors/Kolors', type: 'image' }] } },
+    { provider: 'metaso', url: 'https://metaso.cn/api/minimax/v1/models', response: { data: [{ id: 'MiniMax-H3-Image' }] } },
+  ];
+  for (const item of cases) {
+    const stub = fetchStub(() => new Response(JSON.stringify(item.response), { status: 200 }));
+    const client = sdk.createCreatorClient({ provider: item.provider, apiKey: 'secret-test', fetch: stub.fetch });
+    assert.equal(typeof client.probeConnection, 'function', item.provider);
+    const result = await client.probeConnection();
+    assert.equal(result.provider, item.provider);
+    assert.ok(result.models.length > 0);
+    assert.equal(stub.calls[0].url, item.url);
+    assert.equal(stub.calls[0].init.method, 'GET');
+    assert.equal(stub.calls[0].init.headers.Authorization, 'Bearer secret-test');
+    assert.equal(stub.calls.length, 1, `${item.provider} 只能产生一次非付费请求`);
+  }
+
+  const unsupportedStub = fetchStub(() => new Response('{}', { status: 200 }));
+  const unsupported = sdk.createCreatorClient({ provider: 'volcengine', apiKey: 'secret-test', fetch: unsupportedStub.fetch });
+  await assert.rejects(unsupported.probeConnection(), (error) => {
+    assert.equal(error.code, 'probe_unsupported');
+    return true;
+  });
+  assert.equal(unsupportedStub.calls.length, 0);
+
+  const declaration = await readFile(new URL('../lib/creator_api_sdk/types.d.ts', import.meta.url), 'utf8');
+  assert.match(declaration, /ConnectionProbeResult/);
+  assert.match(declaration, /probeConnection/);
+});
+
+test('T36 SDK 探测支持超时、取消与错误脱敏', async () => {
+  const businessFailure = fetchStub(() => new Response(JSON.stringify({ base_resp: { status_code: 1004, status_msg: 'bad secret-test' } }), { status: 200 }));
+  const minimax = sdk.createCreatorClient({ provider: 'minimax', apiKey: 'secret-test', fetch: businessFailure.fetch });
+  await assert.rejects(minimax.probeConnection(), (error) => {
+    assert.match(error.message, /1004/);
+    assert.equal(error.message.includes('secret-test'), false);
+    return true;
+  });
+  assert.equal(businessFailure.calls.length, 1);
+
+  const pending = fetchStub((call) => new Promise((_, reject) => {
+    call.init.signal?.addEventListener('abort', () => reject(call.init.signal.reason), { once: true });
+  }));
+  const controller = new AbortController();
+  const client = sdk.createCreatorClient({ provider: 'openai', apiKey: 'secret-test', fetch: pending.fetch });
+  const probing = client.probeConnection({ signal: controller.signal });
+  controller.abort();
+  await assert.rejects(probing, (error) => error.name === 'AbortError');
+  assert.equal(pending.calls.length, 1);
+
+  const timeout = sdk.createCreatorClient({ provider: 'openai', apiKey: 'secret-test', timeoutMs: 5, fetch: pending.fetch });
+  await assert.rejects(timeout.probeConnection(), /timeout|timed out/i);
+});

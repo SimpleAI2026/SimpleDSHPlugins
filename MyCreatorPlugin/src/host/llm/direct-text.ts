@@ -59,7 +59,7 @@ export async function generateDirectText(ctx: any, input: DirectTextRequest, sig
   const provider = requiredString(input.provider, 'provider');
   const model = requiredString(input.model, 'model');
   const prompt = requiredString(input.prompt, 'prompt');
-  const mode: CreatorMode = input.mode === 'image' || input.mode === 'video' || input.mode === 'game' || input.mode === 'novel'
+  const mode: CreatorMode = input.mode === 'image' || input.mode === 'video' || input.mode === 'inspiration' || input.mode === 'game' || input.mode === 'novel'
     ? input.mode
     : 'image';
   const stream = llm.stream({

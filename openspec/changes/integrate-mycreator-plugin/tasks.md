@@ -1,6 +1,6 @@
 # Tasks
 
-> **已按四模式方案与 MiniMax 默认渠道完成交付与校验。** 保留 `openspec archive` 至用户最终确认验收。
+> 既有四模式方案、MiniMax 默认渠道及第 13–15 节最新优化均已实施并验证。保留 `openspec archive` 至用户最终确认验收。
 
 ## 1. 上游留档与 OpenSpec（已完成）
 
@@ -72,8 +72,27 @@
 - [x] 11.3 设置页精简为服务预设 + API Key，自动构造渠道与默认图片/视频模型
 - [x] 11.4 补 Host/Client 回归测试，同步 README，运行构建、`npm run verify` 和 OpenSpec strict 校验
 
-## 12. 快速生成与 Agent 协作混合模式
+## 12. 快速生成与 Agent 协作混合模式（历史实现，控制台 UI 由第 14 节收敛为 Agent 单模式）
 
 - [x] 12.1 实现可选 `llm` 模型目录与 `llm_generate` 单次文本生成，覆盖聚合、无服务、取消、空响应与异常终态 Host 契约测试
 - [x] 12.2 将协作抽屉升级为「快速生成 / Agent 协作」双模式，实现模型选择、Loading、取消、结果与失败反馈，并用 Client 契约测试证明无 Session 可生成且原 Agent 发送不回归
 - [x] 12.3 同步 README 混合模式边界，运行构建、`npm run verify` 与 OpenSpec strict 校验
+
+
+## 13. 默认模式可见性与媒体输入高度（已完成）
+
+- [x] 13.1 在 `test/client-contract.test.mjs` 增加默认仅图片/视频、游戏/小说独立开关与重载持久化、关闭当前模式回退、存储/handoff/外部命令隐藏模式回退用例；既有四模式/T32 用例显式开启游戏和小说后验证其原有行为，运行相关用例确认默认与全开两种状态都被覆盖
+- [x] 13.2 在 `types.ts`、`works-storage.ts`、`index.tsx`、`ConsoleShell.tsx`、`SettingsDialog.tsx` 与 `i18n.ts` 实现 D14 偏好模型、即时开关和统一 `resolveVisibleMode`，运行 13.1 用例验证缺省/损坏数据双关闭、图片/视频始终可见且偏好无需渠道保存即可生效
+- [x] 13.3 在 `style.css` 将 `.mc-composer .mc-textarea` 最小高度设为 `111px`，补图片/视频及其他编辑区不受影响的样式契约测试，并同步 README 的默认可见性与输入高度说明
+
+## 14. Agent 单模式与冷 Session 发送修复（已完成）
+
+- [x] 14.1 精简 `AgentDrawer.tsx`、`ConsoleShell.tsx`、`style.css` 与中英文词典，移除模式 Tab、快速生成状态/结果及 Client `llm_models`/`llm_generate` 调用；将旧快速生成 Client 用例替换为 Agent 单模式、快捷指令、镜像、Enter 发送、失败保留草稿与零直接文本请求断言并运行通过
+- [x] 14.2 按 D14 改造 `routes/api.ts` 的 `chat_send`，在 `test/host-contract.test.mjs` 覆盖 Session Controller 冷 Session 请求体与 `request.signal`、已激活 Agent 兼容、控制器失败不回退重发、空参数与双路径不可用，运行相关 Host 用例验证不再误报「当前会话尚未在 Host 激活」
+- [x] 14.3 更新 `MyCreatorPlugin/README.md`：删除控制台快速生成/双模式说明，写明 Agent 单模式、冷 Session 受理语义及 Host 可选 LLM 路由兼容边界，核对文档与实际 Client 请求行为一致
+
+## 15. 最新优化整体验证（已完成）
+
+- [x] 15.1 运行 `npm --prefix MyCreatorPlugin run build` 重新生成 `lib/client.js` 与 `lib/index.js`，再运行 `npm --prefix MyCreatorPlugin run verify`，确认类型、构建一致性、bundle 纯度及全部新旧 Host/Client/SDK 契约测试通过
+- [x] 15.2 运行 `openspec validate integrate-mycreator-plugin --strict` 与 `openspec validate --all --strict`，检查变更内不再存在快速生成双模式契约或四 Tab 默认展示要求，并核对 `git status` 无测试临时文件
+- [x] 15.3 在 DSH 实际界面走查默认隐藏、两个开关独立持久化、图片/视频输入高度和 Agent 单模式；选择客户端已列出但 Host 未激活的真实 Session 发送一条测试消息，确认 Host 恢复并受理、镜像随后更新且不再出现原激活错误

@@ -66,6 +66,34 @@
 - **WHEN** 用户在 `SettingsDialog` 对已配置密钥的渠道修改其他参数但将 API Key 输入框留空提交
 - **THEN** Host 沿用该渠道既有密钥而不将其清空
 
+### Requirement: 创作模式可见性与隐藏模式回退
+
+图片和视频 Tab MUST 始终可见；游戏和小说 MUST 分别由「外观」中的独立开关控制且默认关闭，偏好 MUST 在本地持久化。保存模式、交接快照或外部打开命令指向隐藏模式时 MUST 回退图片并持久化；重新开启后 MUST 可再次进入，不得删除对应实现或数据。
+
+#### Scenario: 默认只展示图片和视频
+
+- **WHEN** 用户首次打开工作台且从未设置游戏或小说可见性
+- **THEN** 顶部只展示图片和视频 Tab，两个开关均为关闭状态
+
+#### Scenario: 开关独立生效并跨重载持久化
+
+- **WHEN** 用户开启游戏、保持小说关闭并重新加载工作台
+- **THEN** 游戏 Tab 恢复可见且可进入，小说 Tab 仍隐藏，图片和视频始终可见
+
+#### Scenario: 隐藏当前模式时回退图片
+
+- **WHEN** 用户在游戏或小说模式关闭对应开关，或保存模式、交接快照、外部打开命令指向已隐藏模式
+- **THEN** 工作台不渲染对应工作区，切换到图片模式并持久化该可见状态
+
+### Requirement: 媒体提示词输入区高度
+
+图片和视频主提示词输入框 MUST 使用相同的 `111px` 默认最小高度，即原 `74px` 的 150%，并保留垂直调整大小能力；该规则 MUST NOT 改变游戏新建提示词、小说编辑器或智能体输入框的默认高度。
+
+#### Scenario: 图片与视频输入框均增加百分之五十
+
+- **WHEN** 用户分别打开图片和视频模式查看主提示词输入框
+- **THEN** 两者的默认最小高度均为 `111px`，仍可手动垂直调整，其他类型编辑区保持原高度
+
 ### Requirement: 主题 token、CSS 隔离、多语言与工具卡片
 
 工作台交互样式 MUST 使用 `--dsw-alias-*` 主题 token 与 `.mc-*` 前缀隔离（卸载自动清理）；MUST 通过 `ctx.locale` 注册 `zh`/`zh-CN`/`en` 词典且 `sidebar.panellist` 的 `label` 为函数；MUST 为关键工具注册 `tool.call.toolview` 卡片。
@@ -193,21 +221,26 @@ Client `package.json` 的 `dsh.client.inject` MUST 声明布局与基础依赖�
 - **WHEN** 运行中的 DSH Web Client 无法注入 `main` 槽位或缺少 `ctx.layout` 切页接口
 - **THEN** 用户能看到明确失败或降级提示，Host 心跳记录 `mainSlotReady: false`
 
-### Requirement: 快速生成与 Agent 协作混合模式
+### Requirement: Agent 单模式智能体控制台与冷 Session 发送
 
-协作抽屉 MUST 提供「快速生成」与「Agent 协作」两种显式模式。快速生成 MUST 允许选择 Host 已配置的文本模型，在控制台内展示生成状态、结果与失败原因，且不得要求可用 Session；Agent 协作 MUST 保留既有目标 Session 选择、消息镜像、`chat_send` 发送与完整对话入口。
+智能体控制台 MUST 只呈现 Agent 协作，不得渲染模式 Tab、快速生成模型选择或结果区，也不得发起单次文本模型请求。它 MUST 保留目标 Session、只读镜像、创作快捷指令、发送/重试与完整对话入口；Host MUST 能解析或恢复已列出的冷 Session 后受理提示词，并保留已激活 Agent 的兼容路径。
 
-#### Scenario: 无 Session 时完成轻量文本生成
+#### Scenario: 打开控制台即为 Agent 模式
 
-- **WHEN** 用户打开协作抽屉，选择快速生成与可用文本模型并提交提示词
-- **THEN** 控制台直接显示本次文本结果，不创建或跳转 Session，也不要求选择目标会话
+- **WHEN** 用户打开 DeepSeek 智能体控制台
+- **THEN** 直接显示目标 Session 与 Agent 对话区，不出现模式 Tab 或快速生成控件，也不请求文本模型目录或单次生成动作
 
-#### Scenario: 复杂任务继续使用 Agent
+#### Scenario: 冷 Session 可直接接收提示词
 
-- **WHEN** 用户切换到 Agent 协作并发送需要读写文件、执行工具或查看审批轨迹的任务
-- **THEN** 提示词仍发送到选定目标 Session，既有消息镜像和完整对话入口保持可用
+- **WHEN** 用户选择客户端已列出但未在 Agent 注册表激活的 Session 并发送提示词，且 Session Controller 可恢复该 Session
+- **THEN** Host 通过 Session Controller 恢复并受理提示词，返回已受理结果，不显示「当前会话尚未在 Host 激活」，也不等待 Agent 执行完成
 
-#### Scenario: 模型不可用或生成失败时诚实反馈
+#### Scenario: 已激活 Agent 保持兼容
 
-- **WHEN** Host 未提供文本模型能力、模型目录为空或单次生成失败
-- **THEN** 快速生成展示可操作的不可用或失败信息并保留草稿，不伪造结果，且不影响切换 Agent 协作
+- **WHEN** Session Controller 不可用但目标 Agent 已在 Host 激活并支持接收消息
+- **THEN** Host 通过既有 Agent 路径受理提示词并返回成功
+
+#### Scenario: 真实发送失败保留草稿
+
+- **WHEN** Session 无法恢复、目标不存在或两条发送路径均不可用
+- **THEN** 控制台显示真实失败原因与重试入口并保留草稿，不伪造已发送结果

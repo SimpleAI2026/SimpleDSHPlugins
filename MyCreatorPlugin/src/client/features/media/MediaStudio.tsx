@@ -41,6 +41,8 @@ interface Props {
   onOpenSettings: () => void;
   onAskAgent: (prompt: string) => void;
   say: (msg: string) => void;
+  initialDrafts?: { image: MediaDraft; video: MediaDraft };
+  onDraftsChange?: (next: { image: MediaDraft; video: MediaDraft }) => void;
 }
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
@@ -65,10 +67,12 @@ export function MediaStudio({
   onOpenSettings,
   onAskAgent,
   say,
+  initialDrafts,
+  onDraftsChange,
 }: Props) {
   const [drafts, setDrafts] = useState<{ image: MediaDraft; video: MediaDraft }>(() => ({
-    image: emptyDraft(),
-    video: emptyDraft(),
+    image: initialDrafts?.image ?? emptyDraft(),
+    video: initialDrafts?.video ?? emptyDraft(),
   }));
   const [items, setItems] = useState<any[]>(() => normalizeWorks(storage.loadItems()));
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,6 +85,10 @@ export function MediaStudio({
   const [browseSaveItem, setBrowseSaveItem] = useState<any>(null);
   const [savingId, setSavingId] = useState('');
   const [waterfallColumns, setWaterfallColumns] = useState(4);
+
+  useEffect(() => {
+    onDraftsChange?.(drafts);
+  }, [drafts, onDraftsChange]);
 
   const itemsRef = useRef(items);
   const modelsRef = useRef(models);
@@ -962,7 +970,6 @@ export function MediaStudio({
                         className={`mc-tile-status-dot${item.status === 'failed' || item.status === 'submission_unknown' || item.status === 'cancelled' || item.status === 'canceled' || item.recoveryRequired || item.error || item.queryError ? ' failed' : ''}`}
                         aria-hidden="true"
                       />
-                      {item.type === 'video' ? t('kindVideo') : t('kindImage')}
                     </span>
                   </div>
                   <div className="mc-tile-body">

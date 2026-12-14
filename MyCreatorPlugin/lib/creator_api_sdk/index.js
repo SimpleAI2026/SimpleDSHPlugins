@@ -386,6 +386,21 @@ function mapVideoStatus(rawStatus) {
       return "running";
   }
 }
+async function probeMiniMaxConnection(channel, signal) {
+  const data = await request(channel, "/v1/files/list?purpose=video_generation", {
+    signal,
+    timeoutMs: channel.timeoutMs ?? 15e3
+  });
+  const status = data?.base_resp?.status_code;
+  if (typeof status === "number" && status !== 0) {
+    const reason = data.base_resp.status_msg || "请检查 API Key";
+    throw Object.assign(new Error(redact(`MiniMax 鉴权失败 (${status}): ${reason}`, channel.apiKey)), { code: String(status) });
+  }
+  return {
+    provider: channel.provider || "minimax",
+    models: minimaxCatalog(channel).map((model) => ({ id: model.id, type: model.type }))
+  };
+}
 function createMiniMaxDriver({
   request: request2,
   settle,
@@ -955,6 +970,16 @@ function content(input, references) {
   }
   return rows;
 }
+async function listRemoteModels(channel, signal) {
+  const data = await request(channel, "/api/minimax/v1/models", {
+    signal,
+    timeoutMs: channel.timeoutMs ?? 2e4
+  });
+  return (Array.isArray(data?.data) ? data.data : []).map((row) => ({
+    id: String(row?.id || ""),
+    type: /image/i.test(String(row?.id || "")) ? "image" : "video"
+  })).filter((row) => row.id);
+}
 function createMetasoAdapter(localTasks) {
   const submissions = /* @__PURE__ */ new Map();
   function idempotency(input, body) {
@@ -970,12 +995,9 @@ function createMetasoAdapter(localTasks) {
   }
   return {
     catalog: (channel) => catalogFrom(channel, DEFINITIONS),
-    async discoverModels(channel, signal) {
-      const data = await request(channel, "/api/minimax/v1/models", { signal });
-      return (Array.isArray(data?.data) ? data.data : []).map((row) => ({
-        id: String(row?.id || ""),
-        type: /image/i.test(String(row?.id || "")) ? "image" : "video"
-      })).filter((row) => row.id);
+    discoverModels: (channel, signal) => listRemoteModels(channel, signal),
+    async probeConnection(channel, signal) {
+      return { provider: "metaso", models: await listRemoteModels(channel, signal) };
     },
     async generateImage(channel, input) {
       const prepared = await prepareReferences(input);
@@ -1059,8 +1081,12 @@ function createMetasoAdapter(localTasks) {
 
 // src/host/creator_api_sdk/providers/openai.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
+var IMAGE_ID_HINTS = /(image|dall-?e|flux|stable-?diffusion|sd3|sdxl|seedream|imagen|nano-?banana|gpt-image|midjourney|kolors|ideogram|recraft|playground|kling|seedance|wan|hunyuan)/i;
 function openAiImagesPath(baseUrl) {
   return /\/v1$/i.test(trimBase(baseUrl)) ? "/images/generations" : "/v1/images/generations";
+}
+function openAiModelsPath(baseUrl) {
+  return /\/v1$/i.test(trimBase(baseUrl)) ? "/models" : "/v1/models";
 }
 function openAiCatalog(channel) {
   const openAi = channel.provider !== "siliconflow";
@@ -1159,6 +1185,23 @@ async function generateOpenAiImage(channel, input, localTasks) {
 function createOpenAiAdapter(localTasks) {
   return {
     catalog: openAiCatalog,
+    async probeConnection(channel, signal) {
+      const data = await request(channel, openAiModelsPath(channel.baseUrl), {
+        signal,
+        timeoutMs: channel.timeoutMs ?? 2e4
+      });
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      return {
+        provider: channel.provider || "openai",
+        models: rows.map((row) => {
+          const id = String(row?.id || "").trim();
+          return {
+            id,
+            type: typeof row?.type === "string" ? row.type : IMAGE_ID_HINTS.test(id) ? "image" : "other"
+          };
+        }).filter((row) => row.id !== "")
+      };
+    },
     generateImage: (channel, input) => generateOpenAiImage(channel, input, localTasks)
   };
 }
@@ -1972,6 +2015,7 @@ function createCreatorClient(config) {
     provider: preset.provider,
     authScheme: preset.authScheme,
     headers: { ...preset.headers || {}, ...config.headers || {} },
+    timeoutMs: config.timeoutMs,
     fetchImpl: config.fetch
   };
   const localTasks = /* @__PURE__ */ new Map();
@@ -2013,6 +2057,7 @@ function createCreatorClient(config) {
     const driver = createMiniMaxDriver({ request, settle, localTasks });
     adapter = {
       catalog: (current) => driverCatalog(current, preset.models),
+      probeConnection: (current, signal) => probeMiniMaxConnection(current, signal),
       generateImage: async (current, input) => driver.generateImage(current, input),
       generateVideo: async (current, input) => driver.generateVideo(current, input),
       getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal)
@@ -2063,6 +2108,14 @@ function createCreatorClient(config) {
       options.signal?.throwIfAborted();
       if (adapter.discoverModels) return adapter.discoverModels(channel, options.signal);
       return adapter.catalog(channel).map((model) => ({ id: model.id, type: model.type }));
+    },
+    async probeConnection(options = {}) {
+      options.signal?.throwIfAborted();
+      if (!adapter.probeConnection) {
+        throw Object.assign(new Error(`${preset.name} 暂不支持自动连接探测`), { code: "probe_unsupported" });
+      }
+      const result = await adapter.probeConnection(channel, options.signal);
+      return { ...result, provider: preset.id };
     },
     generateImage,
     generateVideo,

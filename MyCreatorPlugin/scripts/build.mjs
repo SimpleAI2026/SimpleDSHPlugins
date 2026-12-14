@@ -100,6 +100,7 @@ export async function buildArtifacts({ write = true } = {}) {
     format: 'cjs',
     target: 'es2022',
     jsx: 'automatic',
+    loader: { '.css': 'text' },
     charset: 'utf8',
     sourcemap: false,
     minify: false,

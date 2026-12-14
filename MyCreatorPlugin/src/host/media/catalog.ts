@@ -1,8 +1,8 @@
 import type { NormalizedChannel } from '../types.ts';
+import type { ConnectionProbeResult } from '../creator_api_sdk/types.ts';
 import { trimBase } from '../config/store.ts';
-import { minimaxCatalog } from '../creator_api_sdk/providers/minimax.ts';
-import { openAiModelsPath, IMAGE_ID_HINTS } from '../creator_api_sdk/providers/openai.ts';
-import { parseBody, platformError, messageOf } from '../channels/request.ts';
+import { IMAGE_ID_HINTS } from '../creator_api_sdk/providers/openai.ts';
+import { messageOf, redact } from '../creator_api_sdk/core/request.ts';
 
 const MODELS_TTL_MS = 5 * 60 * 1000;
 
@@ -11,6 +11,7 @@ export function createModelCatalog({
   request,
   modelCache,
   listSdkModels,
+  probeSdkConnection,
 }: {
   registry: {
     channelById: (id: string) => NormalizedChannel | undefined;
@@ -20,6 +21,7 @@ export function createModelCatalog({
   request: (channel: NormalizedChannel, path: string, opts?: any) => Promise<any>;
   modelCache: Map<string, { at: number; rows: any[] }>;
   listSdkModels: (channel: NormalizedChannel) => any[];
+  probeSdkConnection: (channel: NormalizedChannel, signal?: AbortSignal) => Promise<ConnectionProbeResult>;
 }) {
   const { channelById, requireChannel, enabledChannels } = registry;
 
@@ -63,72 +65,46 @@ export function createModelCatalog({
     return models.find((row) => row.id === modelId) || null;
   }
 
-  async function discoverModels({ driver, baseUrl, apiKey, channelId }: { driver?: string; baseUrl?: string; apiKey?: string; channelId?: string } = {}) {
+  async function probeConnection({ driver, baseUrl, apiKey, channelId, signal }: { driver?: string; baseUrl?: string; apiKey?: string; channelId?: string; signal?: AbortSignal } = {}): Promise<ConnectionProbeResult> {
     const stored = channelId ? channelById(channelId) : undefined;
-    const effectiveDriver = driver === 'minimax' || driver === 'openai-images' || driver === 'mote'
-      ? driver
-      : stored?.driver || 'minimax';
+    const effectiveDriver = String(driver || stored?.driver || 'minimax') as NormalizedChannel['driver'];
     const effectiveBase = trimBase(baseUrl || '') || stored?.baseUrl || '';
     const effectiveKey = String(apiKey || '').trim() || stored?.apiKey || '';
     if (effectiveBase === '') throw new Error('base URL is required');
     if (effectiveKey === '') throw new Error('API key is required');
-
-    if (effectiveDriver === 'minimax') {
-      // Probe MiniMax API connectivity via video_generation query (non-billable invalid/probe check or files endpoint)
-      const probeUrl = `${effectiveBase}/v1/files/list?purpose=video_generation`;
-      let response: Response;
-      try {
-        response = await fetch(probeUrl, {
-          headers: { Authorization: `Bearer ${effectiveKey}`, Accept: 'application/json' },
-          signal: AbortSignal.timeout(15000),
-        });
-      } catch (error) {
-        throw new Error(`${probeUrl} · ${messageOf(error)}`);
-      }
-      const text = await response.text();
-      const data = parseBody(text);
-      if (!response.ok) throw platformError(response.status, data);
-      if (typeof data?.base_resp?.status_code === 'number' && data.base_resp.status_code !== 0) {
-        throw new Error(`MiniMax 鉴权失败 (${data.base_resp.status_code}): ${data.base_resp.status_msg || '请检查 API Key'}`);
-      }
-      const models = minimaxCatalog({ id: stored?.id || 'minimax', name: stored?.name || 'MiniMax', driver: 'minimax', baseUrl: effectiveBase, apiKey: '', models: stored?.models || [], enabled: true });
-      return {
-        url: probeUrl,
-        models: models.map((m) => ({ id: m.id, type: m.type })),
-        image: models.filter((m) => m.type === 'image').map((m) => m.id),
-        video: models.filter((m) => m.type === 'video').map((m) => m.id),
-      };
-    }
-
-    const url = effectiveDriver === 'mote' ? `${effectiveBase}/media/v1/models` : effectiveBase + openAiModelsPath(effectiveBase);
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        headers: { Authorization: `Bearer ${effectiveKey}`, Accept: 'application/json' },
-        signal: AbortSignal.timeout(20000),
-      });
-    } catch (error) {
-      throw new Error(`${url} · ${messageOf(error)}`);
-    }
-    const text = await response.text();
-    const data = parseBody(text);
-    if (!response.ok) throw platformError(response.status, data);
-    const rows = data && Array.isArray(data.data) ? data.data : [];
-    const models = rows
-      .map((row: any) => {
-        const id = String((row && row.id) || '').trim();
-        if (id === '') return null;
-        const type = row && typeof row.type === 'string' ? row.type : IMAGE_ID_HINTS.test(id) ? 'image' : 'other';
-        return { id, type };
-      })
-      .filter(Boolean);
-    return {
-      url,
-      models,
-      image: models.filter((row: any) => row.type === 'image').map((row: any) => row.id),
-      video: models.filter((row: any) => row.type === 'video').map((row: any) => row.id),
+    const channel: NormalizedChannel = {
+      id: stored?.id || channelId || effectiveDriver,
+      name: stored?.name || effectiveDriver,
+      driver: effectiveDriver,
+      baseUrl: effectiveBase,
+      apiKey: effectiveKey,
+      models: stored?.models || [],
+      enabled: true,
     };
+
+    try {
+      signal?.throwIfAborted();
+      if (effectiveDriver !== 'mote') return await probeSdkConnection(channel, signal);
+      const data = await request(channel, '/media/v1/models', { signal, timeoutMs: 20000, retries: 0 });
+      const rows = Array.isArray(data?.data) ? data.data : [];
+      return {
+        provider: 'mote',
+        models: rows.map((row: any) => {
+          const id = String(row?.id || '').trim();
+          return {
+            id,
+            type: typeof row?.type === 'string' ? row.type : IMAGE_ID_HINTS.test(id) ? 'image' : 'other',
+          };
+        }).filter((row: any) => row.id !== ''),
+      };
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw Object.assign(new Error(redact(messageOf(error), effectiveKey)), {
+        cause: error,
+        code: (error as any)?.code,
+      });
+    }
   }
 
-  return { listModels, modelInfo, discoverModels };
+  return { listModels, modelInfo, probeConnection };
 }
