@@ -8,7 +8,7 @@ DeepSeek Harness（DSH）插件集合。每个插件放在仓库根目录下的�
 
 | 目录 | 包名 | 说明 | `dsh.bundle` |
 | --- | --- | --- | --- |
-| [`MyCreatorPlugin/`](./MyCreatorPlugin/) | `dsh-mycreator-plugin` | 创作工作台，覆盖图片、视频、游戏和小说 | 已声明，指向 `cordis.patch.yml` |
+| [`MyCreatorPlugin/`](./MyCreatorPlugin/) | `dsh-mycreator-plugin` | 创作工作台，覆盖图片、视频、灵感、游戏和小说 | 已声明，指向 `cordis.patch.yml` |
 | [`Star500Plugin/`](./Star500Plugin/) | `dsh-star500-plugin` | 「精选插件」，列出 GitHub Stars 大于 500 的 DSH 插件 | 已声明，指向 `cordis.patch.yml` |
 
 其他目录不是插件：
@@ -18,6 +18,28 @@ DeepSeek Harness（DSH）插件集合。每个插件放在仓库根目录下的�
 | [`docs/`](./docs/) | 插件开发文档、接口文档和调研材料 |
 | [`openspec/`](./openspec/) | OpenSpec 变更与规格 |
 | [`thirdparty/`](./thirdparty/) | 第三方项目留档。默认不纳入 Git，只保留 [`thirdparty/README.md`](./thirdparty/README.md) |
+
+## 界面预览
+
+### MyCreatorPlugin
+
+图片模式（创作输入、模型与作品列表）：
+
+![MyCreatorPlugin 图片模式：创作输入区、模型与参数选择、作品卡片列表](./docs/assets/mycreator-image-mode.webp)
+
+灵感模式（案例库与 Prompt 详情）：
+
+![MyCreatorPlugin 灵感模式：内置案例库、分类筛选与 Prompt 详情](./docs/assets/mycreator-inspiration-mode.webp)
+
+渠道与控制台设置（服务商预设与 API Key）：
+
+![MyCreatorPlugin 渠道与控制台设置：服务商预设列表与 API Key 配置](./docs/assets/mycreator-channel-settings.webp)
+
+### Star500Plugin
+
+「精选插件」面板：
+
+![精选插件界面：按 GitHub Stars 排序的插件卡片网格，包含分类筛选、搜索与安装按钮](./docs/assets/star500-plugin-preview.webp)
 
 ## 从 GitHub 安装
 
@@ -58,9 +80,14 @@ dsh --profile <profile> --dump-config
 
 ## 从本地目录安装
 
+先克隆仓库，再在仓库根目录使用相对目录安装：
+
 ```sh
-dsh plugin --profile <profile> add /Volumes/my/github/SimpleDSHPlugins/Star500Plugin
-dsh plugin --profile <profile> add /Volumes/my/github/SimpleDSHPlugins/MyCreatorPlugin
+git clone https://github.com/SimpleAI2026/SimpleDSHPlugins.git
+cd SimpleDSHPlugins
+
+dsh plugin --profile <profile> add ./Star500Plugin
+dsh plugin --profile <profile> add ./MyCreatorPlugin
 ```
 
 桌面 App 的插件由设置中的插件页管理。各插件自己的说明见对应目录下的 README。
