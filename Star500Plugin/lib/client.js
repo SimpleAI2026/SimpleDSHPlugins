@@ -3004,9 +3004,157 @@ function InstallPanel({
     ] }) : null
   ] }) });
 }
+var CARD_INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, label, [role="button"], .s500-install-panel';
+var INSTALL_SOURCE_LABEL = {
+  npm: "npm 预构建包",
+  release: "GitHub Release 预构建包",
+  github: "GitHub 源码"
+};
+var FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function PluginDetailModal({
+  plugin,
+  returnFocusTo,
+  onClose
+}) {
+  const dialogRef = (0, import_react.useRef)(null);
+  const closeRef = (0, import_react.useRef)(null);
+  const [copied, setCopied] = (0, import_react.useState)(null);
+  const info = installInfoFor(plugin.id);
+  const titleId = "s500-modal-title";
+  (0, import_react.useEffect)(() => {
+    closeRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const items = [...dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR)];
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !dialogRef.current.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !dialogRef.current.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      if (returnFocusTo && returnFocusTo.isConnected) returnFocusTo.focus();
+    };
+  }, []);
+  const copy = async (cmd) => {
+    try {
+      await navigator.clipboard.writeText(cmd);
+      setCopied(cmd);
+    } catch {
+      setCopied(null);
+    }
+  };
+  const repoSafe = Boolean(plugin.repoUrl) && isSafeHttpUrl(plugin.repoUrl);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    "div",
+    {
+      className: "s500-modal-backdrop",
+      onMouseDown: (e) => {
+        if (e.target === e.currentTarget) onClose();
+      },
+      children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "div",
+        {
+          ref: dialogRef,
+          className: "s500-modal",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-labelledby": titleId,
+          "data-plugin-id": plugin.id,
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { className: "s500-modal-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-rank", title: "Star 排名第 " + plugin.rank, "aria-label": "Star 排名第 " + plugin.rank, children: [
+                "#",
+                plugin.rank
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "s500-modal-title", id: titleId, children: plugin.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { ref: closeRef, type: "button", className: "s500-modal-close", "aria-label": "关闭详情", onClick: onClose, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "×" }) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-modal-body", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-modal-meta", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "s500-tag", children: plugin.category }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-stars", "aria-label": "GitHub Stars " + plugin.stars, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "★" }),
+                  " ",
+                  plugin.stars.toLocaleString("en-US")
+                ] })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "s500-modal-section", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { className: "s500-modal-label", children: "简介" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-modal-desc", children: plugin.description })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "s500-modal-fields", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Star 排名" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dd", { children: [
+                    "#",
+                    plugin.rank
+                  ] })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "分类" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: plugin.category })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "GitHub Stars" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: plugin.stars.toLocaleString("en-US") })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "插件 ID" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: plugin.id }) })
+                ] }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-modal-field-wide", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "仓库地址" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: repoSafe ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "s500-link s500-modal-repo", href: plugin.repoUrl, target: "_blank", rel: "noopener noreferrer", children: [
+                    plugin.repoUrl,
+                    " ↗"
+                  ] }) : plugin.repoUrl || "—" })
+                ] }),
+                info ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "安装来源" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: INSTALL_SOURCE_LABEL[info.installSource] ?? info.installSource })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "安装标识" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: info.installSpec }) })
+                  ] })
+                ] }) : null
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "s500-modal-section", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { className: "s500-modal-label", children: "安装命令" }),
+                info && info.installCommands.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "s500-install-cmds", children: info.installCommands.map((cmd) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: cmd }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "s500-install-copy", onClick: () => copy(cmd), children: copied === cmd ? "已复制" : "复制" })
+                ] }, cmd)) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-install-msg", children: "没有记录该插件的安装命令，请到「GitHub 仓库」查看安装方式。" })
+              ] })
+            ] })
+          ]
+        }
+      )
+    }
+  );
+}
 function PluginCard({
   plugin,
-  getPluginManager
+  getPluginManager,
+  onOpenDetail
 }) {
   const [state, setState] = (0, import_react.useState)({ phase: "idle" });
   const manager = () => {
@@ -3029,51 +3177,79 @@ function PluginCard({
     setState({ phase: "done", outcome });
   };
   const installed = state.phase === "done" && state.outcome.kind === "installed";
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", { className: "s500-card", "data-rank": plugin.rank, "data-plugin-id": plugin.id, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { className: "s500-card-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-rank", title: `Star 排名第 ${plugin.rank}`, "aria-label": `Star 排名第 ${plugin.rank}`, children: [
-        "#",
-        plugin.rank
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "s500-name", title: plugin.name, children: plugin.name }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        "button",
-        {
-          type: "button",
-          className: `s500-install${installed ? " is-installed" : ""}`,
-          "aria-label": `${installed ? "已安装" : "安装"} ${plugin.name}`,
-          "aria-expanded": state.phase !== "idle",
-          disabled: state.phase === "running",
-          onClick: onInstallClick,
-          children: installed ? "已安装" : state.phase === "running" ? "安装中…" : "安装"
-        }
-      )
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-meta", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "s500-tag", children: plugin.category }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-desc", title: plugin.description, children: plugin.description }),
-    state.phase !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-      InstallPanel,
-      {
-        plugin,
-        state,
-        managerAvailable,
-        onConfirm,
-        onCancel: () => setState({ phase: "idle" })
-      }
-    ) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", { className: "s500-card-foot", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-stars", title: `GitHub Stars：${plugin.stars}`, "aria-label": `GitHub Stars ${plugin.stars}`, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "★" }),
-        " ",
-        formatStars(plugin.stars)
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { href: plugin.repoUrl, label: "GitHub 仓库", name: plugin.name })
-    ] })
-  ] });
+  const onCardClick = (e) => {
+    const target = e.target;
+    if (target?.closest(CARD_INTERACTIVE_SELECTOR)) return;
+    const selection = e.currentTarget.ownerDocument.getSelection?.();
+    if (selection && !selection.isCollapsed && e.currentTarget.contains(selection.anchorNode)) return;
+    onOpenDetail(plugin, e.currentTarget);
+  };
+  const onCardKeyDown = (e) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    onOpenDetail(plugin, e.currentTarget);
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    "article",
+    {
+      className: "s500-card",
+      "data-rank": plugin.rank,
+      "data-plugin-id": plugin.id,
+      tabIndex: 0,
+      "aria-haspopup": "dialog",
+      title: "点击查看详情",
+      onClick: onCardClick,
+      onKeyDown: onCardKeyDown,
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { className: "s500-card-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-rank", title: `Star 排名第 ${plugin.rank}`, "aria-label": `Star 排名第 ${plugin.rank}`, children: [
+            "#",
+            plugin.rank
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "s500-name", title: plugin.name, children: plugin.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "button",
+            {
+              type: "button",
+              className: `s500-install${installed ? " is-installed" : ""}`,
+              "aria-label": `${installed ? "已安装" : "安装"} ${plugin.name}`,
+              "aria-expanded": state.phase !== "idle",
+              disabled: state.phase === "running",
+              onClick: onInstallClick,
+              children: installed ? "已安装" : state.phase === "running" ? "安装中…" : "安装"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-meta", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "s500-tag", children: plugin.category }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-desc", title: plugin.description, children: plugin.description }),
+        state.phase !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          InstallPanel,
+          {
+            plugin,
+            state,
+            managerAvailable,
+            onConfirm,
+            onCancel: () => setState({ phase: "idle" })
+          }
+        ) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", { className: "s500-card-foot", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-stars", title: `GitHub Stars：${plugin.stars}`, "aria-label": `GitHub Stars ${plugin.stars}`, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "★" }),
+            " ",
+            formatStars(plugin.stars)
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { href: plugin.repoUrl, label: "GitHub 仓库", name: plugin.name })
+        ] })
+      ]
+    }
+  );
 }
 function CuratedMarket({ plugins, source, updatedAt, canReturn, onReturn, getPluginManager }) {
   const [category, setCategory] = (0, import_react.useState)(ALL_CATEGORY);
   const [query, setQuery] = (0, import_react.useState)("");
+  const [detail, setDetail] = (0, import_react.useState)(null);
+  const detailOpener = (0, import_react.useRef)(null);
   const categories = (0, import_react.useMemo)(() => categoryCounts(plugins), [plugins]);
   const visible = (0, import_react.useMemo)(() => filterPlugins(plugins, { category, query }), [plugins, category, query]);
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-root", children: [
@@ -3138,7 +3314,19 @@ function CuratedMarket({ plugins, source, updatedAt, canReturn, onReturn, getPlu
       visible.length,
       " 个精选插件"
     ] }),
-    visible.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-empty", role: "status", children: "没有匹配的插件" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-grid", children: visible.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PluginCard, { plugin: p, getPluginManager }, p.id || `${p.rank}-${p.name}`)) })
+    visible.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-empty", role: "status", children: "没有匹配的插件" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-grid", children: visible.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      PluginCard,
+      {
+        plugin: p,
+        getPluginManager,
+        onOpenDetail: (plugin, card) => {
+          detailOpener.current = card;
+          setDetail(plugin);
+        }
+      },
+      p.id || `${p.rank}-${p.name}`
+    )) }),
+    detail ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PluginDetailModal, { plugin: detail, returnFocusTo: detailOpener.current, onClose: () => setDetail(null) }) : null
   ] });
 }
 
@@ -3435,6 +3623,148 @@ var CURATED_CSS = `
   padding: 48px 0;
   text-align: center;
   color: var(--s500-text-3);
+}
+
+.s500-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.s500-card:focus-visible {
+  outline: 2px solid var(--s500-accent);
+  outline-offset: 2px;
+}
+.s500-card .s500-install,
+.s500-card .s500-install-panel button {
+  cursor: pointer;
+}
+.s500-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.s500-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(80vh, 720px);
+  border: 1px solid var(--s500-border);
+  border-radius: 14px;
+  background: var(--s500-surface);
+  color: var(--s500-text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+  cursor: default;
+}
+.s500-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--s500-border);
+}
+.s500-modal-title {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.s500-modal-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--s500-border);
+  border-radius: 8px;
+  background: var(--s500-surface);
+  color: var(--s500-text-2);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.s500-modal-close:hover {
+  background: var(--s500-surface-2);
+  color: var(--s500-text);
+}
+.s500-modal-close:focus-visible,
+.s500-modal .s500-install-copy:focus-visible,
+.s500-modal a:focus-visible {
+  outline: 2px solid var(--s500-accent);
+  outline-offset: 2px;
+}
+.s500-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 20px;
+  overflow: auto;
+}
+.s500-modal-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.s500-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.s500-modal-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--s500-text-3);
+}
+.s500-modal-desc {
+  margin: 0;
+  color: var(--s500-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.s500-modal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--s500-surface-2);
+}
+.s500-modal-fields > div {
+  min-width: 0;
+}
+.s500-modal-field-wide {
+  grid-column: 1 / -1;
+}
+.s500-modal-fields dt {
+  font-size: 11px;
+  color: var(--s500-text-3);
+}
+.s500-modal-fields dd {
+  margin: 2px 0 0;
+  color: var(--s500-text);
+  overflow-wrap: anywhere;
+}
+.s500-modal-fields code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  user-select: all;
+}
+.s500-modal .s500-install-cmds {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--s500-surface-2);
+}
+@media (max-width: 520px) {
+  .s500-modal-fields {
+    grid-template-columns: 1fr;
+  }
 }
 `;
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { build as bundleSource } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,7 +12,17 @@ import { act } from 'react';
 
 const clientUrl = new URL('../lib/client.js', import.meta.url);
 
-async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplicateImage = false, seed = {}, handlers = {}, innerWidth = 0, fakeTimers = false, sessionBindings = {}, matchMedia, theme } = {}) {
+const TEST_PROVIDER_PRESETS = [
+  { id: 'minimax', provider: 'minimax', name: 'MiniMax Global', baseUrl: 'https://api.minimax.io', docsUrl: 'https://platform.minimax.io/docs', imageModel: 'image-01', videoModel: 'MiniMax-Hailuo-2.3', models: [{ id: 'image-01', type: 'image' }, { id: 'image-01-live', type: 'image' }, { id: 'MiniMax-Hailuo-2.3', type: 'video' }, { id: 'MiniMax-H3', type: 'video' }] },
+  { id: 'metaso', provider: 'metaso', name: '秘塔 AI（Metaso）', baseUrl: 'https://metaso.cn', docsUrl: 'https://metaso.cn/minimax-h3/api-docs', imageModel: 'MiniMax-H3-Image', videoModel: 'MiniMax-H3', models: [{ id: 'MiniMax-H3-Image', type: 'image' }, { id: 'MiniMax-H3', type: 'video' }] },
+  { id: 'vidu', provider: 'vidu', name: 'Vidu', baseUrl: 'https://api.vidu.cn', docsUrl: 'https://platform.vidu.cn/docs', imageModel: 'viduq2', videoModel: 'viduq3-pro', models: [{ id: 'viduq2', type: 'image' }, { id: 'viduq3-pro', type: 'video' }] },
+  { id: 'google', provider: 'google', name: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com', docsUrl: 'https://ai.google.dev/gemini-api/docs/image-generation', imageModel: 'gemini-nano-banana-3', videoModel: 'gemini-omni-1.2-flash', models: [{ id: 'gemini-nano-banana-3', type: 'image' }, { id: 'gemini-omni-1.2-flash', type: 'video' }] },
+  { id: 'baidu', provider: 'baidu', name: '百度千帆', baseUrl: 'https://qianfan.baidubce.com', docsUrl: 'https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j', imageModel: 'musesteamer-air-image', videoModel: 'ernie-wizshot-me', models: [{ id: 'musesteamer-air-image', type: 'image' }, { id: 'ernie-wizshot-me', type: 'video', requiresAdvancedInput: true }] },
+  { id: 'openai', provider: 'openai', name: 'OpenAI Images', baseUrl: 'https://api.openai.com', docsUrl: 'https://developers.openai.com/api/docs/guides/image-generation', imageModel: 'gpt-image-2.6-flare', videoModel: '', models: [{ id: 'gpt-image-2.6-flare', type: 'image' }] },
+  { id: 'siliconflow', provider: 'siliconflow', name: 'SiliconFlow', baseUrl: 'https://api.siliconflow.cn/v1', docsUrl: 'https://docs.siliconflow.cn/', imageModel: 'Kwai-Kolors/Kolors', videoModel: '', models: [{ id: 'Kwai-Kolors/Kolors', type: 'image' }] },
+];
+
+async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplicateImage = false, duplicateOption = false, seed = {}, handlers = {}, innerWidth = 0, fakeTimers = false, sessionBindings = {}, matchMedia, theme } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="mount"></div></body></html>', {
     url: 'http://127.0.0.1:3080/',
     pretendToBeVisual: true,
@@ -51,6 +62,7 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplic
         imageModel: 'image-01',
         videoModel: 'MiniMax-Hailuo-2.3',
         canEditConfig: false,
+        providerPresets: TEST_PROVIDER_PRESETS,
         defaultWorkspace: '',
       }), { status: 200 });
     }
@@ -60,6 +72,7 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplic
         ? [{ id: 'MiniMax-Hailuo-2.3', channelId: 'minimax', channelName: 'MiniMax', driver: 'minimax', type: 'video', parameters: { aspect_ratio: { enum: ['16:9', '9:16'] }, resolution: { enum: ['768P', '1080P'] }, duration: { enum: [6, 10] } } }]
         : [{ id: 'image-01', channelId: 'minimax', channelName: 'MiniMax', driver: 'minimax', type: 'image', parameters: { aspect_ratio: { enum: ['1:1', '16:9', '9:16'] }, resolution: { enum: ['1K', '2K'] } } }];
       if (duplicateImage && cat === 'image') models.push({ ...models[0], channelId: 'second', channelName: 'MiniMax Second' });
+      if (duplicateOption && cat === 'image') models.push({ ...models[0] });
       return new Response(JSON.stringify({ ok: true, models }), { status: 200 });
     }
     if (body.action === 'heartbeat') {
@@ -240,6 +253,36 @@ async function mountWorkbench(t, options) {
   return { ...h, container };
 }
 
+async function loadJimengSelectComponent() {
+  const result = await bundleSource({
+    absWorkingDir: new URL('..', import.meta.url).pathname,
+    entryPoints: ['src/client/ui/JimengSelect.tsx'],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'browser',
+    jsx: 'automatic',
+    external: ['react', 'react/jsx-runtime', 'react-dom'],
+  });
+  const module = { exports: {} };
+  const jsxRuntime = await import('react/jsx-runtime');
+  const reactDom = await import('react-dom');
+  vm.runInNewContext(result.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: (id) => id === 'react' ? React : id === 'react/jsx-runtime' ? jsxRuntime : reactDom,
+    window: globalThis.window,
+    document: globalThis.document,
+    navigator: globalThis.navigator,
+    Node: globalThis.Node,
+    HTMLElement: globalThis.HTMLElement,
+    MutationObserver: globalThis.MutationObserver,
+    process,
+    console,
+  });
+  return module.exports.JimengSelect;
+}
+
 const click = (node) => act(async () => node.click());
 const createTemplateGame = async (container) => {
   const open = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('新建小游戏项目'));
@@ -286,6 +329,60 @@ test('Same model ID from two channels can be selected independently', async (t) 
   await click(select);
   assert.equal(container.querySelectorAll('.mc-popover-item')[1].getAttribute('aria-checked'), 'true');
   assert.equal(container.querySelectorAll('.mc-popover-item')[0].getAttribute('aria-checked'), 'false');
+});
+
+test('Selector deduplicates values and keeps checked state deterministic', async (t) => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  t.after(() => { console.warn = originalWarn; });
+  const { container } = await mountWorkbench(t, { duplicateOption: true });
+  const select = container.querySelector('.mc-composer-bar [aria-label="模型"]');
+  await click(select);
+  const items = container.querySelectorAll('.mc-popover-item');
+  assert.equal(items.length, 1);
+  assert.equal(items[0].getAttribute('aria-checked'), 'true');
+  assert.equal(warnings.filter((message) => message.includes('duplicate option value')).length, 1);
+});
+
+test('Selector renders an unknown value without marking another option checked', async (t) => {
+  const dom = new JSDOM('<div id="mount"></div>', { url: 'http://localhost/' });
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.HTMLElement = dom.window.HTMLElement;
+  globalThis.Node = dom.window.Node;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const JimengSelect = await loadJimengSelectComponent();
+  const container = dom.window.document.getElementById('mount');
+  const root = createRoot(container);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+  });
+  await act(async () => root.render(React.createElement(JimengSelect, {
+    value: 'missing', options: [{ value: 'known', label: 'Known' }], onChange: () => {}, ariaLabel: '测试未知值',
+  })));
+  const trigger = container.querySelector('.mc-select-trigger');
+  assert.equal(trigger.title, 'missing');
+  assert.ok(trigger.classList.contains('mc-select-trigger--unknown'));
+  await click(trigger);
+  assert.equal(container.querySelector('.mc-popover-item').getAttribute('aria-checked'), 'false');
+});
+
+test('Selector popover flips upward and stays within dialog bounds', async (t) => {
+  const { container } = await mountWorkbench(t, { innerWidth: 400 });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const select = dialog.querySelector('.mc-channel-card .mc-select-trigger');
+  dialog.getBoundingClientRect = () => ({ left: 0, right: 400, top: 0, bottom: 500, width: 400, height: 500 });
+  select.getBoundingClientRect = () => ({ left: 390, right: 490, top: 460, bottom: 490, width: 100, height: 30 });
+  await click(select);
+  const popover = container.querySelector('.mc-popover');
+  const left = Number.parseFloat(popover.style.left);
+  const width = Number.parseFloat(popover.style.width);
+  assert.ok(left >= 12);
+  assert.ok(left + width <= 388);
+  assert.ok(popover.style.bottom, '下方空间不足时应向上展开');
 });
 
 test('Light appearance separates control outlines from decorative borders', async (t) => {
@@ -362,8 +459,10 @@ test('Auto appearance follows media changes and removes listeners on unmount', a
     removeEventListener: () => { removals += 1; },
   });
   const h = await loadClientHarness({ matchMedia });
+  t.after(() => h.dom.window.close());
   const container = h.dom.window.document.getElementById('mount');
   const root = createRoot(container);
+  t.after(async () => { await act(async () => root.unmount()); });
   const main = h.registrations.find((r) => r.options.name === 'main');
   await act(async () => root.render(React.createElement(main.Component, {})));
   assert.equal(container.querySelector('.mc-root').hasAttribute('data-mc-scheme'), false);
@@ -434,6 +533,60 @@ test('Video resolution displays and selects a capability option', async (t) => {
   assert.deepEqual(options.map((node) => node.textContent.trim()), ['768P', '1080P']);
   await click(options[1]);
   assert.equal(select.querySelector('.mc-select-value').textContent, '1080P');
+});
+
+test('Video enum submission preserves lowercase capability literals', async (t) => {
+  const requests = [];
+  const { container, dom } = await mountWorkbench(t, {
+    handlers: {
+      models: (body) => ({
+        ok: true,
+        models: body.category === 'video' ? [{ id: 'lowercase-video', channelId: 'minimax', driver: 'minimax', type: 'video', parameters: { resolution: { enum: ['720p', '1080p'], default: '720p' }, duration: { enum: [6] } } }] : [],
+      }),
+      prepare: (body) => { requests.push(body); return { ok: true, submission: { id: body.submissionId } }; },
+      generate: (body) => ({ ok: true, submission: { id: body.submissionId, state: 'accepted', task: { id: 'lowercase-1', status: 'queued', artifacts: [] } } }),
+    },
+  });
+  await click(container.querySelectorAll('.mc-mode-pill')[1]);
+  const select = container.querySelector('.mc-composer-bar [aria-label="清晰度"]');
+  await click(select);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent === '1080p'));
+  assert.equal(select.querySelector('.mc-select-value').textContent, '1080p');
+  const textarea = container.querySelector('.mc-textarea');
+  await act(async () => { setInputValue(dom, textarea, 'test lowercase'); });
+  await click(container.querySelector('.mc-send-circle'));
+  await flush();
+  assert.ok(requests.length > 0);
+  assert.equal(requests[0].snapshot.params.resolution, '1080p');
+});
+
+test('Media draft resets model and parameters when the selected model disappears', async (t) => {
+  const first = { id: 'image-01', channelId: 'minimax', driver: 'minimax', type: 'image', parameters: { resolution: { enum: ['1K', '2K'], default: '2K' } } };
+  const alternate = { ...first, id: 'image-alternate', parameters: { resolution: { enum: ['4K'], default: '4K' } } };
+  let available = [first, alternate];
+  let currentState = {
+    ok: true, configured: true, canEditConfig: false, defaultWorkspace: '', imageModel: 'image-01', videoModel: '',
+    channels: [{ id: 'minimax', name: 'MiniMax', driver: 'minimax', baseUrl: 'https://api.minimax.io', configured: true, enabled: true }],
+  };
+  const { container } = await mountWorkbench(t, {
+    handlers: {
+      state: () => currentState,
+      models: (body) => ({ ok: true, models: body.category === 'image' ? available : [] }),
+      config: () => {
+        available = [first];
+        currentState = { ...currentState, imageModel: 'image-01' };
+        return currentState;
+      },
+    },
+  });
+  const modelSelect = container.querySelector('.mc-composer-bar [aria-label="模型"]');
+  await click(modelSelect);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('image-alternate')));
+  assert.equal(container.querySelector('.mc-composer-bar [aria-label="清晰度"] .mc-select-value').textContent, '4K');
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  await click([...container.querySelectorAll('[role="dialog"] button')].find((node) => node.textContent === '保存'));
+  assert.equal(container.querySelector('.mc-composer-bar [aria-label="模型"] .mc-select-value').textContent, 'image-01');
+  assert.equal(container.querySelector('.mc-composer-bar [aria-label="清晰度"] .mc-select-value').textContent, '2K');
 });
 
 test('tool.call.toolview does NOT hijack main panel during history replay, only on live result', async (t) => {
@@ -1634,7 +1787,7 @@ test('输入与搜索框只有单焦点边界，绿色主按钮统一白字', as
   assert.equal(css.includes(':is(button, .mc-input):focus-visible'), false, 'input 不得再叠加全局 outline');
   assert.match(css, /\.mc-input:focus, \.mc-input:focus-visible\s*\{[^}]*outline:\s*none/);
   assert.match(css, /\.mc-popover-search:focus-within\s*\{[^}]*outline:\s*none/);
-  assert.match(css, /--mc-on-accent:\s*#ffffff/);
+  assert.match(css, /--mc-on-accent:\s*var\(--dsw-alias-label-on-accent, #ffffff\)/);
   assert.match(css, /\.mc-btn\.primary\s*\{[^}]*background:\s*linear-gradient\(135deg, var\(--mc-action-green\), var\(--mc-action-blue\)\)/);
   assert.match(css, /\.mc-send-circle\s*\{[^}]*color:\s*var\(--mc-on-accent\)/);
 });
@@ -1862,6 +2015,85 @@ test('浏览后端先弹出目录选择框，确认后才保存到所选目录',
   await flush();
   const download = fetchCalls.find((body) => body.action === 'download');
   assert.equal(download.outputDir, '/tmp/chosen');
+});
+
+test('服务商文档链接随 MiniMax、Vidu、Google 和 Metaso 切换', async (t) => {
+  const { container } = await mountWorkbench(t);
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const select = dialog.querySelector('.mc-channel-card .mc-select-trigger[aria-label="服务商"]');
+  const docs = () => dialog.querySelector('.mc-doc-link');
+  assert.equal(docs().href, 'https://platform.minimax.io/docs');
+  assert.equal(docs().target, '_blank');
+  assert.equal(docs().rel, 'noopener noreferrer');
+  for (const [label, href] of [
+    ['秘塔 AI（Metaso）', 'https://metaso.cn/minimax-h3/api-docs'],
+    ['Vidu', 'https://platform.vidu.cn/docs'],
+    ['Google Gemini', 'https://ai.google.dev/gemini-api/docs/image-generation'],
+  ]) {
+    await click(select);
+    await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes(label)));
+    assert.equal(docs().href, href);
+    assert.equal(docs().getAttribute('aria-label'), '查看官方文档');
+    assert.equal(dialog.querySelectorAll('select').length, 0);
+  }
+});
+
+test('默认图片与视频模型可下拉保存，切换服务商重置默认值', async (t) => {
+  let saved;
+  const { container } = await mountWorkbench(t, {
+    handlers: {
+      config: (body) => {
+        saved = body;
+        return { ok: true, configured: true, ...body.patch, channels: body.patch.channels.map((channel) => ({ ...channel, configured: channel.enabled })) };
+      },
+    },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const image = dialog.querySelector('[aria-label="默认图片模型"]');
+  await click(image);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent === 'image-01-live'));
+  const video = dialog.querySelector('[aria-label="默认视频模型"]');
+  await click(video);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent === 'MiniMax-H3'));
+  await click([...dialog.querySelectorAll('button')].find((node) => node.textContent === '保存'));
+  assert.equal(saved.patch.imageModel, 'image-01-live');
+  assert.equal(saved.patch.videoModel, 'MiniMax-H3');
+
+  const service = dialog.querySelector('.mc-channel-card .mc-select-trigger[aria-label="服务商"]');
+  await click(service);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('秘塔 AI（Metaso）')));
+  assert.equal(dialog.querySelector('[aria-label="默认图片模型"] .mc-select-value').textContent, 'MiniMax-H3-Image');
+  assert.equal(dialog.querySelector('[aria-label="默认视频模型"] .mc-select-value').textContent, 'MiniMax-H3');
+});
+
+test('OpenAI 与 SiliconFlow 禁用视频默认，百度显示高级输入要求', async (t) => {
+  let saved;
+  const { container, dom } = await mountWorkbench(t, {
+    handlers: {
+      config: (body) => {
+        saved = body;
+        return { ok: true, configured: true, ...body.patch, channels: body.patch.channels.map((channel) => ({ ...channel, configured: channel.enabled })) };
+      },
+    },
+  });
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  const dialog = container.querySelector('[role="dialog"]');
+  const service = dialog.querySelector('.mc-channel-card .mc-select-trigger[aria-label="服务商"]');
+  await click(service);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('OpenAI Images')));
+  const video = dialog.querySelector('[aria-label="默认视频模型"]');
+  assert.equal(video.disabled, true);
+  assert.equal(video.querySelector('.mc-select-value').textContent, '当前预设不支持视频');
+  await act(async () => { setInputValue(dom, dialog.querySelector('input[type="password"]'), 'openai-secret'); });
+  await click([...dialog.querySelectorAll('button')].find((node) => node.textContent === '保存'));
+  assert.equal(saved.patch.videoModel, '');
+  assert.equal(saved.patch.videoChannelId, '');
+
+  await click(service);
+  await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('百度千帆')));
+  assert.match(dialog.textContent, /人物、分镜、音频和台词/);
 });
 
 test('渠道设置只需预设和 API Key，并自动构造默认图片与视频模型', async (t) => {

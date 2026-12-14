@@ -12,46 +12,20 @@ interface Props {
   onUpdated: (nextState: any) => Promise<void>;
 }
 
-const CHANNEL_PRESETS = [
-  {
-    id: 'minimax',
-    name: 'MiniMax Global',
-    driver: 'minimax',
-    baseUrl: 'https://api.minimax.io',
-    models: ['image-01', 'image-01-live', 'MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-2.3-Fast', 'MiniMax-Hailuo-02'],
-    imageModel: 'image-01',
-    videoModel: 'MiniMax-Hailuo-2.3',
-  },
-  {
-    id: 'minimax-cn',
-    name: 'MiniMax 中国（海螺）',
-    driver: 'minimax',
-    baseUrl: 'https://api.minimaxi.com',
-    models: ['image-01', 'image-01-live', 'MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-2.3-Fast', 'MiniMax-Hailuo-02'],
-    imageModel: 'image-01',
-    videoModel: 'MiniMax-Hailuo-2.3',
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI Images',
-    driver: 'openai-images',
-    baseUrl: 'https://api.openai.com',
-    models: ['gpt-image-1', 'dall-e-3'],
-    imageModel: 'gpt-image-1',
-    videoModel: '',
-  },
-  {
-    id: 'siliconflow',
-    name: 'SiliconFlow（硅基流动）',
-    driver: 'openai-images',
-    baseUrl: 'https://api.siliconflow.cn/v1',
-    models: ['Kwai-Kolors/Kolors', 'black-forest-labs/FLUX.1-schnell'],
-    imageModel: 'Kwai-Kolors/Kolors',
-    videoModel: '',
-  },
-] as const;
-
-type PresetId = typeof CHANNEL_PRESETS[number]['id'];
+const FALLBACK_PRESET = {
+  id: 'minimax',
+  provider: 'minimax',
+  name: 'MiniMax Global',
+  baseUrl: 'https://api.minimax.io',
+  docsUrl: 'https://platform.minimax.io/docs',
+  imageModel: 'image-01',
+  videoModel: 'MiniMax-Hailuo-2.3',
+  models: [
+    { id: 'image-01', type: 'image' },
+    { id: 'image-01-live', type: 'image' },
+    { id: 'MiniMax-Hailuo-2.3', type: 'video' },
+  ],
+};
 
 const APPEARANCE_OPTIONS = (t: (key: string) => string): SelectOption[] => [
   { value: 'auto', label: t('appearanceAuto') },
@@ -59,33 +33,61 @@ const APPEARANCE_OPTIONS = (t: (key: string) => string): SelectOption[] => [
   { value: 'dark', label: t('appearanceDark') },
 ];
 
-function initialPresetId(channels: any[]): PresetId {
+function driverForPreset(preset: any): string {
+  return preset.provider === 'openai' || preset.provider === 'siliconflow' ? 'openai-images' : preset.id;
+}
+
+function initialPresetId(channels: any[], presets: any[]): string {
   const active = channels.find((ch) => ch.enabled && ch.configured)
     || channels.find((ch) => ch.enabled)
     || channels[0];
-  const exact = CHANNEL_PRESETS.find((preset) => preset.id === active?.id);
+  const exact = presets.find((preset) => preset.id === active?.id);
   if (exact) return exact.id;
-  const byEndpoint = CHANNEL_PRESETS.find((preset) => preset.baseUrl === active?.baseUrl);
-  return byEndpoint?.id || 'minimax';
+  if (String(active?.baseUrl || '').includes('minimaxi.com') && presets.some((preset) => preset.id === 'minimax-cn')) return 'minimax-cn';
+  const byEndpoint = presets.find((preset) => preset.baseUrl === active?.baseUrl);
+  return byEndpoint?.id || presets[0]?.id || 'minimax';
+}
+
+function initialModel(presets: any[], presetId: string, saved: unknown, kind: 'image' | 'video'): string {
+  const preset = presets.find((item) => item.id === presetId) || presets[0];
+  const value = typeof saved === 'string' ? saved : '';
+  return preset.models.some((model: any) => model.type === kind && model.id === value)
+    ? value
+    : kind === 'image' ? preset.imageModel : preset.videoModel;
 }
 
 export function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClose, onUpdated }: Props) {
   const existing = Array.isArray(state?.channels) ? state.channels : [];
+  const presets = Array.isArray(state?.providerPresets) && state.providerPresets.length > 0
+    ? state.providerPresets
+    : [FALLBACK_PRESET];
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const [presetId, setPresetId] = useState<PresetId>(() => initialPresetId(existing));
+  const initialId = initialPresetId(existing, presets);
+  const [presetId, setPresetId] = useState<string>(initialId);
   const [apiKey, setApiKey] = useState('');
-  const [configured, setConfigured] = useState(() => Boolean(existing.find((ch: any) => ch.id === initialPresetId(existing))?.configured));
+  const [configured, setConfigured] = useState(() => Boolean(existing.find((ch: any) => ch.id === initialId)?.configured));
+  const [imageModel, setImageModel] = useState(() => initialModel(presets, initialId, state?.imageModel, 'image'));
+  const [videoModel, setVideoModel] = useState(() => initialModel(presets, initialId, state?.videoModel, 'video'));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const titleId = 'mc-settings-title';
-  const preset = CHANNEL_PRESETS.find((item) => item.id === presetId) || CHANNEL_PRESETS[0];
-  const presetOptions: SelectOption[] = CHANNEL_PRESETS.map((item) => ({
+  const preset = presets.find((item: any) => item.id === presetId) || presets[0];
+  const presetOptions: SelectOption[] = presets.map((item: any) => ({
     value: item.id,
     label: item.name,
     description: item.videoModel ? t('presetSupportsImageVideo') : t('presetSupportsImage'),
   }));
+  const modelOptions = (kind: 'image' | 'video'): SelectOption[] => preset.models
+    .filter((model: any) => model.type === kind)
+    .map((model: any) => ({
+      value: model.id,
+      label: model.id,
+      description: model.requiresAdvancedInput ? t('providerAdvancedInput') : undefined,
+    }));
+  const imageOptions = modelOptions('image');
+  const videoOptions = modelOptions('video');
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -130,10 +132,12 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
   }, [onClose]);
 
   const selectPreset = (next: string) => {
-    const id = (CHANNEL_PRESETS.some((item) => item.id === next) ? next : 'minimax') as PresetId;
-    setPresetId(id);
+    const nextPreset = presets.find((item: any) => item.id === next) || presets[0];
+    setPresetId(nextPreset.id);
+    setImageModel(nextPreset.imageModel);
+    setVideoModel(nextPreset.videoModel);
     setApiKey('');
-    setConfigured(Boolean(existing.find((ch: any) => ch.id === id)?.configured));
+    setConfigured(Boolean(existing.find((ch: any) => ch.id === nextPreset.id)?.configured));
     setMessage('');
     setError('');
   };
@@ -148,15 +152,15 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     setError('');
     setMessage('');
     try {
-      const presetIds = new Set<string>(CHANNEL_PRESETS.map((item) => item.id));
+      const presetIds = new Set<string>(presets.map((item: any) => item.id));
       const channels = [
-        ...CHANNEL_PRESETS.map((item) => ({
+        ...presets.map((item: any) => ({
           id: item.id,
           name: item.name,
-          driver: item.driver,
+          driver: driverForPreset(item),
           baseUrl: item.baseUrl,
           apiKey: item.id === preset.id ? apiKey.trim() : '',
-          models: [...item.models],
+          models: [...new Set(item.models.map((model: any) => model.id))],
           enabled: item.id === preset.id,
         })),
         ...existing
@@ -174,10 +178,10 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
       const saved = await call('config', {
         patch: {
           channels,
-          imageModel: preset.imageModel,
-          videoModel: preset.videoModel,
+          imageModel,
+          videoModel: videoOptions.length > 0 ? videoModel : '',
           imageChannelId: preset.id,
-          videoChannelId: preset.videoModel ? preset.id : '',
+          videoChannelId: videoOptions.length > 0 ? preset.id : '',
         },
       });
       await onUpdated(saved);
@@ -226,13 +230,18 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
             <legend>{t('presetTitle')}</legend>
             <div className="mc-field-stack">
               <label>{t('channelPresetLabel')}</label>
-              <JimengSelect
-                value={preset.id}
-                options={presetOptions}
-                width={320}
-                onChange={selectPreset}
-                ariaLabel={t('channelPresetLabel')}
-              />
+              <div className="mc-row">
+                <JimengSelect
+                  value={preset.id}
+                  options={presetOptions}
+                  width={320}
+                  onChange={selectPreset}
+                  ariaLabel={t('channelPresetLabel')}
+                />
+                <a className="mc-doc-link" href={preset.docsUrl} target="_blank" rel="noopener noreferrer" aria-label={t('viewProviderDocs')}>
+                  {t('viewProviderDocs')}
+                </a>
+              </div>
             </div>
             <div className="mc-field-stack">
               <label htmlFor="mc-channel-api-key">{t('channelApiKeyLabel')}</label>
@@ -257,9 +266,30 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
           <fieldset className="mc-fieldset">
             <legend>{t('defaultModelsTitle')}</legend>
             <div className="mc-default-models">
-              <div><span>{t('defaultImageModel')}</span><strong>{preset.imageModel}</strong></div>
-              <div><span>{t('defaultVideoModel')}</span><strong>{preset.videoModel || t('presetVideoUnsupported')}</strong></div>
+              <div className="mc-field-stack">
+                <label>{t('defaultImageModel')}</label>
+                <JimengSelect
+                  value={imageModel}
+                  options={imageOptions}
+                  width={320}
+                  onChange={setImageModel}
+                  ariaLabel={t('defaultImageModel')}
+                />
+              </div>
+              <div className="mc-field-stack">
+                <label>{t('defaultVideoModel')}</label>
+                <JimengSelect
+                  value={videoOptions.length > 0 ? videoModel : ''}
+                  options={videoOptions}
+                  width={320}
+                  onChange={setVideoModel}
+                  ariaLabel={t('defaultVideoModel')}
+                  placeholder={t('presetVideoUnsupported')}
+                  disabled={videoOptions.length === 0}
+                />
+              </div>
             </div>
+            {preset.id === 'baidu' ? <div className="mc-meta">{t('providerAdvancedInput')}</div> : null}
             <div className="mc-meta">{t('defaultModelsHint')}</div>
           </fieldset>
 

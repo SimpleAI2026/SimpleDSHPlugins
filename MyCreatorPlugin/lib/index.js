@@ -7,422 +7,19 @@ import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/host/config/schema.ts
 import Schema from "@deepseek-ai/schemastery";
-var DEFAULT_CHANNELS = [
-  {
-    id: "minimax",
-    name: "MiniMax (海螺 / Image-01)",
-    driver: "minimax",
-    baseUrl: "https://api.minimax.io",
-    apiKey: "",
-    models: ["image-01", "image-01-live", "MiniMax-Hailuo-2.3", "MiniMax-Hailuo-2.3-Fast", "MiniMax-Hailuo-02"],
-    enabled: true
-  },
-  {
-    id: "openai",
-    name: "OpenAI Images 兼容",
-    driver: "openai-images",
-    baseUrl: "https://api.openai.com",
-    apiKey: "",
-    models: ["gpt-image-1", "dall-e-3"],
-    enabled: false
-  },
-  {
-    id: "siliconflow",
-    name: "SiliconFlow (硅基流动)",
-    driver: "openai-images",
-    baseUrl: "https://api.siliconflow.cn/v1",
-    apiKey: "",
-    models: ["Kwai-Kolors/Kolors", "black-forest-labs/FLUX.1-schnell"],
-    enabled: false
-  }
-];
-var ChannelSchema = Schema.object({
-  id: Schema.string().required(),
-  name: Schema.string(),
-  driver: Schema.union(["minimax", "openai-images", "mote"]).default("minimax"),
-  baseUrl: Schema.string(),
-  apiKey: Schema.string().default(""),
-  models: Schema.array(Schema.string()).default([]),
-  enabled: Schema.boolean().default(true)
-});
-var Config = Schema.object({
-  channels: Schema.array(ChannelSchema).default(DEFAULT_CHANNELS),
-  imageModel: Schema.string().default("image-01"),
-  videoModel: Schema.string().default("MiniMax-Hailuo-2.3"),
-  imageChannelId: Schema.string().default(""),
-  videoChannelId: Schema.string().default(""),
-  outputDir: Schema.string().default(""),
-  stateDir: Schema.string().default(""),
-  pollIntervalMs: Schema.number().min(500).max(6e4).default(3e3),
-  requestTimeoutMs: Schema.number().min(1e3).max(6e5).default(6e4),
-  allowNonLocalhostProxy: Schema.boolean().default(false),
-  confirmSpending: Schema.boolean().default(false),
-  trustedHosts: Schema.array(Schema.string()).default([]),
-  baseUrl: Schema.string(),
-  apiKey: Schema.string()
-});
-function assertValidConfig(raw) {
-  if (!raw || typeof raw !== "object") return;
-  if (typeof raw.pollIntervalMs === "number" && (!Number.isFinite(raw.pollIntervalMs) || raw.pollIntervalMs < 500)) {
-    throw new Error(`Invalid MyCreatorPlugin config: pollIntervalMs must be >= 500 (got ${raw.pollIntervalMs})`);
-  }
-  if (typeof raw.requestTimeoutMs === "number" && (!Number.isFinite(raw.requestTimeoutMs) || raw.requestTimeoutMs < 1e3)) {
-    throw new Error(`Invalid MyCreatorPlugin config: requestTimeoutMs must be >= 1000 (got ${raw.requestTimeoutMs})`);
-  }
-  if (typeof raw.baseUrl === "string" && raw.baseUrl.trim() !== "") {
-    assertHttpUrl(raw.baseUrl.trim(), "baseUrl");
-  }
-  if (Array.isArray(raw.channels)) {
-    for (const ch of raw.channels) {
-      if (!ch || typeof ch !== "object") throw new Error("Invalid MyCreatorPlugin config: channel entry must be an object");
-      if (typeof ch.baseUrl === "string" && ch.baseUrl.trim() !== "") {
-        assertHttpUrl(ch.baseUrl.trim(), `channels[${ch.id || "?"}].baseUrl`);
-      }
-    }
-  }
-  if (Array.isArray(raw.trustedHosts)) {
-    for (const entry of raw.trustedHosts) {
-      if (typeof entry !== "string" || !entry.trim() || /[\s/?#]/.test(entry.trim())) {
-        throw new Error(`Invalid MyCreatorPlugin config: invalid trustedHosts entry "${String(entry)}"`);
-      }
-    }
-  }
-}
-function assertHttpUrl(value, field) {
-  let parsed;
-  try {
-    parsed = new URL(value);
-  } catch {
-    throw new Error(`Invalid MyCreatorPlugin config: ${field} must be a valid URL ("${value}")`);
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`Invalid MyCreatorPlugin config: ${field} must use http or https protocol`);
-  }
-}
 
-// src/host/config/store.ts
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
-var PACKAGE_NAME = "dsh-mycreator-plugin";
-var DEFAULT_MINIMAX_BASE_URL = "https://api.minimax.io";
-var DEFAULT_IMAGE_MODEL = "image-01";
-var DEFAULT_VIDEO_MODEL = "MiniMax-Hailuo-2.3";
-function trimBase(url) {
-  return String(url || "").trim().replace(/\/+$/, "");
-}
-function resolveDefaultStateDir(environment = process.env) {
-  const dshHome = typeof environment.DSH_HOME === "string" && environment.DSH_HOME.trim() ? environment.DSH_HOME.trim() : join(homedir(), ".dsh");
-  return resolve(dshHome, "plugins", PACKAGE_NAME);
-}
-function normalizeChannel(raw, index = 0) {
-  if (!raw || typeof raw !== "object") return null;
-  const driver = raw.driver === "openai-images" ? "openai-images" : raw.driver === "mote" ? "mote" : "minimax";
-  const defaultBase = driver === "minimax" ? DEFAULT_MINIMAX_BASE_URL : "";
-  const baseUrl = trimBase(typeof raw.baseUrl === "string" && raw.baseUrl.trim() ? raw.baseUrl : defaultBase);
-  if (baseUrl !== "") assertHttpUrl(baseUrl, `channels[${index}].baseUrl`);
-  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `${driver}-${index + 1}`;
-  const name2 = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : id;
-  const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
-  const models = Array.isArray(raw.models) ? [...new Set(raw.models.map((m) => typeof m === "string" ? m.trim() : "").filter(Boolean))] : [];
-  const enabled = raw.enabled !== false;
-  return { id, name: name2, driver, baseUrl, apiKey, models, enabled };
-}
-function normalizeConfig(raw, environment = process.env) {
-  const src = raw && typeof raw === "object" ? raw : {};
-  let channels = [];
-  if (Array.isArray(src.channels)) {
-    channels = src.channels.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
-  }
-  if (channels.length === 0) {
-    if (typeof src.baseUrl === "string" && src.baseUrl.trim()) {
-      const legacy = normalizeChannel({ id: "custom", name: "Custom", driver: "minimax", baseUrl: src.baseUrl.trim(), apiKey: src.apiKey || "", enabled: true }, 0);
-      if (legacy) channels.push(legacy);
-    } else {
-      channels = DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
-    }
-  } else if (typeof src.apiKey === "string" && src.apiKey.trim() !== "" && channels[0] && !channels[0].apiKey) {
-    channels[0] = { ...channels[0], apiKey: src.apiKey.trim() };
-  }
-  const stateDir = typeof src.stateDir === "string" && src.stateDir.trim() ? resolve(src.stateDir.trim()) : resolveDefaultStateDir(environment);
-  const pollIntervalMs = Number.isFinite(src.pollIntervalMs) ? Math.max(500, Math.min(6e4, Math.trunc(src.pollIntervalMs))) : 3e3;
-  const requestTimeoutMs = Number.isFinite(src.requestTimeoutMs) ? Math.max(1e3, Math.min(6e5, Math.trunc(src.requestTimeoutMs))) : 6e4;
-  return {
-    channels,
-    imageModel: typeof src.imageModel === "string" && src.imageModel.trim() ? src.imageModel.trim() : DEFAULT_IMAGE_MODEL,
-    videoModel: typeof src.videoModel === "string" && src.videoModel.trim() ? src.videoModel.trim() : DEFAULT_VIDEO_MODEL,
-    imageChannelId: typeof src.imageChannelId === "string" ? src.imageChannelId.trim() : "",
-    videoChannelId: typeof src.videoChannelId === "string" ? src.videoChannelId.trim() : "",
-    outputDir: typeof src.outputDir === "string" ? src.outputDir.trim() : "",
-    stateDir,
-    pollIntervalMs,
-    requestTimeoutMs,
-    allowNonLocalhostProxy: src.allowNonLocalhostProxy === true,
-    confirmSpending: src.confirmSpending === true,
-    trustedHosts: Array.isArray(src.trustedHosts) ? [...new Set(src.trustedHosts.map((h) => typeof h === "string" ? h.trim().toLowerCase() : "").filter(Boolean))] : []
-  };
-}
-function createConfigStore(initialStateDir, environment = process.env) {
-  const stateDir = initialStateDir && initialStateDir.trim() ? resolve(initialStateDir.trim()) : resolveDefaultStateDir(environment);
-  const overlayPath = join(stateDir, "state.json");
-  const submissionsDir = join(stateDir, "submissions");
-  function readOverlay() {
-    try {
-      const parsed = JSON.parse(readFileSync(overlayPath, "utf8"));
-      return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-  function writeOverlay(patch) {
-    mkdirSync(stateDir, { recursive: true, mode: 448 });
-    const next = { ...readOverlay(), ...patch };
-    writeFileSync(overlayPath, `${JSON.stringify(next, null, 2)}
-`, { mode: 384 });
-    return next;
-  }
-  function findConfigEditorEntry(editor) {
-    try {
-      const entries = editor?.entries?.();
-      if (!Array.isArray(entries)) return void 0;
-      return entries.find((entry) => {
-        const name2 = entry?.name ?? entry?.options?.name ?? entry?.data?.name;
-        return name2 === PACKAGE_NAME;
-      });
-    } catch {
-      return void 0;
-    }
-  }
-  function canEditConfig(ctx) {
-    const editor = ctx?.get?.("configEditor");
-    return Boolean(editor && findConfigEditorEntry(editor));
-  }
-  async function resolveFromCredentials(ctx, keyName) {
-    const creds = ctx?.get?.("credentials");
-    if (creds) {
-      try {
-        if (typeof creds.resolve === "function") {
-          const hit = await creds.resolve(keyName);
-          if (typeof hit?.value === "string" && hit.value.trim()) return hit.value.trim();
-        }
-        if (typeof creds.get === "function") {
-          const value = await creds.get(keyName);
-          if (typeof value === "string" && value.trim()) return value.trim();
-        }
-      } catch {
-      }
-    }
-    const envVal = environment[keyName];
-    return typeof envVal === "string" ? envVal.trim() : "";
-  }
-  async function resolveConfig(raw, ctx) {
-    const overlay = readOverlay();
-    const base = normalizeConfig(raw, environment);
-    const merged = normalizeConfig({ ...base, ...overlay, stateDir }, environment);
-    if (merged.channels.every((ch) => ch.apiKey === "")) {
-      const minimaxKey = await resolveFromCredentials(ctx, "MINIMAX_API_KEY");
-      const openaiKey = await resolveFromCredentials(ctx, "OPENAI_API_KEY");
-      const siliconKey = await resolveFromCredentials(ctx, "SILICONFLOW_API_KEY");
-      merged.channels = merged.channels.map((ch) => {
-        if (ch.driver === "minimax" && minimaxKey) return { ...ch, apiKey: minimaxKey };
-        if (ch.id === "siliconflow" && siliconKey) return { ...ch, apiKey: siliconKey, enabled: true };
-        if (ch.driver === "openai-images" && openaiKey) return { ...ch, apiKey: openaiKey, enabled: true };
-        return ch;
-      });
-    }
-    return merged;
-  }
-  async function saveConfig(ctx, media, patch) {
-    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
-      return { status: 400, data: { ok: false, error: { message: "patch must be an object" } } };
-    }
-    const next = {};
-    for (const key of ["imageModel", "videoModel", "imageChannelId", "videoChannelId", "outputDir"]) {
-      if (typeof patch[key] === "string") next[key] = patch[key].trim();
-    }
-    if (typeof patch.allowNonLocalhostProxy === "boolean") next.allowNonLocalhostProxy = patch.allowNonLocalhostProxy;
-    if (typeof patch.confirmSpending === "boolean") next.confirmSpending = patch.confirmSpending;
-    if (Number.isFinite(patch.pollIntervalMs) && patch.pollIntervalMs >= 500) {
-      next.pollIntervalMs = Math.trunc(patch.pollIntervalMs);
-    }
-    if (Array.isArray(patch.channels)) {
-      const rejected = [];
-      const rawList = patch.channels;
-      rawList.forEach((ch, idx) => {
-        const rawId = typeof ch?.id === "string" ? ch.id.trim() : "";
-        if (!rawId) rejected.push({ index: idx, reason: "channel id must be a non-empty string" });
-      });
-      if (rejected.length > 0) {
-        return {
-          status: 400,
-          data: { ok: false, error: { message: "invalid channels: id is required", details: rejected } }
-        };
-      }
-      const current = media.channels({ includeSecrets: true });
-      const seenIds = /* @__PURE__ */ new Set();
-      const channels = [];
-      for (let idx = 0; idx < rawList.length; idx += 1) {
-        const normalized = normalizeChannel(rawList[idx], idx);
-        if (!normalized || seenIds.has(normalized.id)) continue;
-        seenIds.add(normalized.id);
-        channels.push(normalized.apiKey !== "" || !current.find((item) => item.id === normalized.id)?.apiKey ? normalized : { ...normalized, apiKey: current.find((item) => item.id === normalized.id).apiKey });
-      }
-      next.channels = channels.length > 0 ? channels : DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
-    }
-    const currentConfig = media.getConfig();
-    const channelIds = new Set((next.channels ?? currentConfig.channels).map((ch) => ch.id));
-    for (const key of ["imageChannelId", "videoChannelId"]) {
-      const id = next[key] ?? currentConfig[key];
-      if (typeof id === "string" && id && !channelIds.has(id)) next[key] = "";
-    }
-    if (Object.keys(next).length === 0) {
-      return { status: 400, data: { ok: false, error: { message: "nothing to save" } } };
-    }
-    media.configure(next);
-    let mirrored = false;
-    const editor = ctx?.get?.("configEditor");
-    const entry = editor ? findConfigEditorEntry(editor) : void 0;
-    if (editor && entry && typeof editor.edit === "function") {
-      try {
-        await editor.edit(entry, (current) => ({ ...current || {}, ...next }));
-        mirrored = true;
-      } catch {
-        mirrored = false;
-      }
-    }
-    if (mirrored) {
-      try {
-        rmSync(overlayPath, { force: true });
-      } catch {
-      }
-    } else {
-      try {
-        writeOverlay(next);
-      } catch (err) {
-        return {
-          status: 500,
-          data: {
-            ok: false,
-            error: { message: `cannot write ${overlayPath}: ${err instanceof Error ? err.message : String(err)}` }
-          }
-        };
-      }
-    }
-    return {
-      status: 200,
-      data: {
-        ok: true,
-        mirrored,
-        canEditConfig: canEditConfig(ctx),
-        ...media.status()
-      }
-    };
-  }
-  return {
-    stateDir,
-    overlayPath,
-    submissionsDir,
-    resolveConfig,
-    canEditConfig,
-    saveConfig
-  };
-}
+// src/host/creator_api_sdk/providers/minimax.ts
+import { randomUUID } from "node:crypto";
 
-// src/host/media/service.ts
-import { isAbsolute as isAbsolute2 } from "node:path";
-
-// src/host/channels/registry.ts
-import { homedir as homedir2 } from "node:os";
-import { join as join2, resolve as resolve2 } from "node:path";
-function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceDir) {
-  let config = initialConfig;
-  function configure(patch) {
-    if (!patch || typeof patch !== "object") return config;
-    config = normalizeConfig({ ...config, ...patch });
-    onClearCache();
-    return config;
-  }
-  function getConfig() {
-    return config;
-  }
-  function enabledChannels() {
-    return config.channels.filter((ch) => ch.enabled && ch.apiKey !== "" && ch.baseUrl !== "");
-  }
-  function channelById(id) {
-    const key = String(id || "").trim();
-    return config.channels.find((ch) => ch.id === key || ch.name === key);
-  }
-  function requireChannel(channel) {
-    if (!channel) throw new Error("channel not found");
-    if (!channel.enabled) throw new Error(`channel "${channel.name}" is disabled`);
-    if (!channel.apiKey) throw new Error(`channel "${channel.name}" has no API key`);
-    if (!channel.baseUrl) throw new Error(`channel "${channel.name}" has no baseUrl`);
-    return channel;
-  }
-  function channelForModel(modelId, catalog) {
-    const match = catalog.find((item) => item.id === modelId);
-    if (match) {
-      const ch = channelById(match.channelId);
-      if (ch && ch.enabled && ch.apiKey) return ch;
-    }
-    const candidates = enabledChannels();
-    if (candidates.length === 0) {
-      throw new Error("尚未配置可用媒体渠道密钥，请在 MyCreator 渠道设置或 cordis.patch.yml 中配置");
-    }
-    return candidates[0];
-  }
-  function channels({ includeSecrets = false } = {}) {
-    return config.channels.map((ch) => {
-      const base = {
-        id: ch.id,
-        name: ch.name,
-        driver: ch.driver,
-        baseUrl: ch.baseUrl,
-        models: ch.models,
-        enabled: ch.enabled,
-        configured: ch.apiKey !== ""
-      };
-      return includeSecrets ? { ...base, apiKey: ch.apiKey } : base;
-    });
-  }
-  function status() {
-    const active = enabledChannels();
-    return {
-      configured: active.length > 0,
-      channels: channels({ includeSecrets: false }),
-      imageModel: config.imageModel,
-      videoModel: config.videoModel,
-      imageChannelId: config.imageChannelId,
-      videoChannelId: config.videoChannelId,
-      outputDir: resolveOutputDir(),
-      pollIntervalMs: config.pollIntervalMs,
-      confirmSpending: config.confirmSpending
-    };
-  }
-  function resolveOutputDir() {
-    if (config.outputDir) return resolve2(config.outputDir);
-    const ws = getDefaultWorkspaceDir?.();
-    if (ws && ws.trim()) return join2(resolve2(ws.trim()), "mycreator-output");
-    return join2(config.stateDir || join2(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
-  }
-  return {
-    configure,
-    getConfig,
-    enabledChannels,
-    channelById,
-    requireChannel,
-    channelForModel,
-    channels,
-    status,
-    resolveOutputDir
-  };
-}
-
-// src/host/channels/request.ts
+// src/host/creator_api_sdk/core/request.ts
 import { setTimeout as delay } from "node:timers/promises";
 function messageOf(error) {
-  if (error instanceof Error) return error.message;
-  return String(error);
+  return error instanceof Error ? error.message : String(error);
+}
+function redact(value, secret = "") {
+  let text = typeof value === "string" ? value : messageOf(value);
+  if (secret) text = text.split(secret).join("[redacted]");
+  return text.replace(/(authorization["'\s:=]+)(bearer|token)\s+[^\s,"'}]+/gi, "$1$2 [redacted]").replace(/(x-goog-api-key["'\s:=]+)[^\s,"'}]+/gi, "$1[redacted]").replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]");
 }
 function abortableSleep(ms, signal) {
   if (ms <= 0) {
@@ -439,30 +36,12 @@ function parseBody(text) {
     return { raw: text.slice(0, 2e3) };
   }
 }
-var ERROR_HINTS = {
-  unsupported_parameter: "该模型不接受这个字段，去掉后重试",
-  model_not_found: "模型 id 不在当前密钥的目录里",
-  model_not_authorized: "当前密钥未开通这个模型",
-  invalid_request: "请求字段或取值不合法",
-  invalid_prompt: "提示词为空或超过长度限制",
-  content_review_failed: "提示词或参考素材未通过内容审核",
-  rate_limited: "触发限流，退避后重试",
-  insufficient_quota: "额度不足",
-  task_not_cancelable: "任务已开始生成，不能取消",
-  task_not_found: "任务 id 不存在或已过期",
-  media_request_too_large: "请求体超过 4 MiB，减少或压缩参考素材"
-};
-function platformError(status, data) {
+function platformError(status, data, secret = "") {
   const detail = data && typeof data === "object" ? data.error : void 0;
   const message = detail && typeof detail === "object" && typeof detail.message === "string" ? detail.message : void 0;
-  const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : void 0;
-  const stage = detail && typeof detail === "object" && typeof detail.stage === "string" ? detail.stage : void 0;
-  const parts = [`HTTP ${status}`];
-  if (code) parts.push(code);
-  if (stage) parts.push(`(${stage})`);
-  const body = message ?? (data && typeof data === "object" ? JSON.stringify(data).slice(0, 400) : void 0);
-  const hint = code && ERROR_HINTS[code] ? `（${ERROR_HINTS[code]}）` : "";
-  return Object.assign(new Error(parts.join(" ") + (body ? `: ${body}` : "") + hint), { httpStatus: status, code });
+  const code = detail && typeof detail === "object" && detail.code !== void 0 ? String(detail.code) : void 0;
+  const body = message ?? (data && typeof data === "object" ? JSON.stringify(data).slice(0, 600) : void 0);
+  return Object.assign(new Error(redact(`HTTP ${status}${code ? ` ${code}` : ""}${body ? `: ${body}` : ""}`, secret)), { httpStatus: status, code });
 }
 function compact(source) {
   const out = {};
@@ -473,19 +52,35 @@ function compact(source) {
   }
   return out;
 }
-async function request(channel, path, { method = "GET", body, idempotencyKey, timeoutMs = 12e4, retries = 2, signal } = {}) {
+function trimBase(value) {
+  return String(value || "").trim().replace(/\/+$/, "");
+}
+async function request(channel, path, { method = "GET", body, headers: extraHeaders, idempotencyKey, timeoutMs = 12e4, retries = 0, signal } = {}) {
   const headers = {
-    Authorization: `Bearer ${channel.apiKey}`,
-    Accept: "application/json"
+    Accept: "application/json",
+    ...channel.headers || {},
+    ...extraHeaders || {}
   };
-  if (body !== void 0) headers["Content-Type"] = "application/json";
+  if (channel.authScheme !== "none") {
+    if (channel.authScheme === "token") headers.Authorization = `Token ${channel.apiKey}`;
+    else if (channel.authScheme === "google") headers["x-goog-api-key"] = channel.apiKey;
+    else headers.Authorization = `Bearer ${channel.apiKey}`;
+  }
+  let payload;
+  if (body !== void 0) {
+    if (body instanceof FormData) payload = body;
+    else {
+      headers["Content-Type"] = headers["Content-Type"] || "application/json";
+      payload = JSON.stringify(body);
+    }
+  }
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  const payload = body === void 0 ? void 0 : JSON.stringify(body);
+  const fetchImpl = channel.fetchImpl || globalThis.fetch;
   for (let attempt = 0; ; attempt += 1) {
     signal?.throwIfAborted();
     let response;
     try {
-      response = await fetch(channel.baseUrl + path, {
+      response = await fetchImpl(channel.baseUrl + path, {
         method,
         headers,
         body: payload,
@@ -497,7 +92,7 @@ async function request(channel, path, { method = "GET", body, idempotencyKey, ti
         await abortableSleep(400 * (attempt + 1), signal);
         continue;
       }
-      throw new Error(`${channel.name} ${method} ${path} failed: ${messageOf(error)}`);
+      throw Object.assign(new Error(redact(`${channel.name} ${method} ${path} failed: ${messageOf(error)}`, channel.apiKey)), { cause: error });
     }
     if ((response.status === 429 || response.status >= 500) && attempt < retries) {
       await abortableSleep(800 * (attempt + 1), signal);
@@ -505,135 +100,18 @@ async function request(channel, path, { method = "GET", body, idempotencyKey, ti
     }
     const text = await response.text();
     const data = parseBody(text);
-    if (!response.ok) throw platformError(response.status, data);
+    if (!response.ok) throw platformError(response.status, data, channel.apiKey);
     return data;
   }
 }
 
-// src/host/channels/minimax.ts
-import { randomUUID } from "node:crypto";
-
-// src/host/media/artifacts.ts
-import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join as join3, relative, resolve as resolve3, isAbsolute } from "node:path";
-var ASSET_PATH = "/api/mycreator/asset";
-function directoryOpenCommand(directory, platform = process.platform) {
-  if (platform === "darwin") return { command: "open", args: [directory] };
-  if (platform === "win32") return { command: "explorer", args: [directory] };
-  return { command: "xdg-open", args: [directory] };
-}
-async function revealDirectory(directory) {
-  const { command, args } = directoryOpenCommand(directory);
-  await new Promise((resolvePromise, reject) => {
-    const child = spawn(command, args, { stdio: "ignore", windowsHide: true });
-    child.once("error", reject);
-    child.once("exit", (code) => {
-      if (code === 0) resolvePromise();
-      else reject(new Error(`${command} exited with code ${code ?? "unknown"}`));
-    });
-  });
-}
+// src/host/creator_api_sdk/core/references.ts
 function sniffMime(bytes) {
   if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return "image/png";
   if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
-  if (bytes.length >= 12 && Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "RIFF" && Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP") return "image/webp";
-  if (bytes.length >= 6 && (Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF87a" || Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF89a")) return "image/gif";
-  if (bytes.length >= 12 && Buffer.from(bytes.subarray(4, 8)).toString("ascii") === "ftyp") return "video/mp4";
-  if (bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return "video/webm";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" && String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP") return "image/webp";
   return "application/octet-stream";
 }
-function extensionFor(artifact) {
-  const mime = String(artifact?.mime_type || "").toLowerCase();
-  if (mime.includes("png")) return "png";
-  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
-  if (mime.includes("webp")) return "webp";
-  if (mime.includes("gif")) return "gif";
-  if (mime.includes("webm")) return "webm";
-  if (mime.includes("mp4")) return "mp4";
-  if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
-  if (mime.includes("wav")) return "wav";
-  return artifact?.kind === "video" ? "mp4" : "png";
-}
-function artifactUrlFor(localPath, outputDir) {
-  const rel = relative(resolve3(outputDir), resolve3(localPath));
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return "";
-  return `${ASSET_PATH}?path=${encodeURIComponent(rel.replace(/\\/g, "/"))}`;
-}
-function sanitizeSlug(value, fallback = "artifact") {
-  const cleaned = String(value || "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
-  return cleaned || fallback;
-}
-async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } = {}) {
-  const dir = resolve3(outputDir);
-  await mkdir(dir, { recursive: true });
-  const list = Array.isArray(task?.artifacts) ? task.artifacts : [];
-  const selected = Number.isInteger(artifactIndex) ? list.filter((_, idx) => idx === artifactIndex) : list;
-  const saved = [];
-  for (let i = 0; i < selected.length; i += 1) {
-    signal?.throwIfAborted();
-    const item = selected[i];
-    const index = Number.isInteger(item?.index) ? item.index : i;
-    if (typeof item?.local_path === "string" && item.local_path) {
-      const ext2 = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
-      const dest2 = join3(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
-      try {
-        const bytes = await readFile(item.local_path);
-        if (resolve3(item.local_path) !== dest2) await writeFile(dest2, bytes);
-        saved.push({
-          index,
-          kind: item.kind || task.type || "image",
-          path: resolve3(item.local_path) === dest2 ? item.local_path : dest2,
-          bytes: bytes.byteLength,
-          mime_type: item.mime_type || sniffMime(bytes)
-        });
-      } catch (err) {
-        saved.push({
-          index,
-          kind: item.kind || task.type || "image",
-          path: dest2,
-          error: err instanceof Error ? err.message : String(err)
-        });
-      }
-      continue;
-    }
-    if (typeof item?.url !== "string" || !/^https?:\/\//i.test(item.url)) {
-      saved.push({ index, kind: item?.kind || "image", path: "", error: "no downloadable url" });
-      continue;
-    }
-    const ext = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
-    const filename = `${sanitizeSlug(task.id || "task")}-${index}.${ext}`;
-    const dest = join3(dir, basename(filename));
-    try {
-      const fetchSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(45e3)]) : AbortSignal.timeout(45e3);
-      const response = await fetch(item.url, { signal: fetchSignal });
-      if (!response.ok) {
-        saved.push({ index, kind: item.kind || "image", path: dest, error: `HTTP ${response.status}` });
-        continue;
-      }
-      const bytes = Buffer.from(await response.arrayBuffer());
-      await writeFile(dest, bytes);
-      saved.push({
-        index,
-        kind: item.kind || task.type || "image",
-        path: dest,
-        bytes: bytes.byteLength,
-        mime_type: item.mime_type || sniffMime(bytes)
-      });
-    } catch (err) {
-      signal?.throwIfAborted();
-      saved.push({
-        index,
-        kind: item.kind || "image",
-        path: dest,
-        error: err instanceof Error ? err.message : String(err)
-      });
-    }
-  }
-  return { dir, saved };
-}
-
-// src/host/media/references.ts
 function toReferences(list) {
   if (!Array.isArray(list)) return void 0;
   const out = [];
@@ -735,7 +213,7 @@ async function inlineReferences(references, signal) {
   return { references: out, inlined };
 }
 
-// src/host/channels/minimax.ts
+// src/host/creator_api_sdk/providers/minimax.ts
 var MINIMAX_IMAGE_MODELS = [
   {
     id: "image-01",
@@ -917,7 +395,7 @@ function mapVideoStatus(rawStatus) {
   }
 }
 function createMiniMaxDriver({
-  request: request2,
+  request: request3,
   settle,
   localTasks
 }) {
@@ -942,7 +420,7 @@ function createMiniMaxDriver({
     });
     if (refs.length > 0) body.images = refs.map((r) => ({ image_url: r.url }));
     await input.onDispatch?.();
-    const data = await request2(channel, refs.length > 0 ? "/v1/images/edits" : "/v1/images/generations", {
+    const data = await request3(channel, refs.length > 0 ? "/v1/images/edits" : "/v1/images/generations", {
       method: "POST",
       body,
       retries: 0,
@@ -1020,7 +498,7 @@ function createMiniMaxDriver({
       subject_reference: subjectRef?.url ? [{ type: "character", image_file: subjectRef.url }] : void 0
     });
     await input.onDispatch?.();
-    const data = await request2(channel, "/v1/image_generation", {
+    const data = await request3(channel, "/v1/image_generation", {
       method: "POST",
       body,
       retries: 0,
@@ -1122,7 +600,7 @@ function createMiniMaxDriver({
     }
   }
   async function queryVideoV2Task(channel, taskId, signal) {
-    const data = await request2(channel, `/v2/query/video_generation/${encodeURIComponent(taskId)}`, {
+    const data = await request3(channel, `/v2/query/video_generation/${encodeURIComponent(taskId)}`, {
       method: "GET",
       signal
     });
@@ -1144,7 +622,7 @@ function createMiniMaxDriver({
     });
   }
   async function queryVideoV1Task(channel, taskId, signal) {
-    const data = await request2(channel, `/v1/query/video_generation?task_id=${encodeURIComponent(taskId)}`, {
+    const data = await request3(channel, `/v1/query/video_generation?task_id=${encodeURIComponent(taskId)}`, {
       method: "GET",
       signal
     });
@@ -1152,7 +630,7 @@ function createMiniMaxDriver({
     const status = mapVideoStatus(String(data?.status || "Processing"));
     let url;
     if (status === "succeeded" && data?.file_id) {
-      const fileData = await request2(channel, `/v1/files/retrieve?file_id=${encodeURIComponent(String(data.file_id))}`, {
+      const fileData = await request3(channel, `/v1/files/retrieve?file_id=${encodeURIComponent(String(data.file_id))}`, {
         method: "GET",
         signal
       });
@@ -1198,13 +676,13 @@ function createMiniMaxDriver({
       throw new Error("图生视频与多模态参考生视频不能混用，请移除参考图或首尾帧");
     }
     if (referenceImages.length > 9) throw new Error("MiniMax H3 参考图最多 9 张");
-    const content = [{ type: "text", text }];
-    if (first) content.push({ type: "image_url", image_url: { url: first }, role: "first_frame" });
-    if (last) content.push({ type: "image_url", image_url: { url: last }, role: "last_frame" });
+    const content2 = [{ type: "text", text }];
+    if (first) content2.push({ type: "image_url", image_url: { url: first }, role: "first_frame" });
+    if (last) content2.push({ type: "image_url", image_url: { url: last }, role: "last_frame" });
     for (const ref of referenceImages) {
-      content.push({ type: "image_url", image_url: { url: ref.url }, role: "reference_image" });
+      content2.push({ type: "image_url", image_url: { url: ref.url }, role: "reference_image" });
     }
-    return content;
+    return content2;
   }
   async function generateH3Video(channel, input, prepared, refs) {
     const body = compact({
@@ -1217,7 +695,7 @@ function createMiniMaxDriver({
       aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0
     });
     await input.onDispatch?.();
-    const data = await request2(channel, "/v2/video_generation", {
+    const data = await request3(channel, "/v2/video_generation", {
       method: "POST",
       body,
       retries: 0,
@@ -1268,7 +746,7 @@ function createMiniMaxDriver({
       prompt_optimizer: true
     });
     await input.onDispatch?.();
-    const data = await request2(channel, "/v1/video_generation", {
+    const data = await request3(channel, "/v1/video_generation", {
       method: "POST",
       body,
       retries: 0,
@@ -1301,114 +779,1929 @@ function createMiniMaxDriver({
   return { generateImage, generateVideo, queryVideoTask };
 }
 
-// src/host/channels/openai-images.ts
-import { mkdir as mkdir2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join4 } from "node:path";
+// src/host/creator_api_sdk/providers/metaso.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
+
+// src/host/creator_api_sdk/core/tasks.ts
+var PENDING_STATUSES = /* @__PURE__ */ new Set(["queued", "running", "reconciling"]);
+function normalizeStatus(value) {
+  const status = String(value || "").toLowerCase();
+  if (["queued", "submitted", "created", "preparing", "pending", "queueing", "accepted"].includes(status)) return "queued";
+  if (["running", "processing", "reconciling"].includes(status)) return "running";
+  if (["success", "succeeded", "completed"].includes(status)) return "succeeded";
+  if (["fail", "failed", "error"].includes(status)) return "failed";
+  if (["cancelled", "canceled", "deleted"].includes(status)) return "cancelled";
+  return "running";
+}
+function createTask({
+  id,
+  provider,
+  channelId,
+  model,
+  type,
+  status = "queued",
+  artifacts = [],
+  error = null,
+  requestId = null,
+  rawStatus
+}) {
+  const now = Math.floor(Date.now() / 1e3);
+  return {
+    id,
+    object: "media.task",
+    provider,
+    model,
+    type,
+    status,
+    progress: status === "succeeded" ? 100 : status === "running" ? 50 : status === "queued" ? 5 : 100,
+    created_at: now,
+    started_at: now,
+    finished_at: ["succeeded", "failed", "cancelled"].includes(status) ? now : null,
+    artifacts,
+    error,
+    billing: null,
+    request_id: requestId || id,
+    channel_id: channelId,
+    ...rawStatus ? { raw_status: rawStatus } : {}
+  };
+}
+function artifactFromUrl({
+  index = 0,
+  kind,
+  url,
+  mimeType,
+  fileId,
+  filename
+}) {
+  return {
+    index,
+    kind,
+    mime_type: mimeType || (kind === "video" ? "video/mp4" : "image/png"),
+    state: "available",
+    url,
+    url_type: url.startsWith("data:") ? "inline" : "upstream",
+    expires_at: null,
+    ...fileId ? { file_id: fileId } : {},
+    ...filename ? { filename } : {}
+  };
+}
+function dataArtifact(data, kind, mimeType, index = 0) {
+  const url = data.startsWith("data:") ? data : `data:${mimeType};base64,${data}`;
+  return artifactFromUrl({ index, kind, url, mimeType });
+}
+function requireTaskId(data, provider) {
+  const id = String(data?.task_id || data?.task?.id || data?.id || "");
+  if (!id) throw new Error(`${provider} 未返回任务 ID`);
+  return id;
+}
+function taskError(data, fallback) {
+  const error = data?.error || data?.task?.error || {};
+  return {
+    code: String(error.code || data?.code || data?.error_code || "generation_failed"),
+    message: String(error.message || data?.error_message || data?.message || fallback)
+  };
+}
+
+// src/host/creator_api_sdk/providers/helpers.ts
+function modelDefinition(channel, definition) {
+  return {
+    channelId: channel.id,
+    channelName: channel.name,
+    driver: channel.driver,
+    provider: channel.provider || channel.driver,
+    sync: definition.type === "image",
+    supportsCancel: false,
+    parameters: {},
+    references: [],
+    providerOptions: null,
+    ...definition
+  };
+}
+function catalogFrom(channel, definitions) {
+  const allowed = new Set(channel.models);
+  return definitions.filter((definition) => allowed.size === 0 || allowed.has(definition.id)).map((definition) => modelDefinition(channel, definition));
+}
+async function prepareReferences(input) {
+  return inlineReferences(toReferences(input.references), input.signal);
+}
+function referenceUrls(references, role) {
+  return (references || []).filter((reference) => reference.url && (!role || reference.role === role));
+}
+async function acceptTask({
+  task,
+  input,
+  channel,
+  localTasks
+}) {
+  localTasks.set(task.id, { task, channelId: channel.id, at: Date.now() });
+  await input.onAccepted?.(task);
+  return task;
+}
+function completedTask({
+  id,
+  channel,
+  model,
+  type,
+  artifacts,
+  requestId,
+  warnings
+}) {
+  return createTask({
+    id,
+    provider: channel.provider || channel.driver,
+    channelId: channel.id,
+    model,
+    type,
+    status: "succeeded",
+    artifacts,
+    requestId,
+    ...warnings && warnings.length > 0 ? { warnings } : {}
+  });
+}
+function acceptedTask({
+  id,
+  channel,
+  model,
+  type
+}) {
+  return createTask({ id, provider: channel.provider || channel.driver, channelId: channel.id, model, type, status: "queued" });
+}
+function urlsToArtifacts(items, kind, mimeType) {
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item, index) => {
+    const url = typeof item === "string" ? item : item?.url || item?.image || item?.video_url;
+    if (typeof url !== "string" || !url) return [];
+    return [{
+      index,
+      kind,
+      mime_type: mimeType || (kind === "video" ? "video/mp4" : "image/png"),
+      state: "available",
+      url,
+      url_type: "upstream",
+      expires_at: null
+    }];
+  });
+}
+
+// src/host/creator_api_sdk/providers/metaso.ts
+var VIDEO_REFERENCES = [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 9 }];
+var DEFINITIONS = [
+  { id: "MiniMax-H3-Image", type: "image", sync: false, parameters: { size: { default: "2560x1440" }, output_format: { enum: ["jpeg", "png", "webp"], default: "jpeg" }, enhance_prompt: { default: true } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
+  { id: "MiniMax-H3", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "512p", "768P", "1080p", "2K"], default: "768P" }, duration: { minimum: 4, maximum: 30, default: 5 }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, generate_audio: { default: true } }, references: VIDEO_REFERENCES },
+  { id: "happywan", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p"], default: "720p" }, duration: { minimum: 2, maximum: 45, default: 5 }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 50 }] },
+  { id: "seedance-2.0-mini", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } }, references: VIDEO_REFERENCES },
+  { id: "seedance-2.0-fast", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } }, references: VIDEO_REFERENCES },
+  { id: "seedance-2.0", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4k"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } }, references: VIDEO_REFERENCES },
+  { id: "seedance-2.5", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p"], default: "720p" }, duration: { minimum: 4, maximum: 30, default: 5 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 30 }] }
+];
+function content(input, references) {
+  const rows = [{ type: "text", text: input.prompt }];
+  for (const reference of references) {
+    if (reference.type === "video") rows.push({ type: "video_url", video_url: { url: reference.url }, role: "reference_video" });
+    else if (reference.type === "audio") rows.push({ type: "audio_url", audio_url: { url: reference.url }, role: "reference_audio" });
+    else rows.push({ type: "image_url", image_url: { url: reference.url }, role: reference.role || "reference_image" });
+  }
+  return rows;
+}
+function createMetasoAdapter(localTasks) {
+  const submissions = /* @__PURE__ */ new Map();
+  function idempotency(input, body) {
+    const key = input.idempotencyKey || randomUUID2();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+      throw new Error("Metaso Idempotency-Key 必须是 UUID");
+    }
+    const fingerprint = JSON.stringify(body);
+    const previous = submissions.get(key);
+    if (previous && previous !== fingerprint) throw new Error("同一 Metaso Idempotency-Key 不能用于不同参数");
+    submissions.set(key, fingerprint);
+    return key;
+  }
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS),
+    async discoverModels(channel, signal) {
+      const data = await request(channel, "/api/minimax/v1/models", { signal });
+      return (Array.isArray(data?.data) ? data.data : []).map((row) => ({
+        id: String(row?.id || ""),
+        type: /image/i.test(String(row?.id || "")) ? "image" : "video"
+      })).filter((row) => row.id);
+    },
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      if (references.length > 3) throw new Error("Metaso 图片最多支持 3 张参考图");
+      const body = {
+        model: input.model,
+        prompt: input.prompt,
+        size: input.size || "2560x1440",
+        output_format: input.providerOptions?.output_format || "jpeg",
+        ...references.length > 0 ? { images: references.map((ref) => ({ image_url: ref.url })) } : {},
+        ...typeof input.providerOptions?.enhance_prompt === "boolean" ? { enhance_prompt: input.providerOptions.enhance_prompt } : {}
+      };
+      const key = idempotency(input, body);
+      await input.onDispatch?.();
+      const data = await request(channel, "/api/minimax/v2/image_generation", { method: "POST", body, idempotencyKey: key, signal: input.signal });
+      const task = acceptedTask({ id: requireTaskId(data, "Metaso 图片"), channel, model: input.model, type: "image" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      const happywan = input.model === "happywan" || input.model === "happywan-prime";
+      const body = {
+        model: input.model,
+        content: content(input, references),
+        resolution: input.resolution || (happywan ? "720p" : "768P"),
+        duration: input.duration || 5,
+        ratio: input.aspect_ratio || (references.length > 0 ? "adaptive" : "16:9"),
+        ...input.model === "MiniMax-H3" && typeof input.generateAudio === "boolean" ? { generate_audio: input.generateAudio } : {},
+        ...happywan ? { model_parameters: { ...typeof input.generateAudio === "boolean" ? { generate_audio: input.generateAudio } : {}, ...input.seed !== void 0 ? { seed: input.seed } : {} } } : {},
+        ...input.providerOptions?.fast_mode !== void 0 && input.model === "MiniMax-H3" ? { fast_mode: Boolean(input.providerOptions.fast_mode) } : {}
+      };
+      const key = idempotency(input, body);
+      await input.onDispatch?.();
+      const data = await request(channel, "/api/minimax/v2/video_generation", { method: "POST", body, idempotencyKey: key, signal: input.signal });
+      const task = acceptedTask({ id: requireTaskId(data, "Metaso 视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const type = options.type || "video";
+      const path = type === "image" ? `/api/minimax/v2/query/image_generation/${encodeURIComponent(taskId)}` : `/api/minimax/v2/query/video_generation/${encodeURIComponent(taskId)}`;
+      const data = await request(channel, path, { signal: options.signal, retries: 2 });
+      const raw = data?.task || data || {};
+      const status = normalizeStatus(raw.status);
+      const content2 = raw.content || {};
+      const artifacts = status === "succeeded" ? urlsToArtifacts([content2.url], type).map((artifact) => ({
+        ...artifact,
+        ...content2.file_id ? { file_id: String(content2.file_id) } : {},
+        ...content2.filename ? { filename: String(content2.filename) } : {}
+      })) : [];
+      return createTask({
+        id: taskId,
+        provider: "metaso",
+        channelId: channel.id,
+        model: options.model || raw.model || "",
+        type,
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(raw, "Metaso 任务生成失败") : null,
+        requestId: raw.id || taskId,
+        rawStatus: raw.status
+      });
+    },
+    async cancelTask(channel, taskId, options = {}) {
+      if (options.type === "image") throw new Error("Metaso 图片任务未提供已核实的远端取消接口");
+      const data = await request(channel, `/api/minimax/v2/video_generation/${encodeURIComponent(taskId)}`, { method: "DELETE", signal: options.signal });
+      return createTask({
+        id: taskId,
+        provider: "metaso",
+        channelId: channel.id,
+        model: options.model || "",
+        type: "video",
+        status: "cancelled",
+        requestId: data?.task_id || taskId,
+        rawStatus: data?.status || "cancelled"
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/volcengine.ts
+var DEFINITIONS2 = [
+  { id: "doubao-seedream-5-5-261028", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
+  { id: "doubao-seedream-5-0-pro-260628", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
+  { id: "doubao-seedream-5-0-flash-260915", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
+  { id: "doubao-seedream-4-0-260415", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
+  { id: "doubao-seedance-2-5-260628", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4K"], default: "720p" }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, duration: { minimum: 4, maximum: 30, default: 5 }, generate_audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 30 }] },
+  { id: "doubao-seedance-2-5-flash-261115", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 30, default: 5 } } },
+  { id: "doubao-seedance-2-0-260128", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4K"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } } },
+  { id: "doubao-seedance-2-0-fast-260128", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } } },
+  { id: "doubao-seedance-2-0-mini-260615", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } } }
+];
+function videoContent(input, references) {
+  const content2 = [{ type: "text", text: input.prompt }];
+  for (const reference of references) {
+    if (!reference.url) continue;
+    if (reference.type === "video") content2.push({ type: "video_url", video_url: { url: reference.url }, role: "reference_video" });
+    else if (reference.type === "audio") content2.push({ type: "audio_url", audio_url: { url: reference.url }, role: "reference_audio" });
+    else content2.push({ type: "image_url", image_url: { url: reference.url }, role: reference.role || "reference_image" });
+  }
+  return content2;
+}
+function createVolcengineAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS2),
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      await input.onDispatch?.();
+      const data = await request(channel, "/images/generations", {
+        method: "POST",
+        body: {
+          model: input.model,
+          prompt: input.prompt,
+          ...references.length > 0 ? { image: references.map((ref) => ref.url) } : {},
+          size: input.size || input.resolution || "2K",
+          response_format: "url",
+          ...input.providerOptions?.output_format ? { output_format: input.providerOptions.output_format } : {},
+          ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
+        },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const artifacts = urlsToArtifacts(data?.data, "image");
+      if (artifacts.length === 0) throw new Error("火山方舟未返回图片");
+      const task = completedTask({ id: requireTaskId(data, "火山方舟图片"), channel, model: input.model, type: "image", artifacts, requestId: data?.id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      await input.onDispatch?.();
+      const data = await request(channel, "/contents/generations/tasks", {
+        method: "POST",
+        body: {
+          model: input.model,
+          content: videoContent(input, referenceUrls(prepared.references)),
+          resolution: input.resolution || "720p",
+          ratio: input.aspect_ratio || "adaptive",
+          duration: input.duration || 5,
+          ...typeof input.generateAudio === "boolean" ? { generate_audio: input.generateAudio } : {},
+          ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "火山方舟视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const data = await request(channel, `/contents/generations/tasks/${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const status = normalizeStatus(data?.status);
+      const artifacts = status === "succeeded" ? urlsToArtifacts([data?.content?.video_url], "video") : [];
+      return createTask({
+        id: taskId,
+        provider: "volcengine",
+        channelId: channel.id,
+        model: options.model || data?.model || "",
+        type: "video",
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(data, "火山方舟视频生成失败") : null,
+        requestId: data?.id || taskId,
+        rawStatus: data?.status
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/aliyun.ts
+var DEFINITIONS3 = [
+  { id: "qwen-image-3.0-pro", type: "image", parameters: { size: { default: "1024*1024" }, n: { minimum: 1, maximum: 6, default: 1 } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
+  { id: "qwen-image-3.0", type: "image", parameters: { size: { default: "1024*1024" }, n: { minimum: 1, maximum: 6, default: 1 } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
+  { id: "wan3.0-video", type: "video", sync: false, parameters: { resolution: { enum: ["480P", "720P", "1080P"], default: "720P" }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, duration: { minimum: 2, maximum: 30, default: 5 }, audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 20 }] },
+  { id: "happywan", type: "video", sync: false, parameters: { resolution: { enum: ["480P", "720P", "1080P"], default: "720P" }, duration: { minimum: 2, maximum: 45, default: 5 }, audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 50 }] },
+  { id: "happywan-prime", type: "video", sync: false, parameters: { resolution: { enum: ["480P", "720P", "1080P"], default: "720P" }, duration: { minimum: 2, maximum: 45, default: 5 } } }
+];
+function createAliyunAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS3),
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      await input.onDispatch?.();
+      const data = await request(channel, "/services/aigc/multimodal-generation/generation", {
+        method: "POST",
+        body: {
+          model: input.model,
+          input: { messages: [{ role: "user", content: [{ text: input.prompt }, ...references.map((ref) => ({ image: ref.url }))] }] },
+          parameters: {
+            size: input.size || "1024*1024",
+            n: input.n || 1,
+            ...typeof input.providerOptions?.prompt_extend === "boolean" ? { prompt_extend: input.providerOptions.prompt_extend } : {},
+            ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
+          }
+        },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const content2 = data?.output?.choices?.flatMap((choice) => choice?.message?.content || []) || [];
+      const artifacts = urlsToArtifacts(content2, "image");
+      if (artifacts.length === 0) throw new Error("阿里云百炼未返回图片");
+      const task = completedTask({ id: String(data?.task_id || data?.id || data?.request_id || ""), channel, model: input.model, type: "image", artifacts, requestId: data?.request_id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      const media = referenceUrls(prepared.references).map((ref) => ({
+        type: ref.type === "video" ? "reference_video" : ref.type === "audio" ? "reference_audio" : ref.role || "reference_image",
+        url: ref.url
+      }));
+      await input.onDispatch?.();
+      const data = await request(channel, "/services/aigc/video-generation/video-synthesis", {
+        method: "POST",
+        headers: { "X-DashScope-Async": "enable" },
+        body: {
+          model: input.model,
+          input: { prompt: input.prompt, ...media.length > 0 ? { media } : {} },
+          parameters: {
+            resolution: input.resolution || "720P",
+            ratio: input.aspect_ratio || "adaptive",
+            duration: input.duration || 5,
+            ...typeof input.generateAudio === "boolean" ? { audio: input.generateAudio } : {},
+            ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
+          }
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data?.output || data, "阿里云视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const data = await request(channel, `/tasks/${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const output = data?.output || data || {};
+      const status = normalizeStatus(output.task_status || data?.task_status);
+      const url = output.video_url || output.results?.video_url || output.videos?.[0]?.url;
+      const artifacts = status === "succeeded" ? urlsToArtifacts([url], "video") : [];
+      return createTask({
+        id: taskId,
+        provider: "aliyun",
+        channelId: channel.id,
+        model: options.model || output.model || "",
+        type: options.type || "video",
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(output, "阿里云视频生成失败") : null,
+        requestId: data?.request_id || output.task_id || taskId,
+        rawStatus: output.task_status
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/kling.ts
+var DEFINITIONS4 = [
+  { id: "kling-4.0", type: "image", sync: false, parameters: { resolution: { enum: ["2k", "4k", "8k"], default: "2k" }, aspect_ratio: { enum: ["1:1", "16:9", "9:16", "4:3", "3:4", "21:9"], default: "1:1" }, n: { minimum: 1, maximum: 9, default: 1 }, result_type: { enum: ["single", "series"], default: "single" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
+  { id: "kling-4.0", type: "video", sync: false, parameters: { resolution: { enum: ["720p", "1080p", "4k"], default: "1080p" }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, duration: { minimum: 3, maximum: 30, default: 5 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 10 }] }
+];
+function contents(input, references) {
+  const rows = [{ type: "prompt", text: input.prompt }];
+  for (const reference of references) {
+    const role = reference.role === "first_frame" ? "first_frame" : reference.role === "last_frame" ? "last_frame" : reference.type === "video" ? "feature_video" : "refer_image";
+    rows.push({ type: role, url: reference.url });
+  }
+  return rows;
+}
+function createKlingAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS4),
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      await input.onDispatch?.();
+      const data = await request(channel, "/image-generation/kling-4.0", {
+        method: "POST",
+        body: {
+          contents: contents(input, referenceUrls(prepared.references)),
+          settings: {
+            result_type: input.providerOptions?.result_type || "single",
+            n: input.n || 1,
+            resolution: input.resolution || "2k",
+            aspect_ratio: input.aspect_ratio || "1:1"
+          }
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "可灵图片"), channel, model: input.model, type: "image" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      await input.onDispatch?.();
+      const data = await request(channel, "/omni-video/kling-4.0", {
+        method: "POST",
+        body: {
+          contents: contents(input, referenceUrls(prepared.references)),
+          settings: {
+            resolution: input.resolution || "1080p",
+            aspect_ratio: input.aspect_ratio || "adaptive",
+            duration: input.duration || 5,
+            ...input.providerOptions?.audio ? { audio: input.providerOptions.audio } : {}
+          }
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "可灵视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const data = await request(channel, `/tasks?task_ids=${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const raw = data?.task || data?.tasks?.[0] || data?.data?.[0] || data?.data || data || {};
+      const status = normalizeStatus(raw.status || raw.state);
+      const result = raw.result || raw.content || {};
+      const items = options.type === "image" ? result.images || result.image || raw.images || result.url : result.videos || result.video || raw.videos || result.url;
+      const artifacts = status === "succeeded" ? urlsToArtifacts(Array.isArray(items) ? items : [items], options.type || "video") : [];
+      return createTask({
+        id: taskId,
+        provider: "kling",
+        channelId: channel.id,
+        model: options.model || raw.model || "",
+        type: options.type || "video",
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(raw, "可灵任务生成失败") : null,
+        requestId: raw.task_id || raw.id || taskId,
+        rawStatus: raw.status || raw.state
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/zhipu.ts
+var DEFINITIONS5 = [
+  { id: "glm-image", type: "image", parameters: { size: { default: "1024x1024" }, quality: { enum: ["standard", "hd"], default: "standard" } } },
+  { id: "cogview-4-250304", type: "image", parameters: { size: { default: "1024x1024" } } },
+  { id: "cogview-4", type: "image", parameters: { size: { default: "1024x1024" } } },
+  { id: "cogview-3-flash", type: "image", parameters: { size: { default: "1024x1024" } } },
+  { id: "cogvideox-3", type: "video", sync: false, parameters: { size: { enum: ["1280x720", "1920x1080", "3840x2160"], default: "1920x1080" }, fps: { enum: [30, 60], default: 30 }, with_audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }] },
+  { id: "cogvideox-2", type: "video", sync: false, parameters: { size: { default: "1920x1080" } } },
+  { id: "cogvideox-flash", type: "video", sync: false, parameters: { size: { default: "1280x720" } } },
+  { id: "viduq1-text", type: "video", sync: false, parameters: {} },
+  { id: "viduq1-image", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }] },
+  { id: "vidu2-image", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }] },
+  { id: "viduq1-start-end", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }] },
+  { id: "vidu2-start-end", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }] },
+  { id: "vidu2-reference", type: "video", sync: false, parameters: {}, references: [{ role: "reference", type: "image", max_items: 7 }] }
+];
+function createZhipuAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS5),
+    async generateImage(channel, input) {
+      await input.onDispatch?.();
+      const data = await request(channel, "/paas/v4/images/generations", {
+        method: "POST",
+        body: { model: input.model, prompt: input.prompt, ...input.size ? { size: input.size } : {}, ...input.quality ? { quality: input.quality } : {} },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const artifacts = urlsToArtifacts(data?.data, "image");
+      if (artifacts.length === 0) throw new Error("智谱未返回图片");
+      const task = completedTask({ id: String(data?.task_id || data?.id || data?.request_id || ""), channel, model: input.model, type: "image", artifacts, requestId: data?.request_id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      const first = referenceUrls(prepared.references, "first_frame")[0]?.url;
+      const last = referenceUrls(prepared.references, "last_frame")[0]?.url;
+      const frames = [first, last].filter(Boolean);
+      await input.onDispatch?.();
+      const data = await request(channel, "/paas/v4/videos/generations", {
+        method: "POST",
+        body: {
+          model: input.model,
+          prompt: input.prompt,
+          ...frames.length > 0 ? { image_url: frames.length === 1 ? frames[0] : frames } : {},
+          ...input.quality ? { quality: input.quality } : {},
+          ...input.size || input.resolution ? { size: input.size || input.resolution } : {},
+          ...input.fps ? { fps: input.fps } : {},
+          ...typeof input.generateAudio === "boolean" ? { with_audio: input.generateAudio } : {}
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "智谱视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const data = await request(channel, `/paas/v4/async-result/${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const status = normalizeStatus(data?.task_status || data?.status);
+      const artifacts = status === "succeeded" ? urlsToArtifacts(data?.video_result || data?.data, options.type || "video") : [];
+      return createTask({
+        id: taskId,
+        provider: "zhipu",
+        channelId: channel.id,
+        model: options.model || data?.model || "",
+        type: options.type || "video",
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(data, "智谱任务生成失败") : null,
+        requestId: data?.request_id || data?.id || taskId,
+        rawStatus: data?.task_status || data?.status
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/vidu.ts
+var DEFINITIONS6 = [
+  { id: "viduq2", type: "image", sync: false, parameters: { resolution: { enum: ["1080p", "2K", "4K"], default: "2K" }, aspect_ratio: { enum: ["16:9", "9:16", "1:1", "4:3", "3:4"], default: "16:9" } }, references: [{ role: "reference", type: "image", max_items: 7 }] },
+  { id: "viduq1", type: "image", sync: false, parameters: { resolution: { enum: ["1080p"], default: "1080p" } }, references: [{ role: "reference", type: "image", max_items: 7 }] },
+  { id: "viduq3-pro", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 16, default: 5 }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1"], default: "adaptive" } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 7 }] },
+  { id: "viduq3-turbo", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 16, default: 5 } } },
+  { id: "viduq4-preview", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p", "2K", "4K"], default: "1080p" }, duration: { minimum: 3, maximum: 16, default: 5 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 7 }] },
+  { id: "viduq2-pro", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 10, default: 5 } } },
+  { id: "viduq2-turbo", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 10, default: 5 } } },
+  { id: "viduq1-classic", type: "video", sync: false, parameters: { resolution: { enum: ["1080p"], default: "1080p" }, duration: { enum: [5], default: 5 } } }
+];
+function createViduAdapter(localTasks) {
+  async function getTask(channel, taskId, options = {}) {
+    const data = await request(channel, `/ent/v2/tasks/${encodeURIComponent(taskId)}/creations`, { signal: options.signal, retries: 2 });
+    const status = normalizeStatus(data?.state || data?.status);
+    const artifacts = status === "succeeded" ? urlsToArtifacts(data?.creations, options.type || "video") : [];
+    return createTask({
+      id: taskId,
+      provider: "vidu",
+      channelId: channel.id,
+      model: options.model || data?.model || "",
+      type: options.type || "video",
+      status,
+      artifacts,
+      error: status === "failed" ? taskError(data, "Vidu 任务生成失败") : null,
+      requestId: data?.id || taskId,
+      rawStatus: data?.state || data?.status
+    });
+  }
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS6),
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      const images = referenceUrls(prepared.references).map((ref) => ref.url);
+      await input.onDispatch?.();
+      const data = await request(channel, "/ent/v2/reference2image", {
+        method: "POST",
+        body: {
+          model: input.model,
+          prompt: input.prompt,
+          ...images.length > 0 ? { images } : {},
+          ...input.resolution ? { resolution: input.resolution } : {},
+          ...input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {},
+          ...input.seed !== void 0 ? { seed: input.seed } : {}
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "Vidu 图片"), channel, model: input.model, type: "image" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      const first = referenceUrls(prepared.references, "first_frame")[0]?.url;
+      const last = referenceUrls(prepared.references, "last_frame")[0]?.url;
+      const references = referenceUrls(prepared.references, "reference").map((ref) => ref.url);
+      const path = first && last ? "/ent/v2/start-end2video" : first ? "/ent/v2/img2video" : references.length > 0 ? "/ent/v2/reference2video" : "/ent/v2/text2video";
+      const images = first && last ? [first, last] : first ? [first] : references;
+      await input.onDispatch?.();
+      const data = await request(channel, path, {
+        method: "POST",
+        body: {
+          model: input.model,
+          prompt: input.prompt,
+          ...images.length > 0 ? { images } : {},
+          duration: input.duration || 5,
+          ...input.resolution ? { resolution: input.resolution } : {},
+          ...input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {},
+          ...typeof input.generateAudio === "boolean" ? { audio: input.generateAudio } : {},
+          ...input.seed !== void 0 ? { seed: input.seed } : {}
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "Vidu 视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    getTask
+  };
+}
+
+// src/host/creator_api_sdk/providers/tencent.ts
+var DEFINITIONS7 = [
+  { id: "hy-image-v3.5-preview", type: "image", parameters: { size: { enum: ["1024x1024", "2048x2048", "4096x4096"], default: "1024x1024" } }, references: [{ role: "reference", type: "image", max_items: 4 }] },
+  { id: "hy-video-v1.5", type: "video", sync: false, parameters: { resolution: { enum: ["720p"], default: "720p" }, duration: { enum: [5], default: 5 }, aspect_ratio: { enum: ["16:9", "9:16", "1:1", "4:3", "3:4"], default: "16:9" } }, references: [{ role: "first_frame", type: "image", max_items: 1 }] }
+];
+function createTencentAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS7),
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      await input.onDispatch?.();
+      const data = await request(channel, "/v1/wand/hunyuan-image/v35-generation", {
+        method: "POST",
+        body: {
+          model: input.model,
+          size: input.size || "1024x1024",
+          messages: [{ role: "user", content: [{ type: "text", text: input.prompt }, ...references.map((ref) => ({ type: "image_url", image_url: { url: ref.url } }))] }]
+        },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const url = data?.choices?.[0]?.delta?.image?.url || data?.choices?.[0]?.message?.image?.url || data?.data?.[0]?.url;
+      const artifacts = urlsToArtifacts([url], "image");
+      if (artifacts.length === 0) throw new Error("腾讯混元未返回图片");
+      const task = completedTask({ id: String(data?.task_id || data?.id || data?.request_id || ""), channel, model: input.model, type: "image", artifacts, requestId: data?.request_id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      const first = referenceUrls(prepared.references, "first_frame")[0]?.url;
+      await input.onDispatch?.();
+      const data = await request(channel, "/v1/wand/hunyuan-video/generation", {
+        method: "POST",
+        body: {
+          model: input.model,
+          prompt: input.prompt,
+          ...first ? { image_url: first } : {},
+          duration: 5,
+          resolution: "720p",
+          aspect_ratio: input.aspect_ratio || "16:9",
+          ...input.providerOptions?.negative_prompt ? { negative_prompt: input.providerOptions.negative_prompt } : {},
+          ...input.seed !== void 0 ? { seed: input.seed } : {}
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "腾讯视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const data = await request(channel, `/v1/wand/hunyuan-video/tasks/${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const status = normalizeStatus(data?.status);
+      const artifacts = status === "succeeded" ? urlsToArtifacts(data?.videos, "video") : [];
+      return createTask({
+        id: taskId,
+        provider: "tencent",
+        channelId: channel.id,
+        model: options.model || data?.model || "",
+        type: "video",
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(data, "腾讯视频生成失败") : null,
+        requestId: data?.request_id || data?.task_id || taskId,
+        rawStatus: data?.status
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/baidu.ts
+var DEFINITIONS8 = [
+  { id: "musesteamer-air-image", type: "image", parameters: { size: { enum: ["1024x1024", "1280x720", "720x1280", "1152x864", "864x1152", "1328x1328", "1664x928", "928x1664"], default: "1024x1024" } } },
+  { id: "ernie-wizshot-me", type: "video", sync: false, requiresAdvancedInput: true, parameters: { scene_type: { enum: ["podcast", "film"], default: "podcast" } }, providerOptions: { personas: { required: true, type: "array" }, fragments: { required: true, type: "array" } } }
+];
+function createBaiduAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS8),
+    async generateImage(channel, input) {
+      await input.onDispatch?.();
+      const data = await request(channel, "/v2/musesteamer/images/generations", {
+        method: "POST",
+        body: {
+          model: input.model,
+          prompt: input.prompt,
+          size: input.size || "1024x1024",
+          ...input.seed !== void 0 ? { seed: input.seed } : {},
+          ...typeof input.providerOptions?.prompt_extend === "boolean" ? { prompt_extend: input.providerOptions.prompt_extend } : {},
+          ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
+        },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const artifacts = urlsToArtifacts(data?.data, "image");
+      if (artifacts.length === 0) throw new Error("百度千帆未返回图片");
+      const task = completedTask({ id: requireTaskId(data, "百度图片"), channel, model: input.model, type: "image", artifacts, requestId: data?.id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const personas = input.providerOptions?.personas;
+      const fragments = input.providerOptions?.fragments;
+      if (!Array.isArray(personas) || personas.length === 0 || !Array.isArray(fragments) || fragments.length === 0) {
+        throw new Error("百度 ernie-wizshot-me 需要 providerOptions.personas 与 fragments 结构化输入");
+      }
+      await input.onDispatch?.();
+      const data = await request(channel, "/v2/mm/ernie/ernie-wizshot-me", {
+        method: "POST",
+        body: {
+          model: input.model,
+          scene_type: input.providerOptions?.scene_type || "podcast",
+          personas,
+          fragments
+        },
+        signal: input.signal
+      });
+      const task = acceptedTask({ id: requireTaskId(data, "百度视频"), channel, model: input.model, type: "video" });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async getTask(channel, taskId, options = {}) {
+      const data = await request(channel, `/v2/mm/ernie/tasks?task_id=${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const status = normalizeStatus(data?.status);
+      const artifacts = status === "succeeded" ? urlsToArtifacts([data?.content?.video_url], "video") : [];
+      return createTask({
+        id: taskId,
+        provider: "baidu",
+        channelId: channel.id,
+        model: options.model || data?.model || "",
+        type: "video",
+        status,
+        artifacts,
+        error: status === "failed" ? taskError(data, "百度视频生成失败") : null,
+        requestId: data?.request_id || data?.task_id || taskId,
+        rawStatus: data?.status
+      });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/google.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+var DEFINITIONS9 = [
+  { id: "gemini-nano-banana-3", type: "image", parameters: { aspect_ratio: { enum: ["1:1", "16:9", "9:16", "4:3", "3:4"], default: "16:9" }, resolution: { enum: ["1K", "2K", "4K", "8K"], default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 6 }] },
+  { id: "gemini-nano-banana-2.1", type: "image", parameters: { resolution: { enum: ["1K", "2K", "4K"], default: "2K" } } },
+  { id: "gemini-3.1-flash-lite-image", type: "image", parameters: { resolution: { enum: ["1K", "2K"], default: "1K" } } },
+  { id: "gemini-3.1-flash-image", type: "image", parameters: { resolution: { enum: ["1K", "2K", "4K"], default: "2K" } } },
+  { id: "gemini-3-pro-image", type: "image", parameters: { resolution: { enum: ["1K", "2K", "4K"], default: "2K" } } },
+  { id: "gemini-omni-1.2-flash", type: "video", sync: false, parameters: { aspect_ratio: { enum: ["16:9", "9:16"], default: "16:9" }, resolution: { enum: ["360p", "720p", "1080p"], default: "720p" }, duration: { minimum: 3, maximum: 15, default: 10 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 6 }] }
+];
+function outputArtifacts(data, type) {
+  const content2 = (data?.steps || []).filter((step) => step?.type === "model_output").flatMap((step) => step?.content || []);
+  return content2.flatMap((item, index) => {
+    if (item?.type !== type || typeof item?.data !== "string" || !item.data) return [];
+    const mime = item.mime_type || (type === "video" ? "video/mp4" : "image/png");
+    return [dataArtifact(item.data, type, mime, index)];
+  });
+}
+function createGoogleAdapter(localTasks) {
+  return {
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS9),
+    async generateImage(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      const contents2 = references.length > 0 ? [{ type: "text", text: input.prompt }, ...references.map((ref) => {
+        const url = String(ref.url || "");
+        return { type: "image", data: url.startsWith("data:") ? url.split(",")[1] : void 0, url: url.startsWith("data:") ? void 0 : url };
+      })] : input.prompt;
+      await input.onDispatch?.();
+      const data = await request(channel, "/v1beta/interactions", {
+        method: "POST",
+        headers: { "Api-Revision": "2026-05-20" },
+        body: {
+          model: input.model,
+          input: contents2,
+          response_format: { type: "image", aspect_ratio: input.aspect_ratio || "16:9", image_size: input.resolution || "2K" }
+        },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const artifacts = outputArtifacts(data, "image");
+      if (artifacts.length === 0) throw new Error("Google Gemini 未返回图片");
+      const task = completedTask({ id: data?.id || `google_${randomUUID3()}`, channel, model: input.model, type: "image", artifacts, requestId: data?.id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    },
+    async generateVideo(channel, input) {
+      const prepared = await prepareReferences(input);
+      const references = referenceUrls(prepared.references);
+      const contents2 = references.length > 0 ? [{ type: "text", text: input.prompt }, ...references.map((ref) => ({ type: ref.type === "video" ? "video" : "image", url: ref.url }))] : input.prompt;
+      await input.onDispatch?.();
+      const data = await request(channel, "/v1beta/interactions", {
+        method: "POST",
+        headers: { "Api-Revision": "2026-05-20" },
+        body: {
+          model: input.model,
+          input: contents2,
+          response_format: { aspect_ratio: input.aspect_ratio || "16:9", resolution: input.resolution || "720p", duration: `${input.duration || 10}s` }
+        },
+        signal: input.signal,
+        timeoutMs: 6e5
+      });
+      const artifacts = outputArtifacts(data, "video");
+      if (artifacts.length === 0) throw new Error("Google Gemini 未返回视频");
+      const task = completedTask({ id: data?.id || `google_${randomUUID3()}`, channel, model: input.model, type: "video", artifacts, requestId: data?.id || null });
+      return acceptTask({ task, input, channel, localTasks });
+    }
+  };
+}
+
+// src/host/creator_api_sdk/providers/openai.ts
+import { randomUUID as randomUUID4 } from "node:crypto";
+var IMAGE_ID_HINTS = /(image|dall-?e|flux|stable-?diffusion|sd3|sdxl|seedream|imagen|nano-?banana|gpt-image|midjourney|kolors|ideogram|recraft|playground|kling|seedance|wan|hunyuan)/i;
 function openAiImagesPath(baseUrl) {
   return /\/v1$/i.test(trimBase(baseUrl)) ? "/images/generations" : "/v1/images/generations";
 }
 function openAiModelsPath(baseUrl) {
   return /\/v1$/i.test(trimBase(baseUrl)) ? "/models" : "/v1/models";
 }
-var IMAGE_ID_HINTS = /(image|dall-?e|flux|stable-?diffusion|sd3|sdxl|seedream|imagen|nano-?banana|gpt-image|midjourney|kolors|ideogram|recraft|playground|kling|seedance|wan|hunyuan)/i;
 function openAiCatalog(channel) {
+  const openAi = channel.provider !== "siliconflow";
   return channel.models.map((id) => ({
     id,
     channelId: channel.id,
     channelName: channel.name,
     driver: channel.driver,
     type: "image",
-    provider: "openai-images",
+    provider: channel.provider || "openai",
     sync: true,
     supportsCancel: false,
     parameters: {
       prompt: { type: "string", required: true },
-      n: { type: "integer", minimum: 1, maximum: 4, default: 1 },
-      size: { type: "string", description: "1024x1024, 1536x1024, ..." }
+      n: { type: "integer", minimum: 1, maximum: 10, default: 1 },
+      size: { type: "string", default: "1024x1024", description: "1024x1024, 1536x1024, 1024x1536 or auto" },
+      quality: { enum: ["auto", "low", "medium", "high"], default: "auto" }
     },
-    references: [],
+    references: openAi ? [{ role: "reference", type: "image", max_items: 4 }] : [],
     providerOptions: null
   }));
 }
-function createOpenAiImages({
-  request: request2,
-  resolveOutputDir,
-  localTasks
-}) {
-  async function generateImage(channel, input) {
-    const body = compact({
-      model: input.model,
-      prompt: input.prompt,
-      n: Number.isFinite(input.n) ? input.n : void 0,
-      size: input.size
-    });
-    await input.onDispatch?.();
-    const data = await request2(channel, openAiImagesPath(channel.baseUrl), {
+async function imageBlob(url, signal) {
+  if (url.startsWith("data:")) {
+    const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(url);
+    if (!match) throw new Error("参考图 Data URI 无效");
+    const mime = match[1] || "image/png";
+    const payload = match[3] || "";
+    const bytes = match[2] ? Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(payload));
+    return new Blob([bytes], { type: mime });
+  }
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`参考图读取失败：HTTP ${response.status}`);
+  return response.blob();
+}
+async function generateOpenAiImage(channel, input, localTasks) {
+  const references = Array.isArray(input.references) ? input.references : [];
+  if (references.length > 0 && channel.provider === "siliconflow") {
+    throw new Error("SiliconFlow OpenAI 兼容生图不支持参考图");
+  }
+  const model = input.model || channel.models[0] || "gpt-image-2.6-flare";
+  let data;
+  await input.onDispatch?.();
+  if (references.length > 0) {
+    const form = new FormData();
+    form.set("model", model);
+    form.set("prompt", input.prompt);
+    for (const reference of references) {
+      const url = typeof reference === "string" ? reference : reference?.url;
+      if (typeof url !== "string" || !url) continue;
+      const blob = await imageBlob(url, input.signal);
+      form.append("image[]", blob, `reference-${Date.now()}.png`);
+    }
+    data = await request(channel, openAiImagesPath(channel.baseUrl).replace("/generations", "/edits"), {
       method: "POST",
-      body,
-      timeoutMs: 18e4,
-      retries: 0,
+      body: form,
+      timeoutMs: 6e5,
       signal: input.signal
     });
-    const items = data && Array.isArray(data.data) ? data.data : [];
-    if (items.length === 0) throw new Error(`${channel.name} returned no image`);
-    const dir = resolveOutputDir();
-    await mkdir2(dir, { recursive: true });
-    const taskId = `local_${randomUUID2().replace(/-/g, "").slice(0, 20)}`;
-    const artifacts = [];
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index] || {};
-      let url = typeof item.url === "string" && item.url !== "" ? item.url : "";
-      let localPath = "";
-      let mimeType = "image/png";
-      if (url === "" && typeof item.b64_json === "string" && item.b64_json !== "") {
-        const bytes = Buffer.from(item.b64_json, "base64");
-        mimeType = sniffMime(bytes);
-        const extension = extensionFor({ mime_type: mimeType });
-        localPath = join4(dir, `${taskId}-${index}.${extension}`);
-        await writeFile2(localPath, bytes);
-        url = artifactUrlFor(localPath, dir);
+  } else {
+    data = await request(channel, openAiImagesPath(channel.baseUrl), {
+      method: "POST",
+      body: {
+        model,
+        prompt: input.prompt,
+        ...Number.isFinite(input.n) ? { n: input.n } : {},
+        ...input.size ? { size: input.size } : {},
+        ...input.quality ? { quality: input.quality } : {},
+        ...input.providerOptions?.output_format ? { output_format: input.providerOptions.output_format } : {}
+      },
+      timeoutMs: 6e5,
+      signal: input.signal
+    });
+  }
+  const items = Array.isArray(data?.data) ? data.data : [];
+  const artifacts = items.flatMap((item, index) => {
+    if (typeof item?.url === "string" && item.url) return [artifactFromUrl({ index, kind: "image", url: item.url, mimeType: "image/png" })];
+    if (typeof item?.b64_json === "string" && item.b64_json) return [dataArtifact(item.b64_json, "image", "image/png", index)];
+    return [];
+  });
+  if (artifacts.length === 0) throw new Error(`${channel.name} 未返回可用图片`);
+  const task = createTask({
+    id: `openai_img_${randomUUID4().replace(/-/g, "").slice(0, 20)}`,
+    provider: channel.provider || "openai",
+    channelId: channel.id,
+    model,
+    type: "image",
+    status: "succeeded",
+    artifacts,
+    requestId: data?.created ? String(data.created) : null
+  });
+  localTasks.set(task.id, { task, channelId: channel.id, at: Date.now() });
+  await input.onAccepted?.(task);
+  return task;
+}
+function createOpenAiAdapter(localTasks) {
+  return {
+    catalog: openAiCatalog,
+    generateImage: (channel, input) => generateOpenAiImage(channel, input, localTasks)
+  };
+}
+
+// src/host/creator_api_sdk/presets.ts
+function channelFor(id, name2, baseUrl, models = []) {
+  return { id, name: name2, driver: id, baseUrl, apiKey: "", models, enabled: true, provider: id };
+}
+function openAiModels(id, baseUrl, models) {
+  return openAiCatalog(channelFor(id, id, baseUrl, models));
+}
+var MINIMAX_PRESET = minimaxCatalog(channelFor("minimax", "MiniMax Global", "https://api.minimax.io"));
+var MINIMAX_CN_PRESET = minimaxCatalog(channelFor("minimax-cn", "MiniMax 中国（海螺）", "https://api.minimax.cn"));
+var adapterModels = (factory, id, baseUrl, models) => factory(/* @__PURE__ */ new Map()).catalog(channelFor(id, id, baseUrl, models));
+var METASO_MODELS = ["MiniMax-H3-Image", "MiniMax-H3", "happywan", "seedance-2.0-mini", "seedance-2.0-fast", "seedance-2.0", "seedance-2.5"];
+var VOLCENGINE_MODELS = ["doubao-seedream-5-5-261028", "doubao-seedream-5-0-pro-260628", "doubao-seedream-5-0-flash-260915", "doubao-seedream-4-0-260415", "doubao-seedance-2-5-260628", "doubao-seedance-2-5-flash-261115", "doubao-seedance-2-0-260128", "doubao-seedance-2-0-fast-260128", "doubao-seedance-2-0-mini-260615"];
+var ALIYUN_MODELS = ["qwen-image-3.0-pro", "qwen-image-3.0", "wan3.0-video", "happywan", "happywan-prime"];
+var ZHIPU_MODELS = ["glm-image", "cogview-4-250304", "cogview-4", "cogview-3-flash", "cogvideox-3", "cogvideox-2", "cogvideox-flash", "viduq1-text", "viduq1-image", "vidu2-image", "viduq1-start-end", "vidu2-start-end", "vidu2-reference"];
+var VIDU_MODELS = ["viduq2", "viduq1", "viduq3-pro", "viduq3-turbo", "viduq4-preview", "viduq2-pro", "viduq2-turbo", "viduq1-classic"];
+var GOOGLE_MODELS = ["gemini-nano-banana-3", "gemini-nano-banana-2.1", "gemini-3.1-flash-lite-image", "gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-omni-1.2-flash"];
+var PROVIDER_PRESETS = {
+  minimax: {
+    id: "minimax",
+    provider: "minimax",
+    name: "MiniMax Global",
+    baseUrl: "https://api.minimax.io",
+    docsUrl: "https://platform.minimax.io/docs",
+    envVar: "MINIMAX_API_KEY",
+    authScheme: "bearer",
+    imageModel: "image-01",
+    videoModel: "MiniMax-Hailuo-2.3",
+    models: MINIMAX_PRESET
+  },
+  "minimax-cn": {
+    id: "minimax-cn",
+    provider: "minimax",
+    name: "MiniMax 中国（海螺）",
+    baseUrl: "https://api.minimax.cn",
+    docsUrl: "https://platform.minimax.cn/docs",
+    envVar: "MINIMAX_API_KEY",
+    authScheme: "bearer",
+    imageModel: "image-01",
+    videoModel: "MiniMax-Hailuo-2.3",
+    models: MINIMAX_CN_PRESET
+  },
+  metaso: {
+    id: "metaso",
+    provider: "metaso",
+    name: "秘塔 AI（Metaso）",
+    baseUrl: "https://metaso.cn",
+    docsUrl: "https://metaso.cn/minimax-h3/api-docs",
+    envVar: "METASO_API_KEY",
+    authScheme: "bearer",
+    imageModel: "MiniMax-H3-Image",
+    videoModel: "MiniMax-H3",
+    models: adapterModels(createMetasoAdapter, "metaso", "https://metaso.cn", METASO_MODELS)
+  },
+  volcengine: {
+    id: "volcengine",
+    provider: "volcengine",
+    name: "火山方舟（Seedream / Seedance）",
+    baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+    docsUrl: "https://ark.volcengine.com/region:cn-beijing/docs/model-list",
+    envVar: "ARK_API_KEY",
+    authScheme: "bearer",
+    imageModel: "doubao-seedream-5-5-261028",
+    videoModel: "doubao-seedance-2-5-260628",
+    models: adapterModels(createVolcengineAdapter, "volcengine", "https://ark.cn-beijing.volces.com/api/v3", VOLCENGINE_MODELS)
+  },
+  aliyun: {
+    id: "aliyun",
+    provider: "aliyun",
+    name: "阿里云百炼",
+    baseUrl: "https://dashscope.aliyuncs.com/api/v1",
+    docsUrl: "https://help.aliyun.com/zh/model-studio/",
+    envVar: "DASHSCOPE_API_KEY",
+    authScheme: "bearer",
+    imageModel: "qwen-image-3.0-pro",
+    videoModel: "wan3.0-video",
+    models: adapterModels(createAliyunAdapter, "aliyun", "https://dashscope.aliyuncs.com/api/v1", ALIYUN_MODELS)
+  },
+  kling: {
+    id: "kling",
+    provider: "kling",
+    name: "快手可灵",
+    baseUrl: "https://api-beijing.klingai.com",
+    docsUrl: "https://klingai.com/document-api/",
+    envVar: "KLING_API_KEY",
+    authScheme: "bearer",
+    imageModel: "kling-4.0",
+    videoModel: "kling-4.0",
+    models: adapterModels(createKlingAdapter, "kling", "https://api-beijing.klingai.com", ["kling-4.0"])
+  },
+  zhipu: {
+    id: "zhipu",
+    provider: "zhipu",
+    name: "智谱 BigModel",
+    baseUrl: "https://open.bigmodel.cn/api",
+    docsUrl: "https://docs.bigmodel.cn/",
+    envVar: "ZHIPU_API_KEY",
+    authScheme: "bearer",
+    imageModel: "glm-image",
+    videoModel: "cogvideox-3",
+    models: adapterModels(createZhipuAdapter, "zhipu", "https://open.bigmodel.cn/api", ZHIPU_MODELS)
+  },
+  vidu: {
+    id: "vidu",
+    provider: "vidu",
+    name: "生数科技 Vidu",
+    baseUrl: "https://api.vidu.cn",
+    docsUrl: "https://platform.vidu.cn/docs",
+    envVar: "VIDU_API_KEY",
+    authScheme: "token",
+    imageModel: "viduq2",
+    videoModel: "viduq3-pro",
+    models: adapterModels(createViduAdapter, "vidu", "https://api.vidu.cn", VIDU_MODELS)
+  },
+  tencent: {
+    id: "tencent",
+    provider: "tencent",
+    name: "腾讯云 TokenHub（混元）",
+    baseUrl: "https://tokenhub.tencentmaas.com",
+    docsUrl: "https://cloud.tencent.com/document/product/1823/135744",
+    envVar: "TENCENT_API_KEY",
+    authScheme: "bearer",
+    imageModel: "hy-image-v3.5-preview",
+    videoModel: "hy-video-v1.5",
+    models: adapterModels(createTencentAdapter, "tencent", "https://tokenhub.tencentmaas.com", ["hy-image-v3.5-preview", "hy-video-v1.5"])
+  },
+  baidu: {
+    id: "baidu",
+    provider: "baidu",
+    name: "百度智能云千帆",
+    baseUrl: "https://qianfan.baidubce.com",
+    docsUrl: "https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j",
+    envVar: "QIANFAN_API_KEY",
+    authScheme: "bearer",
+    imageModel: "musesteamer-air-image",
+    videoModel: "ernie-wizshot-me",
+    models: adapterModels(createBaiduAdapter, "baidu", "https://qianfan.baidubce.com", ["musesteamer-air-image", "ernie-wizshot-me"])
+  },
+  google: {
+    id: "google",
+    provider: "google",
+    name: "Google Gemini",
+    baseUrl: "https://generativelanguage.googleapis.com",
+    docsUrl: "https://ai.google.dev/gemini-api/docs/image-generation",
+    envVar: "GEMINI_API_KEY",
+    authScheme: "google",
+    imageModel: "gemini-nano-banana-3",
+    videoModel: "gemini-omni-1.2-flash",
+    models: adapterModels(createGoogleAdapter, "google", "https://generativelanguage.googleapis.com", GOOGLE_MODELS)
+  },
+  openai: {
+    id: "openai",
+    provider: "openai",
+    name: "OpenAI Images",
+    baseUrl: "https://api.openai.com",
+    docsUrl: "https://developers.openai.com/api/docs/guides/image-generation",
+    envVar: "OPENAI_API_KEY",
+    authScheme: "bearer",
+    imageModel: "gpt-image-2.6-flare",
+    videoModel: "",
+    models: openAiModels("openai", "https://api.openai.com", ["gpt-image-2.6-flare", "gpt-image-2.6-sunburst", "gpt-image-2.5-flare", "gpt-image-2.5-sunburst"])
+  },
+  siliconflow: {
+    id: "siliconflow",
+    provider: "siliconflow",
+    name: "SiliconFlow（硅基流动）",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    docsUrl: "https://docs.siliconflow.cn/",
+    envVar: "SILICONFLOW_API_KEY",
+    authScheme: "bearer",
+    imageModel: "Kwai-Kolors/Kolors",
+    videoModel: "",
+    models: openAiModels("siliconflow", "https://api.siliconflow.cn/v1", ["Kwai-Kolors/Kolors", "black-forest-labs/FLUX.1-schnell"])
+  }
+};
+function getProviderPreset(id) {
+  const preset = PROVIDER_PRESETS[id];
+  if (!preset) throw new Error(`未知创作者服务商：${id}`);
+  return preset;
+}
+function listProviderPresets() {
+  return Object.values(PROVIDER_PRESETS).map((preset) => ({
+    ...preset,
+    models: preset.models.map((model) => ({ ...model, parameters: { ...model.parameters }, references: [...model.references] }))
+  }));
+}
+
+// src/host/config/schema.ts
+var DEFAULT_CHANNELS = listProviderPresets().map((preset) => ({
+  id: preset.id,
+  name: preset.name,
+  driver: preset.provider === "openai" || preset.provider === "siliconflow" ? "openai-images" : preset.id,
+  baseUrl: preset.baseUrl,
+  apiKey: "",
+  models: [...new Set(preset.models.map((model) => model.id))],
+  enabled: preset.id === "minimax"
+}));
+var ChannelSchema = Schema.object({
+  id: Schema.string().required(),
+  name: Schema.string(),
+  driver: Schema.union(["minimax", "minimax-cn", "metaso", "volcengine", "aliyun", "kling", "zhipu", "vidu", "tencent", "baidu", "google", "openai-images", "mote"]).default("minimax"),
+  baseUrl: Schema.string(),
+  apiKey: Schema.string().default(""),
+  models: Schema.array(Schema.string()).default([]),
+  enabled: Schema.boolean().default(true)
+});
+var Config = Schema.object({
+  channels: Schema.array(ChannelSchema).default(DEFAULT_CHANNELS),
+  imageModel: Schema.string().default("image-01"),
+  videoModel: Schema.string().default("MiniMax-Hailuo-2.3"),
+  imageChannelId: Schema.string().default(""),
+  videoChannelId: Schema.string().default(""),
+  outputDir: Schema.string().default(""),
+  stateDir: Schema.string().default(""),
+  pollIntervalMs: Schema.number().min(500).max(6e4).default(3e3),
+  requestTimeoutMs: Schema.number().min(1e3).max(6e5).default(6e4),
+  allowNonLocalhostProxy: Schema.boolean().default(false),
+  confirmSpending: Schema.boolean().default(false),
+  trustedHosts: Schema.array(Schema.string()).default([]),
+  baseUrl: Schema.string(),
+  apiKey: Schema.string()
+});
+function assertValidConfig(raw) {
+  if (!raw || typeof raw !== "object") return;
+  if (typeof raw.pollIntervalMs === "number" && (!Number.isFinite(raw.pollIntervalMs) || raw.pollIntervalMs < 500)) {
+    throw new Error(`Invalid MyCreatorPlugin config: pollIntervalMs must be >= 500 (got ${raw.pollIntervalMs})`);
+  }
+  if (typeof raw.requestTimeoutMs === "number" && (!Number.isFinite(raw.requestTimeoutMs) || raw.requestTimeoutMs < 1e3)) {
+    throw new Error(`Invalid MyCreatorPlugin config: requestTimeoutMs must be >= 1000 (got ${raw.requestTimeoutMs})`);
+  }
+  if (typeof raw.baseUrl === "string" && raw.baseUrl.trim() !== "") {
+    assertHttpUrl(raw.baseUrl.trim(), "baseUrl");
+  }
+  if (Array.isArray(raw.channels)) {
+    for (const ch of raw.channels) {
+      if (!ch || typeof ch !== "object") throw new Error("Invalid MyCreatorPlugin config: channel entry must be an object");
+      if (typeof ch.baseUrl === "string" && ch.baseUrl.trim() !== "") {
+        assertHttpUrl(ch.baseUrl.trim(), `channels[${ch.id || "?"}].baseUrl`);
       }
-      if (url === "") continue;
-      artifacts.push({
-        index,
-        kind: "image",
-        mime_type: mimeType,
-        state: "available",
-        url,
-        url_type: localPath === "" ? "upstream" : "local",
-        expires_at: null,
-        ...localPath === "" ? {} : { local_path: localPath }
+    }
+  }
+  if (Array.isArray(raw.trustedHosts)) {
+    for (const entry of raw.trustedHosts) {
+      if (typeof entry !== "string" || !entry.trim() || /[\s/?#]/.test(entry.trim())) {
+        throw new Error(`Invalid MyCreatorPlugin config: invalid trustedHosts entry "${String(entry)}"`);
+      }
+    }
+  }
+}
+function assertHttpUrl(value, field) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`Invalid MyCreatorPlugin config: ${field} must be a valid URL ("${value}")`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Invalid MyCreatorPlugin config: ${field} must use http or https protocol`);
+  }
+}
+
+// src/host/config/store.ts
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+var PACKAGE_NAME = "dsh-mycreator-plugin";
+var DEFAULT_MINIMAX_BASE_URL = "https://api.minimax.io";
+var DEFAULT_IMAGE_MODEL = "image-01";
+var DEFAULT_VIDEO_MODEL = "MiniMax-Hailuo-2.3";
+var CHANNEL_DRIVERS = /* @__PURE__ */ new Set(["minimax", "minimax-cn", "metaso", "volcengine", "aliyun", "kling", "zhipu", "vidu", "tencent", "baidu", "google", "openai-images", "mote"]);
+function trimBase2(url) {
+  return String(url || "").trim().replace(/\/+$/, "");
+}
+function resolveDefaultStateDir(environment = process.env) {
+  const dshHome = typeof environment.DSH_HOME === "string" && environment.DSH_HOME.trim() ? environment.DSH_HOME.trim() : join(homedir(), ".dsh");
+  return resolve(dshHome, "plugins", PACKAGE_NAME);
+}
+function normalizeChannel(raw, index = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const driver = raw.driver && CHANNEL_DRIVERS.has(raw.driver) ? raw.driver : "minimax";
+  const defaultBase = driver === "minimax" ? DEFAULT_MINIMAX_BASE_URL : driver === "minimax-cn" ? "https://api.minimax.cn" : driver !== "mote" && driver !== "openai-images" ? getProviderPreset(driver).baseUrl : "";
+  const baseUrl = trimBase2(typeof raw.baseUrl === "string" && raw.baseUrl.trim() ? raw.baseUrl : defaultBase);
+  if (baseUrl !== "") assertHttpUrl(baseUrl, `channels[${index}].baseUrl`);
+  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `${driver}-${index + 1}`;
+  const name2 = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : id;
+  const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+  const models = Array.isArray(raw.models) ? [...new Set(raw.models.map((m) => typeof m === "string" ? m.trim() : "").filter(Boolean))] : [];
+  const enabled = raw.enabled !== false;
+  return { id, name: name2, driver, baseUrl, apiKey, models, enabled };
+}
+function normalizeConfig(raw, environment = process.env) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  let channels = [];
+  if (Array.isArray(src.channels)) {
+    channels = src.channels.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
+  }
+  if (channels.length === 0) {
+    if (typeof src.baseUrl === "string" && src.baseUrl.trim()) {
+      const legacy = normalizeChannel({ id: "custom", name: "Custom", driver: "minimax", baseUrl: src.baseUrl.trim(), apiKey: src.apiKey || "", enabled: true }, 0);
+      if (legacy) channels.push(legacy);
+    } else {
+      channels = DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
+    }
+  } else if (typeof src.apiKey === "string" && src.apiKey.trim() !== "" && channels[0] && !channels[0].apiKey) {
+    channels[0] = { ...channels[0], apiKey: src.apiKey.trim() };
+  }
+  const stateDir = typeof src.stateDir === "string" && src.stateDir.trim() ? resolve(src.stateDir.trim()) : resolveDefaultStateDir(environment);
+  const pollIntervalMs = Number.isFinite(src.pollIntervalMs) ? Math.max(500, Math.min(6e4, Math.trunc(src.pollIntervalMs))) : 3e3;
+  const requestTimeoutMs = Number.isFinite(src.requestTimeoutMs) ? Math.max(1e3, Math.min(6e5, Math.trunc(src.requestTimeoutMs))) : 6e4;
+  return {
+    channels,
+    imageModel: typeof src.imageModel === "string" && src.imageModel.trim() ? src.imageModel.trim() : DEFAULT_IMAGE_MODEL,
+    videoModel: typeof src.videoModel === "string" && src.videoModel.trim() ? src.videoModel.trim() : DEFAULT_VIDEO_MODEL,
+    imageChannelId: typeof src.imageChannelId === "string" ? src.imageChannelId.trim() : "",
+    videoChannelId: typeof src.videoChannelId === "string" ? src.videoChannelId.trim() : "",
+    outputDir: typeof src.outputDir === "string" ? src.outputDir.trim() : "",
+    stateDir,
+    pollIntervalMs,
+    requestTimeoutMs,
+    allowNonLocalhostProxy: src.allowNonLocalhostProxy === true,
+    confirmSpending: src.confirmSpending === true,
+    trustedHosts: Array.isArray(src.trustedHosts) ? [...new Set(src.trustedHosts.map((h) => typeof h === "string" ? h.trim().toLowerCase() : "").filter(Boolean))] : []
+  };
+}
+function createConfigStore(initialStateDir, environment = process.env) {
+  const stateDir = initialStateDir && initialStateDir.trim() ? resolve(initialStateDir.trim()) : resolveDefaultStateDir(environment);
+  const overlayPath = join(stateDir, "state.json");
+  const submissionsDir = join(stateDir, "submissions");
+  function readOverlay() {
+    try {
+      const parsed = JSON.parse(readFileSync(overlayPath, "utf8"));
+      return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  function writeOverlay(patch) {
+    mkdirSync(stateDir, { recursive: true, mode: 448 });
+    const next = { ...readOverlay(), ...patch };
+    writeFileSync(overlayPath, `${JSON.stringify(next, null, 2)}
+`, { mode: 384 });
+    return next;
+  }
+  function findConfigEditorEntry(editor) {
+    try {
+      const entries = editor?.entries?.();
+      if (!Array.isArray(entries)) return void 0;
+      return entries.find((entry) => {
+        const name2 = entry?.name ?? entry?.options?.name ?? entry?.data?.name;
+        return name2 === PACKAGE_NAME;
+      });
+    } catch {
+      return void 0;
+    }
+  }
+  function canEditConfig(ctx) {
+    const editor = ctx?.get?.("configEditor");
+    return Boolean(editor && findConfigEditorEntry(editor));
+  }
+  async function resolveFromCredentials(ctx, keyName) {
+    const creds = ctx?.get?.("credentials");
+    if (creds) {
+      try {
+        if (typeof creds.resolve === "function") {
+          const hit = await creds.resolve(keyName);
+          if (typeof hit?.value === "string" && hit.value.trim()) return hit.value.trim();
+        }
+        if (typeof creds.get === "function") {
+          const value = await creds.get(keyName);
+          if (typeof value === "string" && value.trim()) return value.trim();
+        }
+      } catch {
+      }
+    }
+    const envVal = environment[keyName];
+    return typeof envVal === "string" ? envVal.trim() : "";
+  }
+  async function resolveConfig(raw, ctx) {
+    const overlay = readOverlay();
+    const base = normalizeConfig(raw, environment);
+    const merged = normalizeConfig({ ...base, ...overlay, stateDir }, environment);
+    if (merged.channels.every((ch) => ch.apiKey === "")) {
+      const resolved = /* @__PURE__ */ new Map();
+      for (const preset of listProviderPresets()) {
+        const key = await resolveFromCredentials(ctx, preset.envVar);
+        if (key) resolved.set(preset.id, key);
+      }
+      merged.channels = merged.channels.map((ch) => {
+        const presetId = ch.id === "minimax-cn" ? "minimax-cn" : ch.id;
+        const direct = resolved.get(presetId);
+        if (direct) return { ...ch, apiKey: direct, enabled: true };
+        if (ch.driver === "minimax" && resolved.has("minimax")) return { ...ch, apiKey: resolved.get("minimax") };
+        if (ch.driver === "openai-images" && ch.id !== "siliconflow" && resolved.has("openai")) return { ...ch, apiKey: resolved.get("openai"), enabled: true };
+        return ch;
       });
     }
-    if (artifacts.length === 0) throw new Error(`${channel.name} returned no usable image`);
-    const task = {
-      id: taskId,
-      object: "media.task",
-      model: input.model,
-      type: "image",
-      status: "succeeded",
-      progress: 100,
-      created_at: Math.floor(Date.now() / 1e3),
-      started_at: Math.floor(Date.now() / 1e3),
-      finished_at: Math.floor(Date.now() / 1e3),
-      artifacts,
-      error: null,
-      billing: null,
-      metadata: { channel: channel.id },
-      request_id: null,
-      channel_id: channel.id
-    };
-    localTasks.set(taskId, { task, channelId: channel.id, at: Date.now() });
-    await input.onAccepted?.(task);
-    return task;
+    return merged;
   }
-  return { generateImage };
+  async function saveConfig(ctx, media, patch) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      return { status: 400, data: { ok: false, error: { message: "patch must be an object" } } };
+    }
+    const next = {};
+    for (const key of ["imageModel", "videoModel", "imageChannelId", "videoChannelId", "outputDir"]) {
+      if (typeof patch[key] === "string") next[key] = patch[key].trim();
+    }
+    if (typeof patch.allowNonLocalhostProxy === "boolean") next.allowNonLocalhostProxy = patch.allowNonLocalhostProxy;
+    if (typeof patch.confirmSpending === "boolean") next.confirmSpending = patch.confirmSpending;
+    if (Number.isFinite(patch.pollIntervalMs) && patch.pollIntervalMs >= 500) {
+      next.pollIntervalMs = Math.trunc(patch.pollIntervalMs);
+    }
+    if (Array.isArray(patch.channels)) {
+      const rejected = [];
+      const rawList = patch.channels;
+      rawList.forEach((ch, idx) => {
+        const rawId = typeof ch?.id === "string" ? ch.id.trim() : "";
+        if (!rawId) rejected.push({ index: idx, reason: "channel id must be a non-empty string" });
+      });
+      if (rejected.length > 0) {
+        return {
+          status: 400,
+          data: { ok: false, error: { message: "invalid channels: id is required", details: rejected } }
+        };
+      }
+      const current = media.channels({ includeSecrets: true });
+      const seenIds = /* @__PURE__ */ new Set();
+      const channels = [];
+      for (let idx = 0; idx < rawList.length; idx += 1) {
+        const normalized = normalizeChannel(rawList[idx], idx);
+        if (!normalized || seenIds.has(normalized.id)) continue;
+        seenIds.add(normalized.id);
+        channels.push(normalized.apiKey !== "" || !current.find((item) => item.id === normalized.id)?.apiKey ? normalized : { ...normalized, apiKey: current.find((item) => item.id === normalized.id).apiKey });
+      }
+      next.channels = channels.length > 0 ? channels : DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
+    }
+    const currentConfig = media.getConfig();
+    const channelIds = new Set((next.channels ?? currentConfig.channels).map((ch) => ch.id));
+    for (const key of ["imageChannelId", "videoChannelId"]) {
+      const id = next[key] ?? currentConfig[key];
+      if (typeof id === "string" && id && !channelIds.has(id)) next[key] = "";
+    }
+    const bindingChannels = next.channels ?? currentConfig.channels;
+    for (const [modelKey, channelKey, type] of [["imageModel", "imageChannelId", "image"], ["videoModel", "videoChannelId", "video"]]) {
+      const channelId = next[channelKey] ?? currentConfig[channelKey];
+      const modelId = next[modelKey] ?? currentConfig[modelKey];
+      if (!channelId || !modelId) continue;
+      const channel = bindingChannels.find((item) => item.id === channelId);
+      if (!channel || channel.driver === "mote") continue;
+      const provider = channel.driver === "openai-images" ? channel.id === "siliconflow" ? "siliconflow" : "openai" : channel.driver === "minimax" ? channel.id === "minimax-cn" ? "minimax-cn" : "minimax" : channel.driver;
+      const models = getProviderPreset(provider).models;
+      if (!models.some((model) => model.id === modelId && model.type === type)) {
+        return {
+          status: 400,
+          data: { ok: false, error: { message: `${type === "image" ? "图片" : "视频"}默认模型 "${modelId}" 不属于渠道 "${channelId}" 的可用目录` } }
+        };
+      }
+    }
+    if (Object.keys(next).length === 0) {
+      return { status: 400, data: { ok: false, error: { message: "nothing to save" } } };
+    }
+    media.configure(next);
+    let mirrored = false;
+    const editor = ctx?.get?.("configEditor");
+    const entry = editor ? findConfigEditorEntry(editor) : void 0;
+    if (editor && entry && typeof editor.edit === "function") {
+      try {
+        await editor.edit(entry, (current) => ({ ...current || {}, ...next }));
+        mirrored = true;
+      } catch {
+        mirrored = false;
+      }
+    }
+    if (mirrored) {
+      try {
+        rmSync(overlayPath, { force: true });
+      } catch {
+      }
+    } else {
+      try {
+        writeOverlay(next);
+      } catch (err) {
+        return {
+          status: 500,
+          data: {
+            ok: false,
+            error: { message: `cannot write ${overlayPath}: ${err instanceof Error ? err.message : String(err)}` }
+          }
+        };
+      }
+    }
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        mirrored,
+        canEditConfig: canEditConfig(ctx),
+        ...media.status()
+      }
+    };
+  }
+  return {
+    stateDir,
+    overlayPath,
+    submissionsDir,
+    resolveConfig,
+    canEditConfig,
+    saveConfig
+  };
+}
+
+// src/host/media/service.ts
+import { isAbsolute as isAbsolute2 } from "node:path";
+import { mkdir as mkdir2, writeFile as writeFile2 } from "node:fs/promises";
+import { join as join4 } from "node:path";
+
+// src/host/channels/registry.ts
+import { homedir as homedir2 } from "node:os";
+import { join as join2, resolve as resolve2 } from "node:path";
+function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceDir) {
+  let config = initialConfig;
+  function configure(patch) {
+    if (!patch || typeof patch !== "object") return config;
+    config = normalizeConfig({ ...config, ...patch });
+    onClearCache();
+    return config;
+  }
+  function getConfig() {
+    return config;
+  }
+  function enabledChannels() {
+    return config.channels.filter((ch) => ch.enabled && ch.apiKey !== "" && ch.baseUrl !== "");
+  }
+  function channelById(id) {
+    const key = String(id || "").trim();
+    return config.channels.find((ch) => ch.id === key || ch.name === key);
+  }
+  function requireChannel(channel) {
+    if (!channel) throw new Error("channel not found");
+    if (!channel.enabled) throw new Error(`channel "${channel.name}" is disabled`);
+    if (!channel.apiKey) throw new Error(`channel "${channel.name}" has no API key`);
+    if (!channel.baseUrl) throw new Error(`channel "${channel.name}" has no baseUrl`);
+    return channel;
+  }
+  function channelForModel(modelId, catalog) {
+    const match = catalog.find((item) => item.id === modelId);
+    if (match) {
+      const ch = channelById(match.channelId);
+      if (ch && ch.enabled && ch.apiKey) return ch;
+    }
+    const candidates = enabledChannels();
+    if (candidates.length === 0) {
+      throw new Error("尚未配置可用媒体渠道密钥，请在 MyCreator 渠道设置或 cordis.patch.yml 中配置");
+    }
+    return candidates[0];
+  }
+  function channels({ includeSecrets = false } = {}) {
+    return config.channels.map((ch) => {
+      const base = {
+        id: ch.id,
+        name: ch.name,
+        driver: ch.driver,
+        baseUrl: ch.baseUrl,
+        models: ch.models,
+        enabled: ch.enabled,
+        configured: ch.apiKey !== ""
+      };
+      return includeSecrets ? { ...base, apiKey: ch.apiKey } : base;
+    });
+  }
+  function status() {
+    const active = enabledChannels();
+    return {
+      configured: active.length > 0,
+      channels: channels({ includeSecrets: false }),
+      imageModel: config.imageModel,
+      videoModel: config.videoModel,
+      imageChannelId: config.imageChannelId,
+      videoChannelId: config.videoChannelId,
+      outputDir: resolveOutputDir(),
+      pollIntervalMs: config.pollIntervalMs,
+      confirmSpending: config.confirmSpending,
+      providerPresets: listProviderPresets()
+    };
+  }
+  function resolveOutputDir() {
+    if (config.outputDir) return resolve2(config.outputDir);
+    const ws = getDefaultWorkspaceDir?.();
+    if (ws && ws.trim()) return join2(resolve2(ws.trim()), "mycreator-output");
+    return join2(config.stateDir || join2(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
+  }
+  return {
+    configure,
+    getConfig,
+    enabledChannels,
+    channelById,
+    requireChannel,
+    channelForModel,
+    channels,
+    status,
+    resolveOutputDir
+  };
+}
+
+// src/host/channels/request.ts
+import { setTimeout as delay2 } from "node:timers/promises";
+function messageOf2(error) {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+function abortableSleep2(ms, signal) {
+  if (ms <= 0) {
+    signal?.throwIfAborted();
+    return Promise.resolve();
+  }
+  return delay2(ms, void 0, signal ? { signal } : void 0);
+}
+function parseBody2(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { raw: text.slice(0, 2e3) };
+  }
+}
+var ERROR_HINTS = {
+  unsupported_parameter: "该模型不接受这个字段，去掉后重试",
+  model_not_found: "模型 id 不在当前密钥的目录里",
+  model_not_authorized: "当前密钥未开通这个模型",
+  invalid_request: "请求字段或取值不合法",
+  invalid_prompt: "提示词为空或超过长度限制",
+  content_review_failed: "提示词或参考素材未通过内容审核",
+  rate_limited: "触发限流，退避后重试",
+  insufficient_quota: "额度不足",
+  task_not_cancelable: "任务已开始生成，不能取消",
+  task_not_found: "任务 id 不存在或已过期",
+  media_request_too_large: "请求体超过 4 MiB，减少或压缩参考素材"
+};
+function platformError2(status, data) {
+  const detail = data && typeof data === "object" ? data.error : void 0;
+  const message = detail && typeof detail === "object" && typeof detail.message === "string" ? detail.message : void 0;
+  const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : void 0;
+  const stage = detail && typeof detail === "object" && typeof detail.stage === "string" ? detail.stage : void 0;
+  const parts = [`HTTP ${status}`];
+  if (code) parts.push(code);
+  if (stage) parts.push(`(${stage})`);
+  const body = message ?? (data && typeof data === "object" ? JSON.stringify(data).slice(0, 400) : void 0);
+  const hint = code && ERROR_HINTS[code] ? `（${ERROR_HINTS[code]}）` : "";
+  return Object.assign(new Error(parts.join(" ") + (body ? `: ${body}` : "") + hint), { httpStatus: status, code });
+}
+function compact2(source) {
+  const out = {};
+  if (!source || typeof source !== "object") return out;
+  for (const [key, value] of Object.entries(source)) {
+    if (value === void 0 || value === null || value === "") continue;
+    out[key] = value;
+  }
+  return out;
+}
+async function request2(channel, path, { method = "GET", body, idempotencyKey, timeoutMs = 12e4, retries = 2, signal } = {}) {
+  const headers = {
+    Authorization: `Bearer ${channel.apiKey}`,
+    Accept: "application/json"
+  };
+  if (body !== void 0) headers["Content-Type"] = "application/json";
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const payload = body === void 0 ? void 0 : JSON.stringify(body);
+  for (let attempt = 0; ; attempt += 1) {
+    signal?.throwIfAborted();
+    let response;
+    try {
+      response = await fetch(channel.baseUrl + path, {
+        method,
+        headers,
+        body: payload,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
+      });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (attempt < retries) {
+        await abortableSleep2(400 * (attempt + 1), signal);
+        continue;
+      }
+      throw new Error(`${channel.name} ${method} ${path} failed: ${messageOf2(error)}`);
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < retries) {
+      await abortableSleep2(800 * (attempt + 1), signal);
+      continue;
+    }
+    const text = await response.text();
+    const data = parseBody2(text);
+    if (!response.ok) throw platformError2(response.status, data);
+    return data;
+  }
 }
 
 // src/host/channels/mote.ts
-import { randomUUID as randomUUID3 } from "node:crypto";
+import { randomUUID as randomUUID5 } from "node:crypto";
+
+// src/host/media/artifacts.ts
+import { spawn } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join as join3, relative, resolve as resolve3, isAbsolute } from "node:path";
+var ASSET_PATH = "/api/mycreator/asset";
+function directoryOpenCommand(directory, platform = process.platform) {
+  if (platform === "darwin") return { command: "open", args: [directory] };
+  if (platform === "win32") return { command: "explorer", args: [directory] };
+  return { command: "xdg-open", args: [directory] };
+}
+async function revealDirectory(directory) {
+  const { command, args } = directoryOpenCommand(directory);
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn(command, args, { stdio: "ignore", windowsHide: true });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0) resolvePromise();
+      else reject(new Error(`${command} exited with code ${code ?? "unknown"}`));
+    });
+  });
+}
+function sniffMime2(bytes) {
+  if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "RIFF" && Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP") return "image/webp";
+  if (bytes.length >= 6 && (Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF87a" || Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF89a")) return "image/gif";
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(4, 8)).toString("ascii") === "ftyp") return "video/mp4";
+  if (bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return "video/webm";
+  return "application/octet-stream";
+}
+function extensionFor(artifact) {
+  const mime = String(artifact?.mime_type || "").toLowerCase();
+  if (mime.includes("png")) return "png";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("gif")) return "gif";
+  if (mime.includes("webm")) return "webm";
+  if (mime.includes("mp4")) return "mp4";
+  if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
+  if (mime.includes("wav")) return "wav";
+  return artifact?.kind === "video" ? "mp4" : "png";
+}
+function artifactUrlFor(localPath, outputDir) {
+  const rel = relative(resolve3(outputDir), resolve3(localPath));
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return "";
+  return `${ASSET_PATH}?path=${encodeURIComponent(rel.replace(/\\/g, "/"))}`;
+}
+function sanitizeSlug(value, fallback = "artifact") {
+  const cleaned = String(value || "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return cleaned || fallback;
+}
+async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } = {}) {
+  const dir = resolve3(outputDir);
+  await mkdir(dir, { recursive: true });
+  const list = Array.isArray(task?.artifacts) ? task.artifacts : [];
+  const selected = Number.isInteger(artifactIndex) ? list.filter((_, idx) => idx === artifactIndex) : list;
+  const saved = [];
+  for (let i = 0; i < selected.length; i += 1) {
+    signal?.throwIfAborted();
+    const item = selected[i];
+    const index = Number.isInteger(item?.index) ? item.index : i;
+    if (typeof item?.local_path === "string" && item.local_path) {
+      const ext2 = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
+      const dest2 = join3(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
+      try {
+        const bytes = await readFile(item.local_path);
+        if (resolve3(item.local_path) !== dest2) await writeFile(dest2, bytes);
+        saved.push({
+          index,
+          kind: item.kind || task.type || "image",
+          path: resolve3(item.local_path) === dest2 ? item.local_path : dest2,
+          bytes: bytes.byteLength,
+          mime_type: item.mime_type || sniffMime2(bytes)
+        });
+      } catch (err) {
+        saved.push({
+          index,
+          kind: item.kind || task.type || "image",
+          path: dest2,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+      continue;
+    }
+    if (typeof item?.url !== "string" || !/^https?:\/\//i.test(item.url)) {
+      saved.push({ index, kind: item?.kind || "image", path: "", error: "no downloadable url" });
+      continue;
+    }
+    const ext = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
+    const filename = `${sanitizeSlug(task.id || "task")}-${index}.${ext}`;
+    const dest = join3(dir, basename(filename));
+    try {
+      const fetchSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(45e3)]) : AbortSignal.timeout(45e3);
+      const response = await fetch(item.url, { signal: fetchSignal });
+      if (!response.ok) {
+        saved.push({ index, kind: item.kind || "image", path: dest, error: `HTTP ${response.status}` });
+        continue;
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      await writeFile(dest, bytes);
+      saved.push({
+        index,
+        kind: item.kind || task.type || "image",
+        path: dest,
+        bytes: bytes.byteLength,
+        mime_type: item.mime_type || sniffMime2(bytes)
+      });
+    } catch (err) {
+      signal?.throwIfAborted();
+      saved.push({
+        index,
+        kind: item.kind || "image",
+        path: dest,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  }
+  return { dir, saved };
+}
+
+// src/host/media/references.ts
+function toReferences2(list) {
+  if (!Array.isArray(list)) return void 0;
+  const out = [];
+  for (const item of list) {
+    if (typeof item === "string" && item.trim() !== "") {
+      const value = item.trim();
+      out.push(
+        value.startsWith("http") ? { role: "reference", type: "image", url: value } : { role: "reference", type: "image", file_id: value }
+      );
+      continue;
+    }
+    if (item === null || typeof item !== "object") continue;
+    const raw = item;
+    const role = typeof raw.role === "string" ? raw.role : "reference";
+    const type = typeof raw.type === "string" ? raw.type : "image";
+    const entry = { role, type };
+    if (typeof raw.url === "string" && raw.url.trim() !== "") entry.url = raw.url.trim();
+    else if (typeof raw.file_id === "string" && raw.file_id.trim() !== "") entry.file_id = raw.file_id.trim();
+    else if (typeof raw.asset_id === "string" && raw.asset_id.trim() !== "") entry.asset_id = raw.asset_id.trim();
+    else continue;
+    out.push(entry);
+  }
+  return out.length > 0 ? out : void 0;
+}
+function isNonPublicHost2(hostname) {
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "") return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    return true;
+  }
+  if (host === "0.0.0.0" || host === "::" || host === "::1") return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  return /^(fc|fd|fe8|fe9|fea|feb)/.test(host);
+}
+function isNonPublicUrl2(value) {
+  if (typeof value !== "string" || value === "") return false;
+  if (value.startsWith("data:")) return false;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  return isNonPublicHost2(parsed.hostname);
+}
+async function fetchAsDataUrl2(url, signal) {
+  let response;
+  try {
+    response = await fetch(url, {
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25e3)]) : AbortSignal.timeout(25e3)
+    });
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw new Error(`局域网素材读取失败：${url} · ${messageOf2(error)}`);
+  }
+  if (!response.ok) throw new Error(`局域网素材读取失败：HTTP ${response.status} · ${url}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error(`局域网素材为空：${url}`);
+  if (bytes.byteLength > 25e5) {
+    throw new Error(
+      `局域网素材 ${(bytes.byteLength / 1048576).toFixed(1)} MB，内联后超过平台 4 MiB 请求上限，请压缩后重试`
+    );
+  }
+  const header = String(response.headers.get("content-type") || "").split(";")[0]?.trim() || "";
+  const mime = header.startsWith("image/") ? header : sniffMime2(bytes);
+  return `data:${mime};base64,${bytes.toString("base64")}`;
+}
+async function inlineReferences2(references, signal) {
+  if (!Array.isArray(references) || references.length === 0) return { references: void 0, inlined: 0 };
+  const out = [];
+  let budget = 36e5;
+  let inlined = 0;
+  for (const reference of references) {
+    signal?.throwIfAborted();
+    if (!reference || typeof reference.url !== "string" || !isNonPublicUrl2(reference.url)) {
+      out.push(reference);
+      continue;
+    }
+    if (reference.type !== "image") {
+      throw new Error(`参考${reference.type === "video" ? "视频" : "音频"}必须是公网可访问的 URL（内联 data: 只支持图片）`);
+    }
+    const dataUrl = await fetchAsDataUrl2(reference.url, signal);
+    budget -= dataUrl.length;
+    if (budget < 0) throw new Error("参考图内联后超过平台 4 MiB 请求上限，请减少张数或压缩后重试");
+    inlined += 1;
+    out.push({ ...reference, url: dataUrl });
+  }
+  return { references: out, inlined };
+}
+
+// src/host/channels/mote.ts
 var IMAGE_PATH = "/media/v1/images/generations";
 var VIDEO_PATH = "/media/v1/videos/generations";
 function clampWait(value, fallback) {
@@ -1416,13 +2709,13 @@ function clampWait(value, fallback) {
   return Math.min(50, Math.max(0, Math.trunc(value)));
 }
 function createMoteDriver({
-  request: request2,
+  request: request3,
   settle
 }) {
   async function generateImage(channel, input) {
     const modelId = input.model;
-    const prepared = await inlineReferences(toReferences(input.references), input.signal);
-    const body = compact({
+    const prepared = await inlineReferences2(toReferences2(input.references), input.signal);
+    const body = compact2({
       model: modelId,
       prompt: input.prompt,
       n: input.n,
@@ -1436,10 +2729,10 @@ function createMoteDriver({
       wait: clampWait(input.waitSeconds, 50)
     });
     await input.onDispatch?.();
-    const task = await request2(channel, IMAGE_PATH, {
+    const task = await request3(channel, IMAGE_PATH, {
       method: "POST",
       body,
-      idempotencyKey: input.idempotencyKey || randomUUID3(),
+      idempotencyKey: input.idempotencyKey || randomUUID5(),
       retries: 0,
       signal: input.signal,
       timeoutMs: 9e4
@@ -1451,8 +2744,8 @@ function createMoteDriver({
   }
   async function generateVideo(channel, input) {
     const modelId = input.model;
-    const prepared = await inlineReferences(toReferences(input.references), input.signal);
-    const body = compact({
+    const prepared = await inlineReferences2(toReferences2(input.references), input.signal);
+    const body = compact2({
       model: modelId,
       prompt: input.prompt,
       duration: input.duration,
@@ -1466,10 +2759,10 @@ function createMoteDriver({
       wait: clampWait(input.waitSeconds, 0)
     });
     await input.onDispatch?.();
-    const task = await request2(channel, VIDEO_PATH, {
+    const task = await request3(channel, VIDEO_PATH, {
       method: "POST",
       body,
-      idempotencyKey: input.idempotencyKey || randomUUID3(),
+      idempotencyKey: input.idempotencyKey || randomUUID5(),
       retries: 0,
       signal: input.signal,
       timeoutMs: 9e4
@@ -1482,12 +2775,153 @@ function createMoteDriver({
   return { generateImage, generateVideo };
 }
 
+// src/host/creator_api_sdk/client.ts
+function createCreatorClient(config) {
+  const preset = getProviderPreset(config.provider);
+  const apiKey = String(config.apiKey || "").trim();
+  if (!apiKey) throw new Error(`${preset.name} 需要非空 API Key`);
+  const channel = {
+    id: preset.id,
+    name: preset.name,
+    driver: preset.provider,
+    baseUrl: trimBase(config.baseUrl || preset.baseUrl),
+    apiKey,
+    models: preset.models.map((model) => model.id),
+    enabled: true,
+    provider: preset.provider,
+    authScheme: preset.authScheme,
+    headers: { ...preset.headers || {}, ...config.headers || {} },
+    fetchImpl: config.fetch
+  };
+  const localTasks = /* @__PURE__ */ new Map();
+  const pollIntervalMs = Math.max(100, config.pollIntervalMs || 3e3);
+  let adapter;
+  async function getTask(taskId, options = {}) {
+    options.signal?.throwIfAborted();
+    const id = String(taskId || "").trim();
+    if (!id) throw new Error("任务 ID 不能为空");
+    const local = localTasks.get(id)?.task;
+    if (local && !PENDING_STATUSES.has(local.status)) return local;
+    if (!adapter.getTask) {
+      if (local) return local;
+      throw new Error(`${preset.name} 不支持查询任务 ${id}`);
+    }
+    const task = await adapter.getTask(channel, id, options);
+    localTasks.set(id, { task, channelId: channel.id, at: Date.now() });
+    return task;
+  }
+  async function settle(task, waitSeconds, _channel, signal) {
+    if (!PENDING_STATUSES.has(task.status) || waitSeconds <= 0) return task;
+    const deadline = Date.now() + waitSeconds * 1e3;
+    let current = task;
+    let queryError = null;
+    while (PENDING_STATUSES.has(current.status) && Date.now() < deadline) {
+      await abortableSleep(Math.min(pollIntervalMs, Math.max(0, deadline - Date.now())), signal);
+      try {
+        current = await getTask(task.id, { model: task.model, type: task.type, signal });
+        queryError = null;
+      } catch (error) {
+        signal?.throwIfAborted();
+        queryError = { message: redact(messageOf(error), apiKey), code: error?.code, at: Date.now(), failures: 1 };
+        break;
+      }
+    }
+    return queryError ? { ...current, queryError } : current;
+  }
+  if (preset.provider === "minimax") {
+    const driver = createMiniMaxDriver({ request, settle, localTasks });
+    adapter = {
+      catalog: (current) => driverCatalog(current, preset.models),
+      generateImage: async (current, input) => driver.generateImage(current, input),
+      generateVideo: async (current, input) => driver.generateVideo(current, input),
+      getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal)
+    };
+  } else if (preset.provider === "openai" || preset.provider === "siliconflow") {
+    adapter = createOpenAiAdapter(localTasks);
+  } else {
+    const factories = {
+      metaso: createMetasoAdapter,
+      volcengine: createVolcengineAdapter,
+      aliyun: createAliyunAdapter,
+      kling: createKlingAdapter,
+      zhipu: createZhipuAdapter,
+      vidu: createViduAdapter,
+      tencent: createTencentAdapter,
+      baidu: createBaiduAdapter,
+      google: createGoogleAdapter
+    };
+    const factory = factories[preset.provider];
+    if (!factory) throw new Error(`${preset.name} 的适配器尚未实现`);
+    adapter = factory(localTasks);
+  }
+  function driverCatalog(current, models) {
+    void current;
+    return models.map((model) => ({ ...model, channelId: channel.id, channelName: channel.name, driver: channel.driver }));
+  }
+  async function generateImage(input) {
+    if (!adapter.generateImage || !preset.imageModel) throw new Error(`${preset.name} 不支持图片生成`);
+    const model = input.model || preset.imageModel;
+    const task = await adapter.generateImage(channel, { ...input, model });
+    return preset.provider !== "minimax" && (input.waitSeconds || 0) > 0 ? settle(task, input.waitSeconds, channel, input.signal) : task;
+  }
+  async function generateVideo(input) {
+    if (!adapter.generateVideo || !preset.videoModel) throw new Error(`${preset.name} 不支持视频生成，仅提供图片能力`);
+    const model = input.model || preset.videoModel;
+    const task = await adapter.generateVideo(channel, { ...input, model });
+    return preset.provider !== "minimax" && (input.waitSeconds || 0) > 0 ? settle(task, input.waitSeconds, channel, input.signal) : task;
+  }
+  return {
+    provider: preset.id,
+    preset,
+    listModels(options = {}) {
+      options.signal?.throwIfAborted();
+      const rows = adapter.catalog(channel);
+      return options.type ? rows.filter((model) => model.type === options.type) : rows;
+    },
+    async discoverModels(options = {}) {
+      options.signal?.throwIfAborted();
+      if (adapter.discoverModels) return adapter.discoverModels(channel, options.signal);
+      return adapter.catalog(channel).map((model) => ({ id: model.id, type: model.type }));
+    },
+    generateImage,
+    generateVideo,
+    getTask,
+    waitForTask: (taskId, options = {}) => settle(
+      localTasks.get(taskId)?.task || {
+        id: taskId,
+        object: "media.task",
+        provider: preset.provider,
+        model: options.model || "",
+        type: options.type || "video",
+        status: "running",
+        progress: 0,
+        created_at: Math.floor(Date.now() / 1e3),
+        finished_at: null,
+        artifacts: [],
+        error: null,
+        request_id: taskId,
+        channel_id: channel.id
+      },
+      options.waitSeconds ?? 60,
+      channel,
+      options.signal
+    ),
+    async cancelTask(taskId, options = {}) {
+      if (!adapter.cancelTask) throw new Error(`${preset.name} 不支持远端取消，可中断本地等待`);
+      const task = await adapter.cancelTask(channel, taskId, options);
+      localTasks.set(taskId, { task, channelId: channel.id, at: Date.now() });
+      return task;
+    }
+  };
+}
+
 // src/host/media/catalog.ts
 var MODELS_TTL_MS = 5 * 60 * 1e3;
 function createModelCatalog({
   registry,
-  request: request2,
-  modelCache
+  request: request3,
+  modelCache,
+  listSdkModels
 }) {
   const { channelById, requireChannel, enabledChannels } = registry;
   async function listModels({ category, refresh = false, channelId, signal } = {}) {
@@ -1495,18 +2929,14 @@ function createModelCatalog({
     const targets = channelId ? [requireChannel(channelById(channelId))] : enabledChannels();
     for (const channel of targets) {
       signal?.throwIfAborted();
-      if (channel.driver === "minimax") {
-        for (const model of minimaxCatalog(channel)) rows.push(model);
-        continue;
-      }
-      if (channel.driver === "openai-images") {
-        for (const model of openAiCatalog(channel)) rows.push(model);
+      if (channel.driver !== "mote") {
+        for (const model of listSdkModels(channel)) rows.push(model);
         continue;
       }
       const cached = modelCache.get(channel.id);
       const fresh = cached && Date.now() - cached.at < MODELS_TTL_MS;
       if (!fresh || refresh) {
-        const data = await request2(channel, "/media/v1/models", { signal });
+        const data = await request3(channel, "/media/v1/models", { signal });
         const list = data && Array.isArray(data.data) ? data.data : [];
         modelCache.set(channel.id, { at: Date.now(), rows: list });
       }
@@ -1535,7 +2965,7 @@ function createModelCatalog({
   async function discoverModels({ driver, baseUrl, apiKey, channelId } = {}) {
     const stored = channelId ? channelById(channelId) : void 0;
     const effectiveDriver = driver === "minimax" || driver === "openai-images" || driver === "mote" ? driver : stored?.driver || "minimax";
-    const effectiveBase = trimBase(baseUrl || "") || stored?.baseUrl || "";
+    const effectiveBase = trimBase2(baseUrl || "") || stored?.baseUrl || "";
     const effectiveKey = String(apiKey || "").trim() || stored?.apiKey || "";
     if (effectiveBase === "") throw new Error("base URL is required");
     if (effectiveKey === "") throw new Error("API key is required");
@@ -1548,11 +2978,11 @@ function createModelCatalog({
           signal: AbortSignal.timeout(15e3)
         });
       } catch (error) {
-        throw new Error(`${probeUrl} · ${messageOf(error)}`);
+        throw new Error(`${probeUrl} · ${messageOf2(error)}`);
       }
       const text2 = await response2.text();
-      const data2 = parseBody(text2);
-      if (!response2.ok) throw platformError(response2.status, data2);
+      const data2 = parseBody2(text2);
+      if (!response2.ok) throw platformError2(response2.status, data2);
       if (typeof data2?.base_resp?.status_code === "number" && data2.base_resp.status_code !== 0) {
         throw new Error(`MiniMax 鉴权失败 (${data2.base_resp.status_code}): ${data2.base_resp.status_msg || "请检查 API Key"}`);
       }
@@ -1572,11 +3002,11 @@ function createModelCatalog({
         signal: AbortSignal.timeout(2e4)
       });
     } catch (error) {
-      throw new Error(`${url} · ${messageOf(error)}`);
+      throw new Error(`${url} · ${messageOf2(error)}`);
     }
     const text = await response.text();
-    const data = parseBody(text);
-    if (!response.ok) throw platformError(response.status, data);
+    const data = parseBody2(text);
+    if (!response.ok) throw platformError2(response.status, data);
     const rows = data && Array.isArray(data.data) ? data.data : [];
     const models = rows.map((row) => {
       const id = String(row && row.id || "").trim();
@@ -1595,38 +3025,37 @@ function createModelCatalog({
 }
 
 // src/host/media/tasks.ts
-var PENDING_STATUSES = /* @__PURE__ */ new Set(["queued", "running", "reconciling"]);
+var PENDING_STATUSES2 = /* @__PURE__ */ new Set(["queued", "running", "reconciling"]);
 function createMediaTasks({
-  request: request2,
+  request: request3,
   enabledChannels,
   localTasks,
   getPollIntervalMs,
-  queryMinimaxVideo
+  queryMinimaxVideo,
+  cancelSdkTask
 }) {
   function localTask(id) {
     const hit = localTasks.get(id);
     return hit ? hit.task : void 0;
   }
-  async function queryByChannel(channel, taskId, signal) {
-    if (channel.driver === "minimax" && queryMinimaxVideo) {
-      return queryMinimaxVideo(channel, taskId, signal);
+  async function queryByChannel(channel, taskId, signal, options = {}) {
+    if (channel.driver !== "mote" && queryMinimaxVideo) {
+      return queryMinimaxVideo(channel, taskId, signal, options);
     }
-    return request2(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}`, { signal });
+    return request3(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}`, { signal });
   }
-  async function getTask(id, channelId, signal) {
+  async function getTask(id, channelId, signal, options = {}) {
     signal?.throwIfAborted();
     if (typeof id !== "string" || id.trim() === "") throw new Error("task id is required");
     const local = localTask(id.trim());
-    if (local && !PENDING_STATUSES.has(local.status)) return local;
+    if (local && !PENDING_STATUSES2.has(local.status)) return local;
     const taskId = id.trim();
-    const candidates = enabledChannels().filter(
-      (channel) => (channel.driver === "minimax" || channel.driver === "mote") && (!channelId || channel.id === channelId)
-    );
+    const candidates = enabledChannels().filter((channel) => !channelId || channel.id === channelId);
     if (candidates.length === 0) throw new Error("未配置可用的 MiniMax 或媒体任务查询渠道");
     let lastError = null;
     for (const channel of candidates) {
       try {
-        return await queryByChannel(channel, taskId, signal);
+        return await queryByChannel(channel, taskId, signal, options);
       } catch (error) {
         signal?.throwIfAborted();
         lastError = error;
@@ -1643,7 +3072,7 @@ function createMediaTasks({
         results.push({ id, task: await getTask(String(id), void 0, signal) });
       } catch (error) {
         signal?.throwIfAborted();
-        results.push({ id, error: messageOf(error) });
+        results.push({ id, error: messageOf2(error) });
       }
     }
     return results;
@@ -1652,16 +3081,17 @@ function createMediaTasks({
     signal?.throwIfAborted();
     if (typeof id !== "string" || id.trim() === "") throw new Error("task id is required");
     const local = localTask(id.trim());
-    if (local && !PENDING_STATUSES.has(local.status)) throw new Error("同步生成结果不支持取消");
+    if (local && !PENDING_STATUSES2.has(local.status)) throw new Error("同步生成结果不支持取消");
     const taskId = id.trim();
-    const candidates = enabledChannels().filter((channel) => channel.driver === "mote" && (!channelId || channel.id === channelId));
+    const candidates = enabledChannels().filter((channel) => (channel.driver === "mote" || channel.driver === "metaso") && (!channelId || channel.id === channelId));
     if (candidates.length === 0) {
       throw new Error("当前渠道不支持远端取消任务，可中断本地等待或前往控制台查看");
     }
     let lastError = null;
     for (const channel of candidates) {
       try {
-        return await request2(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST", signal });
+        if (channel.driver !== "mote" && cancelSdkTask) return await cancelSdkTask(channel, taskId, signal);
+        return await request3(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST", signal });
       } catch (error) {
         signal?.throwIfAborted();
         lastError = error;
@@ -1671,24 +3101,24 @@ function createMediaTasks({
   }
   async function settle(task, waitSeconds, channel, signal) {
     if (!task || typeof task.id !== "string") return task;
-    if (!PENDING_STATUSES.has(task.status)) return task;
+    if (!PENDING_STATUSES2.has(task.status)) return task;
     const budgetMs = Math.max(0, waitSeconds) * 1e3;
     if (budgetMs === 0) return task;
     const deadline = Date.now() + budgetMs;
     let current = task;
     let queryError = null;
     let failures = 0;
-    while (PENDING_STATUSES.has(current.status) && Date.now() < deadline) {
-      await abortableSleep(Math.min(getPollIntervalMs(), Math.max(0, deadline - Date.now())), signal);
+    while (PENDING_STATUSES2.has(current.status) && Date.now() < deadline) {
+      await abortableSleep2(Math.min(getPollIntervalMs(), Math.max(0, deadline - Date.now())), signal);
       try {
-        current = channel ? await queryByChannel(channel, task.id, signal) : await getTask(task.id, void 0, signal);
+        current = channel ? await queryByChannel(channel, task.id, signal, { model: task.model, type: task.type }) : await getTask(task.id, void 0, signal);
         failures = 0;
         queryError = null;
       } catch (error) {
         signal?.throwIfAborted();
         failures += 1;
         queryError = {
-          message: messageOf(error),
+          message: messageOf2(error),
           code: error?.code,
           at: Date.now(),
           failures
@@ -1704,21 +3134,69 @@ function createMediaTasks({
 // src/host/media/service.ts
 function createMediaService(initialConfig, getDefaultWorkspaceDir) {
   const modelCache = /* @__PURE__ */ new Map();
+  const clientCache = /* @__PURE__ */ new Map();
   const localTasks = /* @__PURE__ */ new Map();
-  const registry = createChannelRegistry(initialConfig, () => modelCache.clear(), getDefaultWorkspaceDir);
+  const registry = createChannelRegistry(initialConfig, () => {
+    modelCache.clear();
+    clientCache.clear();
+  }, getDefaultWorkspaceDir);
   const { configure, status, channels, channelById, requireChannel, channelForModel, resolveOutputDir, getConfig } = registry;
-  const { listModels, modelInfo, discoverModels } = createModelCatalog({ registry, request, modelCache });
-  let minimaxDriver;
+  function clientForChannel(channel) {
+    const cached = clientCache.get(channel.id);
+    if (cached) return cached;
+    const provider = channel.driver === "openai-images" ? channel.id === "siliconflow" ? "siliconflow" : "openai" : channel.driver === "minimax" ? channel.id === "minimax-cn" ? "minimax-cn" : "minimax" : channel.driver;
+    const client = createCreatorClient({
+      provider,
+      apiKey: channel.apiKey,
+      baseUrl: channel.baseUrl,
+      pollIntervalMs: getConfig().pollIntervalMs
+    });
+    clientCache.set(channel.id, client);
+    return client;
+  }
+  const { listModels, modelInfo, discoverModels } = createModelCatalog({
+    registry,
+    request: request2,
+    modelCache,
+    listSdkModels: (channel) => clientForChannel(channel).listModels()
+  });
   const { getTask, getTasks, cancelTask, settle, localTask } = createMediaTasks({
-    request,
+    request: request2,
     enabledChannels: registry.enabledChannels,
     localTasks,
     getPollIntervalMs: () => getConfig().pollIntervalMs,
-    queryMinimaxVideo: (channel, taskId, signal) => minimaxDriver.queryVideoTask(channel, taskId, signal)
+    queryMinimaxVideo: (channel, taskId, signal, options) => clientForChannel(channel).getTask(taskId, { signal, ...options }),
+    cancelSdkTask: (channel, taskId, signal) => clientForChannel(channel).cancelTask(taskId, { type: "video", signal })
   });
-  minimaxDriver = createMiniMaxDriver({ request, settle, localTasks });
-  const openAi = createOpenAiImages({ request, resolveOutputDir, localTasks });
-  const moteDriver = createMoteDriver({ request, settle });
+  const moteDriver = createMoteDriver({ request: request2, settle });
+  async function persistInlineArtifacts(task) {
+    const dir = resolveOutputDir();
+    await mkdir2(dir, { recursive: true });
+    for (const [index, artifact] of (task.artifacts || []).entries()) {
+      if (typeof artifact.url !== "string" || !artifact.url.startsWith("data:")) continue;
+      const match = /^data:([^;,]+)?;base64,(.*)$/s.exec(artifact.url);
+      if (!match) continue;
+      const bytes = Buffer.from(match[2] || "", "base64");
+      const mimeType = artifact.mime_type || match[1] || sniffMime2(bytes);
+      const localPath = join4(dir, `${task.id}-${index}.${extensionFor({ mime_type: mimeType })}`);
+      await writeFile2(localPath, bytes);
+      artifact.mime_type = mimeType;
+      artifact.local_path = localPath;
+      artifact.url = artifactUrlFor(localPath, dir);
+      artifact.url_type = "local";
+    }
+    return task;
+  }
+  function sdkInput(input) {
+    return {
+      ...input,
+      onAccepted: async (task) => {
+        await persistInlineArtifacts(task);
+        localTasks.set(task.id, { task, channelId: task.channel_id, at: Date.now() });
+        await input.onAccepted?.(task);
+      }
+    };
+  }
   async function saveArtifacts(task, options = {}) {
     const requestedDir = typeof options.outputDir === "string" ? options.outputDir.trim() : "";
     if (requestedDir && !isAbsolute2(requestedDir)) {
@@ -1736,16 +3214,10 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir) {
     if (modelId === "") throw new Error("没有可用的图片模型，请先配置 MiniMax 或兼容渠道密钥");
     const selectedChannel = normalizedInput.channelId || (!normalizedInput.model ? getConfig().imageChannelId : "");
     const channel = selectedChannel ? requireChannel(channelById(selectedChannel)) : channelForModel(modelId, catalog);
-    if (channel.driver === "minimax") {
-      return minimaxDriver.generateImage(channel, { ...normalizedInput, model: modelId });
+    if (channel.driver === "mote") {
+      return moteDriver.generateImage(channel, { ...normalizedInput, model: modelId });
     }
-    if (channel.driver === "openai-images") {
-      if (normalizedInput.references?.length) {
-        throw new Error(`渠道 "${channel.name}" 的 OpenAI Images 驱动不支持参考图`);
-      }
-      return openAi.generateImage(channel, { ...normalizedInput, model: modelId });
-    }
-    return moteDriver.generateImage(channel, { ...normalizedInput, model: modelId });
+    return clientForChannel(channel).generateImage(sdkInput({ ...normalizedInput, model: modelId }));
   }
   async function generateVideo(input) {
     const catalog = input.catalog || await listModels({ category: "video", signal: input.signal });
@@ -1753,13 +3225,10 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir) {
     if (modelId === "") throw new Error("没有可用的视频模型，请先配置 MiniMax 渠道密钥");
     const selectedChannel = input.channelId || (!input.model ? getConfig().videoChannelId : "");
     const channel = selectedChannel ? requireChannel(channelById(selectedChannel)) : channelForModel(modelId, catalog);
-    if (channel.driver === "minimax") {
-      return minimaxDriver.generateVideo(channel, { ...input, model: modelId });
-    }
     if (channel.driver === "mote") {
       return moteDriver.generateVideo(channel, { ...input, model: modelId });
     }
-    throw new Error(`渠道 "${channel.name}" 不支持视频生成`);
+    return clientForChannel(channel).generateVideo(sdkInput({ ...input, model: modelId }));
   }
   return {
     configure,
@@ -1783,7 +3252,7 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir) {
 }
 
 // src/host/media/submissions.ts
-import { createHash, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash, randomUUID as randomUUID6 } from "node:crypto";
 import {
   closeSync,
   existsSync,
@@ -1848,7 +3317,7 @@ function summarize(task) {
   const count = Array.isArray(task.artifacts) ? task.artifacts.filter((a) => a.state === "available").length : 0;
   const warnings = Array.isArray(task.warnings) ? task.warnings.length : 0;
   if (count > 0) return `${head}, ${count} artifact(s) ready${warnings > 0 ? `, ${warnings} item(s) failed` : ""}`;
-  if (PENDING_STATUSES.has(task.status)) return `${head}, still generating`;
+  if (PENDING_STATUSES2.has(task.status)) return `${head}, still generating`;
   return head;
 }
 
@@ -1893,11 +3362,11 @@ function createSubmissionStore(directory, media) {
     const entry = read(id);
     if (!entry) throw failure("生成记录不存在", "submission_not_found");
     const next = { ...entry, ...patch, updatedAt: Date.now() };
-    if (entry.task && !PENDING_STATUSES.has(entry.task.status) && patch.task && PENDING_STATUSES.has(patch.task.status)) {
+    if (entry.task && !PENDING_STATUSES2.has(entry.task.status) && patch.task && PENDING_STATUSES2.has(patch.task.status)) {
       next.task = entry.task;
     }
     const filePath = paths(id).record;
-    const temporary = `${filePath}.${randomUUID4()}.tmp`;
+    const temporary = `${filePath}.${randomUUID6()}.tmp`;
     writeFileSync2(temporary, JSON.stringify(next), { mode: 384 });
     renameSync(temporary, filePath);
     return next;
@@ -1937,10 +3406,6 @@ function createSubmissionStore(directory, media) {
     }
     const channel = media.channelById(raw.channelId);
     if (!channel || !channel.enabled || !channel.apiKey) throw failure("请选择已配置的渠道和模型", "channel_unavailable");
-    if (raw.kind === "video" && channel.driver !== "minimax" && channel.driver !== "mote") {
-      throw failure("该渠道不支持视频生成", "channel_unavailable");
-    }
-    if (channel.driver === "openai-images" && raw.references?.length) throw failure("该 OpenAI 图片驱动不支持参考素材", "references_unsupported");
     if (raw.params !== void 0 && (!raw.params || typeof raw.params !== "object" || Array.isArray(raw.params)) || raw.references !== void 0 && !Array.isArray(raw.references)) {
       throw failure("生成参数或参考素材格式错误", "invalid_snapshot");
     }
@@ -1977,7 +3442,7 @@ function createSubmissionStore(directory, media) {
       if (!actualRelative || actualRelative.startsWith("..") || isAbsolute3(actualRelative)) throw failure("本地参考素材路径无效", "invalid_reference");
       if (statSync(actual).size > 25e5) throw failure("本地参考图过大，请压缩后重试", "snapshot_too_large");
       const bytes = readFileSync2(actual);
-      return { ...reference, url: `data:${sniffMime(bytes)};base64,${bytes.toString("base64")}` };
+      return { ...reference, url: `data:${sniffMime2(bytes)};base64,${bytes.toString("base64")}` };
     });
     if (Buffer.byteLength(JSON.stringify(snapshot)) > 4 * 1024 * 1024) throw failure("输入快照超过 4 MiB，请压缩参考素材", "snapshot_too_large");
     mkdirSync2(directory, { recursive: true, mode: 448 });
@@ -1986,7 +3451,7 @@ function createSubmissionStore(directory, media) {
       snapshot,
       fingerprint,
       ...context ? { context } : {},
-      upstreamKey: randomUUID4(),
+      upstreamKey: randomUUID6(),
       state: "prepared",
       dispatched: false,
       createdAt: Date.now()
@@ -2005,9 +3470,9 @@ function createSubmissionStore(directory, media) {
     signal?.throwIfAborted();
     let entry = read(id);
     if (!entry) throw failure("生成记录不存在", "submission_not_found");
-    if (refresh && entry.task?.id && PENDING_STATUSES.has(entry.task.status)) {
+    if (refresh && entry.task?.id && PENDING_STATUSES2.has(entry.task.status)) {
       try {
-        const task2 = await media.getTask(entry.task.id, entry.snapshot.channelId, signal);
+        const task2 = await media.getTask(entry.task.id, entry.snapshot.channelId, signal, { model: entry.task.model, type: entry.task.type });
         entry = update(id, { task: task2, state: "accepted", error: null });
       } catch (error) {
         signal?.throwIfAborted();
@@ -2607,11 +4072,11 @@ function readWorkspaceText(rootDir, relPath, maxBytes = 512 * 1024) {
   if (info.size > maxBytes) throw new Error(`文件过大（${info.size} bytes > ${maxBytes}）`);
   return { path: relPath, content: readFileSync3(target, "utf8"), size: info.size };
 }
-function writeWorkspaceText(rootDir, relPath, content) {
+function writeWorkspaceText(rootDir, relPath, content2) {
   const target = resolveInsideRoot(rootDir, relPath);
   mkdirSync3(dirname(target), { recursive: true });
-  writeFileSync3(target, content, "utf8");
-  return { path: relPath, bytes: Buffer.byteLength(content, "utf8") };
+  writeFileSync3(target, content2, "utf8");
+  return { path: relPath, bytes: Buffer.byteLength(content2, "utf8") };
 }
 function arcadeGameSource(title) {
   return `// ${title} — MyCreator Starlight Dodger
@@ -3058,10 +4523,10 @@ function createRouteHandler({
     if (fallback && fallback.trim()) return fallback.trim();
     throw Object.assign(new Error("当前未选定工作区，请先选择工作区目录"), { code: "workspace_required" });
   }
-  return async function handle(request2) {
+  return async function handle(request3) {
     try {
       const canEdit = configStore.canEditConfig(ctx);
-      if (request2.method === "GET") {
+      if (request3.method === "GET") {
         return json({
           ok: true,
           ...media.status(),
@@ -3070,7 +4535,7 @@ function createRouteHandler({
           defaultWorkspace: getDefaultWorkspace() || ""
         });
       }
-      const body = await request2.json().catch(() => null);
+      const body = await request3.json().catch(() => null);
       if (body === null || typeof body !== "object") {
         return json({ ok: false, error: { message: "invalid JSON body" } }, 400);
       }
@@ -3122,7 +4587,7 @@ function createRouteHandler({
         case "llm_models":
           return json({ ok: true, ...await listDirectTextModels(ctx) });
         case "llm_generate":
-          return json({ ok: true, result: await generateDirectText(ctx, body, request2.signal) });
+          return json({ ok: true, result: await generateDirectText(ctx, body, request3.signal) });
         case "prepare":
           return json({ ok: true, submission: submissions.prepare(body.submissionId, body.snapshot) });
         case "generate": {
@@ -3330,17 +4795,17 @@ function mimeForExt(path, bytes) {
   if (ext === ".html" || ext === ".htm") return "text/html; charset=utf-8";
   if (ext === ".json") return "application/json; charset=utf-8";
   if (ext === ".md" || ext === ".txt") return "text/plain; charset=utf-8";
-  return sniffMime(bytes);
+  return sniffMime2(bytes);
 }
-async function serveAsset(request2, media, getDefaultWorkspace) {
-  const url = new URL(request2.url);
+async function serveAsset(request3, media, getDefaultWorkspace) {
+  const url = new URL(request3.url);
   const cfg = media.getConfig();
   const remote = url.searchParams.get("url");
   if (remote !== null && remote !== "") {
     if (!cfg.allowNonLocalhostProxy) {
       return new Response("proxy disabled by configuration", { status: 403 });
     }
-    if (!/^https?:\/\//i.test(remote) || !isNonPublicUrl(remote)) {
+    if (!/^https?:\/\//i.test(remote) || !isNonPublicUrl2(remote)) {
       return new Response("only non-public LAN targets are proxied", { status: 403 });
     }
     let upstream;
@@ -3408,7 +4873,7 @@ function registerRoutes({
         path: ASSET_PATH,
         methods: ["GET"],
         requestBody: "buffered",
-        fetch: (request2) => serveAsset(request2, media, getDefaultWorkspace)
+        fetch: (request3) => serveAsset(request3, media, getDefaultWorkspace)
       });
     } catch (error) {
       diag.error = error instanceof Error ? error.message : String(error);
@@ -3464,9 +4929,9 @@ function registerRoutes({
       () => webServer.register({
         kind: "exact",
         path: "/mycreator/status",
-        handler: (request2, response) => {
-          const host = String(request2.headers?.host || "");
-          const secFetch = String(request2.headers?.["sec-fetch-site"] || "").toLowerCase();
+        handler: (request3, response) => {
+          const host = String(request3.headers?.host || "");
+          const secFetch = String(request3.headers?.["sec-fetch-site"] || "").toLowerCase();
           const loopback = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host);
           if (!loopback || secFetch === "cross-site") {
             response.writeHead(403);
@@ -3506,8 +4971,8 @@ function registerRoutes({
 import { defineTool } from "@deepseek-ai/dsh-tools";
 
 // src/host/tools/image-workflow.ts
-import { randomUUID as randomUUID5 } from "node:crypto";
-function toReferences2(args) {
+import { randomUUID as randomUUID7 } from "node:crypto";
+function toReferences3(args) {
   if (!Array.isArray(args?.references)) return void 0;
   return args.references.filter((v) => typeof v === "string" && v.trim() !== "").map((v) => ({
     role: "reference",
@@ -3551,10 +5016,10 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         ...typeof args.watermark === "boolean" ? { providerOptions: { watermark: args.watermark } } : {},
         waitSeconds
       },
-      references: toReferences2(args) || []
+      references: toReferences3(args) || []
     };
     if (count === 1) {
-      const submissionId = `mc_${randomUUID5().replace(/-/g, "").slice(0, 16)}`;
+      const submissionId = `mc_${randomUUID7().replace(/-/g, "").slice(0, 16)}`;
       submissions.prepare(submissionId, baseSnapshot, { source: "chat" });
       const sub = await submissions.generate(submissionId, { signal });
       let saved = [];
@@ -3571,7 +5036,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         summary: sub.task ? summarize(sub.task) : `submission ${submissionId} (${sub.state})`
       };
     }
-    const ids = Array.from({ length: count }, () => `mc_${randomUUID5().replace(/-/g, "").slice(0, 16)}`);
+    const ids = Array.from({ length: count }, () => `mc_${randomUUID7().replace(/-/g, "").slice(0, 16)}`);
     for (const id of ids) {
       signal?.throwIfAborted();
       submissions.prepare(id, baseSnapshot, { source: "chat" });
@@ -3595,7 +5060,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         });
       } catch (err) {
         signal?.throwIfAborted();
-        results.push({ submissionId: id, state: "unknown", error: messageOf(err) });
+        results.push({ submissionId: id, state: "unknown", error: messageOf2(err) });
       }
     }
     return {
@@ -3617,8 +5082,8 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
     let sub = await submissions.get(id, { refresh: true, signal });
     const deadline = Date.now() + waitSeconds * 1e3;
     const pollMs = media.getConfig().pollIntervalMs || 3e3;
-    while (sub.task && PENDING_STATUSES.has(sub.task.status) && Date.now() < deadline) {
-      await abortableSleep(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
+    while (sub.task && PENDING_STATUSES2.has(sub.task.status) && Date.now() < deadline) {
+      await abortableSleep2(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
       sub = await submissions.get(id, { refresh: true, signal });
     }
     let saved = sub.saved || [];
@@ -4028,8 +5493,8 @@ function registerTools({
         let task = await media.getTask(id, args.channel, signal);
         const pollMs = media.getConfig().pollIntervalMs || 3e3;
         const deadline = Date.now() + waitSeconds * 1e3;
-        while (PENDING_STATUSES.has(task.status) && Date.now() < deadline) {
-          await abortableSleep(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
+        while (PENDING_STATUSES2.has(task.status) && Date.now() < deadline) {
+          await abortableSleep2(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
           task = await media.getTask(id, args.channel, signal);
         }
         if (args.action === "download") {

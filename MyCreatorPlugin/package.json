@@ -20,6 +20,10 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./creator_api_sdk": {
+      "types": "./lib/creator_api_sdk/index.d.ts",
+      "import": "./lib/creator_api_sdk/index.js"
+    },
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"

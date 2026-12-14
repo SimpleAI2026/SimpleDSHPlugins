@@ -1,36 +1,85 @@
 import { isAbsolute } from 'node:path';
-import type { NormalizedConfig } from '../types.ts';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { NormalizedChannel, NormalizedConfig } from '../types.ts';
 import { createChannelRegistry } from '../channels/registry.ts';
 import { request } from '../channels/request.ts';
-import { createMiniMaxDriver } from '../channels/minimax.ts';
-import { createOpenAiImages } from '../channels/openai-images.ts';
 import { createMoteDriver } from '../channels/mote.ts';
+import { createCreatorClient } from '../creator_api_sdk/index.ts';
+import type { CreatorClient, MediaTask } from '../creator_api_sdk/types.ts';
 import { createModelCatalog } from './catalog.ts';
 import { createMediaTasks } from './tasks.ts';
-import { downloadTaskArtifacts } from './artifacts.ts';
+import { artifactUrlFor, downloadTaskArtifacts, extensionFor, sniffMime } from './artifacts.ts';
 
 export function createMediaService(
   initialConfig: NormalizedConfig,
   getDefaultWorkspaceDir?: () => string | undefined,
 ) {
   const modelCache = new Map<string, { at: number; rows: any[] }>();
+  const clientCache = new Map<string, CreatorClient>();
   const localTasks = new Map<string, { task: any; channelId: string; at: number }>();
-  const registry = createChannelRegistry(initialConfig, () => modelCache.clear(), getDefaultWorkspaceDir);
+  const registry = createChannelRegistry(initialConfig, () => { modelCache.clear(); clientCache.clear(); }, getDefaultWorkspaceDir);
   const { configure, status, channels, channelById, requireChannel, channelForModel, resolveOutputDir, getConfig } = registry;
-  const { listModels, modelInfo, discoverModels } = createModelCatalog({ registry, request, modelCache });
 
-  let minimaxDriver: ReturnType<typeof createMiniMaxDriver>;
+  function clientForChannel(channel: NormalizedChannel): CreatorClient {
+    const cached = clientCache.get(channel.id);
+    if (cached) return cached;
+    const provider = channel.driver === 'openai-images'
+      ? (channel.id === 'siliconflow' ? 'siliconflow' : 'openai')
+      : channel.driver === 'minimax' ? (channel.id === 'minimax-cn' ? 'minimax-cn' : 'minimax') : channel.driver;
+    const client = createCreatorClient({
+      provider,
+      apiKey: channel.apiKey,
+      baseUrl: channel.baseUrl,
+      pollIntervalMs: getConfig().pollIntervalMs,
+    });
+    clientCache.set(channel.id, client);
+    return client;
+  }
+
+  const { listModels, modelInfo, discoverModels } = createModelCatalog({
+    registry, request, modelCache,
+    listSdkModels: (channel) => clientForChannel(channel).listModels(),
+  });
   const { getTask, getTasks, cancelTask, settle, localTask } = createMediaTasks({
     request,
     enabledChannels: registry.enabledChannels,
     localTasks,
     getPollIntervalMs: () => getConfig().pollIntervalMs,
-    queryMinimaxVideo: (channel, taskId, signal) => minimaxDriver.queryVideoTask(channel, taskId, signal),
+    queryMinimaxVideo: (channel, taskId, signal, options) => clientForChannel(channel).getTask(taskId, { signal, ...options }),
+    cancelSdkTask: (channel, taskId, signal) => clientForChannel(channel).cancelTask(taskId, { type: 'video', signal }),
   });
-
-  minimaxDriver = createMiniMaxDriver({ request, settle, localTasks });
-  const openAi = createOpenAiImages({ request, resolveOutputDir, localTasks });
   const moteDriver = createMoteDriver({ request, settle });
+
+  async function persistInlineArtifacts(task: MediaTask): Promise<MediaTask> {
+    const dir = resolveOutputDir();
+    await mkdir(dir, { recursive: true });
+    for (const [index, artifact] of (task.artifacts || []).entries()) {
+      if (typeof artifact.url !== 'string' || !artifact.url.startsWith('data:')) continue;
+      const match = /^data:([^;,]+)?;base64,(.*)$/s.exec(artifact.url);
+      if (!match) continue;
+      const bytes = Buffer.from(match[2] || '', 'base64');
+      const mimeType = artifact.mime_type || match[1] || sniffMime(bytes);
+      const localPath = join(dir, `${task.id}-${index}.${extensionFor({ mime_type: mimeType })}`);
+      await writeFile(localPath, bytes);
+      artifact.mime_type = mimeType;
+      artifact.local_path = localPath;
+      artifact.url = artifactUrlFor(localPath, dir);
+      artifact.url_type = 'local';
+    }
+    return task;
+  }
+
+  function sdkInput(input: any): any {
+    return {
+      ...input,
+      onAccepted: async (task: MediaTask) => {
+        await persistInlineArtifacts(task);
+        localTasks.set(task.id, { task, channelId: task.channel_id, at: Date.now() });
+        await input.onAccepted?.(task);
+      },
+    };
+  }
 
   async function saveArtifacts(task: any, options: { artifactIndex?: number; outputDir?: string; signal?: AbortSignal } = {}) {
     const requestedDir = typeof options.outputDir === 'string' ? options.outputDir.trim() : '';
@@ -53,16 +102,10 @@ export function createMediaService(
       ? requireChannel(channelById(selectedChannel))
       : channelForModel(modelId, catalog);
 
-    if (channel.driver === 'minimax') {
-      return minimaxDriver.generateImage(channel, { ...normalizedInput, model: modelId });
+    if (channel.driver === 'mote') {
+      return moteDriver.generateImage(channel, { ...normalizedInput, model: modelId });
     }
-    if (channel.driver === 'openai-images') {
-      if (normalizedInput.references?.length) {
-        throw new Error(`渠道 "${channel.name}" 的 OpenAI Images 驱动不支持参考图`);
-      }
-      return openAi.generateImage(channel, { ...normalizedInput, model: modelId });
-    }
-    return moteDriver.generateImage(channel, { ...normalizedInput, model: modelId });
+    return clientForChannel(channel).generateImage(sdkInput({ ...normalizedInput, model: modelId }));
   }
 
   async function generateVideo(input: any) {
@@ -73,13 +116,10 @@ export function createMediaService(
     const channel = selectedChannel
       ? requireChannel(channelById(selectedChannel))
       : channelForModel(modelId, catalog);
-    if (channel.driver === 'minimax') {
-      return minimaxDriver.generateVideo(channel, { ...input, model: modelId });
-    }
     if (channel.driver === 'mote') {
       return moteDriver.generateVideo(channel, { ...input, model: modelId });
     }
-    throw new Error(`渠道 "${channel.name}" 不支持视频生成`);
+    return clientForChannel(channel).generateVideo(sdkInput({ ...input, model: modelId }));
   }
 
   return {

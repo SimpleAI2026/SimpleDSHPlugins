@@ -1189,6 +1189,10 @@ button:focus-visible {
 .mc-quick-result > strong { display: block; margin-bottom: var(--mc-space-2); font-size: 12px; }
 .mc-quick-result .mc-novel-reader { max-width: none; font-size: 13px; line-height: 1.65; }
 
+.mc-doc-link { flex: 0 0 auto; color: var(--mc-accent); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.mc-doc-link:hover { text-decoration: underline; }
+.mc-doc-link:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 3px; border-radius: var(--mc-radius-sm); }
+
 @media (prefers-reduced-motion: reduce) {
   .mc-root * { transition: none !important; animation: none !important; }
 }

@@ -262,9 +262,11 @@ var ZH = {
   channelApiKeyRequired: "请输入 API Key",
   presetSupportsImageVideo: "图片 + 视频，自动配置默认模型",
   presetSupportsImage: "图片，自动配置默认模型",
-  defaultModelsTitle: "默认模型（自动配置）",
+  defaultModelsTitle: "默认模型",
   presetVideoUnsupported: "当前预设不支持视频",
-  defaultModelsHint: "无需填写接口地址、驱动或模型列表，保存后即可在创作区使用。",
+  defaultModelsHint: "从当前服务商的模型目录选择默认值，保存后即可在创作区使用。",
+  viewProviderDocs: "查看官方文档",
+  providerAdvancedInput: "百度人物分镜视频需要人物、分镜、音频和台词等结构化输入，不能仅用普通提示词。",
   appearanceTitle: "外观",
   appearanceAuto: "跟随系统",
   appearanceLight: "浅色",
@@ -655,9 +657,11 @@ var EN = {
   channelApiKeyRequired: "Enter an API key",
   presetSupportsImageVideo: "Image + video with automatic default models",
   presetSupportsImage: "Image with automatic default model",
-  defaultModelsTitle: "Default Models (Automatic)",
+  defaultModelsTitle: "Default Models",
   presetVideoUnsupported: "Video is not supported by this preset",
-  defaultModelsHint: "No endpoint, driver, or model-list fields are needed. Save once and start creating.",
+  defaultModelsHint: "Choose defaults from this provider's catalog, save once, and start creating.",
+  viewProviderDocs: "View official docs",
+  providerAdvancedInput: "Baidu storyboard video requires structured personas, shots, audio, and dialogue; a plain prompt is not enough.",
   appearanceTitle: "Appearance",
   appearanceAuto: "Follow System",
   appearanceLight: "Light",
@@ -1822,73 +1826,69 @@ function AgentDrawer({
 // src/client/features/channels/SettingsDialog.tsx
 var import_react4 = require("react");
 var import_jsx_runtime4 = require("react/jsx-runtime");
-var CHANNEL_PRESETS = [
-  {
-    id: "minimax",
-    name: "MiniMax Global",
-    driver: "minimax",
-    baseUrl: "https://api.minimax.io",
-    models: ["image-01", "image-01-live", "MiniMax-Hailuo-2.3", "MiniMax-Hailuo-2.3-Fast", "MiniMax-Hailuo-02"],
-    imageModel: "image-01",
-    videoModel: "MiniMax-Hailuo-2.3"
-  },
-  {
-    id: "minimax-cn",
-    name: "MiniMax 中国（海螺）",
-    driver: "minimax",
-    baseUrl: "https://api.minimaxi.com",
-    models: ["image-01", "image-01-live", "MiniMax-Hailuo-2.3", "MiniMax-Hailuo-2.3-Fast", "MiniMax-Hailuo-02"],
-    imageModel: "image-01",
-    videoModel: "MiniMax-Hailuo-2.3"
-  },
-  {
-    id: "openai",
-    name: "OpenAI Images",
-    driver: "openai-images",
-    baseUrl: "https://api.openai.com",
-    models: ["gpt-image-1", "dall-e-3"],
-    imageModel: "gpt-image-1",
-    videoModel: ""
-  },
-  {
-    id: "siliconflow",
-    name: "SiliconFlow（硅基流动）",
-    driver: "openai-images",
-    baseUrl: "https://api.siliconflow.cn/v1",
-    models: ["Kwai-Kolors/Kolors", "black-forest-labs/FLUX.1-schnell"],
-    imageModel: "Kwai-Kolors/Kolors",
-    videoModel: ""
-  }
-];
+var FALLBACK_PRESET = {
+  id: "minimax",
+  provider: "minimax",
+  name: "MiniMax Global",
+  baseUrl: "https://api.minimax.io",
+  docsUrl: "https://platform.minimax.io/docs",
+  imageModel: "image-01",
+  videoModel: "MiniMax-Hailuo-2.3",
+  models: [
+    { id: "image-01", type: "image" },
+    { id: "image-01-live", type: "image" },
+    { id: "MiniMax-Hailuo-2.3", type: "video" }
+  ]
+};
 var APPEARANCE_OPTIONS = (t) => [
   { value: "auto", label: t("appearanceAuto") },
   { value: "light", label: t("appearanceLight") },
   { value: "dark", label: t("appearanceDark") }
 ];
-function initialPresetId(channels) {
+function driverForPreset(preset) {
+  return preset.provider === "openai" || preset.provider === "siliconflow" ? "openai-images" : preset.id;
+}
+function initialPresetId(channels, presets) {
   const active = channels.find((ch) => ch.enabled && ch.configured) || channels.find((ch) => ch.enabled) || channels[0];
-  const exact = CHANNEL_PRESETS.find((preset) => preset.id === active?.id);
+  const exact = presets.find((preset) => preset.id === active?.id);
   if (exact) return exact.id;
-  const byEndpoint = CHANNEL_PRESETS.find((preset) => preset.baseUrl === active?.baseUrl);
-  return byEndpoint?.id || "minimax";
+  if (String(active?.baseUrl || "").includes("minimaxi.com") && presets.some((preset) => preset.id === "minimax-cn")) return "minimax-cn";
+  const byEndpoint = presets.find((preset) => preset.baseUrl === active?.baseUrl);
+  return byEndpoint?.id || presets[0]?.id || "minimax";
+}
+function initialModel(presets, presetId, saved, kind) {
+  const preset = presets.find((item) => item.id === presetId) || presets[0];
+  const value = typeof saved === "string" ? saved : "";
+  return preset.models.some((model) => model.type === kind && model.id === value) ? value : kind === "image" ? preset.imageModel : preset.videoModel;
 }
 function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClose, onUpdated }) {
   const existing = Array.isArray(state?.channels) ? state.channels : [];
+  const presets = Array.isArray(state?.providerPresets) && state.providerPresets.length > 0 ? state.providerPresets : [FALLBACK_PRESET];
   const dialogRef = (0, import_react4.useRef)(null);
   const restoreFocusRef = (0, import_react4.useRef)(null);
-  const [presetId, setPresetId] = (0, import_react4.useState)(() => initialPresetId(existing));
+  const initialId = initialPresetId(existing, presets);
+  const [presetId, setPresetId] = (0, import_react4.useState)(initialId);
   const [apiKey, setApiKey] = (0, import_react4.useState)("");
-  const [configured, setConfigured] = (0, import_react4.useState)(() => Boolean(existing.find((ch) => ch.id === initialPresetId(existing))?.configured));
+  const [configured, setConfigured] = (0, import_react4.useState)(() => Boolean(existing.find((ch) => ch.id === initialId)?.configured));
+  const [imageModel, setImageModel] = (0, import_react4.useState)(() => initialModel(presets, initialId, state?.imageModel, "image"));
+  const [videoModel, setVideoModel] = (0, import_react4.useState)(() => initialModel(presets, initialId, state?.videoModel, "video"));
   const [busy, setBusy] = (0, import_react4.useState)(false);
   const [message, setMessage] = (0, import_react4.useState)("");
   const [error, setError] = (0, import_react4.useState)("");
   const titleId = "mc-settings-title";
-  const preset = CHANNEL_PRESETS.find((item) => item.id === presetId) || CHANNEL_PRESETS[0];
-  const presetOptions = CHANNEL_PRESETS.map((item) => ({
+  const preset = presets.find((item) => item.id === presetId) || presets[0];
+  const presetOptions = presets.map((item) => ({
     value: item.id,
     label: item.name,
     description: item.videoModel ? t("presetSupportsImageVideo") : t("presetSupportsImage")
   }));
+  const modelOptions = (kind) => preset.models.filter((model) => model.type === kind).map((model) => ({
+    value: model.id,
+    label: model.id,
+    description: model.requiresAdvancedInput ? t("providerAdvancedInput") : void 0
+  }));
+  const imageOptions = modelOptions("image");
+  const videoOptions = modelOptions("video");
   (0, import_react4.useEffect)(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKeyDown = (e) => {
@@ -1930,10 +1930,12 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
     };
   }, [onClose]);
   const selectPreset = (next) => {
-    const id = CHANNEL_PRESETS.some((item) => item.id === next) ? next : "minimax";
-    setPresetId(id);
+    const nextPreset = presets.find((item) => item.id === next) || presets[0];
+    setPresetId(nextPreset.id);
+    setImageModel(nextPreset.imageModel);
+    setVideoModel(nextPreset.videoModel);
     setApiKey("");
-    setConfigured(Boolean(existing.find((ch) => ch.id === id)?.configured));
+    setConfigured(Boolean(existing.find((ch) => ch.id === nextPreset.id)?.configured));
     setMessage("");
     setError("");
   };
@@ -1947,15 +1949,15 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
     setError("");
     setMessage("");
     try {
-      const presetIds = new Set(CHANNEL_PRESETS.map((item) => item.id));
+      const presetIds = new Set(presets.map((item) => item.id));
       const channels = [
-        ...CHANNEL_PRESETS.map((item) => ({
+        ...presets.map((item) => ({
           id: item.id,
           name: item.name,
-          driver: item.driver,
+          driver: driverForPreset(item),
           baseUrl: item.baseUrl,
           apiKey: item.id === preset.id ? apiKey.trim() : "",
-          models: [...item.models],
+          models: [...new Set(item.models.map((model) => model.id))],
           enabled: item.id === preset.id
         })),
         ...existing.filter((ch) => !presetIds.has(String(ch?.id || ""))).map((ch) => ({
@@ -1971,10 +1973,10 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
       const saved = await call("config", {
         patch: {
           channels,
-          imageModel: preset.imageModel,
-          videoModel: preset.videoModel,
+          imageModel,
+          videoModel: videoOptions.length > 0 ? videoModel : "",
           imageChannelId: preset.id,
-          videoChannelId: preset.videoModel ? preset.id : ""
+          videoChannelId: videoOptions.length > 0 ? preset.id : ""
         }
       });
       await onUpdated(saved);
@@ -2022,16 +2024,19 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("legend", { children: t("presetTitle") }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-field-stack", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("label", { children: t("channelPresetLabel") }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-                JimengSelect,
-                {
-                  value: preset.id,
-                  options: presetOptions,
-                  width: 320,
-                  onChange: selectPreset,
-                  ariaLabel: t("channelPresetLabel")
-                }
-              )
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  JimengSelect,
+                  {
+                    value: preset.id,
+                    options: presetOptions,
+                    width: 320,
+                    onChange: selectPreset,
+                    ariaLabel: t("channelPresetLabel")
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("a", { className: "mc-doc-link", href: preset.docsUrl, target: "_blank", rel: "noopener noreferrer", "aria-label": t("viewProviderDocs"), children: t("viewProviderDocs") })
+              ] })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-field-stack", children: [
               /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("label", { htmlFor: "mc-channel-api-key", children: t("channelApiKeyLabel") }),
@@ -2058,15 +2063,36 @@ function SettingsDialog({ t, state, call, appearance, onAppearanceChange, onClos
           /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("fieldset", { className: "mc-fieldset", children: [
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("legend", { children: t("defaultModelsTitle") }),
             /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-default-models", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: t("defaultImageModel") }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: preset.imageModel })
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-field-stack", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("label", { children: t("defaultImageModel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  JimengSelect,
+                  {
+                    value: imageModel,
+                    options: imageOptions,
+                    width: 320,
+                    onChange: setImageModel,
+                    ariaLabel: t("defaultImageModel")
+                  }
+                )
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: t("defaultVideoModel") }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: preset.videoModel || t("presetVideoUnsupported") })
+              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-field-stack", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("label", { children: t("defaultVideoModel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+                  JimengSelect,
+                  {
+                    value: videoOptions.length > 0 ? videoModel : "",
+                    options: videoOptions,
+                    width: 320,
+                    onChange: setVideoModel,
+                    ariaLabel: t("defaultVideoModel"),
+                    placeholder: t("presetVideoUnsupported"),
+                    disabled: videoOptions.length === 0
+                  }
+                )
               ] })
             ] }),
+            preset.id === "baidu" ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-meta", children: t("providerAdvancedInput") }) : null,
             /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-meta", children: t("defaultModelsHint") })
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-modal-foot", children: [
@@ -6110,6 +6136,10 @@ button:focus-visible {
 .mc-quick-result > strong { display: block; margin-bottom: var(--mc-space-2); font-size: 12px; }
 .mc-quick-result .mc-novel-reader { max-width: none; font-size: 13px; line-height: 1.65; }
 
+.mc-doc-link { flex: 0 0 auto; color: var(--mc-accent); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.mc-doc-link:hover { text-decoration: underline; }
+.mc-doc-link:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 3px; border-radius: var(--mc-radius-sm); }
+
 @media (prefers-reduced-motion: reduce) {
   .mc-root * { transition: none !important; animation: none !important; }
 }
@@ -6377,11 +6407,12 @@ function createConsoleShell(bridge) {
     const mounted = (0, import_react10.useRef)(true);
     const wsInputRef = (0, import_react10.useRef)(null);
     const guardRef = (0, import_react10.useRef)(null);
-    const theme = useConsoleTheme({
+    const themeBridge = (0, import_react10.useMemo)(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? "auto",
       saveAppearance: (next) => bridge.storage.saveAppearance?.(next),
       getThemeService: bridge.getThemeService
-    });
+    }), [bridge]);
+    const theme = useConsoleTheme(themeBridge);
     const wsSnapshot = typeof props?.useWorkspaces === "function" ? props.useWorkspaces((s) => s) : null;
     const sessSnapshot = typeof props?.useSessions === "function" ? props.useSessions((s) => s) : null;
     const workspaceChoices = (0, import_react10.useMemo)(() => {

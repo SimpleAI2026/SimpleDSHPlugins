@@ -1,40 +1,21 @@
 import Schema from '@deepseek-ai/schemastery';
 import type { ChannelConfig, MyCreatorPluginConfig } from '../types.ts';
+import { listProviderPresets } from '../creator_api_sdk/presets.ts';
 
-export const DEFAULT_CHANNELS: ChannelConfig[] = [
-  {
-    id: 'minimax',
-    name: 'MiniMax (海螺 / Image-01)',
-    driver: 'minimax',
-    baseUrl: 'https://api.minimax.io',
-    apiKey: '',
-    models: ['image-01', 'image-01-live', 'MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-2.3-Fast', 'MiniMax-Hailuo-02'],
-    enabled: true,
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI Images 兼容',
-    driver: 'openai-images',
-    baseUrl: 'https://api.openai.com',
-    apiKey: '',
-    models: ['gpt-image-1', 'dall-e-3'],
-    enabled: false,
-  },
-  {
-    id: 'siliconflow',
-    name: 'SiliconFlow (硅基流动)',
-    driver: 'openai-images',
-    baseUrl: 'https://api.siliconflow.cn/v1',
-    apiKey: '',
-    models: ['Kwai-Kolors/Kolors', 'black-forest-labs/FLUX.1-schnell'],
-    enabled: false,
-  },
-];
+export const DEFAULT_CHANNELS: ChannelConfig[] = listProviderPresets().map((preset) => ({
+  id: preset.id,
+  name: preset.name,
+  driver: (preset.provider === 'openai' || preset.provider === 'siliconflow' ? 'openai-images' : preset.id) as ChannelConfig['driver'],
+  baseUrl: preset.baseUrl,
+  apiKey: '',
+  models: [...new Set(preset.models.map((model) => model.id))],
+  enabled: preset.id === 'minimax',
+}));
 
 export const ChannelSchema: Schema<ChannelConfig> = Schema.object({
   id: Schema.string().required(),
   name: Schema.string(),
-  driver: Schema.union(['minimax', 'openai-images', 'mote']).default('minimax'),
+  driver: Schema.union(['minimax', 'minimax-cn', 'metaso', 'volcengine', 'aliyun', 'kling', 'zhipu', 'vidu', 'tencent', 'baidu', 'google', 'openai-images', 'mote']).default('minimax'),
   baseUrl: Schema.string(),
   apiKey: Schema.string().default(''),
   models: Schema.array(Schema.string()).default([]),

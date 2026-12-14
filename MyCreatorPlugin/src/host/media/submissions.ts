@@ -117,10 +117,6 @@ export function createSubmissionStore(directory: string, media: any) {
     }
     const channel = media.channelById(raw.channelId);
     if (!channel || !channel.enabled || !channel.apiKey) throw failure('请选择已配置的渠道和模型', 'channel_unavailable');
-    if (raw.kind === 'video' && channel.driver !== 'minimax' && channel.driver !== 'mote') {
-      throw failure('该渠道不支持视频生成', 'channel_unavailable');
-    }
-    if (channel.driver === 'openai-images' && raw.references?.length) throw failure('该 OpenAI 图片驱动不支持参考素材', 'references_unsupported');
     if (
       (raw.params !== undefined && (!raw.params || typeof raw.params !== 'object' || Array.isArray(raw.params)))
       || (raw.references !== undefined && !Array.isArray(raw.references))
@@ -191,7 +187,7 @@ export function createSubmissionStore(directory: string, media: any) {
     if (!entry) throw failure('生成记录不存在', 'submission_not_found');
     if (refresh && entry.task?.id && PENDING_STATUSES.has(entry.task.status)) {
       try {
-        const task = await media.getTask(entry.task.id, entry.snapshot.channelId, signal);
+        const task = await media.getTask(entry.task.id, entry.snapshot.channelId, signal, { model: entry.task.model, type: entry.task.type });
         entry = update(id, { task, state: 'accepted', error: null });
       } catch (error: any) {
         signal?.throwIfAborted();

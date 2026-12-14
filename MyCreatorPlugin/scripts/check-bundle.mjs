@@ -23,7 +23,7 @@ assert.equal(Object.keys(manifest.dependencies ?? {}).length, 0, 'runtime depend
 const patchYaml = await readFile(join(root, 'cordis.patch.yml'), 'utf8');
 assert.ok(patchYaml.includes(`name: ${manifest.name}`), 'cordis.patch.yml must reference package name');
 
-for (const file of ['lib/index.js', 'lib/client.js', 'NOTICE', 'LICENSE', 'README.md']) {
+for (const file of ['lib/index.js', 'lib/client.js', 'lib/creator_api_sdk/index.js', 'lib/creator_api_sdk/index.d.ts', 'NOTICE', 'LICENSE', 'README.md']) {
   const info = await stat(join(root, file));
   assert.ok(info.size > 0, `${file} must exist and be non-empty`);
 }
@@ -66,5 +66,8 @@ assert.equal(typeof clientPlugin.apply, 'function', 'client plugin must export a
 const hostPlugin = await import(pathToFileURL(join(root, 'lib/index.js')).href);
 assert.equal(typeof hostPlugin.apply, 'function', 'host plugin must export apply(ctx, config)');
 assert.ok(hostPlugin.Config, 'host plugin must export Schemastery Config schema');
+const sdk = await import(pathToFileURL(join(root, 'lib/creator_api_sdk/index.js')).href);
+assert.equal(typeof sdk.createCreatorClient, 'function', 'creator_api_sdk must export createCreatorClient');
+assert.equal(manifest.exports?.['./creator_api_sdk']?.import, './lib/creator_api_sdk/index.js');
 
 console.log(`Bundle check passed for ${manifest.name}: Host + Client contracts valid.`);

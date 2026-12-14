@@ -291,4 +291,146 @@ export const CURATED_CSS = `
   text-align: center;
   color: var(--s500-text-3);
 }
+
+.s500-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.s500-card:focus-visible {
+  outline: 2px solid var(--s500-accent);
+  outline-offset: 2px;
+}
+.s500-card .s500-install,
+.s500-card .s500-install-panel button {
+  cursor: pointer;
+}
+.s500-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.s500-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(80vh, 720px);
+  border: 1px solid var(--s500-border);
+  border-radius: 14px;
+  background: var(--s500-surface);
+  color: var(--s500-text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+  cursor: default;
+}
+.s500-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--s500-border);
+}
+.s500-modal-title {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.s500-modal-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--s500-border);
+  border-radius: 8px;
+  background: var(--s500-surface);
+  color: var(--s500-text-2);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.s500-modal-close:hover {
+  background: var(--s500-surface-2);
+  color: var(--s500-text);
+}
+.s500-modal-close:focus-visible,
+.s500-modal .s500-install-copy:focus-visible,
+.s500-modal a:focus-visible {
+  outline: 2px solid var(--s500-accent);
+  outline-offset: 2px;
+}
+.s500-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 20px;
+  overflow: auto;
+}
+.s500-modal-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.s500-modal-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.s500-modal-label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--s500-text-3);
+}
+.s500-modal-desc {
+  margin: 0;
+  color: var(--s500-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.s500-modal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--s500-surface-2);
+}
+.s500-modal-fields > div {
+  min-width: 0;
+}
+.s500-modal-field-wide {
+  grid-column: 1 / -1;
+}
+.s500-modal-fields dt {
+  font-size: 11px;
+  color: var(--s500-text-3);
+}
+.s500-modal-fields dd {
+  margin: 2px 0 0;
+  color: var(--s500-text);
+  overflow-wrap: anywhere;
+}
+.s500-modal-fields code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  user-select: all;
+}
+.s500-modal .s500-install-cmds {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--s500-surface-2);
+}
+@media (max-width: 520px) {
+  .s500-modal-fields {
+    grid-template-columns: 1fr;
+  }
+}
 `;

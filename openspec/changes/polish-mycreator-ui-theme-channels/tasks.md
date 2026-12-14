@@ -10,25 +10,25 @@
 
 ## 2. 主题与外观（`mycreator-theme-appearance`）
 
-- [ ] 2.1 重构 `src/client/styles/console.ts` 变量层：`--mc-*` 全部改为 `var(--dsw-alias-*, 兜底)`，新增 `--mc-media-bg`、`--mc-stage-bg`、`--mc-editor-bg`、`--mc-mask`、`--mc-shadow-1/2`、`--mc-aurora-1/2`
-- [ ] 2.2 写入 `body[data-ds-dark-theme] .mc-root` / `body:not([data-ds-dark-theme]) .mc-root` / `.mc-root[data-mc-scheme="light"|"dark"]` 三组品牌变量，按 D2 映射表落值
-- [ ] 2.3 清除主题相关硬编码（B2 清单）并把媒体/灯箱/编辑器/槽位棋盘格/标签徽标改用变量；补 `.mc-hero h1 { -webkit-text-fill-color: transparent }`（B3）
-- [ ] 2.4 `.mc-root` 增加 `color-scheme` 与 `data-mc-scheme` 输出，弹窗/灯箱/弹层继承
-- [ ] 2.5 `storage` 增加 `loadAppearance/saveAppearance`（键 `mycreator.appearance.v1`）；`ConsoleShell` 增加外观状态、`ctx.get('theme')` 订阅、`matchMedia` 回退与清理
-- [ ] 2.6 `SettingsDialog` 新增「外观」段（`auto|light|dark` 的 `JimengSelect`），即时生效并持久化
+- [x] 2.1 重构 `src/client/styles/console.ts` 变量层：`--mc-*` 全部改为 `var(--dsw-alias-*, 兜底)`，新增 `--mc-media-bg`、`--mc-stage-bg`、`--mc-editor-bg`、`--mc-mask`、`--mc-shadow-1/2`、`--mc-aurora-1/2`
+- [x] 2.2 写入 `body[data-ds-dark-theme] .mc-root` / `body:not([data-ds-dark-theme]) .mc-root` / `.mc-root[data-mc-scheme="light"|"dark"]` 三组品牌变量，按 D2 映射表落值
+- [x] 2.3 清除主题相关硬编码（B2 清单）并把媒体/灯箱/编辑器/槽位棋盘格/标签徽标改用变量；补 `.mc-hero h1 { -webkit-text-fill-color: transparent }`（B3）
+- [x] 2.4 `.mc-root` 增加 `color-scheme` 与 `data-mc-scheme` 输出，弹窗/灯箱/弹层继承
+- [x] 2.5 `storage` 增加 `loadAppearance/saveAppearance`（键 `mycreator.appearance.v1`）；`ConsoleShell` 增加外观状态、`ctx.get('theme')` 订阅、`matchMedia` 回退与清理
+- [x] 2.6 `SettingsDialog` 新增「外观」段（`auto|light|dark` 的 `JimengSelect`），即时生效并持久化
 - [ ] 2.7 补测试 T1–T5；深/浅两色人工走查图片、视频、游戏、小说四模式与灯箱
 - [x] 2.8 保留装饰边框，给浅色按钮、输入框、选择器配置独立边框与焦点色，并自动验证其对代表性背景的对比度不低于 3:1
 
 ## 3. 选择器与表单可靠性（`mycreator-select-reliability`）
 
-- [ ] 3.1 重写 `src/client/ui/JimengSelect.tsx`：`closed/measuring/open` 状态机、弹窗裁剪边界、滚动重算、`Tab/Home/End/PageUp/PageDown`、`aria-activedescendant`、`listbox/option` 语义
-- [ ] 3.2 实现重复 `value` 去重 + 开发期告警；未知值样式与 `title`；触发器与列表的 `aria-checked` 一致性
-- [ ] 3.3 `domain/model-capabilities.ts` 增加 `modelOptionValue` / `parseModelOptionValue` / `resolveEnum` / `capabilityOptions`，`modelById` 支持复合键与裸 id 兼容
-- [ ] 3.4 `MediaStudio` 模型选项改用复合值；三个参数选择器统一 `value={resolveEnum(options, ...)}`；删除第二套回退枚举（B8/B9）
-- [ ] 3.5 `MediaStudio` 增加草稿归一化 effect（模型失效回落默认并重置参数），空目录时模型胶囊改为「去配置渠道」入口
-- [ ] 3.6 `SettingsDialog` 对话框契约：窗口级 `Escape`、焦点陷阱、`aria-labelledby`、关闭回焦（B10）
+- [x] 3.1 重写 `src/client/ui/JimengSelect.tsx`：`closed/measuring/open` 状态机、弹窗裁剪边界、滚动重算、`Tab/Home/End/PageUp/PageDown`、`aria-activedescendant`、`listbox/option` 语义
+- [x] 3.2 实现重复 `value` 去重 + 开发期告警；未知值样式与 `title`；触发器与列表的 `aria-checked` 一致性
+- [x] 3.3 `domain/model-capabilities.ts` 增加 `modelOptionValue` / `parseModelOptionValue` / `resolveEnum` / `capabilityOptions`，`modelById` 支持复合键与裸 id 兼容
+- [x] 3.4 `MediaStudio` 模型选项改用复合值；三个参数选择器统一 `value={resolveEnum(options, ...)}`；删除第二套回退枚举（B8/B9）
+- [x] 3.5 `MediaStudio` 增加草稿归一化 effect（模型失效回落默认并重置参数），空目录时模型胶囊改为「去配置渠道」入口
+- [x] 3.6 `SettingsDialog` 对话框契约：窗口级 `Escape`、焦点陷阱、`aria-labelledby`、关闭回焦（B10）
 - [x] 3.7 模式切换按钮选中语义统一（`aria-selected`+`role="tab"` 或 `aria-pressed`，二选一）
-- [ ] 3.8 补测试 T6–T13，逐条对齐 1.2 的失败用例转为通过
+- [x] 3.8 补测试 T6–T13，逐条对齐 1.2 的失败用例转为通过
 - [x] 3.9 `JimengSelect` 弹层改用 `.mc-root` 作为 `createPortal` 挂载点，修复 `backdrop-filter` 祖先导致的整体错位；设置弹窗焦点陷阱放行弹层内焦点，并补对应回归测试
 
 ## 4. 渠道预置与设置固化（`mycreator-channel-presets`）
@@ -60,21 +60,21 @@
 
 ## 7. `creator_api_sdk` 核心与既有驱动迁移
 
-- [ ] 7.1 新建 `src/host/creator_api_sdk/` 公开类型、预设与 client 骨架，扩展 `scripts/build.mjs`、`package.json` 和声明输出；用 `test/creator-api-sdk.test.mjs` 验证独立 Node 导入、无 Cordis/DOM 依赖及 SDK 产物过期时 `check:build` 失败
-- [ ] 7.2 实现共享请求、统一媒体任务、模型解析、状态映射、可取消等待和错误脱敏；用 SDK 测试覆盖同步/异步、等待预算、AbortSignal、部分失败、空密钥、零付费重试及密钥不出现在错误中
-- [ ] 7.3 将 `src/host/channels/minimax.ts` 的 H3/旧版图片、视频、查询与取链迁入 SDK MiniMax adapter；运行现有 H3/V1 Host 契约与新增独立 SDK parity 测试，确认路径、请求体、超时和结果不变
-- [ ] 7.4 将 OpenAI Images 协议迁入 SDK，改造 `media/service.ts`、`catalog.ts`、`tasks.ts`、`submissions.ts` 复用 SDK client，Base64 落盘留在 Host；运行现有 Host 契约并确认旧 MiniMax/OpenAI 平行协议实现已移除、`mote` 仍可用
-- [ ] 7.5 在 `MyCreatorPlugin/README.md` 增加 `createCreatorClient({ provider, apiKey })`、默认模型、查询/等待和取消示例；用文档中的 Node 示例连接测试桩完成图片与异步视频闭环
+- [x] 7.1 新建 `src/host/creator_api_sdk/` 公开类型、预设与 client 骨架，扩展 `scripts/build.mjs`、`package.json` 和声明输出；用 `test/creator-api-sdk.test.mjs` 验证独立 Node 导入、无 Cordis/DOM 依赖及 SDK 产物过期时 `check:build` 失败
+- [x] 7.2 实现共享请求、统一媒体任务、模型解析、状态映射、可取消等待和错误脱敏；用 SDK 测试覆盖同步/异步、等待预算、AbortSignal、部分失败、空密钥、零付费重试及密钥不出现在错误中
+- [x] 7.3 将 `src/host/channels/minimax.ts` 的 H3/旧版图片、视频、查询与取链迁入 SDK MiniMax adapter；运行现有 H3/V1 Host 契约与新增独立 SDK parity 测试，确认路径、请求体、超时和结果不变
+- [x] 7.4 将 OpenAI Images 协议迁入 SDK，改造 `media/service.ts`、`catalog.ts`、`tasks.ts`、`submissions.ts` 复用 SDK client，Base64 落盘留在 Host；运行现有 Host 契约并确认旧 MiniMax/OpenAI 平行协议实现已移除、`mote` 仍可用
+- [x] 7.5 在 `MyCreatorPlugin/README.md` 增加 `createCreatorClient({ provider, apiKey })`、默认模型、查询/等待和取消示例；用文档中的 Node 示例连接测试桩完成图片与异步视频闭环
 
 ## 8. 多服务商适配与配置目录
 
-- [ ] 8.1 在 SDK `presets.ts` 落实十一家服务商与 SiliconFlow 的端点、鉴权、文档、默认模型和能力目录，派生 `DEFAULT_CHANNELS` 与各环境变量注入；用 Host 测试验证 `state.providerPresets` 完整且不含密钥、旧 id/模型不被自动重写
-- [ ] 8.2 实现火山方舟 Seedream/Seedance 与智谱 GLM-Image/CogVideoX 适配；用测试桩验证创建、查询、参考素材、状态与 URL 结果映射，并把对应模型限制写入 README
-- [ ] 8.3 实现阿里云 Qwen Image/Wan 与 Vidu 图片/四类视频适配；验证 `X-DashScope-Async`、`Authorization: Token`、业务空间 baseUrl 覆盖和任务查询，并在 README 标注 HappyWan 专属域名限制
-- [ ] 8.4 实现可灵 4.0 与腾讯 Hy-Image/Hy-Video 适配；验证 `contents/settings`、混元 messages、`/tasks` 查询和结果 URL，测试目录不包含未核实可灵路径或已下线腾讯模型
-- [ ] 8.5 实现百度 MuseSteamer/ERNIE-Wizshot 与 Google Nano Banana/Omni 适配；验证百度结构化输入校验、Google 鉴权/Api-Revision、steps Base64 解析及 OpenAI/Google 已关闭能力不出现，并同步 README 高级输入限制
-- [ ] 8.6 实现独立 Metaso adapter，接入 H3/HappyWan/Seedance 视频、异步 H3 图片、模型列表、UUID 幂等和视频 DELETE 远端取消；用测试桩验证同名模型不走 MiniMax、模型参数约束、查询取链及图片不声明取消，并在 README 记录 `METASO_API_KEY`、默认模型与首版非目标
-- [ ] 8.7 为全部新增 provider 补统一错误、取消、模型默认值和不支持能力测试；运行 `node --test test/creator-api-sdk.test.mjs test/host-contract.test.mjs`，确认每家已声明能力都有创建与结果映射用例
+- [x] 8.1 在 SDK `presets.ts` 落实十一家服务商与 SiliconFlow 的端点、鉴权、文档、默认模型和能力目录，派生 `DEFAULT_CHANNELS` 与各环境变量注入；用 Host 测试验证 `state.providerPresets` 完整且不含密钥、旧 id/模型不被自动重写
+- [x] 8.2 实现火山方舟 Seedream/Seedance 与智谱 GLM-Image/CogVideoX 适配；用测试桩验证创建、查询、参考素材、状态与 URL 结果映射，并把对应模型限制写入 README
+- [x] 8.3 实现阿里云 Qwen Image/Wan 与 Vidu 图片/四类视频适配；验证 `X-DashScope-Async`、`Authorization: Token`、业务空间 baseUrl 覆盖和任务查询，并在 README 标注 HappyWan 专属域名限制
+- [x] 8.4 实现可灵 4.0 与腾讯 Hy-Image/Hy-Video 适配；验证 `contents/settings`、混元 messages、`/tasks` 查询和结果 URL，测试目录不包含未核实可灵路径或已下线腾讯模型
+- [x] 8.5 实现百度 MuseSteamer/ERNIE-Wizshot 与 Google Nano Banana/Omni 适配；验证百度结构化输入校验、Google 鉴权/Api-Revision、steps Base64 解析及 OpenAI/Google 已关闭能力不出现，并同步 README 高级输入限制
+- [x] 8.6 实现独立 Metaso adapter，接入 H3/HappyWan/Seedance 视频、异步 H3 图片、模型列表、UUID 幂等和视频 DELETE 远端取消；用测试桩验证同名模型不走 MiniMax、模型参数约束、查询取链及图片不声明取消，并在 README 记录 `METASO_API_KEY`、默认模型与首版非目标
+- [x] 8.7 为全部新增 provider 补统一错误、取消、模型默认值和不支持能力测试；运行 `node --test test/creator-api-sdk.test.mjs test/host-contract.test.mjs`，确认每家已声明能力都有创建与结果映射用例
 
 ## 9. 服务商文档链接与默认模型选择
 

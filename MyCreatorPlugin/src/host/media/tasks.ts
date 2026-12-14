@@ -9,40 +9,40 @@ export function createMediaTasks({
   localTasks,
   getPollIntervalMs,
   queryMinimaxVideo,
+  cancelSdkTask,
 }: {
   request: (channel: NormalizedChannel, path: string, opts?: any) => Promise<any>;
   enabledChannels: () => NormalizedChannel[];
   localTasks: Map<string, { task: any; channelId: string; at: number }>;
   getPollIntervalMs: () => number;
-  queryMinimaxVideo?: (channel: NormalizedChannel, taskId: string, signal?: AbortSignal) => Promise<any>;
+  queryMinimaxVideo?: (channel: NormalizedChannel, taskId: string, signal?: AbortSignal, options?: { model?: string; type?: 'image' | 'video' }) => Promise<any>;
+  cancelSdkTask?: (channel: NormalizedChannel, taskId: string, signal?: AbortSignal) => Promise<any>;
 }) {
   function localTask(id: string) {
     const hit = localTasks.get(id);
     return hit ? hit.task : undefined;
   }
 
-  async function queryByChannel(channel: NormalizedChannel, taskId: string, signal?: AbortSignal) {
-    if (channel.driver === 'minimax' && queryMinimaxVideo) {
-      return queryMinimaxVideo(channel, taskId, signal);
+  async function queryByChannel(channel: NormalizedChannel, taskId: string, signal?: AbortSignal, options: { model?: string; type?: 'image' | 'video' } = {}) {
+    if (channel.driver !== 'mote' && queryMinimaxVideo) {
+      return queryMinimaxVideo(channel, taskId, signal, options);
     }
     return request(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}`, { signal });
   }
 
-  async function getTask(id: string, channelId?: string, signal?: AbortSignal) {
+  async function getTask(id: string, channelId?: string, signal?: AbortSignal, options: { model?: string; type?: 'image' | 'video' } = {}) {
     signal?.throwIfAborted();
     if (typeof id !== 'string' || id.trim() === '') throw new Error('task id is required');
     const local = localTask(id.trim());
     // 本地登记只用于版本判定与终态快照；进行中的视频任务必须回源查询
     if (local && !PENDING_STATUSES.has(local.status)) return local;
     const taskId = id.trim();
-    const candidates = enabledChannels().filter(
-      (channel) => (channel.driver === 'minimax' || channel.driver === 'mote') && (!channelId || channel.id === channelId),
-    );
+    const candidates = enabledChannels().filter((channel) => !channelId || channel.id === channelId);
     if (candidates.length === 0) throw new Error('未配置可用的 MiniMax 或媒体任务查询渠道');
     let lastError: unknown = null;
     for (const channel of candidates) {
       try {
-        return await queryByChannel(channel, taskId, signal);
+        return await queryByChannel(channel, taskId, signal, options);
       } catch (error) {
         signal?.throwIfAborted();
         lastError = error;
@@ -72,13 +72,14 @@ export function createMediaTasks({
     const local = localTask(id.trim());
     if (local && !PENDING_STATUSES.has(local.status)) throw new Error('同步生成结果不支持取消');
     const taskId = id.trim();
-    const candidates = enabledChannels().filter((channel) => channel.driver === 'mote' && (!channelId || channel.id === channelId));
+    const candidates = enabledChannels().filter((channel) => (channel.driver === 'mote' || channel.driver === 'metaso') && (!channelId || channel.id === channelId));
     if (candidates.length === 0) {
       throw new Error('当前渠道不支持远端取消任务，可中断本地等待或前往控制台查看');
     }
     let lastError: unknown = null;
     for (const channel of candidates) {
       try {
+        if (channel.driver !== 'mote' && cancelSdkTask) return await cancelSdkTask(channel, taskId, signal);
         return await request(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}/cancel`, { method: 'POST', signal });
       } catch (error) {
         signal?.throwIfAborted();
@@ -101,7 +102,7 @@ export function createMediaTasks({
       await abortableSleep(Math.min(getPollIntervalMs(), Math.max(0, deadline - Date.now())), signal);
       try {
         current = channel
-          ? await queryByChannel(channel, task.id, signal)
+          ? await queryByChannel(channel, task.id, signal, { model: task.model, type: task.type })
           : await getTask(task.id, undefined, signal);
         failures = 0;
         queryError = null;

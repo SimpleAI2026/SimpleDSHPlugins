@@ -255,3 +255,105 @@ test('return button switches main panel back to conversation', async () => {
   await act(async () => { back.click(); await tick(); });
   assert.deepEqual(selected, [null]);
 });
+
+test('clicking a card opens a detail modal with more info; close button, Escape and backdrop close it', async () => {
+  const calls = [];
+  const pluginManager = { installBundle: async (spec) => { calls.push(spec); return { ok: true, value: { changed: true, application: 'applied' } }; } };
+  const { document, window, act } = await mount({ pluginManager });
+  assert.equal(document.querySelector('.s500-modal'), null);
+  const card = document.querySelector('.s500-card[data-rank="1"]');
+  const p = data.plugins[0];
+  const info = installData.commands[p.id];
+  assert.equal(card.getAttribute('tabindex'), '0');
+  assert.equal(card.getAttribute('aria-haspopup'), 'dialog');
+  card.focus();
+  await act(async () => { card.querySelector('.s500-desc').click(); await tick(); });
+  const modal = document.querySelector('.s500-modal');
+  assert.ok(modal, 'modal opened by clicking card');
+  assert.equal(modal.getAttribute('role'), 'dialog');
+  assert.equal(modal.getAttribute('aria-modal'), 'true');
+  assert.equal(modal.dataset.pluginId, p.id);
+  assert.equal(document.getElementById(modal.getAttribute('aria-labelledby')).textContent, p.name);
+  assert.equal(modal.querySelector('.s500-rank').textContent, '#' + p.rank);
+  assert.equal(modal.querySelector('.s500-tag').textContent, p.category);
+  assert.equal(modal.querySelector('.s500-modal-desc').textContent, p.description);
+  const fields = Object.fromEntries([...modal.querySelectorAll('.s500-modal-fields > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]));
+  assert.equal(fields['Star 排名'], '#' + p.rank);
+  assert.equal(fields['分类'], p.category);
+  assert.equal(fields['GitHub Stars'], p.stars.toLocaleString('en-US'));
+  assert.equal(fields['插件 ID'], p.id);
+  assert.ok(fields['仓库地址'].startsWith(p.repoUrl));
+  assert.equal(fields['安装标识'], info.installSpec);
+  assert.ok(fields['安装来源']);
+  const repo = modal.querySelector('.s500-modal-repo');
+  assert.equal(repo.getAttribute('href'), p.repoUrl);
+  assert.equal(repo.getAttribute('rel'), 'noopener noreferrer');
+  assert.deepEqual([...modal.querySelectorAll('.s500-install-cmds code')].map((c) => c.textContent), info.installCommands);
+  // 不恢复「市场页面」链接。
+  assert.equal(modal.textContent.includes('市场页面'), false);
+  assert.equal([...modal.querySelectorAll('a')].some((a) => a.getAttribute('href') === p.marketUrl && p.marketUrl !== p.repoUrl), false);
+  // 打开弹窗不会触发安装。
+  assert.equal(calls.length, 0);
+  assert.equal(card.querySelector('.s500-install-panel'), null);
+  // 打开后焦点在关闭按钮上。
+  const close = modal.querySelector('.s500-modal-close');
+  assert.equal(document.activeElement, close);
+
+  // 关闭按钮
+  await act(async () => { close.click(); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null);
+  assert.equal(document.activeElement, card, 'focus returns to the card');
+
+  // Escape
+  await act(async () => { card.click(); await tick(); });
+  assert.ok(document.querySelector('.s500-modal'));
+  await act(async () => { document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null);
+
+  // 点击遮罩关闭；点击弹窗内容不关闭
+  await act(async () => { card.click(); await tick(); });
+  await act(async () => { document.querySelector('.s500-modal-desc').dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true })); await tick(); });
+  assert.ok(document.querySelector('.s500-modal'), 'click inside modal keeps it open');
+  await act(async () => { document.querySelector('.s500-modal-backdrop').dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true })); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null);
+
+  // 键盘 Enter 打开另一张卡片的详情
+  const card5 = document.querySelector('.s500-card[data-rank="5"]');
+  card5.focus();
+  await act(async () => { card5.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await tick(); });
+  assert.equal(document.querySelector('.s500-modal')?.dataset.pluginId, data.plugins[4].id);
+  assert.equal(calls.length, 0);
+});
+
+test('clicking 安装, its confirmation UI, or the GitHub link does not open the detail modal', async () => {
+  const calls = [];
+  const pluginManager = { installBundle: async (spec) => { calls.push(spec); return { ok: true, value: { changed: true, application: 'applied' } }; } };
+  const { document, window, act } = await mount({ pluginManager });
+  const card = document.querySelector('.s500-card[data-rank="2"]');
+  await act(async () => { card.querySelector('.s500-install').click(); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null, 'install button does not open modal');
+  const panel = card.querySelector('.s500-install-panel');
+  assert.ok(panel, 'install confirmation shown');
+  await act(async () => { panel.querySelector('.s500-install-msg').click(); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null, 'click inside install panel does not open modal');
+  await act(async () => { panel.querySelector('.s500-install-cancel').click(); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null);
+  assert.equal(card.querySelector('.s500-install-panel'), null);
+
+  await act(async () => { card.querySelector('.s500-install').click(); await tick(); });
+  await act(async () => { card.querySelector('.s500-install-confirm').click(); await tick(); await tick(); });
+  assert.equal(calls.length, 1);
+  assert.equal(document.querySelector('.s500-modal'), null, 'confirm install does not open modal');
+  await act(async () => { card.querySelector('.s500-install-panel').click(); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null);
+
+  const link = card.querySelector('.s500-card-foot a');
+  link.addEventListener('click', (e) => e.preventDefault());
+  await act(async () => { link.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); await tick(); });
+  assert.equal(document.querySelector('.s500-modal'), null, 'GitHub link does not open modal');
+
+  // 卡片其它区域仍可打开详情，且不会再次触发安装
+  await act(async () => { card.querySelector('.s500-name').click(); await tick(); });
+  assert.equal(document.querySelector('.s500-modal')?.dataset.pluginId, data.plugins[1].id);
+  assert.equal(calls.length, 1);
+});

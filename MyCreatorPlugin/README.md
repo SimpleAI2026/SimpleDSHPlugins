@@ -23,17 +23,32 @@
 
 ## 2. 默认厂商与渠道预设
 
-插件默认预置以下官方厂商渠道配置（密钥均默认留空，通过环境变量或渠道设置注入）：
+插件预设以下官方服务商（密钥默认留空，只有 MiniMax Global 默认启用）。默认图片/视频模型均可通过设置页下拉修改；端点、驱动和模型目录由 `creator_api_sdk` 统一提供。
 
-| 渠道 | `driver` | 默认端点 | 预置模型 |
-| --- | --- | --- | --- |
-| MiniMax (海螺 / Image-01)，默认启用 | `minimax` | `https://api.minimax.io` | `image-01`、`image-01-live`、`MiniMax-H3-Image`、`MiniMax-H3-Image-Highspeed`、`MiniMax-Hailuo-2.3`、`MiniMax-Hailuo-2.3-Fast`、`MiniMax-Hailuo-02`、`MiniMax-H3`、`MiniMax-H3-Highspeed`、`MiniMax-H3-Lite`、`MiniMax-H3-Max` |
-| OpenAI Images 兼容 | `openai-images` | `https://api.openai.com` | `gpt-image-1`、`dall-e-3` |
-| SiliconFlow (硅基流动) | `openai-images` | `https://api.siliconflow.cn/v1` | `Kwai-Kolors/Kolors`、`black-forest-labs/FLUX.1-schnell` |
+| 服务商 | 默认图片模型 | 默认视频模型 | 默认端点 / 官方文档 | 环境变量 |
+| --- | --- | --- | --- | --- |
+| MiniMax Global（默认） | `image-01` | `MiniMax-Hailuo-2.3` | `https://api.minimax.io` · [文档](https://platform.minimax.io/docs) | `MINIMAX_API_KEY` |
+| MiniMax 中国 | `image-01` | `MiniMax-Hailuo-2.3` | `https://api.minimax.cn` · [文档](https://platform.minimax.cn/docs) | `MINIMAX_API_KEY` |
+| 秘塔 AI（Metaso） | `MiniMax-H3-Image` | `MiniMax-H3` | `https://metaso.cn` · [文档](https://metaso.cn/minimax-h3/api-docs) | `METASO_API_KEY` |
+| 火山方舟 | `doubao-seedream-5-5-261028` | `doubao-seedance-2-5-260628` | `https://ark.cn-beijing.volces.com/api/v3` · [文档](https://ark.volcengine.com/region:cn-beijing/docs/model-list) | `ARK_API_KEY` |
+| 阿里云百炼 | `qwen-image-3.0-pro` | `wan3.0-video` | `https://dashscope.aliyuncs.com/api/v1` · [文档](https://help.aliyun.com/zh/model-studio/) | `DASHSCOPE_API_KEY` |
+| 快手可灵 | `kling-4.0` | `kling-4.0` | `https://api-beijing.klingai.com` · [文档](https://klingai.com/document-api/) | `KLING_API_KEY` |
+| 智谱 BigModel | `glm-image` | `cogvideox-3` | `https://open.bigmodel.cn/api` · [文档](https://docs.bigmodel.cn/) | `ZHIPU_API_KEY` |
+| 生数科技 Vidu | `viduq2` | `viduq3-pro` | `https://api.vidu.cn` · [文档](https://platform.vidu.cn/docs) | `VIDU_API_KEY` |
+| 腾讯 TokenHub | `hy-image-v3.5-preview` | `hy-video-v1.5` | `https://tokenhub.tencentmaas.com` · [文档](https://cloud.tencent.com/document/product/1823/135744) | `TENCENT_API_KEY` |
+| 百度千帆 | `musesteamer-air-image` | `ernie-wizshot-me` | `https://qianfan.baidubce.com` · [文档](https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j) | `QIANFAN_API_KEY` |
+| Google Gemini | `gemini-nano-banana-3` | `gemini-omni-1.2-flash` | `https://generativelanguage.googleapis.com` · [文档](https://ai.google.dev/gemini-api/docs/image-generation) | `GEMINI_API_KEY` |
+| OpenAI Images | `gpt-image-2.6-flare` | 不支持 | `https://api.openai.com` · [文档](https://developers.openai.com/api/docs/guides/image-generation) | `OPENAI_API_KEY` |
+| SiliconFlow | `Kwai-Kolors/Kolors` | 不支持 | `https://api.siliconflow.cn/v1` · [文档](https://docs.siliconflow.cn/) | `SILICONFLOW_API_KEY` |
 
-设置页只要求选择服务预设并填写 API Key，提供 MiniMax Global、MiniMax 中国（`https://api.minimaxi.com`）、OpenAI Images 与 SiliconFlow 预设；接口地址、驱动、模型列表及默认图片/视频模型自动配置，留空密钥可沿用已存密钥。也支持通过环境变量或 DSH `ctx.credentials` 自动读取 `MINIMAX_API_KEY`、`OPENAI_API_KEY`、`SILICONFLOW_API_KEY`。
+设置页只需选择服务商并填写 API Key，旁边提供对应官方文档链接；留空密钥沿用原渠道。也可通过 DSH `ctx.credentials` 或表中环境变量注入。旧 `api.minimaxi.com`、自定义渠道和 `mote` 配置保持兼容，但不提供新增 `mote` 入口。
 
-已保存的自定义渠道、智谱渠道和 `mote` 驱动仍可通过 Host 配置使用，但不属于设置页的精简预设流程。
+能力边界：
+
+- 阿里云 HappyWan 需显式配置业务空间专属 `baseUrl`；普通预设使用 DashScope 公共端点。Vidu 使用 `Authorization: Token`，Google 使用 `x-goog-api-key`，其余多数预设使用 Bearer。
+- 可灵首版只开放已核实的 4.0 图片/视频路径；OpenAI Sora、Google Imagen/Veo Preview 与 Genie 不作为可用能力暴露，OpenAI 与 SiliconFlow 不提供视频默认值。
+- 百度 `ernie-wizshot-me` 需要 `providerOptions.personas` / `fragments` 等人物、分镜、音频和台词结构化输入，不能用普通提示词代替。
+- Metaso 首版接原生 V2 图片/视频生成、查询、模型列表、UUID 幂等和视频 `DELETE` 远端取消；不接 Context IR、2K 再生成、积分、MCP 或其他兼容协议。Metaso 图片也是异步任务，不能复用 MiniMax 官方同步图片路径。
 
 ### MiniMax H3 接口
 
@@ -47,6 +62,24 @@
 - H3 图片：面积 `1K` / `2K` / `4K`；超时 600 秒，关闭自动重试（接口不幂等，重试会重复计费）；`data[]` 逐项返回，未通过审核的项以告警形式回显。
 - H3 视频：`MiniMax-H3` 支持 `768P` / `2K`，其余三档仅 `480P` / `768P`；时长 4 ~ 15 秒（`MiniMax-H3-Max` 为 5 ~ 15 秒）；参考图最多 9 张，且不能与首尾帧混用。
 - 旧 `image-01` 与 Hailuo 模型仍走原接口。
+
+### 2.1 独立创作者 SDK（`creator_api_sdk`）
+
+Node.js 22+ 可直接导入 SDK，不需要 DSH、Cordis 或浏览器。常规调用只需选择 `provider` 并传入 `apiKey`，默认端点、鉴权方式和默认模型由预设提供；生成请求不自动重试，避免重复计费。
+
+```ts
+import { createCreatorClient } from 'dsh-mycreator-plugin/creator_api_sdk';
+
+const client = createCreatorClient({ provider: 'minimax', apiKey: process.env.MINIMAX_API_KEY! });
+const controller = new AbortController();
+const image = await client.generateImage({ prompt: '一只橘猫', signal: controller.signal });
+const accepted = await client.generateVideo({ prompt: '纸船漂过池塘', waitSeconds: 0, signal: controller.signal });
+const video = await client.waitForTask(accepted.id, { waitSeconds: 60, signal: controller.signal });
+
+// controller.abort() 只中断本地请求/等待，不冒充上游任务已取消。
+```
+
+`listModels()` 查询能力目录，`getTask()` 单次查询，`waitForTask()` 可取消等待。图片/视频统一返回 `media.task`，产物可以是上游 URL 或 Base64 Data URI。SDK 不写磁盘；MyCreator Host 在同一实现之上额外负责审批、提交持久化和产物落盘。真实生成会消耗厂商额度，测试应注入 `fetch` 测试桩。
 
 ---
 

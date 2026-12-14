@@ -1,7 +1,8 @@
 import { build } from 'esbuild';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
@@ -39,6 +40,26 @@ function createPurityPlugin() {
   };
 }
 
+function buildSdkDeclarations() {
+  const configPath = join(root, 'tsconfig.creator-api-sdk.json');
+  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (configFile.error) throw new Error(ts.flattenDiagnosticMessageText(configFile.error.messageText, '\n'));
+  const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, root);
+  const program = ts.createProgram(parsed.fileNames, parsed.options);
+  const files = new Map();
+  const emit = program.emit(undefined, (filePath, text) => {
+    const absolute = resolve(root, filePath);
+    const name = relative(join(root, 'lib', 'creator_api_sdk'), absolute);
+    if (name.startsWith('..')) throw new Error(`Unexpected SDK declaration path: ${filePath}`);
+    files.set(name, text);
+  });
+  const diagnostics = [...ts.getPreEmitDiagnostics(program), ...emit.diagnostics];
+  if (diagnostics.length > 0) {
+    throw new Error(diagnostics.map((item) => ts.flattenDiagnosticMessageText(item.messageText, '\n')).join('\n'));
+  }
+  return files;
+}
+
 export async function buildArtifacts({ write = true } = {}) {
   const hostResult = await build({
     absWorkingDir: root,
@@ -54,6 +75,22 @@ export async function buildArtifacts({ write = true } = {}) {
     logLevel: 'warning',
     banner: { js: '// Generated from src/host/index.ts. Do not edit; run npm run build.' },
   });
+
+  const sdkResult = await build({
+    absWorkingDir: root,
+    entryPoints: ['src/host/creator_api_sdk/index.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    charset: 'utf8',
+    sourcemap: false,
+    write: false,
+    external: ['node:*'],
+    logLevel: 'warning',
+    banner: { js: '// Generated from src/host/creator_api_sdk/index.ts. Do not edit; run npm run build.' },
+  });
+  const sdkDeclarations = buildSdkDeclarations();
 
   const clientResult = await build({
     absWorkingDir: root,
@@ -90,19 +127,27 @@ export async function buildArtifacts({ write = true } = {}) {
   ].join('\n');
 
   const hostCode = hostResult.outputFiles[0].text;
+  const sdkCode = sdkResult.outputFiles[0].text;
 
   if (write) {
     await rm(join(root, 'lib'), { recursive: true, force: true });
     await mkdir(join(root, 'lib'), { recursive: true });
     await writeFile(join(root, 'lib/index.js'), hostCode, 'utf8');
     await writeFile(join(root, 'lib/client.js'), wrappedClient, 'utf8');
+    await mkdir(join(root, 'lib/creator_api_sdk'), { recursive: true });
+    await writeFile(join(root, 'lib/creator_api_sdk/index.js'), sdkCode, 'utf8');
+    for (const [name, text] of sdkDeclarations) {
+      const target = join(root, 'lib/creator_api_sdk', name);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, text, 'utf8');
+    }
   }
 
-  return { hostCode, clientCode: wrappedClient };
+  return { hostCode, clientCode: wrappedClient, sdkCode, sdkDeclarations };
 }
 
 export async function checkArtifacts() {
-  const { hostCode, clientCode } = await buildArtifacts({ write: false });
+  const { hostCode, clientCode, sdkCode, sdkDeclarations } = await buildArtifacts({ write: false });
   const normalize = (s) => s.replace(/\r\n/g, '\n');
   const [diskHost, diskClient] = await Promise.all([
     readFile(join(root, 'lib/index.js'), 'utf8').catch(() => ''),
@@ -114,13 +159,23 @@ export async function checkArtifacts() {
   if (normalize(diskClient) !== normalize(clientCode)) {
     throw new Error('lib/client.js is missing or out of date. Run npm run build.');
   }
+  const diskSdk = await readFile(join(root, 'lib/creator_api_sdk/index.js'), 'utf8').catch(() => '');
+  if (normalize(diskSdk) !== normalize(sdkCode)) {
+    throw new Error('lib/creator_api_sdk/index.js is missing or out of date. Run npm run build.');
+  }
+  for (const [name, text] of sdkDeclarations) {
+    const disk = await readFile(join(root, 'lib/creator_api_sdk', name), 'utf8').catch(() => '');
+    if (normalize(disk) !== normalize(text)) {
+      throw new Error(`lib/creator_api_sdk/${name} is missing or out of date. Run npm run build.`);
+    }
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     if (process.argv.includes('--check')) {
       await checkArtifacts();
-      console.log('lib/index.js and lib/client.js match source.');
+      console.log('lib/index.js, lib/client.js and lib/creator_api_sdk/ match source.');
     } else {
       await buildArtifacts({ write: true });
       console.log('Built lib/index.js and lib/client.js.');

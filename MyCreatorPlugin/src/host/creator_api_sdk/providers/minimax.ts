@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { NormalizedChannel } from '../types.ts';
-import { compact } from './request.ts';
-import { inlineReferences, toReferences } from '../media/references.ts';
+import type { SDKChannel as NormalizedChannel, ModelSpec } from '../types.ts';
+import { compact } from '../core/request.ts';
+import { inlineReferences, toReferences } from '../core/references.ts';
 
 export const MINIMAX_CN_BASE = 'https://api.minimaxi.com';
 export const MINIMAX_GLOBAL_BASE = 'https://api.minimax.io';
@@ -141,14 +141,14 @@ export const MINIMAX_VIDEO_MODELS = [
   },
 ];
 
-export function minimaxCatalog(channel: NormalizedChannel) {
+export function minimaxCatalog(channel: NormalizedChannel): ModelSpec[] {
   const custom = Array.isArray(channel.models) && channel.models.length > 0 ? channel.models : null;
   const builtins = [...MINIMAX_IMAGE_MODELS, ...MINIMAX_H3_IMAGE_MODELS, ...MINIMAX_VIDEO_MODELS, ...MINIMAX_H3_VIDEO_MODELS].map((m) => ({
     id: m.id,
     channelId: channel.id,
     channelName: channel.name,
     driver: channel.driver,
-    type: m.type,
+    type: m.type as 'image' | 'video',
     provider: 'minimax',
     sync: m.type === 'image',
     supportsCancel: false,
@@ -165,7 +165,7 @@ export function minimaxCatalog(channel: NormalizedChannel) {
       channelId: channel.id,
       channelName: channel.name,
       driver: channel.driver,
-      type: /hailuo|t2v|i2v|s2v|video/i.test(id) ? 'video' : 'image',
+      type: /hailuo|t2v|i2v|s2v|video/i.test(id) ? 'video' as const : 'image' as const,
       provider: 'minimax',
       sync: !/hailuo|t2v|i2v|s2v|video/i.test(id),
       supportsCancel: false,

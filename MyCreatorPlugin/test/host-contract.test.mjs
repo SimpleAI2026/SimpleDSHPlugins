@@ -95,7 +95,7 @@ async function setupHost(t, rawConfig = {}, { delayedConnection = false, service
   };
 }
 
-test('Default config uses MiniMax Global and exactly three presets', async (t) => {
+test('Default config uses MiniMax Global and exposes all provider presets without secrets', async (t) => {
   const { mod } = await setupHost(t, { channels: undefined });
   const tools = new Map();
   const routes = new Map();
@@ -117,11 +117,16 @@ test('Default config uses MiniMax Global and exactly three presets', async (t) =
   assert.equal(data.ok, true);
   assert.equal(data.imageModel, 'image-01');
   assert.equal(data.videoModel, 'MiniMax-Hailuo-2.3');
-  assert.deepEqual(data.channels.map(({ id, baseUrl }) => [id, baseUrl]), [
-    ['minimax', 'https://api.minimax.io'],
-    ['openai', 'https://api.openai.com'],
-    ['siliconflow', 'https://api.siliconflow.cn/v1'],
-  ]);
+  assert.equal(data.channels.length, 13);
+  assert.deepEqual(data.channels[0], {
+    id: 'minimax', name: 'MiniMax Global', driver: 'minimax', baseUrl: 'https://api.minimax.io',
+    models: data.channels[0].models, enabled: true, configured: false,
+  });
+  for (const id of ['metaso', 'volcengine', 'aliyun', 'kling', 'zhipu', 'vidu', 'tencent', 'baidu', 'google', 'openai', 'siliconflow']) {
+    assert.ok(data.channels.some((channel) => channel.id === id), id);
+  }
+  assert.equal(data.providerPresets.length, 13);
+  assert.equal(data.providerPresets.find((preset) => preset.id === 'metaso').docsUrl, 'https://metaso.cn/minimax-h3/api-docs');
   assert.equal(data.channels[0].enabled, true);
   assert.equal(JSON.stringify(data).includes('platform.sgt.site'), false);
 
@@ -156,7 +161,26 @@ test('Saving channels rejects blank IDs and retains the first duplicate with its
 
   const reset = await callApi('config', { patch: { channels: [] } });
   assert.equal(reset.res.status, 200);
-  assert.deepEqual(reset.data.channels.map(({ id }) => id), ['minimax', 'openai', 'siliconflow']);
+  assert.equal(reset.data.channels.length, 13);
+  assert.equal(reset.data.channels[0].id, 'minimax');
+  assert.ok(reset.data.channels.some((channel) => channel.id === 'metaso'));
+});
+
+test('Saving defaults validates provider, model type and channel binding', async (t) => {
+  const { callApi } = await setupHost(t);
+  const channels = [{ id: 'metaso', name: 'Metaso', driver: 'metaso', baseUrl: 'https://metaso.cn', apiKey: 'metaso-secret', models: ['MiniMax-H3-Image', 'MiniMax-H3'], enabled: true }];
+  const valid = await callApi('config', { patch: {
+    channels, imageModel: 'MiniMax-H3-Image', videoModel: 'MiniMax-H3', imageChannelId: 'metaso', videoChannelId: 'metaso',
+  } });
+  assert.equal(valid.res.status, 200);
+  assert.equal(valid.data.imageModel, 'MiniMax-H3-Image');
+  assert.equal(valid.data.videoModel, 'MiniMax-H3');
+  assert.equal(JSON.stringify(valid.data).includes('metaso-secret'), false);
+
+  const invalid = await callApi('config', { patch: { imageModel: 'image-01' } });
+  assert.equal(invalid.res.status, 400);
+  assert.match(invalid.data.error.message, /不属于渠道/);
+  assert.equal((await callApi('state')).data.imageModel, 'MiniMax-H3-Image');
 });
 
 function stubMiniMax(handler) {

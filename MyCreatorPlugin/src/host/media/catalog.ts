@@ -1,7 +1,7 @@
 import type { NormalizedChannel } from '../types.ts';
 import { trimBase } from '../config/store.ts';
-import { minimaxCatalog } from '../channels/minimax.ts';
-import { openAiCatalog, openAiModelsPath, IMAGE_ID_HINTS } from '../channels/openai-images.ts';
+import { minimaxCatalog } from '../creator_api_sdk/providers/minimax.ts';
+import { openAiModelsPath, IMAGE_ID_HINTS } from '../creator_api_sdk/providers/openai.ts';
 import { parseBody, platformError, messageOf } from '../channels/request.ts';
 
 const MODELS_TTL_MS = 5 * 60 * 1000;
@@ -10,6 +10,7 @@ export function createModelCatalog({
   registry,
   request,
   modelCache,
+  listSdkModels,
 }: {
   registry: {
     channelById: (id: string) => NormalizedChannel | undefined;
@@ -18,6 +19,7 @@ export function createModelCatalog({
   };
   request: (channel: NormalizedChannel, path: string, opts?: any) => Promise<any>;
   modelCache: Map<string, { at: number; rows: any[] }>;
+  listSdkModels: (channel: NormalizedChannel) => any[];
 }) {
   const { channelById, requireChannel, enabledChannels } = registry;
 
@@ -26,12 +28,8 @@ export function createModelCatalog({
     const targets = channelId ? [requireChannel(channelById(channelId))] : enabledChannels();
     for (const channel of targets) {
       signal?.throwIfAborted();
-      if (channel.driver === 'minimax') {
-        for (const model of minimaxCatalog(channel)) rows.push(model);
-        continue;
-      }
-      if (channel.driver === 'openai-images') {
-        for (const model of openAiCatalog(channel)) rows.push(model);
+      if (channel.driver !== 'mote') {
+        for (const model of listSdkModels(channel)) rows.push(model);
         continue;
       }
       const cached = modelCache.get(channel.id);

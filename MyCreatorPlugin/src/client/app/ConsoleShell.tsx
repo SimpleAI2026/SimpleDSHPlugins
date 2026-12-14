@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSpec } from '../domain/model-capabilities.ts';
+import type { Appearance } from '../storage/works-storage.ts';
 import { AgentDrawer } from '../features/agent/AgentDrawer.tsx';
 import type { MirrorSource } from '../features/agent/mirror.ts';
 import { SettingsDialog } from '../features/channels/SettingsDialog.tsx';
@@ -53,11 +54,12 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const wsInputRef = useRef<HTMLInputElement>(null);
     const guardRef = useRef<((reason: string) => boolean | Promise<boolean>) | null>(null);
 
-    const theme = useConsoleTheme({
+    const themeBridge = useMemo(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? 'auto',
-      saveAppearance: (next) => bridge.storage.saveAppearance?.(next),
+      saveAppearance: (next: Appearance) => bridge.storage.saveAppearance?.(next),
       getThemeService: bridge.getThemeService,
-    });
+    }), [bridge]);
+    const theme = useConsoleTheme(themeBridge);
 
     const wsSnapshot = typeof props?.useWorkspaces === 'function' ? props.useWorkspaces((s: any) => s) : null;
     const sessSnapshot = typeof props?.useSessions === 'function' ? props.useSessions((s: any) => s) : null;

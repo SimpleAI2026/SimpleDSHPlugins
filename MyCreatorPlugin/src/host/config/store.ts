@@ -3,12 +3,14 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { ChannelConfig, ChannelDriver, MyCreatorPluginConfig, NormalizedChannel, NormalizedConfig } from '../types.ts';
 import { assertHttpUrl, DEFAULT_CHANNELS } from './schema.ts';
+import { getProviderPreset, listProviderPresets } from '../creator_api_sdk/presets.ts';
 import type { createMediaService } from '../media/service.ts';
 
 export const PACKAGE_NAME = 'dsh-mycreator-plugin';
 export const DEFAULT_MINIMAX_BASE_URL = 'https://api.minimax.io';
 export const DEFAULT_IMAGE_MODEL = 'image-01';
 export const DEFAULT_VIDEO_MODEL = 'MiniMax-Hailuo-2.3';
+const CHANNEL_DRIVERS = new Set<ChannelDriver>(['minimax', 'minimax-cn', 'metaso', 'volcengine', 'aliyun', 'kling', 'zhipu', 'vidu', 'tencent', 'baidu', 'google', 'openai-images', 'mote']);
 
 export function trimBase(url: string): string {
   return String(url || '').trim().replace(/\/+$/, '');
@@ -23,12 +25,10 @@ export function resolveDefaultStateDir(environment: NodeJS.ProcessEnv = process.
 
 export function normalizeChannel(raw: ChannelConfig | undefined, index = 0): NormalizedChannel | null {
   if (!raw || typeof raw !== 'object') return null;
-  const driver: ChannelDriver = raw.driver === 'openai-images'
-    ? 'openai-images'
-    : raw.driver === 'mote'
-      ? 'mote'
-      : 'minimax';
-  const defaultBase = driver === 'minimax' ? DEFAULT_MINIMAX_BASE_URL : '';
+  const driver: ChannelDriver = raw.driver && CHANNEL_DRIVERS.has(raw.driver) ? raw.driver : 'minimax';
+  const defaultBase = driver === 'minimax' ? DEFAULT_MINIMAX_BASE_URL
+    : driver === 'minimax-cn' ? 'https://api.minimax.cn'
+      : driver !== 'mote' && driver !== 'openai-images' ? getProviderPreset(driver).baseUrl : '';
   const baseUrl = trimBase(typeof raw.baseUrl === 'string' && raw.baseUrl.trim() ? raw.baseUrl : defaultBase);
   if (baseUrl !== '') assertHttpUrl(baseUrl, `channels[${index}].baseUrl`);
   const id = typeof raw.id === 'string' && raw.id.trim()
@@ -180,13 +180,17 @@ export function createConfigStore(
     const base = normalizeConfig(raw, environment);
     const merged = normalizeConfig({ ...base, ...overlay, stateDir }, environment);
     if (merged.channels.every((ch) => ch.apiKey === '')) {
-      const minimaxKey = await resolveFromCredentials(ctx, 'MINIMAX_API_KEY');
-      const openaiKey = await resolveFromCredentials(ctx, 'OPENAI_API_KEY');
-      const siliconKey = await resolveFromCredentials(ctx, 'SILICONFLOW_API_KEY');
+      const resolved = new Map<string, string>();
+      for (const preset of listProviderPresets()) {
+        const key = await resolveFromCredentials(ctx, preset.envVar);
+        if (key) resolved.set(preset.id, key);
+      }
       merged.channels = merged.channels.map((ch) => {
-        if (ch.driver === 'minimax' && minimaxKey) return { ...ch, apiKey: minimaxKey };
-        if (ch.id === 'siliconflow' && siliconKey) return { ...ch, apiKey: siliconKey, enabled: true };
-        if (ch.driver === 'openai-images' && openaiKey) return { ...ch, apiKey: openaiKey, enabled: true };
+        const presetId = ch.id === 'minimax-cn' ? 'minimax-cn' : ch.id;
+        const direct = resolved.get(presetId);
+        if (direct) return { ...ch, apiKey: direct, enabled: true };
+        if (ch.driver === 'minimax' && resolved.has('minimax')) return { ...ch, apiKey: resolved.get('minimax')! };
+        if (ch.driver === 'openai-images' && ch.id !== 'siliconflow' && resolved.has('openai')) return { ...ch, apiKey: resolved.get('openai')!, enabled: true };
         return ch;
       });
     }
@@ -242,6 +246,24 @@ export function createConfigStore(
     for (const key of ['imageChannelId', 'videoChannelId'] as const) {
       const id = next[key] ?? currentConfig[key];
       if (typeof id === 'string' && id && !channelIds.has(id)) next[key] = '';
+    }
+    const bindingChannels = (next.channels as NormalizedChannel[] | undefined) ?? currentConfig.channels;
+    for (const [modelKey, channelKey, type] of [['imageModel', 'imageChannelId', 'image'], ['videoModel', 'videoChannelId', 'video']] as const) {
+      const channelId = next[channelKey] ?? currentConfig[channelKey];
+      const modelId = next[modelKey] ?? currentConfig[modelKey];
+      if (!channelId || !modelId) continue;
+      const channel = bindingChannels.find((item) => item.id === channelId);
+      if (!channel || channel.driver === 'mote') continue;
+      const provider = channel.driver === 'openai-images'
+        ? (channel.id === 'siliconflow' ? 'siliconflow' : 'openai')
+        : channel.driver === 'minimax' ? (channel.id === 'minimax-cn' ? 'minimax-cn' : 'minimax') : channel.driver;
+      const models = getProviderPreset(provider).models;
+      if (!models.some((model) => model.id === modelId && model.type === type)) {
+        return {
+          status: 400,
+          data: { ok: false, error: { message: `${type === 'image' ? '图片' : '视频'}默认模型 "${modelId}" 不属于渠道 "${channelId}" 的可用目录` } },
+        };
+      }
     }
     if (Object.keys(next).length === 0) {
       return { status: 400, data: { ok: false, error: { message: 'nothing to save' } } };

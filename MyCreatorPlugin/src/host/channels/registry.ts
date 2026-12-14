@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { MyCreatorPluginConfig, NormalizedChannel, NormalizedConfig } from '../types.ts';
 import { normalizeConfig } from '../config/store.ts';
+import { listProviderPresets } from '../creator_api_sdk/presets.ts';
 
 export function createChannelRegistry(
   initialConfig: NormalizedConfig,
@@ -78,6 +79,7 @@ export function createChannelRegistry(
       outputDir: resolveOutputDir(),
       pollIntervalMs: config.pollIntervalMs,
       confirmSpending: config.confirmSpending,
+      providerPresets: listProviderPresets(),
     };
   }
 
