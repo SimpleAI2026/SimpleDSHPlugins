@@ -1,0 +1,62 @@
+{
+  "name": "dsh-star500-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Star500Plugin: 「精选插件」— curated DeepSeek Harness plugin market listing plugins with GitHub Stars > 500.",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "curated",
+    "plugin-market",
+    "star500"
+  ],
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "scripts": {
+    "data": "node scripts/generate-data.mjs",
+    "data:check": "node scripts/generate-data.mjs --check",
+    "build": "node scripts/build.mjs",
+    "check:build": "node scripts/build.mjs --check",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "verify": "npm run data:check && npm run typecheck && npm run check:build && npm run check:bundle && npm test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.0-0 <0.4.0-0",
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "19.1.0",
+    "@types/react-dom": "19.1.0",
+    "esbuild": "0.25.1",
+    "jsdom": "26.1.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "typescript": "^5.9.0"
+  }
+}

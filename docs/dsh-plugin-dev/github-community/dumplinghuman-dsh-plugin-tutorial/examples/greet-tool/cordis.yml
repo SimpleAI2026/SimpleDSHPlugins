@@ -1,0 +1,13 @@
+# greet-tool 示例插件 —— 用 --patch 把它插入 Web UI
+#
+# 用法（在 deepseek-harness 仓库根目录）：
+#   pnpm dsh web --patch /absolute/path/to/this/cordis.yml
+#
+# 注意：插件路径必须是绝对路径；patch 只贡献配置行，
+# 不会改变 loader 解析模块路径时使用的 profile 目录。
+- insert:
+    - id: greet
+      name: '/absolute/path/to/deepseek-harness/examples/greet-tool/src/index.ts'
+      config:
+        greeting: 'Hello'
+        uppercase: false

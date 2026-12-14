@@ -1,0 +1,1252 @@
+{
+  "source": "各插件「市场页面」（awesome-dsh-plugin.com）的「安装」区块",
+  "fetchedAt": "2026-12-14",
+  "commands": {
+    "tt-a1i/archify--integrations-deepseek-harness": {
+      "installSpec": "@tt-a1i/archify-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @tt-a1i/archify-dsh",
+        "dsh plugin --profile web add github:tt-a1i/archify#path:/integrations/deepseek-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:tt-a1i/archify#path:/integrations/deepseek-harness"
+    },
+    "Ebony-Vinyl/dsh-our-free-model": {
+      "installSpec": "github:Ebony-Vinyl/dsh-our-free-model",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Ebony-Vinyl/dsh-our-free-model"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Ebony-Vinyl/dsh-our-free-model"
+    },
+    "tw93/Mole--plugins-mole": {
+      "installSpec": "dsh-mole",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-mole",
+        "dsh plugin --profile web add github:tw93/Mole#path:/plugins/mole"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:tw93/Mole#path:/plugins/mole"
+    },
+    "vectorize-io/hindsight--hindsight-integrations-coding-agents": {
+      "installSpec": "@vectorize-io/hindsight-coding-agents",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @vectorize-io/hindsight-coding-agents",
+        "dsh plugin --profile web add github:vectorize-io/hindsight#path:/hindsight-integrations/coding-agents"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:vectorize-io/hindsight#path:/hindsight-integrations/coding-agents"
+    },
+    "volcengine/OpenViking--examples-dsh-memory-plugin": {
+      "installSpec": "@openviking/dsh-memory-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @openviking/dsh-memory-plugin",
+        "dsh plugin --profile web add github:volcengine/OpenViking#path:/examples/dsh-memory-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:volcengine/OpenViking#path:/examples/dsh-memory-plugin"
+    },
+    "Tencent/WeKnora--packages-dsh-weknora": {
+      "installSpec": "@wxg-prc-cpg/dsh-weknora",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @wxg-prc-cpg/dsh-weknora",
+        "dsh plugin --profile web add github:Tencent/WeKnora#path:/packages/dsh-weknora"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Tencent/WeKnora#path:/packages/dsh-weknora"
+    },
+    "DayuanJiang/next-ai-draw-io--packages-dsh-plugin": {
+      "installSpec": "@next-ai-drawio/dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @next-ai-drawio/dsh",
+        "dsh plugin --profile web add github:DayuanJiang/next-ai-draw-io#path:/packages/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:DayuanJiang/next-ai-draw-io#path:/packages/dsh-plugin"
+    },
+    "yikart/AiToEarn--skills-dsh-plugin-aitoearn": {
+      "installSpec": "github:yikart/AiToEarn#path:/skills/dsh-plugin-aitoearn",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:yikart/AiToEarn#path:/skills/dsh-plugin-aitoearn"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:yikart/AiToEarn#path:/skills/dsh-plugin-aitoearn"
+    },
+    "kingcharleslzy-ai/dsh-purge": {
+      "installSpec": "https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest/download/dsh-purge-community.tgz",
+      "installSource": "release",
+      "installCommands": [
+        "dsh plugin --profile web add -w \"https://github.com/kingcharleslzy-ai/dsh-purge/releases/latest/download/dsh-purge-community.tgz\"",
+        "dsh plugin --profile web add github:kingcharleslzy-ai/dsh-purge"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:kingcharleslzy-ai/dsh-purge"
+    },
+    "dsh-market/dsh-market": {
+      "installSpec": "dshmarket",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dshmarket",
+        "dsh plugin --profile web add github:dsh-market/dsh-market"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:dsh-market/dsh-market"
+    },
+    "MemTensor/MemOS--apps-memos-local-plugin": {
+      "installSpec": "github:MemTensor/MemOS#path:/apps/memos-local-plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:MemTensor/MemOS#path:/apps/memos-local-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:MemTensor/MemOS#path:/apps/memos-local-plugin"
+    },
+    "Tencent/BrowserSkill--packages-dsh-plugin-browserskill": {
+      "installSpec": "@wxg-prc-cpg/browser-skill-dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @wxg-prc-cpg/browser-skill-dsh-plugin",
+        "dsh plugin --profile web add github:Tencent/BrowserSkill#path:/packages/dsh-plugin-browserskill"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Tencent/BrowserSkill#path:/packages/dsh-plugin-browserskill"
+    },
+    "superdesigndev/treg": {
+      "installSpec": "github:superdesigndev/treg",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:superdesigndev/treg"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:superdesigndev/treg"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-skill-explorer": {
+      "installSpec": "@linxin666/dsh-client-ui-skill-explorer",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @linxin666/dsh-client-ui-skill-explorer",
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-skill-explorer"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-skill-explorer"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-task-board": {
+      "installSpec": "@linxin666/dsh-client-ui-task-board",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @linxin666/dsh-client-ui-task-board",
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-task-board"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-task-board"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-ssh": {
+      "installSpec": "@linxin666/dsh-ssh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @linxin666/dsh-ssh",
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-ssh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-ssh"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-web-all": {
+      "installSpec": "@linxin666/dsh-web-all",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @linxin666/dsh-web-all",
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-web-all"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-web-all"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-git-graph": {
+      "installSpec": "@linxin666/dsh-client-ui-git-graph",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @linxin666/dsh-client-ui-git-graph",
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-git-graph"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-git-graph"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-remote-web-ui": {
+      "installSpec": "@linxin666/dsh-remote-web-ui",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @linxin666/dsh-remote-web-ui",
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-remote-web-ui"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-remote-web-ui"
+    },
+    "zhu1090093659/dsh-web--packages-dsh-plugin-manager": {
+      "installSpec": "github:zhu1090093659/dsh-web#path:/packages/dsh-plugin-manager",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-plugin-manager"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhu1090093659/dsh-web#path:/packages/dsh-plugin-manager"
+    },
+    "elysia395/dsh-wallpaper-engine": {
+      "installSpec": "dsh-plugin-wallpaper-engine",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-wallpaper-engine",
+        "dsh plugin --profile web add github:elysia395/dsh-wallpaper-engine"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:elysia395/dsh-wallpaper-engine"
+    },
+    "ranxianglei/billion-context": {
+      "installSpec": "billion-context",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add billion-context",
+        "dsh plugin --profile web add github:ranxianglei/billion-context"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ranxianglei/billion-context"
+    },
+    "ccch1mneyyy/dsh-TUI": {
+      "installSpec": "@deepseek-harness-tui/dsh-tui",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @deepseek-harness-tui/dsh-tui",
+        "dsh plugin --profile web add github:ccch1mneyyy/dsh-TUI"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ccch1mneyyy/dsh-TUI"
+    },
+    "MeteorNOX/DeepSeek-Balance-Whale-Widget": {
+      "installSpec": "dsh-whale-widget",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-whale-widget",
+        "dsh plugin --profile web add github:MeteorNOX/DeepSeek-Balance-Whale-Widget"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:MeteorNOX/DeepSeek-Balance-Whale-Widget"
+    },
+    "PC2005-cloud/dsh-pet--dsh-pet": {
+      "installSpec": "dsh-pet",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-pet",
+        "dsh plugin --profile web add github:PC2005-cloud/dsh-pet#path:/dsh-pet"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:PC2005-cloud/dsh-pet#path:/dsh-pet"
+    },
+    "yjh051108/dsh-routing-suite": {
+      "installSpec": "github:yjh051108/dsh-routing-suite",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:yjh051108/dsh-routing-suite"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:yjh051108/dsh-routing-suite"
+    },
+    "QingYunA/answer-me-with-html": {
+      "installSpec": "github:QingYunA/answer-me-with-html",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:QingYunA/answer-me-with-html"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:QingYunA/answer-me-with-html"
+    },
+    "loopx-project/loopx--packages-dsh-loopx-plugin": {
+      "installSpec": "dsh-loopx-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-loopx-plugin",
+        "dsh plugin --profile web add -w \"https://github.com/loopx-project/loopx/releases/download/dsh-loopx-plugin-v0.1.1-beta.8/dsh-loopx-plugin-0.1.1-beta.8.tgz\"",
+        "dsh plugin --profile web add github:loopx-project/loopx#path:/packages/dsh-loopx-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:loopx-project/loopx#path:/packages/dsh-loopx-plugin"
+    },
+    "Q00/ouroboros--integrations-dsh-plugin": {
+      "installSpec": "github:Q00/ouroboros#path:/integrations/dsh-plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Q00/ouroboros#path:/integrations/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Q00/ouroboros#path:/integrations/dsh-plugin"
+    },
+    "T-Auto/dsh-ops": {
+      "installSpec": "dsh-ops",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-ops",
+        "dsh plugin --profile web add github:T-Auto/dsh-ops"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:T-Auto/dsh-ops"
+    },
+    "bowenliang123/dsh-context": {
+      "installSpec": "dsh-context",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-context",
+        "dsh plugin --profile web add github:bowenliang123/dsh-context"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:bowenliang123/dsh-context"
+    },
+    "iflytek/skillhub--plugins-dsh": {
+      "installSpec": "@astron-team/skillhub-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @astron-team/skillhub-dsh",
+        "dsh plugin --profile web add github:iflytek/skillhub#path:/plugins/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:iflytek/skillhub#path:/plugins/dsh"
+    },
+    "omdsh-dev/DSH-better-sidebar": {
+      "installSpec": "dsh-better-sidebar",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-better-sidebar",
+        "dsh plugin --profile web add github:omdsh-dev/DSH-better-sidebar"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:omdsh-dev/DSH-better-sidebar"
+    },
+    "Hithink-Tech-Org/Financial-API--dsh-plugins-hithink-finance": {
+      "installSpec": "@hithink-tech/dsh-finance",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @hithink-tech/dsh-finance",
+        "dsh plugin --profile web add -w \"https://github.com/Hithink-Tech-Org/Financial-API/releases/download/v0.2.5/hithink-tech-dsh-finance-0.1.0.tgz\"",
+        "dsh plugin --profile web add github:Hithink-Tech-Org/Financial-API#path:/dsh-plugins/hithink-finance"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Hithink-Tech-Org/Financial-API#path:/dsh-plugins/hithink-finance"
+    },
+    "liustack/modlens": {
+      "installSpec": "@liustack/modlens",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @liustack/modlens",
+        "dsh plugin --profile web add github:liustack/modlens"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:liustack/modlens"
+    },
+    "Minglink/dsh-infinite-gen-4": {
+      "installSpec": "github:Minglink/dsh-infinite-gen-4",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Minglink/dsh-infinite-gen-4"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Minglink/dsh-infinite-gen-4"
+    },
+    "liguobao/ds-harness-remote": {
+      "installSpec": "ds-harness-remote",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add ds-harness-remote",
+        "dsh plugin --profile web add -w \"https://github.com/liguobao/ds-harness-remote/releases/download/v0.6.0/ds-harness-remote-0.6.0.tgz\"",
+        "dsh plugin --profile web add github:liguobao/ds-harness-remote"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:liguobao/ds-harness-remote"
+    },
+    "xmanrui/dsh-im": {
+      "installSpec": "@xmanrui/dsh-im",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @xmanrui/dsh-im",
+        "dsh plugin --profile web add github:xmanrui/dsh-im"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:xmanrui/dsh-im"
+    },
+    "strukto-ai/mirage--typescript-packages-dsh": {
+      "installSpec": "@struktoai/mirage-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @struktoai/mirage-dsh",
+        "dsh plugin --profile web add github:strukto-ai/mirage#path:/typescript/packages/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:strukto-ai/mirage#path:/typescript/packages/dsh"
+    },
+    "agentscope-ai/ReMe--integrations-dsh": {
+      "installSpec": "@agentscope-ai/reme-dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @agentscope-ai/reme-dsh-plugin",
+        "dsh plugin --profile web add github:agentscope-ai/ReMe#path:/integrations/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:agentscope-ai/ReMe#path:/integrations/dsh"
+    },
+    "helloHub1212/dsh-windows-mcp": {
+      "installSpec": "dsh-windows-mcp",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-windows-mcp",
+        "dsh plugin --profile web add github:helloHub1212/dsh-windows-mcp"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:helloHub1212/dsh-windows-mcp"
+    },
+    "chuspeeism/dashi-taskboard--integrations-deepseek-harness": {
+      "installSpec": "github:chuspeeism/dashi-taskboard#path:/integrations/deepseek-harness",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:chuspeeism/dashi-taskboard#path:/integrations/deepseek-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:chuspeeism/dashi-taskboard#path:/integrations/deepseek-harness"
+    },
+    "shaobeichen/dsh-pocket": {
+      "installSpec": "dsh-pocket",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-pocket",
+        "dsh plugin --profile web add github:shaobeichen/dsh-pocket"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:shaobeichen/dsh-pocket"
+    },
+    "NanmiCoder/dsh-agent-teams": {
+      "installSpec": "@nanmicoder/dsh-agent-teams",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @nanmicoder/dsh-agent-teams",
+        "dsh plugin --profile web add github:NanmiCoder/dsh-agent-teams"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:NanmiCoder/dsh-agent-teams"
+    },
+    "EthanYoQ/AI-Novel-Writer--plugins-dsh-ai-novel-writer": {
+      "installSpec": "@ethanyoq/dsh-ai-novel-writer",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @ethanyoq/dsh-ai-novel-writer",
+        "dsh plugin --profile web add github:EthanYoQ/AI-Novel-Writer#path:/plugins/dsh-ai-novel-writer"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:EthanYoQ/AI-Novel-Writer#path:/plugins/dsh-ai-novel-writer"
+    },
+    "Small-tailqwq/dsh-deep-whale--maid-atelier": {
+      "installSpec": "@smalltailqwq/dsh-client-ui-skin-maid-atelier",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @smalltailqwq/dsh-client-ui-skin-maid-atelier",
+        "dsh plugin --profile web add github:Small-tailqwq/dsh-deep-whale#path:/maid-atelier"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Small-tailqwq/dsh-deep-whale#path:/maid-atelier"
+    },
+    "zilliztech/memsearch--plugins-dsh": {
+      "installSpec": "@zilliz/memsearch-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @zilliz/memsearch-dsh",
+        "dsh plugin --profile web add github:zilliztech/memsearch#path:/plugins/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zilliztech/memsearch#path:/plugins/dsh"
+    },
+    "dingminhua/dsh-connect-workbuddy": {
+      "installSpec": "dsh-connect-workbuddy",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-connect-workbuddy",
+        "dsh plugin --profile web add github:dingminhua/dsh-connect-workbuddy"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:dingminhua/dsh-connect-workbuddy"
+    },
+    "sixtysevenlf/dsh-blender-plugin": {
+      "installSpec": "dsh-blender-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-blender-plugin",
+        "dsh plugin --profile web add github:sixtysevenlf/dsh-blender-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:sixtysevenlf/dsh-blender-plugin"
+    },
+    "kenryu42/cc-safety-net": {
+      "installSpec": "cc-safety-net",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add cc-safety-net",
+        "dsh plugin --profile web add github:kenryu42/cc-safety-net"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:kenryu42/cc-safety-net"
+    },
+    "shanliuling/dsh-image-gen": {
+      "installSpec": "dsh-image-gen",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-image-gen",
+        "dsh plugin --profile web add github:shanliuling/dsh-image-gen"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:shanliuling/dsh-image-gen"
+    },
+    "DDDMUC/dsh-free-search": {
+      "installSpec": "dsh-free-search",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-free-search",
+        "dsh plugin --profile web add github:DDDMUC/dsh-free-search"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:DDDMUC/dsh-free-search"
+    },
+    "flizzywine/dsh-tavern--tavern-plugin-packages-dsh-tavern": {
+      "installSpec": "https://github.com/flizzywine/dsh-tavern/releases/download/launcher-current/dsh-tavern.tgz",
+      "installSource": "release",
+      "installCommands": [
+        "dsh plugin --profile web add -w \"https://github.com/flizzywine/dsh-tavern/releases/download/launcher-current/dsh-tavern.tgz\"",
+        "dsh plugin --profile web add github:flizzywine/dsh-tavern#path:/tavern-plugin/packages/dsh-tavern"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:flizzywine/dsh-tavern#path:/tavern-plugin/packages/dsh-tavern"
+    },
+    "woniuniuniu/dsh-media-desk": {
+      "installSpec": "dsh-media-desk",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-media-desk",
+        "dsh plugin --profile web add github:woniuniuniu/dsh-media-desk"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:woniuniuniu/dsh-media-desk"
+    },
+    "ADWMC/helm-d--packages-helmd": {
+      "installSpec": "https://github.com/ADWMC/helm-d/releases/download/v0.5.2/helmd.tgz",
+      "installSource": "release",
+      "installCommands": [
+        "dsh plugin --profile web add -w \"https://github.com/ADWMC/helm-d/releases/download/v0.5.2/helmd.tgz\"",
+        "dsh plugin --profile web add github:ADWMC/helm-d#path:/packages/helmd"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ADWMC/helm-d#path:/packages/helmd"
+    },
+    "vshulcz/deja-vu--extensions-dsh": {
+      "installSpec": "dsh-deja",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-deja",
+        "dsh plugin --profile web add github:vshulcz/deja-vu#path:/extensions/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:vshulcz/deja-vu#path:/extensions/dsh"
+    },
+    "Miaotofu01/Study-Mate": {
+      "installSpec": "@yunmiao/studymate",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @yunmiao/studymate",
+        "dsh plugin --profile web add github:Miaotofu01/Study-Mate"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Miaotofu01/Study-Mate"
+    },
+    "hyhmrright/brooks-lint": {
+      "installSpec": "brooks-lint",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add brooks-lint",
+        "dsh plugin --profile web add github:hyhmrright/brooks-lint"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:hyhmrright/brooks-lint"
+    },
+    "zhoushoujianwork/easyeda-agent": {
+      "installSpec": "https://github.com/zhoushoujianwork/easyeda-agent/releases/latest/download/easyeda-agent-dsh.tgz",
+      "installSource": "release",
+      "installCommands": [
+        "dsh plugin --profile web add -w \"https://github.com/zhoushoujianwork/easyeda-agent/releases/latest/download/easyeda-agent-dsh.tgz\"",
+        "dsh plugin --profile web add github:zhoushoujianwork/easyeda-agent"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zhoushoujianwork/easyeda-agent"
+    },
+    "c1overzz/dsh-bili-scroll": {
+      "installSpec": "dsh-bili-scroll",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-bili-scroll",
+        "dsh plugin --profile web add github:c1overzz/dsh-bili-scroll"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:c1overzz/dsh-bili-scroll"
+    },
+    "first-fluke/oh-my-agent--integrations-dsh": {
+      "installSpec": "github:first-fluke/oh-my-agent#path:/integrations/dsh",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:first-fluke/oh-my-agent#path:/integrations/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:first-fluke/oh-my-agent#path:/integrations/dsh"
+    },
+    "GanyuanRan/Aegis": {
+      "installSpec": "github:GanyuanRan/Aegis",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:GanyuanRan/Aegis"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:GanyuanRan/Aegis"
+    },
+    "OpenPetsHQ/openpets--packages-dsh": {
+      "installSpec": "@open-pets/dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @open-pets/dsh",
+        "dsh plugin --profile web add github:OpenPetsHQ/openpets#path:/packages/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:OpenPetsHQ/openpets#path:/packages/dsh"
+    },
+    "yjl9903/AnimeGarden--plugins-dsh": {
+      "installSpec": "dsh-plugin-animegarden",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-animegarden",
+        "dsh plugin --profile web add github:yjl9903/AnimeGarden#path:/plugins/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:yjl9903/AnimeGarden#path:/plugins/dsh"
+    },
+    "ysr666/dsh-vision-router": {
+      "installSpec": "dsh-vision-router",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-vision-router",
+        "dsh plugin --profile web add github:ysr666/dsh-vision-router"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ysr666/dsh-vision-router"
+    },
+    "omdsh-dev/dsh-mnemon": {
+      "installSpec": "dsh-mnemon",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-mnemon",
+        "dsh plugin --profile web add github:omdsh-dev/dsh-mnemon"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:omdsh-dev/dsh-mnemon"
+    },
+    "op7418/dsh-guizang-design": {
+      "installSpec": "dsh-guizang-design",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-guizang-design",
+        "dsh plugin --profile web add github:op7418/dsh-guizang-design"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:op7418/dsh-guizang-design"
+    },
+    "liangmianya/dsh-synapse": {
+      "installSpec": "github:liangmianya/dsh-synapse",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:liangmianya/dsh-synapse"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:liangmianya/dsh-synapse"
+    },
+    "omdsh-dev/dsh-browser--packages-browser-bridge-browser": {
+      "installSpec": "github:omdsh-dev/dsh-browser#path:/packages/browser/bridge-browser",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:omdsh-dev/dsh-browser#path:/packages/browser/bridge-browser"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:omdsh-dev/dsh-browser#path:/packages/browser/bridge-browser"
+    },
+    "Alterssss/dsh-bili-whale": {
+      "installSpec": "github:Alterssss/dsh-bili-whale",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Alterssss/dsh-bili-whale"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Alterssss/dsh-bili-whale"
+    },
+    "TencentCloudBase/CloudBase-AI-Toolkit--dsh-plugin": {
+      "installSpec": "@cloudbase/dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @cloudbase/dsh-plugin",
+        "dsh plugin --profile web add github:TencentCloudBase/CloudBase-AI-Toolkit#path:/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:TencentCloudBase/CloudBase-AI-Toolkit#path:/dsh-plugin"
+    },
+    "Yu-tao-Li/dsh-computer-use-win": {
+      "installSpec": "dsh-computer-use-win",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-computer-use-win",
+        "dsh plugin --profile web add github:Yu-tao-Li/dsh-computer-use-win"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Yu-tao-Li/dsh-computer-use-win"
+    },
+    "superdesigndev/superdesign-skill": {
+      "installSpec": "github:superdesigndev/superdesign-skill",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:superdesigndev/superdesign-skill"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:superdesigndev/superdesign-skill"
+    },
+    "omdsh-dev/dsh-genui": {
+      "installSpec": "@changfenhuang/dsh-genui",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @changfenhuang/dsh-genui",
+        "dsh plugin --profile web add github:omdsh-dev/dsh-genui"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:omdsh-dev/dsh-genui"
+    },
+    "LiPu-jpg/Openwrite": {
+      "installSpec": "dsh-openwrite",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-openwrite",
+        "dsh plugin --profile web add -w \"https://github.com/LiPu-jpg/Openwrite/releases/download/v0.2.8/dsh-openwrite-0.2.8.tgz\"",
+        "dsh plugin --profile web add github:LiPu-jpg/Openwrite"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:LiPu-jpg/Openwrite"
+    },
+    "liustack/modsearch": {
+      "installSpec": "@liustack/modsearch",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @liustack/modsearch",
+        "dsh plugin --profile web add github:liustack/modsearch"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:liustack/modsearch"
+    },
+    "saya-ch/dsh-mobile": {
+      "installSpec": "dsh-mobile",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-mobile",
+        "dsh plugin --profile web add github:saya-ch/dsh-mobile"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:saya-ch/dsh-mobile"
+    },
+    "fourzkw/dsh-drawai": {
+      "installSpec": "dsh-drawai",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-drawai",
+        "dsh plugin --profile web add github:fourzkw/dsh-drawai"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:fourzkw/dsh-drawai"
+    },
+    "tong-io/tongflow--packages-dsh-tongflow": {
+      "installSpec": "dsh-tongflow",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-tongflow",
+        "dsh plugin --profile web add github:tong-io/tongflow#path:/packages/dsh-tongflow"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:tong-io/tongflow#path:/packages/dsh-tongflow"
+    },
+    "Alice-Marx/dsh-model-router": {
+      "installSpec": "@ljwei-stak/dsh-model-route-bot",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @ljwei-stak/dsh-model-route-bot",
+        "dsh plugin --profile web add github:Alice-Marx/dsh-model-router"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Alice-Marx/dsh-model-router"
+    },
+    "kingcharleslzy-ai/dsh-qwen-studio": {
+      "installSpec": "https://github.com/kingcharleslzy-ai/dsh-qwen-studio/releases/latest/download/dsh-qwen-studio.tgz",
+      "installSource": "release",
+      "installCommands": [
+        "dsh plugin --profile web add -w \"https://github.com/kingcharleslzy-ai/dsh-qwen-studio/releases/latest/download/dsh-qwen-studio.tgz\"",
+        "dsh plugin --profile web add github:kingcharleslzy-ai/dsh-qwen-studio"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:kingcharleslzy-ai/dsh-qwen-studio"
+    },
+    "csyangwen/dsh-memory-evolve": {
+      "installSpec": "github:csyangwen/dsh-memory-evolve",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:csyangwen/dsh-memory-evolve"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:csyangwen/dsh-memory-evolve"
+    },
+    "SeaOf0/dsh-redteam-model": {
+      "installSpec": "github:SeaOf0/dsh-redteam-model",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:SeaOf0/dsh-redteam-model"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:SeaOf0/dsh-redteam-model"
+    },
+    "Anionex/dsh-vision-toolkit": {
+      "installSpec": "@anionex/dsh-vision-toolkit",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @anionex/dsh-vision-toolkit",
+        "dsh plugin --profile web add github:Anionex/dsh-vision-toolkit"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Anionex/dsh-vision-toolkit"
+    },
+    "toby-bridges/api-relay-audit": {
+      "installSpec": "dsh-api-relay-audit",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-api-relay-audit",
+        "dsh plugin --profile web add github:toby-bridges/api-relay-audit"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:toby-bridges/api-relay-audit"
+    },
+    "Aisland-SJL/dsh-worktable--01_content": {
+      "installSpec": "https://github.com/Aisland-SJL/dsh-worktable/releases/latest/download/dsh-worktable.tgz",
+      "installSource": "release",
+      "installCommands": [
+        "dsh plugin --profile web add -w \"https://github.com/Aisland-SJL/dsh-worktable/releases/latest/download/dsh-worktable.tgz\"",
+        "dsh plugin --profile web add github:Aisland-SJL/dsh-worktable#path:/01_content"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Aisland-SJL/dsh-worktable#path:/01_content"
+    },
+    "6shenhonghong9/dsh-startup-screen": {
+      "installSpec": "github:6shenhonghong9/dsh-startup-screen",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:6shenhonghong9/dsh-startup-screen"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:6shenhonghong9/dsh-startup-screen"
+    },
+    "WNLUO/dsh-mobile-plugin": {
+      "installSpec": "dsh-mobile-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-mobile-plugin",
+        "dsh plugin --profile web add github:WNLUO/dsh-mobile-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:WNLUO/dsh-mobile-plugin"
+    },
+    "SAOS-3624/dsh-see-now": {
+      "installSpec": "dsh-see-now",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-see-now",
+        "dsh plugin --profile web add github:SAOS-3624/dsh-see-now"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:SAOS-3624/dsh-see-now"
+    },
+    "aureth-labs/dsh-aurabot-qq": {
+      "installSpec": "dsh-aurabot-qq",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-aurabot-qq",
+        "dsh plugin --profile web add github:aureth-labs/dsh-aurabot-qq"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:aureth-labs/dsh-aurabot-qq"
+    },
+    "chenxiachan/thoughtdag--dsh": {
+      "installSpec": "dsh-thoughtdag",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-thoughtdag",
+        "dsh plugin --profile web add github:chenxiachan/thoughtdag#path:/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:chenxiachan/thoughtdag#path:/dsh"
+    },
+    "Nwflower/dsh-claude-style": {
+      "installSpec": "dsh-claude-style",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-claude-style",
+        "dsh plugin --profile web add github:Nwflower/dsh-claude-style"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Nwflower/dsh-claude-style"
+    },
+    "Han-1413141/dsh-cost-meter": {
+      "installSpec": "dsh-cost-meter",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-cost-meter",
+        "dsh plugin --profile web add github:Han-1413141/dsh-cost-meter"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Han-1413141/dsh-cost-meter"
+    },
+    "dream-num/dsh-univer-office": {
+      "installSpec": "dsh-univer-office",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-univer-office",
+        "dsh plugin --profile web add github:dream-num/dsh-univer-office"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:dream-num/dsh-univer-office"
+    },
+    "FuRongJun-1999/dsh-memory": {
+      "installSpec": "@furongjun1999/dsh-memory",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @furongjun1999/dsh-memory",
+        "dsh plugin --profile web add github:FuRongJun-1999/dsh-memory"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:FuRongJun-1999/dsh-memory"
+    },
+    "Nagi-ovo/dsh-ads": {
+      "installSpec": "@nagi-ovo/dsh-ads",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @nagi-ovo/dsh-ads",
+        "dsh plugin --profile web add github:Nagi-ovo/dsh-ads"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Nagi-ovo/dsh-ads"
+    },
+    "theBigGavin/marketingdashboard": {
+      "installSpec": "github:theBigGavin/marketingdashboard",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:theBigGavin/marketingdashboard"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:theBigGavin/marketingdashboard"
+    },
+    "anysearch-team/anysearch-dsh": {
+      "installSpec": "@anysearch/anysearch-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @anysearch/anysearch-dsh",
+        "dsh plugin --profile web add github:anysearch-team/anysearch-dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:anysearch-team/anysearch-dsh"
+    },
+    "XDTrees/dsh-xdpool": {
+      "installSpec": "dsh-xdpool",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-xdpool",
+        "dsh plugin --profile web add github:XDTrees/dsh-xdpool"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:XDTrees/dsh-xdpool"
+    },
+    "XDTrees/dsh-workbuddy-xdpool": {
+      "installSpec": "github:XDTrees/dsh-workbuddy-xdpool",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:XDTrees/dsh-workbuddy-xdpool"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:XDTrees/dsh-workbuddy-xdpool"
+    },
+    "Clearailhc/clearai-dsh": {
+      "installSpec": "clearai-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add clearai-dsh",
+        "dsh plugin --profile web add github:Clearailhc/clearai-dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Clearailhc/clearai-dsh"
+    },
+    "adoresever/graph-memory": {
+      "installSpec": "github:adoresever/graph-memory",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:adoresever/graph-memory"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:adoresever/graph-memory"
+    },
+    "V1ki/dsh-plugin-subscriptions": {
+      "installSpec": "dsh-plugin-subscriptions",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-subscriptions",
+        "dsh plugin --profile web add github:V1ki/dsh-plugin-subscriptions"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:V1ki/dsh-plugin-subscriptions"
+    },
+    "tencent-connect/dsh-qqbot": {
+      "installSpec": "@tencent-connect/dsh-qqbot",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @tencent-connect/dsh-qqbot",
+        "dsh plugin --profile web add github:tencent-connect/dsh-qqbot"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:tencent-connect/dsh-qqbot"
+    },
+    "MichengAI/dsh-skills-manager": {
+      "installSpec": "@michengai/dsh-skills-manager",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @michengai/dsh-skills-manager",
+        "dsh plugin --profile web add github:MichengAI/dsh-skills-manager"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:MichengAI/dsh-skills-manager"
+    },
+    "LivXue/dsh-plugin-shop--packages-dsh-plugin-shop": {
+      "installSpec": "dsh-plugin-shop",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-shop",
+        "dsh plugin --profile web add github:LivXue/dsh-plugin-shop#path:/packages/dsh-plugin-shop"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:LivXue/dsh-plugin-shop#path:/packages/dsh-plugin-shop"
+    },
+    "SAOS-3624/dsh-video-storyboard": {
+      "installSpec": "dsh-video-storyboard",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-video-storyboard",
+        "dsh plugin --profile web add github:SAOS-3624/dsh-video-storyboard"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:SAOS-3624/dsh-video-storyboard"
+    },
+    "sandbaseai/sandbase-harness": {
+      "installSpec": "github:sandbaseai/sandbase-harness",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:sandbaseai/sandbase-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:sandbaseai/sandbase-harness"
+    },
+    "chenkezhen480/dsh-world": {
+      "installSpec": "dsh-world",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-world",
+        "dsh plugin --profile web add github:chenkezhen480/dsh-world"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:chenkezhen480/dsh-world"
+    },
+    "Roland0511/dsh-marktext": {
+      "installSpec": "dsh-marktext",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-marktext",
+        "dsh plugin --profile web add github:Roland0511/dsh-marktext"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Roland0511/dsh-marktext"
+    },
+    "Fisfzy/dsh-ego-browser": {
+      "installSpec": "github:Fisfzy/dsh-ego-browser",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Fisfzy/dsh-ego-browser"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Fisfzy/dsh-ego-browser"
+    },
+    "howmp/dsh-pentest": {
+      "installSpec": "@howmp/dsh-pentest",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @howmp/dsh-pentest",
+        "dsh plugin --profile web add github:howmp/dsh-pentest"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:howmp/dsh-pentest"
+    },
+    "Jestions-dev/dsh-download-server": {
+      "installSpec": "dsh-dl-server",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-dl-server",
+        "dsh plugin --profile web add github:Jestions-dev/dsh-download-server"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Jestions-dev/dsh-download-server"
+    },
+    "yyh-001/dsh-meme": {
+      "installSpec": "dsh-meme",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-meme",
+        "dsh plugin --profile web add github:yyh-001/dsh-meme"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:yyh-001/dsh-meme"
+    },
+    "inclusionAI/Avernet--apps-bcs-crates-plugins-deepseek-harness-channel-bcn": {
+      "installSpec": "@avernet-plugin/deepseek-harness-channel-bcn",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @avernet-plugin/deepseek-harness-channel-bcn",
+        "dsh plugin --profile web add github:inclusionAI/Avernet#path:/apps/bcs/crates/plugins/deepseek-harness-channel-bcn"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:inclusionAI/Avernet#path:/apps/bcs/crates/plugins/deepseek-harness-channel-bcn"
+    },
+    "gitroomhq/postiz-agent--plugins-dsh-postiz": {
+      "installSpec": "dsh-postiz",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-postiz",
+        "dsh plugin --profile web add github:gitroomhq/postiz-agent#path:/plugins/dsh-postiz"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:gitroomhq/postiz-agent#path:/plugins/dsh-postiz"
+    },
+    "dhicoc/dsh-reverse-skill": {
+      "installSpec": "@dhicoc/dsh-reverse-skill",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @dhicoc/dsh-reverse-skill",
+        "dsh plugin --profile web add github:dhicoc/dsh-reverse-skill"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:dhicoc/dsh-reverse-skill"
+    },
+    "WSL043/dsh-codex-subscription": {
+      "installSpec": "dsh-codex-subscription",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-codex-subscription",
+        "dsh plugin --profile web add github:WSL043/dsh-codex-subscription"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:WSL043/dsh-codex-subscription"
+    },
+    "lijiaqi-AI-Product-Manager/dsh-agent-compare": {
+      "installSpec": "dsh-agent-compare",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-agent-compare",
+        "dsh plugin --profile web add github:lijiaqi-AI-Product-Manager/dsh-agent-compare"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:lijiaqi-AI-Product-Manager/dsh-agent-compare"
+    },
+    "meka-im/google-trends-for-agent": {
+      "installSpec": "google-trends-for-agent",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add google-trends-for-agent",
+        "dsh plugin --profile web add github:meka-im/google-trends-for-agent"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:meka-im/google-trends-for-agent"
+    },
+    "FSMargoo/dsh-at-file": {
+      "installSpec": "github:FSMargoo/dsh-at-file",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:FSMargoo/dsh-at-file"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:FSMargoo/dsh-at-file"
+    },
+    "Ikalus1988/MisakaNet": {
+      "installSpec": "misakanet",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add misakanet",
+        "dsh plugin --profile web add github:Ikalus1988/MisakaNet"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Ikalus1988/MisakaNet"
+    },
+    "EthanYoQ/Invoice-Downloader--plugins-dsh-invoice-downloader": {
+      "installSpec": "@ethanyoq/dsh-invoice-downloader",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @ethanyoq/dsh-invoice-downloader",
+        "dsh plugin --profile web add github:EthanYoQ/Invoice-Downloader#path:/plugins/dsh-invoice-downloader"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:EthanYoQ/Invoice-Downloader#path:/plugins/dsh-invoice-downloader"
+    },
+    "Yuuyuko-uu/dsh-fish-memory": {
+      "installSpec": "dsh-fish-memory",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-fish-memory",
+        "dsh plugin --profile web add github:Yuuyuko-uu/dsh-fish-memory"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Yuuyuko-uu/dsh-fish-memory"
+    },
+    "uumit-ai/dsh-uumit-remote": {
+      "installSpec": "@uumit-ai/dsh-uumit-remote",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @uumit-ai/dsh-uumit-remote",
+        "dsh plugin --profile web add github:uumit-ai/dsh-uumit-remote"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:uumit-ai/dsh-uumit-remote"
+    },
+    "text2future/flowix--dsh-flowix-memory": {
+      "installSpec": "github:text2future/flowix#path:/dsh-flowix-memory",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:text2future/flowix#path:/dsh-flowix-memory"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:text2future/flowix#path:/dsh-flowix-memory"
+    },
+    "xqpsec/dsh-jailbreak": {
+      "installSpec": "github:xqpsec/dsh-jailbreak",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:xqpsec/dsh-jailbreak"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:xqpsec/dsh-jailbreak"
+    },
+    "tianacloud/dsh-tiana": {
+      "installSpec": "@tianacloud/dsh-tiana",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @tianacloud/dsh-tiana",
+        "dsh plugin --profile web add github:tianacloud/dsh-tiana"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:tianacloud/dsh-tiana"
+    },
+    "Mars-Sea/dsh-commandcode-provider": {
+      "installSpec": "@mars-sea/dsh-commandcode-provider",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @mars-sea/dsh-commandcode-provider",
+        "dsh plugin --profile web add github:Mars-Sea/dsh-commandcode-provider"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Mars-Sea/dsh-commandcode-provider"
+    },
+    "ECNU/EduWork--packages-dsh-literature": {
+      "installSpec": "@eduwork/dsh-literature",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-literature",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-literature"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-literature"
+    },
+    "ECNU/EduWork--packages-dsh-oidc": {
+      "installSpec": "@eduwork/dsh-oidc",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-oidc",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-oidc"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-oidc"
+    },
+    "ECNU/EduWork--packages-dsh-knowledge-studio": {
+      "installSpec": "@eduwork/dsh-knowledge-studio",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-knowledge-studio",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-knowledge-studio"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-knowledge-studio"
+    },
+    "ECNU/EduWork--packages-dsh-mail": {
+      "installSpec": "@eduwork/dsh-mail",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-mail",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-mail"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-mail"
+    },
+    "ECNU/EduWork--packages-dsh-memory": {
+      "installSpec": "@eduwork/dsh-memory",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-memory",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-memory"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-memory"
+    },
+    "ECNU/EduWork--packages-dsh-annotation": {
+      "installSpec": "@eduwork/dsh-annotation",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-annotation",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-annotation"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-annotation"
+    },
+    "ECNU/EduWork--packages-dsh-remote-access": {
+      "installSpec": "@eduwork/dsh-remote-access",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-remote-access",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-remote-access"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-remote-access"
+    },
+    "ECNU/EduWork--packages-dsh-decision": {
+      "installSpec": "@eduwork/dsh-decision",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-decision",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-decision"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-decision"
+    },
+    "ECNU/EduWork--packages-dsh-side-chat": {
+      "installSpec": "@eduwork/dsh-side-chat",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-side-chat",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-side-chat"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-side-chat"
+    },
+    "ECNU/EduWork--packages-dsh-verymath": {
+      "installSpec": "@eduwork/dsh-verymath",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-verymath",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-verymath"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-verymath"
+    },
+    "ECNU/EduWork--packages-dsh-message-edit": {
+      "installSpec": "@eduwork/dsh-message-edit",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-message-edit",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-message-edit"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-message-edit"
+    },
+    "ECNU/EduWork--packages-dsh-auto-approval": {
+      "installSpec": "@eduwork/dsh-auto-approval",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @eduwork/dsh-auto-approval",
+        "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-auto-approval"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-auto-approval"
+    }
+  }
+}

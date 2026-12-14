@@ -1,0 +1,57 @@
+# 实施前基线（2026-12-14 08:59）
+
+命令：npm --prefix MyCreatorPlugin run verify
+退出码：0（typecheck + check:build + check:bundle + 27 项契约测试全部通过）
+
+## 测试汇总
+ℹ tests 27
+ℹ pass 27
+ℹ fail 0
+ℹ duration_ms 676.267041
+
+## 测试清单
+  ✔ Client registers main, sidebar.panellist, locale, and all toolviews cleanly (38.133166ms)
+  ✔ Workbench renders 4 modes (image/video/game/novel), uses custom JimengSelect (no native <select>), toggles Agent drawer, and returns to chat (39.968875ms)
+  ✔ Settings handles scroll with focus in its content (23.151709ms)
+  ✔ Settings handles escape with focus in its content (21.852125ms)
+  ✔ Same model ID from two channels can be selected independently (15.282833ms)
+  ✔ Light appearance separates control outlines from decorative borders (11.748041ms)
+  ✔ Selector popover escapes backdrop-filter ancestors (22.056792ms)
+  ✔ A non-searchable selector confirms the keyboard-highlighted option (14.565125ms)
+  ✔ Settings wraps Tab and keeps the dialog open when Escape dismisses a selector (19.625959ms)
+  ✔ Video resolution displays and selects a capability option (17.074417ms)
+  ✔ tool.call.toolview does NOT hijack main panel during history replay, only on live result (4.944292ms)
+  ✔ Default config uses MiniMax Global and exactly three presets (27.976166ms)
+  ✔ Saving channels clears a removed channel reference even when the patch omits it (1.966583ms)
+  ✔ Saving channels rejects blank IDs and retains the first duplicate with its previous key (2.560959ms)
+  ✔ H3 image generation posts size=auto with area and no images (5.254292ms)
+  ✔ H3 image edit posts reference images to /v1/images/edits (3.575833ms)
+  ✔ H3 image keeps successes when one item fails and fails fast when all fail (4.478125ms)
+  ✔ H3 video creates and queries through the V2 endpoints (503.4795ms)
+  ✔ Host exports Schemastery Config and fails loudly on invalid config (1.477792ms)
+  ✔ MiniMax driver executes image_generation and video_generation + query/files retrieve (3.620834ms)
+  ✔ Host activates cleanly in minimal CLI profile without connection/webServer/skills (0.850292ms)
+  ✔ Runtime state lives in stateDir (not package root) and secrets are never leaked (1.647417ms)
+  ✔ mycreator_open reports clientReady: false when headless and succeeds when heartbeat is live (0.989916ms)
+  ✔ mycreator_task polling aborts immediately on exec.signal (40.680333ms)
+  ✔ Asset route rejects path traversal and disabled remote proxy (2.42ms)
+  ✔ Workspace scan stays non-destructive on empty dirs and scaffolds/builds games + zip safely (8.79875ms)
+  ✔ Scoped novel outline guard only blocks brand-new chapters without usable outline (29.168209ms)
+
+## 既有 polish change 记录的旧基线
+Change 'polish-mycreator-ui-theme-channels' is valid
+
+实施前基线：npm --prefix MyCreatorPlugin run verify
+退出码：2（在 typecheck 阶段停止，未运行构建校验和测试）
+src/client/features/media/MediaStudio.tsx:138 — TS2448: Block-scoped variable 'previewItem' used before its declaration.
+src/host/config/store.ts:239 — TS7006: Parameter 'ch' implicitly has an 'any' type.
+
+本轮检查：npm --prefix MyCreatorPlugin run build 与 npm --prefix MyCreatorPlugin run verify 均通过；契约测试 22 条通过。
+浅色装饰边框保留 #dde3ec；控件边框 #707e91 和焦点色 #006b54 对四种代表性浅色底的最低对比度分别为 3.49:1 和 5.49:1。真实 DSH 桌面视觉验收仍未执行。
+
+H3 与弹层修复轮次：
+- npm --prefix MyCreatorPlugin run verify 通过，契约测试 27 条通过（Host 19 / Client 8）。
+- 新增 H3 接口路径：/v1/images/generations、/v1/images/edits、/v2/video_generation、/v2/query/video_generation/{task_id}；旧 /v1/image_generation 与 /v1/video_generation 回归通过。
+- JimengSelect 弹层改为 createPortal 挂载到 .mc-root，回归用例确认弹层不再位于 .mc-composer / [role="dialog"] 内。
+- 依赖变化：新增开发期类型包 @types/react-dom@19.1.0（runtime 仍为外部 react-dom）。
+- 待人工验收：真实 MiniMax Key 下的 H3 生成 / 编辑 / 视频任务，以及 DSH 桌面内深浅两色与弹层位置。

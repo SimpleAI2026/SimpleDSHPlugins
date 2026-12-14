@@ -1,0 +1,3 @@
+✓ change/integrate-comfyui-plugin
+✓ change/integrate-motion-anything-plugin
+Totals: 2 passed, 0 failed (2 items)

@@ -1,0 +1,299 @@
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type { ChannelConfig, ChannelDriver, MyCreatorPluginConfig, NormalizedChannel, NormalizedConfig } from '../types.ts';
+import { assertHttpUrl, DEFAULT_CHANNELS } from './schema.ts';
+import type { createMediaService } from '../media/service.ts';
+
+export const PACKAGE_NAME = 'dsh-mycreator-plugin';
+export const DEFAULT_MINIMAX_BASE_URL = 'https://api.minimax.io';
+export const DEFAULT_IMAGE_MODEL = 'image-01';
+export const DEFAULT_VIDEO_MODEL = 'MiniMax-Hailuo-2.3';
+
+export function trimBase(url: string): string {
+  return String(url || '').trim().replace(/\/+$/, '');
+}
+
+export function resolveDefaultStateDir(environment: NodeJS.ProcessEnv = process.env): string {
+  const dshHome = typeof environment.DSH_HOME === 'string' && environment.DSH_HOME.trim()
+    ? environment.DSH_HOME.trim()
+    : join(homedir(), '.dsh');
+  return resolve(dshHome, 'plugins', PACKAGE_NAME);
+}
+
+export function normalizeChannel(raw: ChannelConfig | undefined, index = 0): NormalizedChannel | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const driver: ChannelDriver = raw.driver === 'openai-images'
+    ? 'openai-images'
+    : raw.driver === 'mote'
+      ? 'mote'
+      : 'minimax';
+  const defaultBase = driver === 'minimax' ? DEFAULT_MINIMAX_BASE_URL : '';
+  const baseUrl = trimBase(typeof raw.baseUrl === 'string' && raw.baseUrl.trim() ? raw.baseUrl : defaultBase);
+  if (baseUrl !== '') assertHttpUrl(baseUrl, `channels[${index}].baseUrl`);
+  const id = typeof raw.id === 'string' && raw.id.trim()
+    ? raw.id.trim()
+    : `${driver}-${index + 1}`;
+  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : id;
+  const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
+  const models = Array.isArray(raw.models)
+    ? [...new Set(raw.models.map((m) => (typeof m === 'string' ? m.trim() : '')).filter(Boolean))]
+    : [];
+  const enabled = raw.enabled !== false;
+  return { id, name, driver, baseUrl, apiKey, models, enabled };
+}
+
+export function normalizeConfig(
+  raw: MyCreatorPluginConfig | undefined,
+  environment: NodeJS.ProcessEnv = process.env,
+): NormalizedConfig {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  let channels: NormalizedChannel[] = [];
+  if (Array.isArray(src.channels)) {
+    channels = src.channels
+      .map((ch, idx) => normalizeChannel(ch, idx))
+      .filter((ch): ch is NormalizedChannel => ch !== null);
+  }
+  if (channels.length === 0) {
+    if (typeof src.baseUrl === 'string' && src.baseUrl.trim()) {
+      const legacy = normalizeChannel({ id: 'custom', name: 'Custom', driver: 'minimax', baseUrl: src.baseUrl.trim(), apiKey: src.apiKey || '', enabled: true }, 0);
+      if (legacy) channels.push(legacy);
+    } else {
+      channels = DEFAULT_CHANNELS
+        .map((ch, idx) => normalizeChannel(ch, idx))
+        .filter((ch): ch is NormalizedChannel => ch !== null);
+    }
+  } else if (typeof src.apiKey === 'string' && src.apiKey.trim() !== '' && channels[0] && !channels[0].apiKey) {
+    channels[0] = { ...channels[0], apiKey: src.apiKey.trim() };
+  }
+
+  const stateDir = typeof src.stateDir === 'string' && src.stateDir.trim()
+    ? resolve(src.stateDir.trim())
+    : resolveDefaultStateDir(environment);
+
+  const pollIntervalMs = Number.isFinite(src.pollIntervalMs)
+    ? Math.max(500, Math.min(60000, Math.trunc(src.pollIntervalMs as number)))
+    : 3000;
+  const requestTimeoutMs = Number.isFinite(src.requestTimeoutMs)
+    ? Math.max(1000, Math.min(600000, Math.trunc(src.requestTimeoutMs as number)))
+    : 60000;
+
+  return {
+    channels,
+    imageModel: typeof src.imageModel === 'string' && src.imageModel.trim() ? src.imageModel.trim() : DEFAULT_IMAGE_MODEL,
+    videoModel: typeof src.videoModel === 'string' && src.videoModel.trim() ? src.videoModel.trim() : DEFAULT_VIDEO_MODEL,
+    imageChannelId: typeof src.imageChannelId === 'string' ? src.imageChannelId.trim() : '',
+    videoChannelId: typeof src.videoChannelId === 'string' ? src.videoChannelId.trim() : '',
+    outputDir: typeof src.outputDir === 'string' ? src.outputDir.trim() : '',
+    stateDir,
+    pollIntervalMs,
+    requestTimeoutMs,
+    allowNonLocalhostProxy: src.allowNonLocalhostProxy === true,
+    confirmSpending: src.confirmSpending === true,
+    trustedHosts: Array.isArray(src.trustedHosts)
+      ? [...new Set(src.trustedHosts.map((h) => (typeof h === 'string' ? h.trim().toLowerCase() : '')).filter(Boolean))]
+      : [],
+  };
+}
+
+export interface ConfigStore {
+  readonly stateDir: string;
+  readonly overlayPath: string;
+  readonly submissionsDir: string;
+  resolveConfig(raw: MyCreatorPluginConfig | undefined, ctx?: any): Promise<NormalizedConfig>;
+  canEditConfig(ctx: any): boolean;
+  saveConfig(ctx: any, media: any, patch: Record<string, unknown>): Promise<{ status: number; data: Record<string, unknown> }>;
+}
+
+/**
+ * Writable runtime state lives under `$DSH_HOME/plugins/dsh-mycreator-plugin`
+ * (or configured `stateDir`), NEVER inside the package installation directory.
+ */
+export function createConfigStore(
+  initialStateDir?: string,
+  environment: NodeJS.ProcessEnv = process.env,
+): ConfigStore {
+  const stateDir = initialStateDir && initialStateDir.trim()
+    ? resolve(initialStateDir.trim())
+    : resolveDefaultStateDir(environment);
+  const overlayPath = join(stateDir, 'state.json');
+  const submissionsDir = join(stateDir, 'submissions');
+
+  function readOverlay(): Record<string, unknown> {
+    try {
+      const parsed = JSON.parse(readFileSync(overlayPath, 'utf8'));
+      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeOverlay(patch: Record<string, unknown>): Record<string, unknown> {
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    const next = { ...readOverlay(), ...patch };
+    writeFileSync(overlayPath, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+    return next;
+  }
+
+  function findConfigEditorEntry(editor: any): any {
+    try {
+      const entries = editor?.entries?.();
+      if (!Array.isArray(entries)) return undefined;
+      return entries.find((entry: any) => {
+        const name = entry?.name ?? entry?.options?.name ?? entry?.data?.name;
+        return name === PACKAGE_NAME;
+      });
+    } catch {
+      return undefined;
+    }
+  }
+
+  function canEditConfig(ctx: any): boolean {
+    const editor = ctx?.get?.('configEditor');
+    return Boolean(editor && findConfigEditorEntry(editor));
+  }
+
+  async function resolveFromCredentials(ctx: any, keyName: string): Promise<string> {
+    const creds = ctx?.get?.('credentials');
+    if (creds) {
+      try {
+        if (typeof creds.resolve === 'function') {
+          const hit = await creds.resolve(keyName);
+          if (typeof hit?.value === 'string' && hit.value.trim()) return hit.value.trim();
+        }
+        if (typeof creds.get === 'function') {
+          const value = await creds.get(keyName);
+          if (typeof value === 'string' && value.trim()) return value.trim();
+        }
+      } catch {
+        /* ignore unavailable credential */
+      }
+    }
+    const envVal = environment[keyName];
+    return typeof envVal === 'string' ? envVal.trim() : '';
+  }
+
+  async function resolveConfig(raw: MyCreatorPluginConfig | undefined, ctx?: any): Promise<NormalizedConfig> {
+    const overlay = readOverlay();
+    const base = normalizeConfig(raw, environment);
+    const merged = normalizeConfig({ ...base, ...overlay, stateDir }, environment);
+    if (merged.channels.every((ch) => ch.apiKey === '')) {
+      const minimaxKey = await resolveFromCredentials(ctx, 'MINIMAX_API_KEY');
+      const openaiKey = await resolveFromCredentials(ctx, 'OPENAI_API_KEY');
+      const siliconKey = await resolveFromCredentials(ctx, 'SILICONFLOW_API_KEY');
+      merged.channels = merged.channels.map((ch) => {
+        if (ch.driver === 'minimax' && minimaxKey) return { ...ch, apiKey: minimaxKey };
+        if (ch.id === 'siliconflow' && siliconKey) return { ...ch, apiKey: siliconKey, enabled: true };
+        if (ch.driver === 'openai-images' && openaiKey) return { ...ch, apiKey: openaiKey, enabled: true };
+        return ch;
+      });
+    }
+    return merged;
+  }
+
+  async function saveConfig(
+    ctx: any,
+    media: ReturnType<typeof createMediaService>,
+    patch: Record<string, unknown>,
+  ): Promise<{ status: number; data: Record<string, unknown> }> {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+      return { status: 400, data: { ok: false, error: { message: 'patch must be an object' } } };
+    }
+    const next: Record<string, unknown> = {};
+    for (const key of ['imageModel', 'videoModel', 'imageChannelId', 'videoChannelId', 'outputDir']) {
+      if (typeof patch[key] === 'string') next[key] = (patch[key] as string).trim();
+    }
+    if (typeof patch.allowNonLocalhostProxy === 'boolean') next.allowNonLocalhostProxy = patch.allowNonLocalhostProxy;
+    if (typeof patch.confirmSpending === 'boolean') next.confirmSpending = patch.confirmSpending;
+    if (Number.isFinite(patch.pollIntervalMs) && (patch.pollIntervalMs as number) >= 500) {
+      next.pollIntervalMs = Math.trunc(patch.pollIntervalMs as number);
+    }
+    if (Array.isArray(patch.channels)) {
+      const rejected: Array<{ index: number; reason: string }> = [];
+      const rawList = patch.channels as ChannelConfig[];
+      rawList.forEach((ch, idx) => {
+        const rawId = typeof ch?.id === 'string' ? ch.id.trim() : '';
+        if (!rawId) rejected.push({ index: idx, reason: 'channel id must be a non-empty string' });
+      });
+      if (rejected.length > 0) {
+        return {
+          status: 400,
+          data: { ok: false, error: { message: 'invalid channels: id is required', details: rejected } },
+        };
+      }
+      const current = media.channels({ includeSecrets: true }) as NormalizedChannel[];
+      const seenIds = new Set<string>();
+      const channels: NormalizedChannel[] = [];
+      for (let idx = 0; idx < rawList.length; idx += 1) {
+        const normalized = normalizeChannel(rawList[idx], idx);
+        if (!normalized || seenIds.has(normalized.id)) continue;
+        seenIds.add(normalized.id);
+        channels.push(normalized.apiKey !== '' || !current.find((item) => item.id === normalized.id)?.apiKey
+          ? normalized
+          : { ...normalized, apiKey: current.find((item) => item.id === normalized.id)!.apiKey });
+      }
+      next.channels = channels.length > 0 ? channels : DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch): ch is NormalizedChannel => ch !== null);
+    }
+    // imageChannelId / videoChannelId 指向不存在的渠道时清空，避免悬空引用
+    const currentConfig = media.getConfig();
+    const channelIds = new Set(((next.channels as NormalizedChannel[] | undefined) ?? currentConfig.channels).map((ch) => ch.id));
+    for (const key of ['imageChannelId', 'videoChannelId'] as const) {
+      const id = next[key] ?? currentConfig[key];
+      if (typeof id === 'string' && id && !channelIds.has(id)) next[key] = '';
+    }
+    if (Object.keys(next).length === 0) {
+      return { status: 400, data: { ok: false, error: { message: 'nothing to save' } } };
+    }
+    media.configure(next);
+    let mirrored = false;
+    const editor = ctx?.get?.('configEditor');
+    const entry = editor ? findConfigEditorEntry(editor) : undefined;
+    if (editor && entry && typeof editor.edit === 'function') {
+      try {
+        await editor.edit(entry, (current: Record<string, unknown> | undefined) => ({ ...(current || {}), ...next }));
+        mirrored = true;
+      } catch {
+        mirrored = false;
+      }
+    }
+    if (mirrored) {
+      try {
+        rmSync(overlayPath, { force: true });
+      } catch {
+        /* ignore cleanup error */
+      }
+    } else {
+      try {
+        writeOverlay(next);
+      } catch (err) {
+        return {
+          status: 500,
+          data: {
+            ok: false,
+            error: { message: `cannot write ${overlayPath}: ${err instanceof Error ? err.message : String(err)}` },
+          },
+        };
+      }
+    }
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        mirrored,
+        canEditConfig: canEditConfig(ctx),
+        ...media.status(),
+      },
+    };
+  }
+
+  return {
+    stateDir,
+    overlayPath,
+    submissionsDir,
+    resolveConfig,
+    canEditConfig,
+    saveConfig,
+  };
+}

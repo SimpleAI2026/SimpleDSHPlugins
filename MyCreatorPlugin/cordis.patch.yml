@@ -1,0 +1,42 @@
+- insert:
+    - id: mycreator
+      name: dsh-mycreator-plugin
+      config:
+        channels:
+          - id: minimax
+            name: 'MiniMax (海螺 / Image-01)'
+            driver: minimax
+            baseUrl: 'https://api.minimaxi.com'
+            apiKey: ''
+            models: ['image-01', 'image-01-live', 'MiniMax-Hailuo-2.3', 'MiniMax-Hailuo-2.3-Fast', 'MiniMax-Hailuo-02']
+            enabled: true
+          - id: openai
+            name: 'OpenAI Images 兼容'
+            driver: openai-images
+            baseUrl: 'https://api.openai.com'
+            apiKey: ''
+            models: ['gpt-image-1', 'dall-e-3']
+            enabled: false
+          - id: siliconflow
+            name: 'SiliconFlow (硅基流动)'
+            driver: openai-images
+            baseUrl: 'https://api.siliconflow.cn/v1'
+            apiKey: ''
+            models: ['Kwai-Kolors/Kolors', 'black-forest-labs/FLUX.1-schnell']
+            enabled: false
+          - id: zhipu
+            name: '智谱 CogView'
+            driver: openai-images
+            baseUrl: 'https://open.bigmodel.cn/api/paas/v4'
+            apiKey: ''
+            models: ['cogview-4', 'cogview-3-plus']
+            enabled: false
+        imageModel: 'image-01'
+        videoModel: 'MiniMax-Hailuo-2.3'
+        outputDir: ''
+        stateDir: ''
+        pollIntervalMs: 3000
+        requestTimeoutMs: 60000
+        allowNonLocalhostProxy: false
+        confirmSpending: false
+        trustedHosts: []

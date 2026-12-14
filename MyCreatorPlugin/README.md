@@ -1,0 +1,135 @@
+# MyCreatorPlugin (`dsh-mycreator-plugin`)
+
+面向创作者的 **DeepSeek 统一创作控制台**：以单一 DSH 双端 Bundle 融合即梦 AI 风格交互与视觉体验、MiniMax 官方图像/海螺视频生成、HTML5 小游戏构建试玩与小说创作工作台四大模式，并在激活创作模式时用工作台整体替代默认聊天主区。
+
+> 参考即梦 AI 信息架构与交互风格进行界面设计；本插件为开源融合实现，不宣称即梦官方品牌授权。
+
+---
+
+## 1. 模式与上游借鉴映射（融合而非三插件并排）
+
+| 模式 | 主要借鉴 | 明确剔除的上游缺陷 / 冲突 |
+| --- | --- | --- |
+| 图片 (`image`) | `thirdparty/dsh-mote-media`（即梦式输入卡、悬浮下拉、瀑布流、幂等提交）+ MiniMax `image-01` 官方接口 | 剔除 `platform.sgt.site` 默认配置、包根目录 `.mote-state.json` 明文写密钥、轮询忽略 `exec.signal` |
+| 视频 (`video`) | `thirdparty/dsh-mote-media`（首尾帧/轮询体验）+ MiniMax Hailuo (`MiniMax-Hailuo-2.3` / `02`) 官方接口 | 剔除 `generateVideo` 漏传 `AbortSignal`、非受控公网代理 |
+| 游戏 (`game`) | `thirdparty/dsh-game-studio`（Collector 模板、视口模拟器、资产槽位缩略图、HTML/ZIP 导出） | 剔除「右栏作为创作模式主入口」；Base 包不强绑重型 `playwright-core` 浏览器二进制 |
+| 小说 (`novel`) | `thirdparty/oh-story-dsh`（`大纲/`、`设定/`、`正文/`、`追踪/` 目录契约、Markdown 阅读排版与字数统计） | 剔除顶层强阻塞 `inject`、全局无作用域写拦截钩子 |
+
+### 与上游插件互斥建议
+
+若同一 DSH profile 中同时安装了 `@local/dsh-mote-media`、`@zseven-w/dsh-game-studio` 或 `@oh-story/dsh`，会产生重复的 Skills、重复的侧栏/工具入口以及相互竞争的 `tools/pre-execute` 写守卫。建议在启用 `dsh-mycreator-plugin` 前**禁用或卸载**上述上游包。
+
+---
+
+## 2. 默认厂商与渠道预设
+
+插件默认预置以下官方厂商渠道配置（密钥均默认留空，通过环境变量或渠道设置注入）：
+
+| 渠道 | `driver` | 默认端点 | 预置模型 |
+| --- | --- | --- | --- |
+| MiniMax (海螺 / Image-01)，默认启用 | `minimax` | `https://api.minimax.io` | `image-01`、`image-01-live`、`MiniMax-H3-Image`、`MiniMax-H3-Image-Highspeed`、`MiniMax-Hailuo-2.3`、`MiniMax-Hailuo-2.3-Fast`、`MiniMax-Hailuo-02`、`MiniMax-H3`、`MiniMax-H3-Highspeed`、`MiniMax-H3-Lite`、`MiniMax-H3-Max` |
+| OpenAI Images 兼容 | `openai-images` | `https://api.openai.com` | `gpt-image-1`、`dall-e-3` |
+| SiliconFlow (硅基流动) | `openai-images` | `https://api.siliconflow.cn/v1` | `Kwai-Kolors/Kolors`、`black-forest-labs/FLUX.1-schnell` |
+
+设置页只要求选择服务预设并填写 API Key，提供 MiniMax Global、MiniMax 中国（`https://api.minimaxi.com`）、OpenAI Images 与 SiliconFlow 预设；接口地址、驱动、模型列表及默认图片/视频模型自动配置，留空密钥可沿用已存密钥。也支持通过环境变量或 DSH `ctx.credentials` 自动读取 `MINIMAX_API_KEY`、`OPENAI_API_KEY`、`SILICONFLOW_API_KEY`。
+
+已保存的自定义渠道、智谱渠道和 `mote` 驱动仍可通过 Host 配置使用，但不属于设置页的精简预设流程。
+
+### MiniMax H3 接口
+
+| 能力 | 模型 | 接口 |
+| --- | --- | --- |
+| 文生图 | `MiniMax-H3-Image` / `-Highspeed` | `POST /v1/images/generations`（`size: auto` + `aspect_ratio` + `area`） |
+| 图片编辑 | 同上 | `POST /v1/images/edits`（1 ~ 16 张参考图） |
+| 视频生成 | `MiniMax-H3` / `-Highspeed` / `-Lite` / `-Max` | `POST /v2/video_generation`（`content[]` + `role`） |
+| 视频查询 | 同上 | `GET /v2/query/video_generation/{task_id}`（`task.content.url`） |
+
+- H3 图片：面积 `1K` / `2K` / `4K`；超时 600 秒，关闭自动重试（接口不幂等，重试会重复计费）；`data[]` 逐项返回，未通过审核的项以告警形式回显。
+- H3 视频：`MiniMax-H3` 支持 `768P` / `2K`，其余三档仅 `480P` / `768P`；时长 4 ~ 15 秒（`MiniMax-H3-Max` 为 5 ~ 15 秒）；参考图最多 9 张，且不能与首尾帧混用。
+- 旧 `image-01` 与 Hailuo 模型仍走原接口。
+
+---
+
+## 3. Host 工具列表（均基于 `defineTool`）
+
+| 工具名 | 作用与边界 |
+| --- | --- |
+| `mycreator_open` | 请求打开 创作控制台并可选切换 `mode`（`image` / `video` / `game` / `novel`）；无参数时复用最近交接快照；基于 Client 心跳检测 `mainSlotReady`，headless/未连接时诚实返回 `clientReady: false` |
+| `mycreator_close` | 请求退出创作控制台并调用 `ctx.layout.selectPanel(null)` 返回对话；返回 `mode` / `workspace` / `sessionId`，无客户端时返回 `clientReady: false` |
+| `mycreator_models` | 查询已配置渠道与图片/视频模型目录及默认模型 |
+| `mycreator_image` | 提交文生图/图生图（`prepare → generate` 幂等，支持 MiniMax `image-01` 与 OpenAI 兼容驱动，严格响应 `exec.signal`） |
+| `mycreator_video` | 提交文生视频/图生视频/首尾帧（支持 MiniMax Hailuo `/v1/video_generation` 等，默认 `wait_seconds: 0` 返回任务回执，严格响应 `exec.signal`） |
+| `mycreator_task` | 查询/轮询/取消/下载任务（支持 `submission_id` 与 `task_id`，MiniMax 自动通过 `query/video_generation` + `files/retrieve` 提取下载链接，轮询支持 `exec.signal` 中断） |
+| `mycreator_project` | 扫描工作区（`scan`）、探测可选工具（`preflight`）、按用户请求初始化目录（`scaffold`）或构建单文件游戏（`build_game`） |
+
+---
+
+## 4. 运行时行为与边界
+
+### 视觉体系
+
+- 边框、抬升层级、间距与圆角统一使用 `--mc-*` 语义令牌，深浅两色均定义控件边框和键盘焦点色；toast 高于其他浮层。
+- 顶栏支持换行和横向滚动，游戏/小说分栏在窄宽度退化为单列；作品按创建时间倒序排列，缩略图完整保留比例，灯箱展示原图。
+- 通栏警告与卡内提示分离；抽屉和灯箱支持 `Escape`、焦点陷阱及关闭回焦，可见文案提供中英文词典。
+- 图片与视频分别提供 6 条独立灵感提示词，图片侧重画面与材质，视频侧重动作、运镜与时序。所有文本输入与搜索框只保留单焦点边框；绿色/渐变主按钮使用白色文字和加深动作色。参考图与首尾帧提供独立删除按钮。
+- 点击「保存到本地」先通过 DSH `directoryPicker` 选择目录：桌面端弹系统选择框，浏览后端使用应用内目录浏览框；确认后才写入该目录，再尝试打开系统文件管理器，失败会单独提示。已有缓存产物也会复制到本次选择的目录。
+- 生成中的媒体卡片在中央显示旋转 Loading 与状态文本，`pending`、`processing`、`accepted` 等状态先统一归一化；图片、视频和游戏作品详情采用大尺寸上下结构 Modal，依次展示媒体/沙箱预览、提示词或项目信息、编辑与保存/导出操作。
+- 媒体作品使用自然比例瀑布流，按容器宽度以 260px 卡宽和 14px 间距动态计算 1–4 列，宽度不足自动减列，整组实际列宽水平居中；图片/视频以自然宽高比撑开卡片，不使用统一比例容器，避免横图/竖图留边。右上角只显示类型与状态粗点（成功绿色、失败红色）；列表、数量、搜索、筛选和清理均按当前图片/视频模式隔离。
+
+### 异步与生成可靠性
+
+- 只有上游可能已受理但结果不确定时才标记「待核实」；参数、渠道和审核等确定性失败显示原因并允许重试。视频任务登记接口版本，查询异常可见且可恢复。
+- 客户端批量轮询并从 3 秒退避至最多 30 秒，页面隐藏时暂停，卸载时中止请求并同步保存作品。
+- 多张生成逐条准备，准备失败不留下未准备的空占位；失败作品重试使用新提交标识，必须先确认「再次提交并可能再次计费」，不会复用已受理标识重复扣费。
+- 提交前按模型能力校验参考图、首尾帧、时长和分辨率，不合法时在输入区提示并阻止提交。
+
+### 小说与游戏工作台
+
+- 小说打开章节不触发重扫；未保存内容在切章、切工作区、切模式或关闭前要求保存/丢弃/取消，并按工作区和文件保存本地草稿。
+- 读写请求有代次与取消保护；保存前检测磁盘冲突，提供覆盖、放弃本地和另存副本。章节按自然序导航，目录与全书字数使用同一次扫描结果。工作区切换支持按钮、下拉与回车提交，同路径也会重新扫描并显示反馈，空路径会被拦截。
+- 游戏新建后保持 Host 返回的项目选中；构建/导出共享忙碌状态并显示产物信息，预览只接受自身 iframe 消息，运行错误去重且可交给 DeepSeek。
+- 游戏新建弹窗将难度与游戏模板置于最前，内置从 `docs/儿童卡通经典小游戏提示词样例.csv` 确定性转换的 1000 条 JSON 模板（简单 400、中等 301、复杂 200、困难 99）；选择模板自动填充可编辑的作品名、英文项目名和完整提示词，再沿用图片/视频导入与 DeepSeek 创建流程。运行 `npm run templates:games` 可重新生成 JSON。
+- 游戏项目与小说正文章节均提供「我的作品」卡片列表，可直接切换项目预览或打开章节；小说卡片切换继续遵守未保存保护。
+
+### 返回对话与混合协作抽屉
+
+- 「返回对话」先把 `mode` / `workspace` / `sessionId` 保存到 `mycreator.handoff.v1`，再切回原生对话；侧栏入口和无参 `mycreator_open` 都复用该快照恢复上次状态。
+- 工作台按会话 `cwd` 匹配当前工作区。当前文档化的 `ClientSessions` 不公开全局会话选中接口，因此找到匹配会话时仍提示用户手动选择，不伪造导航成功；无匹配或布局服务不可用时显示具体原因。
+- 抽屉默认提供「快速生成」：通过 Host 可选 `ctx.llm` 服务列出当前 DSH 已配置的文本模型，直接发起单次模型调用并聚合 Markdown 结果，**不创建或跳转 Session，也不要求可用会话**。生成期间显示圆圈 Loading，可取消；失败或取消保留草稿，输出达到 token 上限时显示截断提示。
+- 快速生成只处理轻量文本，不执行工具、不自动写工作区，也不声称已修改文件或完成构建；模型请求工具调用、空响应与异常终态均明确失败。需要多步文件读写、构建、审批和完整轨迹时切换「Agent 协作」。
+- 「Agent 协作」保留目标会话事件窗口的**只读镜像 + 发送框**，不是原生 `ChatView`。它渲染用户/助手/工具事件、Markdown、等待与流式状态，仅显示最近 200 条；向上滚动后暂停锚定并提供「回到最新」。
+- Agent 发送绑定显式会话，支持 `Enter` 发送、`Shift+Enter` 换行；发送期间禁止重复操作，失败保留草稿并可重试，不做乐观消息插入。无绑定或事件窗口不可读时显示原因及「在 DeepSeek 对话中查看」入口，不伪造历史。
+
+---
+
+## 5. 安装与验证路径
+
+> 兼容性声明：`engines.dsh` 为 `>=0.2.0-0 <0.3.0`（已在 DSH `0.2.2-rc.5` 对齐）。
+
+```bash
+DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
+"$DSH" plugin --profile mycreator-dev add /Volumes/my/github/SimpleDSHPlugins/MyCreatorPlugin
+"$DSH" --profile mycreator-dev --dump-config
+"$DSH" --profile mycreator-dev
+```
+
+桌面 App 请在 **设置 → 插件** 页面安装/启用，勿用 CLI 强改 `desktop` profile。
+
+---
+
+## 6. 本地构建与测试
+
+```bash
+npm install
+npm run build         # 构建 lib/index.js 与 lib/client.js（含 __ModuleLoader__.load 与纯度门禁）
+npm run verify        # tsc 类型检查 + build 一致性 + check:bundle + 全部单测
+```
+
+---
+
+## 7. 许可证与归属
+
+本插件采用 **MIT** 许可证（见 [`LICENSE`](./LICENSE)），并依照 MIT 条款保留了对以下上游项目的完整版权声明（见 [`NOTICE`](./NOTICE)）：
+- `dsh-mote-media` (`MuRanSea`, MIT)
+- `dsh-game-studio` (`ZSeven-W`, MIT)
+- `oh-story-dsh` (`zenstory-ai`, MIT)

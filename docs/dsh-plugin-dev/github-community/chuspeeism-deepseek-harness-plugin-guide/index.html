@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeepSeek Harness 插件从 0 到 1 教程</title>
+  <style>
+    :root {
+      --ink: #191919;
+      --muted: #5f5962;
+      --paper: #fffafb;
+      --pink-paper: #fff4fb;
+      --lavender-paper: #f5f0ff;
+      --magenta: #ef3ebe;
+      --violet: #6843ff;
+      --purple: #b338dc;
+      --peach: #fea4a2;
+      --line: rgba(25, 25, 25, 0.18);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      --font-mono: "SFMono-Regular", "SF Mono", "JetBrains Mono", "Cascadia Code", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { background: #d8d4d9; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    a { color: inherit; }
+    p { margin: 0 0 0.8em; }
+    h1, h2, h3, h4 { margin: 0; }
+    code { font-family: var(--font-mono); }
+
+    .document {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      padding: 28px 0 80px;
+    }
+
+    .page {
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      overflow: hidden;
+      background: var(--paper);
+      box-shadow: 0 14px 38px rgba(25, 25, 25, 0.18);
+      break-after: page;
+      page-break-after: always;
+    }
+
+    .page:last-child { break-after: auto; page-break-after: auto; }
+
+    .page-inner {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 18mm 18mm 15mm;
+    }
+
+    .paper-pink { background: var(--pink-paper); }
+    .paper-lavender { background: var(--lavender-paper); }
+    .dark { background: var(--ink); color: white; }
+    .purple { background: var(--violet); color: white; }
+    .magenta { background: var(--magenta); color: white; }
+
+    .footer {
+      position: absolute;
+      z-index: 5;
+      left: 18mm;
+      right: 18mm;
+      bottom: 7mm;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: rgba(25, 25, 25, 0.58);
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .dark .footer, .purple .footer, .magenta .footer { color: rgba(255, 255, 255, 0.66); }
+
+    .kicker {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 13mm;
+      color: var(--violet);
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 32px;
+      height: 3px;
+      background: currentColor;
+    }
+
+    .dark .kicker, .purple .kicker, .magenta .kicker { color: white; }
+
+    .display {
+      max-width: 165mm;
+      font-size: 45px;
+      font-weight: 900;
+      line-height: 1.03;
+      letter-spacing: -0.055em;
+    }
+
+    .display.small { font-size: 38px; }
+
+    .lead {
+      max-width: 145mm;
+      margin-top: 8mm;
+      font-size: 19px;
+      font-weight: 680;
+      line-height: 1.55;
+    }
+
+    .section-rule {
+      width: 100%;
+      height: 1px;
+      margin: 9mm 0 8mm;
+      background: currentColor;
+      opacity: 0.28;
+    }
+
+    .columns-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12mm;
+    }
+
+    .columns-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7mm;
+    }
+
+    .columns-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4mm;
+    }
+
+    .body-copy { font-size: 14.5px; line-height: 1.76; }
+    .body-copy strong { font-weight: 820; }
+    .muted { color: var(--muted); }
+    .dark .muted, .purple .muted, .magenta .muted { color: rgba(255, 255, 255, 0.72); }
+
+    .chapter-no {
+      color: var(--magenta);
+      font-size: 76px;
+      font-weight: 900;
+      line-height: 0.8;
+      letter-spacing: -0.08em;
+    }
+
+    .label {
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .mini-title {
+      margin-bottom: 2mm;
+      font-size: 18px;
+      font-weight: 860;
+      line-height: 1.25;
+      letter-spacing: -0.025em;
+    }
+
+    .number {
+      display: block;
+      margin-bottom: 2mm;
+      color: var(--magenta);
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .rule-list { border-top: 1px solid var(--line); }
+    .dark .rule-list, .purple .rule-list, .magenta .rule-list { border-color: rgba(255, 255, 255, 0.32); }
+
+    .rule-item {
+      display: grid;
+      grid-template-columns: 34mm 1fr;
+      gap: 8mm;
+      padding: 4.2mm 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .dark .rule-item, .purple .rule-item, .magenta .rule-item { border-color: rgba(255, 255, 255, 0.32); }
+
+    .rule-item h3 { font-size: 17px; font-weight: 850; line-height: 1.25; }
+    .rule-item p { margin: 0; font-size: 13.5px; line-height: 1.65; }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+    }
+
+    .concept {
+      min-height: 37mm;
+      padding: 5mm;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .concept h3 { font-size: 18px; font-weight: 880; }
+    .concept .en { color: var(--magenta); font-size: 10px; font-weight: 850; letter-spacing: 0.12em; }
+    .concept p { margin-top: 2mm; font-size: 13px; line-height: 1.62; }
+
+    .decision {
+      min-height: 57mm;
+      padding-top: 4mm;
+      border-top: 4px solid var(--magenta);
+    }
+
+    .decision:nth-child(2) { border-color: var(--violet); }
+    .decision:nth-child(3) { border-color: var(--peach); }
+    .decision h3 { font-size: 21px; font-weight: 880; }
+    .decision p { margin-top: 3mm; font-size: 13.5px; }
+
+    .decision ul, .plain-list { margin: 3mm 0 0; padding-left: 1.25em; }
+    .decision li, .plain-list li { margin: 1.5mm 0; }
+
+    .route {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      margin-top: 10mm;
+      border-top: 1px solid rgba(255, 255, 255, 0.34);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.34);
+    }
+
+    .route-step {
+      position: relative;
+      min-height: 38mm;
+      padding: 5mm 4mm;
+      border-right: 1px solid rgba(255, 255, 255, 0.34);
+    }
+
+    .route-step:last-child { border-right: 0; }
+    .route-step .n { font-size: 10px; font-weight: 900; opacity: 0.65; }
+    .route-step h3 { margin-top: 7mm; font-size: 17px; font-weight: 880; line-height: 1.2; }
+
+    .terminal {
+      margin-top: 8mm;
+      padding: 6mm;
+      background: rgba(25, 25, 25, 0.92);
+      color: #fbf7ff;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .dark .terminal { background: rgba(255, 255, 255, 0.1); }
+    .terminal .cmd { color: #f98bdc; }
+    .terminal .comment { color: #9a92a0; }
+
+    .code-panel {
+      margin-top: 6mm;
+      padding: 6mm 7mm;
+      background: var(--ink);
+      color: #fdf9ff;
+      font-family: var(--font-mono);
+      font-size: 11.7px;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .code-panel.compact { font-size: 10.9px; line-height: 1.52; }
+    .code-panel .kw { color: #ca8dff; }
+    .code-panel .str { color: #ff8bdc; }
+    .code-panel .com { color: #908894; }
+    .code-panel .fn { color: #8bdcff; }
+
+    .annotation-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6mm;
+      margin-top: 7mm;
+    }
+
+    .annotation {
+      padding-top: 3mm;
+      border-top: 2px solid var(--violet);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .annotation strong { display: block; font-size: 14px; }
+
+    .type-index {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+      margin-top: 7mm;
+      border-top: 1px solid rgba(255, 255, 255, 0.42);
+      border-left: 1px solid rgba(255, 255, 255, 0.42);
+    }
+
+    .type-cell {
+      min-height: 45mm;
+      padding: 5mm;
+      border-right: 1px solid rgba(255, 255, 255, 0.42);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.42);
+    }
+
+    .type-cell .id { font-size: 10px; font-weight: 850; opacity: 0.7; }
+    .type-cell h3 { margin-top: 2mm; font-size: 18px; font-weight: 880; }
+    .type-cell p { margin-top: 2mm; font-size: 12px; line-height: 1.55; }
+
+    .practice {
+      margin-top: 6mm;
+      padding: 5mm 6mm;
+      border: 1px solid var(--line);
+    }
+
+    .practice .label { color: var(--magenta); }
+    .practice p { margin: 2mm 0 0; font-size: 13px; }
+
+    .quote-mark {
+      position: absolute;
+      top: 17mm;
+      right: 16mm;
+      font-size: 190px;
+      font-weight: 900;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.17);
+    }
+
+    .quote {
+      max-width: 157mm;
+      margin-top: 34mm;
+      font-size: 37px;
+      font-weight: 880;
+      line-height: 1.23;
+      letter-spacing: -0.04em;
+    }
+
+    .quote-note { max-width: 120mm; margin-top: 12mm; font-size: 16px; }
+
+    .lifecycle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-top: 9mm;
+      border: 1px solid var(--line);
+    }
+
+    .life-step {
+      position: relative;
+      min-height: 43mm;
+      padding: 5mm 6mm 5mm 18mm;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .life-step:nth-child(2n) { border-right: 0; }
+    .life-step:nth-last-child(-n+2) { border-bottom: 0; }
+    .life-step .n {
+      position: absolute;
+      top: 5mm;
+      left: 5mm;
+      color: var(--violet);
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .life-step h3 { font-size: 16px; font-weight: 850; }
+    .life-step code { font-size: 11px; color: var(--magenta); }
+    .life-step p { margin-top: 2mm; font-size: 12px; line-height: 1.55; }
+
+    .id-table, .compare-table, .boundary-table {
+      width: 100%;
+      margin-top: 7mm;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .id-table th, .id-table td,
+    .compare-table th, .compare-table td,
+    .boundary-table th, .boundary-table td {
+      padding: 3.4mm 3mm;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+
+    .id-table th, .compare-table th, .boundary-table th {
+      color: var(--violet);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .compare-table th:first-child { width: 26mm; }
+    .boundary-table th:first-child { width: 26mm; }
+    .boundary-table td:nth-child(2) { color: #2f6b4f; }
+    .boundary-table td:nth-child(3) { color: #9a3158; }
+
+    .split-field {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-top: 10mm;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .split-side { min-height: 143mm; padding: 8mm 8mm 8mm 0; }
+    .split-side + .split-side { padding-left: 8mm; border-left: 1px solid var(--line); }
+    .split-side h3 { font-size: 27px; font-weight: 900; letter-spacing: -0.04em; }
+    .split-side .sub { margin-top: 2mm; color: var(--muted); font-size: 12px; }
+    .split-side ul { margin: 7mm 0 0; padding: 0; list-style: none; }
+    .split-side li { padding: 3.5mm 0; border-top: 1px solid var(--line); font-size: 13px; }
+
+    .budget-axis {
+      position: relative;
+      height: 130mm;
+      margin-top: 12mm;
+    }
+
+    .budget-axis::before {
+      content: "";
+      position: absolute;
+      left: 21mm;
+      right: 5mm;
+      bottom: 18mm;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .budget-axis::after {
+      content: "";
+      position: absolute;
+      left: 21mm;
+      top: 6mm;
+      bottom: 18mm;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .bar {
+      position: absolute;
+      bottom: 18mm;
+      width: 25mm;
+      background: var(--magenta);
+    }
+
+    .bar span {
+      position: absolute;
+      left: 0;
+      bottom: -10mm;
+      width: 100%;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 780;
+    }
+
+    .bar::before {
+      content: attr(data-value);
+      position: absolute;
+      top: -8mm;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .future-band {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      margin-top: 8mm;
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+    }
+
+    .future-col {
+      min-height: 143mm;
+      padding: 6mm;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .future-col h3 { font-size: 21px; font-weight: 900; line-height: 1.18; }
+    .future-col p { margin-top: 3mm; font-size: 12px; line-height: 1.55; }
+    .future-col ul { margin: 5mm 0 0; padding-left: 1.1em; font-size: 12px; line-height: 1.6; }
+    .future-col li { margin: 2mm 0; }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      margin-top: 8mm;
+      border-top: 1px solid rgba(255, 255, 255, 0.4);
+      border-left: 1px solid rgba(255, 255, 255, 0.4);
+    }
+
+    .product {
+      min-height: 68mm;
+      padding: 6mm;
+      border-right: 1px solid rgba(255, 255, 255, 0.4);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+    }
+
+    .product .tag { font-size: 9px; font-weight: 850; letter-spacing: 0.1em; opacity: 0.7; }
+    .product h3 { margin-top: 2mm; font-size: 25px; font-weight: 900; }
+    .product p { margin-top: 3mm; font-size: 12.5px; line-height: 1.58; }
+
+    .choice-flow {
+      margin-top: 9mm;
+      border-top: 1px solid var(--line);
+    }
+
+    .choice-row {
+      display: grid;
+      grid-template-columns: 17mm 58mm 1fr;
+      align-items: start;
+      min-height: 33mm;
+      padding: 5mm 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .choice-row .n { color: var(--magenta); font-size: 25px; font-weight: 900; line-height: 1; }
+    .choice-row h3 { font-size: 17px; font-weight: 860; line-height: 1.25; }
+    .choice-row p { margin: 0; font-size: 13px; line-height: 1.6; }
+
+    .delivery {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 7mm;
+      border-top: 1px solid var(--line);
+      border-left: 1px solid var(--line);
+    }
+
+    .delivery-step {
+      min-height: 55mm;
+      padding: 5mm;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .delivery-step .n { color: var(--violet); font-size: 27px; font-weight: 900; }
+    .delivery-step h3 { margin-top: 2mm; font-size: 15px; font-weight: 880; }
+    .delivery-step p { margin-top: 2mm; font-size: 11.5px; line-height: 1.5; }
+
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10mm;
+      margin-top: 8mm;
+    }
+
+    .checklist { margin: 0; padding: 0; list-style: none; }
+    .checklist li {
+      position: relative;
+      padding: 3mm 0 3mm 9mm;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .checklist li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 5.2mm;
+      width: 4mm;
+      height: 4mm;
+      border: 1.5px solid var(--violet);
+    }
+
+    .faq-item { padding: 3mm 0; border-bottom: 1px solid var(--line); }
+    .faq-item h3 { font-size: 13.5px; font-weight: 850; }
+    .faq-item p { margin: 1mm 0 0; font-size: 11.5px; line-height: 1.5; }
+
+    .social-links {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4mm;
+      margin-top: 16mm;
+    }
+
+    .social-link {
+      display: flex;
+      min-height: 34mm;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 3mm;
+      padding: 5mm;
+      background: var(--ink);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: white;
+      text-decoration: none;
+      font-weight: 800;
+    }
+
+    .social-head { display: flex; align-items: center; gap: 3mm; }
+    .social-link img { width: 8mm; height: 8mm; flex: 0 0 auto; object-fit: contain; }
+    .social-link:first-child img { filter: invert(1); }
+    .social-card-name { font-size: 12px; font-weight: 850; }
+    .social-url {
+      display: block;
+      padding-top: 3mm;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.78);
+      font-family: var(--font-mono);
+      font-size: 8.7px;
+      font-weight: 600;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+    }
+    .social-handle { margin-top: 9mm; font-size: 28px; font-weight: 900; letter-spacing: -0.04em; }
+    .social-note { max-width: 105mm; margin-top: 3mm; color: rgba(255,255,255,0.72); font-size: 13px; }
+
+    .cover .page-inner { padding: 17mm 17mm 15mm; }
+    .cover-title {
+      position: absolute;
+      left: 17mm;
+      bottom: 46mm;
+      z-index: 3;
+      width: 174mm;
+      color: white;
+      font-size: 47px;
+      font-weight: 900;
+      line-height: 1.02;
+      letter-spacing: -0.055em;
+    }
+    .cover-title .year { display: block; margin-top: 5mm; color: #b18cff; font-size: 22px; letter-spacing: -0.02em; }
+    .cover-author {
+      position: absolute;
+      left: 17mm;
+      bottom: 26mm;
+      z-index: 4;
+      color: rgba(255, 255, 255, 0.82);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+    .cover-socials {
+      position: absolute;
+      left: 17mm;
+      bottom: 14mm;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+    }
+    .cover-socials a {
+      display: flex;
+      align-items: center;
+      gap: 1.6mm;
+      padding: 0 3.2mm;
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 9px;
+      font-weight: 820;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+    }
+    .cover-socials a:first-child { padding-left: 0; }
+    .cover-socials a + a { border-left: 1px solid rgba(255, 255, 255, 0.26); }
+    .cover-socials img { width: 4.6mm; height: 4.6mm; flex: 0 0 auto; object-fit: contain; }
+    .cover-socials a:first-child img { filter: invert(1); }
+    .cover-kicker { position: absolute; top: 17mm; left: 17mm; z-index: 4; color: white; font-size: 10px; font-weight: 800; letter-spacing: 0.15em; }
+    .cover-shape { position: absolute; border-radius: 23mm; transform: rotate(-22deg); }
+    .cover-shape.one { top: -30mm; right: -11mm; width: 96mm; height: 147mm; background: linear-gradient(160deg, var(--magenta), var(--violet)); }
+    .cover-shape.two { top: 54mm; left: -27mm; width: 86mm; height: 137mm; background: linear-gradient(155deg, #ff4fbc, var(--peach)); }
+    .cover-shape.three { top: 45mm; right: 38mm; width: 58mm; height: 112mm; background: linear-gradient(160deg, var(--peach), #ffd0a6); opacity: 0.92; }
+    .cover-ring { position: absolute; top: 32mm; left: 52mm; width: 112mm; height: 112mm; border: 1px solid rgba(255,255,255,0.34); border-radius: 50%; }
+    .cover-ring::before, .cover-ring::after { content: ""; position: absolute; border: 1px solid rgba(255,255,255,0.28); border-radius: 50%; }
+    .cover-ring::before { inset: 17mm; }
+    .cover-ring::after { inset: 34mm; }
+
+    .rings {
+      position: absolute;
+      z-index: 1;
+      width: 116mm;
+      height: 116mm;
+      border: 1px solid rgba(104, 67, 255, 0.18);
+      border-radius: 50%;
+    }
+    .rings::before, .rings::after { content: ""; position: absolute; border: 1px solid rgba(104, 67, 255, 0.16); border-radius: 50%; }
+    .rings::before { inset: 18mm; }
+    .rings::after { inset: 36mm; }
+    .rings.bottom-right { right: -29mm; bottom: -25mm; }
+    .rings.top-right { right: -35mm; top: -28mm; }
+
+    .screen-toolbar {
+      position: fixed;
+      z-index: 100;
+      right: 20px;
+      bottom: 20px;
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      background: rgba(25,25,25,0.9);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    }
+    .screen-toolbar button {
+      border: 0;
+      padding: 9px 13px;
+      background: white;
+      color: var(--ink);
+      font: 700 12px var(--font-sans);
+      cursor: pointer;
+    }
+
+    @media print {
+      html, body { background: white; }
+      .document { display: block; padding: 0; }
+      .page { margin: 0; box-shadow: none; }
+      .screen-toolbar { display: none !important; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+
+    @page { size: A4; margin: 0; }
+  </style>
+</head>
+<body>
+  <main class="document">
+    <section class="page dark cover" data-screen-label="01 Cover">
+      <div class="cover-shape one"></div>
+      <div class="cover-shape two"></div>
+      <div class="cover-shape three"></div>
+      <div class="cover-ring"></div>
+      <div class="page-inner">
+        <div class="cover-kicker">DEEPSEEK HARNESS · PLUGIN GUIDE</div>
+        <h1 class="cover-title">DeepSeek Harness<br>插件从 0 到 1 教程<span class="year">面向完全小白的实践手册</span></h1>
+        <div class="cover-author">作者｜大师的AI小灶</div>
+        <nav class="cover-socials" aria-label="作者社交媒体">
+          <a href="https://github.com/chuspeeism" aria-label="访问 GitHub"><img src="assets/github.svg" alt="">GitHub</a>
+          <a href="https://www.douyin.com/user/MS4wLjABAAAAohe8JB4RvITJitJ69b7cV4NTaYTMYrVI43C-3SUnPPc" aria-label="访问抖音"><img src="assets/douyin.svg" alt="">抖音</a>
+          <a href="https://www.xiaohongshu.com/user/profile/62e0c2bb000000001501408c" aria-label="访问小红书"><img src="assets/redbook.svg" alt="">小红书</a>
+          <a href="https://space.bilibili.com/3537118131391269/" aria-label="访问 Bilibili"><img src="assets/bilibili.svg" alt="">Bilibili</a>
+        </nav>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>01</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="02 Reading map">
+      <div class="rings bottom-right"></div>
+      <div class="page-inner">
+        <div class="kicker">READING MAP</div>
+        <h2 class="display">先跑通，再理解，最后扩展。</h2>
+        <p class="lead">你不需要先成为框架专家。按页顺序完成一个最小插件，再根据自己的 Agent 选择下一种能力。</p>
+        <div class="section-rule"></div>
+        <div class="columns-2 body-copy">
+          <div>
+            <span class="chapter-no">01</span>
+            <h3 class="mini-title">认识插件</h3>
+            <p>第 03–05 页：插件是什么、常见概念，以及开始前必须做的三项决定。</p>
+            <span class="chapter-no">02</span>
+            <h3 class="mini-title">做出第一个插件</h3>
+            <p>第 06–09 页：15 分钟跑通 Hello 插件，再给模型增加一个真正可调用的 Tool。</p>
+            <span class="chapter-no">03</span>
+            <h3 class="mini-title">选择插件类型</h3>
+            <p>第 10–13 页：九种常见类型、练习题和适用条件。</p>
+          </div>
+          <div>
+            <span class="chapter-no">04</span>
+            <h3 class="mini-title">理解组合与边界</h3>
+            <p>第 14–19 页：Dynamic Plugin、Agent preset、权限边界和能力预算。</p>
+            <span class="chapter-no">05</span>
+            <h3 class="mini-title">找到值得做的方向</h3>
+            <p>第 20–23 页：热门方向、未来机会，以及与 WorkBuddy、Codex、Claude Code 的区别。</p>
+            <span class="chapter-no">06</span>
+            <h3 class="mini-title">交付一个能用的插件</h3>
+            <p>第 24–26 页：从想法到交付、验收清单、常见问题和后续入口。</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>02</span></div>
+    </section>
+
+    <section class="page" data-screen-label="03 What is a plugin">
+      <div class="rings top-right"></div>
+      <div class="page-inner">
+        <div class="kicker">01 · THE IDEA</div>
+        <h2 class="display">插件，是 Agent 的“可插拔能力单元”。</h2>
+        <p class="lead">一个 AI Agent 不只是模型。它还需要上下文、工具、循环、状态、权限和界面。插件让这些部分可以被注册、替换和组合。</p>
+        <div class="section-rule"></div>
+        <div class="columns-2 body-copy">
+          <div>
+            <h3 class="mini-title">插件可以增加什么</h3>
+            <ul class="plain-list">
+              <li>给模型增加一个可调用的 Tool</li>
+              <li>注入提示词、Skill 或领域知识</li>
+              <li>监听确定性的 Event / Hook</li>
+              <li>提供可复用的 Service</li>
+              <li>在 Client Slot 中增加界面</li>
+              <li>连接浏览器、数据库、GitHub 等外部系统</li>
+              <li>保存会话状态、执行 Workflow 或委派 SubAgent</li>
+            </ul>
+          </div>
+          <div>
+            <h3 class="mini-title">最小心智模型</h3>
+            <p><strong>输入：</strong>配置、上下文、用户请求、外部系统。</p>
+            <p><strong>注册：</strong>插件通过 Context 把能力放入 Harness 的注册表或生命周期。</p>
+            <p><strong>运行：</strong>Agent、模型或其他插件在需要时调用它。</p>
+            <p><strong>证据：</strong>结果要能通过工具输出、文件、界面状态或会话记录被验证。</p>
+            <div class="practice">
+              <span class="label">一句话判断</span>
+              <p>如果某项能力需要独立安装、配置、替换或组合，它通常适合成为插件。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>03</span></div>
+    </section>
+
+    <section class="page paper-lavender" data-screen-label="04 Vocabulary">
+      <div class="page-inner">
+        <div class="kicker">VOCABULARY</div>
+        <h2 class="display small">先分清 7 个词，后面就不会乱。</h2>
+        <div class="section-rule"></div>
+        <div class="concept-grid">
+          <article class="concept"><span class="en">PLUGIN</span><h3>插件</h3><p>能力的安装与组合单元。它可以同时注册工具、服务、事件和界面。</p></article>
+          <article class="concept"><span class="en">TOOL</span><h3>工具</h3><p>模型可以主动调用的函数。要有名称、描述、参数、执行逻辑和输出。</p></article>
+          <article class="concept"><span class="en">SKILL</span><h3>技能</h3><p>面向模型的可复用流程和上下文，告诉 Agent 在什么情况下怎样完成任务。</p></article>
+          <article class="concept"><span class="en">MCP / CLI</span><h3>外部能力入口</h3><p>把外部系统暴露为工具或命令。它们不是业务流程本身。</p></article>
+          <article class="concept"><span class="en">HOOK / EVENT</span><h3>确定性动作</h3><p>在明确生命周期点自动执行，例如记录、校验、清理或阻止错误状态。</p></article>
+          <article class="concept"><span class="en">SUBAGENT</span><h3>子 Agent</h3><p>拥有独立角色、上下文和权限的执行者，适合并行或专业任务。</p></article>
+          <article class="concept"><span class="en">AGENT PRESET</span><h3>Agent 预设</h3><p>把已验证的插件、提示词、Skill 和服务组合成一种稳定的 Agent 工作方式。</p></article>
+          <article class="concept"><span class="en">RULE OF THUMB</span><h3>记忆方法</h3><p>插件负责分发；Tool 负责执行；Skill 负责步骤；Event 负责确定性。</p></article>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>04</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="05 Three decisions">
+      <div class="page-inner">
+        <div class="kicker">BEFORE YOU CODE</div>
+        <h2 class="display">开始前，只做三项决定。</h2>
+        <p class="lead">这三项决定会影响代码位置、权限、生命周期和交付方式。</p>
+        <div class="section-rule"></div>
+        <div class="columns-3">
+          <article class="decision">
+            <span class="number">01</span>
+            <h3>在哪里执行？</h3>
+            <p>Host 适合文件、命令、网络、持久状态。Client 适合展示和交互。两端都需要时，用 Host + Client。</p>
+          </article>
+          <article class="decision">
+            <span class="number">02</span>
+            <h3>由谁拥有？</h3>
+            <p>所有 Agent 共用的基础能力放在 Host 组合中；某类 Agent 专属能力放在 preset 中。</p>
+          </article>
+          <article class="decision">
+            <span class="number">03</span>
+            <h3>怎样发布？</h3>
+            <p>实验用 Dynamic Plugin；长期维护用正式包；需要一次安装整套能力时用 Bundle。</p>
+          </article>
+        </div>
+        <div class="practice" style="margin-top: 14mm;">
+          <span class="label">你的第一张设计卡</span>
+          <p><strong>用户结果：</strong>用户最终能做什么？　<strong>执行位置：</strong>Host / Client / 两端？　<strong>证据：</strong>如何确认它真的完成？</p>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>05</span></div>
+    </section>
+
+    <section class="page purple" data-screen-label="06 Fifteen-minute route">
+      <div class="page-inner">
+        <div class="kicker">02 · FIRST RUN</div>
+        <h2 class="display">15 分钟，跑通最短路径。</h2>
+        <p class="lead">这一轮只证明“插件可以被加载”。不要先做完整产品。</p>
+        <div class="route">
+          <div class="route-step"><span class="n">01</span><h3>准备仓库</h3></div>
+          <div class="route-step"><span class="n">02</span><h3>写 apply</h3></div>
+          <div class="route-step"><span class="n">03</span><h3>插入配置</h3></div>
+          <div class="route-step"><span class="n">04</span><h3>启动 Web</h3></div>
+          <div class="route-step"><span class="n">05</span><h3>看见日志</h3></div>
+        </div>
+        <div class="terminal"><span class="cmd">git clone</span> https://github.com/deepseek-ai/deepseek-harness.git
+<span class="cmd">cd</span> deepseek-harness
+<span class="cmd">pnpm install</span>
+<span class="cmd">mkdir -p</span> scratch-plugin/src</div>
+        <div class="columns-2" style="margin-top: 8mm;">
+          <div class="body-copy"><h3 class="mini-title">成功标准</h3><p>启动命令不报错；浏览器能打开；终端出现插件加载日志。</p></div>
+          <div class="body-copy"><h3 class="mini-title">本轮暂时不做</h3><p>不做 UI、不接数据库、不做复杂配置，也不加多个工具。</p></div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>06</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="07 Hello plugin">
+      <div class="page-inner">
+        <div class="kicker">HELLO PLUGIN</div>
+        <h2 class="display small">先让 Harness 看见你的插件。</h2>
+        <div class="code-panel"><span class="kw">import type</span> { Context } <span class="kw">from</span> <span class="str">'@deepseek-ai/cordis'</span>
+
+<span class="kw">export const</span> name = <span class="str">'hello-plugin'</span>
+
+<span class="kw">export function</span> <span class="fn">apply</span>(ctx: Context) {
+  console.log(<span class="str">'[hello-plugin] plugin loaded!'</span>)
+}</div>
+        <div class="columns-2" style="margin-top: 7mm;">
+          <div>
+            <h3 class="mini-title">把插件插入 composition</h3>
+            <div class="code-panel compact" style="margin-top: 3mm;">- insert:
+    - id: hello
+      name: '/absolute/path/to/
+        scratch-plugin/src/my-plugin.ts'</div>
+          </div>
+          <div class="body-copy">
+            <h3 class="mini-title">启动并观察</h3>
+            <div class="terminal" style="margin-top: 3mm;"><span class="cmd">pnpm dsh web</span> --patch \
+  ./scratch-plugin/cordis.yml</div>
+            <p style="margin-top: 4mm;">打开 <code>http://127.0.0.1:3080</code>。终端出现 <code>[hello-plugin] plugin loaded!</code> 就说明最小路径成立。</p>
+          </div>
+        </div>
+        <div class="practice">
+          <span class="label">为什么 apply 最重要</span>
+          <p><code>apply(ctx, config)</code> 是插件进入 Harness 的入口。下一步的 Tool、Service、Event 和 UI，都从这里注册。</p>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>07</span></div>
+    </section>
+
+    <section class="page" data-screen-label="08 First tool">
+      <div class="page-inner">
+        <div class="kicker">YOUR FIRST TOOL</div>
+        <h2 class="display small">现在，给模型一项真正的能力。</h2>
+        <div class="code-panel compact"><span class="kw">import type</span> { Context } <span class="kw">from</span> <span class="str">'@deepseek-ai/cordis'</span>
+<span class="kw">import</span> { defineTool } <span class="kw">from</span> <span class="str">'@deepseek-ai/dsh-tools'</span>
+
+<span class="kw">export const</span> name = <span class="str">'greet-tool'</span>
+<span class="kw">export const</span> inject = [<span class="str">'tools'</span>]
+
+<span class="kw">export function</span> <span class="fn">apply</span>(ctx: Context) {
+  ctx.tools.register(defineTool({
+    name: <span class="str">'greet'</span>,
+    description: <span class="str">'Greet someone by name.'</span>,
+    parameters: {
+      name: { type: <span class="str">'string'</span>, required: <span class="kw">true</span>,
+        description: <span class="str">'The name to greet'</span> },
+    },
+    output: {
+      schema: { type: <span class="str">'string'</span> },
+      render: (_args, value) => [{ type: <span class="str">'text'</span>, text: value }],
+    },
+    <span class="kw">async</span> execute(args) {
+      <span class="kw">return</span> <span class="str">`Hello, ${args.name}!`</span>
+    },
+  }))
+}</div>
+        <div class="annotation-row">
+          <div class="annotation"><strong>模型怎么发现它</strong><code>name</code> 与 <code>description</code></div>
+          <div class="annotation"><strong>模型怎么调用它</strong><code>parameters</code></div>
+          <div class="annotation"><strong>用户怎么看结果</strong><code>output.render</code></div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>08</span></div>
+    </section>
+
+    <section class="page paper-lavender" data-screen-label="09 Tool anatomy">
+      <div class="page-inner">
+        <div class="kicker">TOOL ANATOMY</div>
+        <h2 class="display small">一个好 Tool，有 6 个清楚的部分。</h2>
+        <div class="rule-list" style="margin-top: 8mm;">
+          <div class="rule-item"><h3>inject</h3><p>声明硬依赖。这里表示插件加载前必须已有 <code>tools</code> 服务。</p></div>
+          <div class="rule-item"><h3>name</h3><p>稳定、短、可区分。模型会用它发起调用。</p></div>
+          <div class="rule-item"><h3>description</h3><p>说明“何时使用”和“得到什么”，不要只重复名称。</p></div>
+          <div class="rule-item"><h3>parameters</h3><p>让模型知道参数类型、是否必填及业务含义。</p></div>
+          <div class="rule-item"><h3>execute</h3><p>真正执行工作。它的返回值必须符合输出 schema。</p></div>
+          <div class="rule-item"><h3>render</h3><p>把结果变成用户能读的界面。先保持简短，再按需展开原始数据。</p></div>
+        </div>
+        <div class="columns-2" style="margin-top: 7mm;">
+          <div class="practice" style="margin-top: 0;"><span class="label">测试提示词</span><p><code>Use the greet tool to greet Ada.</code></p></div>
+          <div class="practice" style="margin-top: 0;"><span class="label">验证重点</span><p>不是只看最终文字。确认模型确实发起了 Tool call，并拿到了 Tool result。</p></div>
+        </div>
+        <div class="code-panel compact" style="margin-top: 7mm;"><span class="kw">export interface</span> Config { greeting: string }
+<span class="kw">export const</span> Config = Schema.object({
+  greeting: Schema.string().default(<span class="str">'Hello'</span>),
+})</div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>09</span></div>
+    </section>
+
+    <section class="page magenta" data-screen-label="10 Nine plugin types">
+      <div class="page-inner">
+        <div class="kicker">03 · NINE TYPES</div>
+        <h2 class="display small">九种插件类型，一张图选对起点。</h2>
+        <div class="type-index">
+          <article class="type-cell"><span class="id">01</span><h3>Tool</h3><p>让模型执行一个动作。最适合第一个插件。</p></article>
+          <article class="type-cell"><span class="id">02</span><h3>Skill / Prompt</h3><p>让 Agent 稳定复用一套流程或领域知识。</p></article>
+          <article class="type-cell"><span class="id">03</span><h3>Event / Hook</h3><p>在明确生命周期点执行确定性动作。</p></article>
+          <article class="type-cell"><span class="id">04</span><h3>Service</h3><p>提供可被多个插件复用或替换的能力。</p></article>
+          <article class="type-cell"><span class="id">05</span><h3>Client Slot</h3><p>在已有界面槽位中增加展示与交互。</p></article>
+          <article class="type-cell"><span class="id">06</span><h3>Host + Client</h3><p>后端执行，前端展示，两端通过 JSON 通信。</p></article>
+          <article class="type-cell"><span class="id">07</span><h3>Workflow / SubAgent</h3><p>拆分长任务、并行任务或专业角色。</p></article>
+          <article class="type-cell"><span class="id">08</span><h3>Session / Storage</h3><p>保存需要跨轮次或跨会话使用的状态。</p></article>
+          <article class="type-cell"><span class="id">09</span><h3>Agent preset</h3><p>把已验证能力组合成稳定 Agent。</p></article>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>10</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="11 Tool skill event">
+      <div class="page-inner">
+        <div class="kicker">TYPE 01–03</div>
+        <h2 class="display small">执行、指导、确定性：三种最常用能力。</h2>
+        <div class="section-rule"></div>
+        <div class="columns-3 body-copy">
+          <div>
+            <span class="number">01</span><h3 class="mini-title">Tool</h3>
+            <p><strong>适合：</strong>读文件、查接口、创建记录、运行命令。</p>
+            <p><strong>第一版：</strong>只读、参数少、输出短。</p>
+            <p><strong>练习：</strong>做一个 <code>project_summary</code> 工具，返回文件数、语言和入口。</p>
+          </div>
+          <div>
+            <span class="number">02</span><h3 class="mini-title">Skill / Prompt</h3>
+            <p><strong>适合：</strong>代码审查、发布流程、产品验收、固定报告。</p>
+            <p><strong>第一版：</strong>清楚写“什么时候用”和“按什么步骤做”。</p>
+            <p><strong>练习：</strong>写一个“接口变更检查”Skill。</p>
+          </div>
+          <div>
+            <span class="number">03</span><h3 class="mini-title">Event / Hook</h3>
+            <p><strong>适合：</strong>日志、校验、自动清理、调用前后处理。</p>
+            <p><strong>第一版：</strong>只监听一个事件，并明确清理逻辑。</p>
+            <p><strong>注意：</strong>waterfall 监听器要调用 <code>next()</code> 继续链路。</p>
+          </div>
+        </div>
+        <div class="practice" style="margin-top: 12mm;"><span class="label">选择口诀</span><p>需要模型决定何时执行，用 Tool；需要模型按步骤思考，用 Skill；无论模型怎么想都必须发生，用 Event / Hook。</p></div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>11</span></div>
+    </section>
+
+    <section class="page" data-screen-label="12 Service and UI">
+      <div class="page-inner">
+        <div class="kicker">TYPE 04–06</div>
+        <h2 class="display small">当能力需要复用，或需要界面。</h2>
+        <div class="rule-list" style="margin-top: 9mm;">
+          <div class="rule-item">
+            <h3>Service</h3>
+            <p>把能力拆成 Definition、Provider、Consumer。只有在多个插件需要复用，或实现需要被替换时才使用。否则，一个 Tool 更简单。</p>
+          </div>
+          <div class="rule-item">
+            <h3>Client Slot</h3>
+            <p>查询已有 Slot，再挂载最小界面。不要直接操作产品 DOM。界面只展示用户需要确认、选择或查看的内容。</p>
+          </div>
+          <div class="rule-item">
+            <h3>Host + Client</h3>
+            <p>Host 通过 <code>harness.handle()</code> 暴露方法；Client 通过 <code>host.call()</code> 调用。两端只传 JSON 可序列化数据。</p>
+          </div>
+        </div>
+        <div class="columns-2" style="margin-top: 10mm;">
+          <div class="practice" style="margin: 0;"><span class="label">练习</span><p>做一个“运行测试”面板：Host 执行命令，Client 显示进行中、通过、失败和日志摘要。</p></div>
+          <div class="practice" style="margin: 0;"><span class="label">边界</span><p>前端负责交互，后端负责权限和真实执行。不要在 Client 中偷偷复制后端逻辑。</p></div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>12</span></div>
+    </section>
+
+    <section class="page paper-lavender" data-screen-label="13 Workflow memory preset">
+      <div class="page-inner">
+        <div class="kicker">TYPE 07–09</div>
+        <h2 class="display small">当任务变长、状态变多、能力要组合。</h2>
+        <div class="columns-3 body-copy" style="margin-top: 10mm;">
+          <div>
+            <span class="number">07</span><h3 class="mini-title">Workflow / SubAgent</h3>
+            <p>把复杂任务拆成 Router 和专业 Worker。隔离角色、上下文、工具与权限，结果才容易复核。</p>
+            <div class="practice"><span class="label">练习</span><p>一个 Router 将任务分给“资料整理”和“代码实现”两个 Worker。</p></div>
+          </div>
+          <div>
+            <span class="number">08</span><h3 class="mini-title">Session / Storage</h3>
+            <p>提供 <code>remember</code>、<code>find</code>、<code>forget</code>。每条记忆保留来源、时间和作用域。</p>
+            <div class="practice"><span class="label">不要这样做</span><p>不要自动保存所有对话；不要让模型可见内容脱离会话记录。</p></div>
+          </div>
+          <div>
+            <span class="number">09</span><h3 class="mini-title">Agent preset</h3>
+            <p>组合已验证的 Tool、Skill、人格、提示词和服务，形成稳定工作方式。</p>
+            <div class="practice"><span class="label">练习</span><p>做一个“发布助手”preset，只加载发布所需能力。</p></div>
+          </div>
+        </div>
+        <div class="section-rule"></div>
+        <p class="lead" style="margin-top: 0;">先确认一个能力单独可靠，再把它放入 Workflow、记忆层或 preset。组合不会自动修复不稳定的组件。</p>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>13</span></div>
+    </section>
+
+    <section class="page magenta" data-screen-label="14 Dynamic plugin">
+      <div class="quote-mark">“</div>
+      <div class="page-inner">
+        <div class="kicker">04 · DYNAMIC PLUGIN</div>
+        <div class="quote">最快的学习方式，是让 Agent 在运行时定义一个小插件，然后立刻观察结果。</div>
+        <p class="quote-note">Dynamic Plugin 适合实验、探索接口和验证想法。重启后不会自动保留；长期使用时应转成正式包。</p>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>14</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="15 Dynamic lifecycle">
+      <div class="page-inner">
+        <div class="kicker">SEVEN-STEP LOOP</div>
+        <h2 class="display small">Dynamic Plugin 的七步闭环。</h2>
+        <div class="lifecycle">
+          <article class="life-step"><span class="n">1</span><h3>列出已运行插件</h3><code>cordis_inspect_list</code><p>先看现场，不要猜已有能力。</p></article>
+          <article class="life-step"><span class="n">2</span><h3>查询注册表</h3><code>cordis_inspect_query</code><p>确认目标 Service、Slot 或 Event。</p></article>
+          <article class="life-step"><span class="n">3</span><h3>检查当前运行体</h3><code>cordis_inspect_self</code><p>确认 Host / Client 位置和依赖。</p></article>
+          <article class="life-step"><span class="n">4</span><h3>定义插件</h3><code>cordis_define</code><p>只写 JS 函数体。定义不会自动执行。</p></article>
+          <article class="life-step"><span class="n">5</span><h3>启动运行</h3><code>cordis_run</code><p>获得新的 pluginRunId，等待最终状态。</p></article>
+          <article class="life-step"><span class="n">6</span><h3>停止运行</h3><code>cordis_stop</code><p>释放事件、界面和其他资源。</p></article>
+          <article class="life-step"><span class="n">7</span><h3>删除定义</h3><code>cordis_undefine</code><p>实验结束后清理定义。</p></article>
+          <article class="life-step"><span class="n">✓</span><h3>验收</h3><p>重新 inspect 目标 run，确认状态、诊断和输出证据。</p></article>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>15</span></div>
+    </section>
+
+    <section class="page" data-screen-label="16 Dynamic rules">
+      <div class="page-inner">
+        <div class="kicker">RUNTIME RULES</div>
+        <h2 class="display small">四条规则，避免“看起来成功”。</h2>
+        <table class="id-table">
+          <thead><tr><th>规则</th><th>你需要记住什么</th></tr></thead>
+          <tbody>
+            <tr><td><strong>代码形式</strong></td><td>只写 JavaScript 函数体。不要使用 import、require、TypeScript、装饰器或 JSX。</td></tr>
+            <tr><td><strong>运行环境</strong></td><td>不要假设存在 window、document、process、Buffer、fetch 或定时器。Client 界面用 <code>React.createElement</code>。</td></tr>
+            <tr><td><strong>生命周期</strong></td><td>用 <code>ctx.on()</code> 和 <code>ctx.effect()</code> 注册可清理副作用。<code>awaiting-approval</code> 与 <code>starting</code> 不是最终成功。</td></tr>
+            <tr><td><strong>权限</strong></td><td>Host VM 不是安全边界。能触达文件、命令或网络的动态插件，应视为拥有与 shell 相近的权限。</td></tr>
+          </tbody>
+        </table>
+        <div class="section-rule"></div>
+        <div class="columns-2 body-copy">
+          <div><h3 class="mini-title">不要混淆四种 ID</h3><p><code>pluginId</code> 指插件；<code>packageId</code> 指定义包；<code>pluginRunId</code> 指一次运行；<code>currentPackageId</code> / <code>nextPackageId</code> 指切换前后定义。</p></div>
+          <div><h3 class="mini-title">从 Dynamic 转正式包</h3><p>当插件需要重启后保留、团队版本管理、稳定配置、持久状态或 preset 组合时，把它迁移到正式 TypeScript 包。</p></div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>16</span></div>
+    </section>
+
+    <section class="page paper-lavender" data-screen-label="17 Host and preset">
+      <div class="page-inner">
+        <div class="kicker">AGENT COMPOSITION</div>
+        <h2 class="display small">Host 管基础设施，preset 管角色能力。</h2>
+        <div class="split-field">
+          <section class="split-side">
+            <h3>Host composition</h3>
+            <p class="sub">所有 Agent 共用、涉及系统权限的底座。</p>
+            <ul>
+              <li>共享注册表、持久化、设置与凭据</li>
+              <li>遥测、会话和模型路由</li>
+              <li>Sandbox、权限、审批与文件策略</li>
+              <li>SubAgent 注册表和基础 provider</li>
+            </ul>
+          </section>
+          <section class="split-side">
+            <h3>Agent preset</h3>
+            <p class="sub">某类 Agent 独有的可组合工作方式。</p>
+            <ul>
+              <li>专用 Tool、Skill、人格与提示词</li>
+              <li>专用 compaction 策略</li>
+              <li>私有 Service 与 Consumer</li>
+              <li>委派工具和 Workflow 组合</li>
+            </ul>
+          </section>
+        </div>
+        <div class="practice"><span class="label">关键限制</span><p>preset 不能降低 Host 权限，也不能替用户安装或登录 Codex、Claude 等外部产品。Service 的 Provider 与 Consumer 要处于同一隔离组。</p></div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>17</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="18 Boundaries">
+      <div class="page-inner">
+        <div class="kicker">05 · BOUNDARIES</div>
+        <h2 class="display small">插件能提供能力，但不能越过系统边界。</h2>
+        <table class="boundary-table">
+          <thead><tr><th>方面</th><th>插件可以做</th><th>插件不能保证</th></tr></thead>
+          <tbody>
+            <tr><td>模型</td><td>增加 Tool、Prompt、Skill、路由和上下文。</td><td>绕过模型能力、上下文窗口或服务商限制。</td></tr>
+            <tr><td>文件与命令</td><td>在授权范围内读写文件、执行命令。</td><td>绕过 OS Sandbox、审批、目录策略和账户权限。</td></tr>
+            <tr><td>网络</td><td>连接 API、MCP、浏览器和数据库。</td><td>绕过登录、配额、网络策略和外部服务故障。</td></tr>
+            <tr><td>界面</td><td>在可用 Slot 中展示状态和交互。</td><td>稳定控制产品私有 DOM 或未公开界面。</td></tr>
+            <tr><td>持久化</td><td>通过正式存储插件保存状态。</td><td>让 Dynamic Plugin 重启后自动存在。</td></tr>
+            <tr><td>安全</td><td>声明并遵守权限、审批和执行位置。</td><td>自行取消审批，或把 Host VM 当安全沙箱。</td></tr>
+          </tbody>
+        </table>
+        <div class="practice" style="margin-top: 8mm;"><span class="label">边界判断四问</span><p>它是否适合所有任务？是否依赖外部系统、存储或运行时？是否增加上下文、成本或启动时间？没有它，基础 Agent 是否仍能工作？</p></div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>18</span></div>
+    </section>
+
+    <section class="page purple" data-screen-label="19 Capability budget">
+      <div class="page-inner">
+        <div class="kicker">CAPABILITY BUDGET</div>
+        <h2 class="display small">插件不是越多越好。每项能力都在消耗预算。</h2>
+        <div class="budget-axis" aria-label="插件能力预算示意图">
+          <div class="bar" data-value="低" style="left: 34mm; height: 34mm; background: #fea4a2;"><span>安装数</span></div>
+          <div class="bar" data-value="中" style="left: 70mm; height: 61mm; background: #f740ba;"><span>上下文</span></div>
+          <div class="bar" data-value="高" style="left: 106mm; height: 91mm; background: #d9a5ff;"><span>权限面</span></div>
+          <div class="bar" data-value="可控" style="left: 142mm; height: 48mm; background: #ffffff;"><span>可观察性</span></div>
+        </div>
+        <div class="columns-3 body-copy">
+          <div><h3 class="mini-title">少加载</h3><p>只给当前 Agent 加载相关工具和 Skill。</p></div>
+          <div><h3 class="mini-title">短输出</h3><p>默认给摘要，原始结果按需展开。</p></div>
+          <div><h3 class="mini-title">留证据</h3><p>展示调用、来源、成本和最终状态。</p></div>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>19</span></div>
+    </section>
+
+    <section class="page" data-screen-label="20 Popular directions">
+      <div class="page-inner">
+        <div class="kicker">06 · POPULAR DIRECTIONS</div>
+        <h2 class="display small">九个热门方向，九个小项目起点。</h2>
+        <div class="type-index" style="border-color: var(--line); color: var(--ink);">
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">CONNECT</span><h3>MCP / 连接器</h3><p>接入一个业务系统，只开放 2–3 个高价值动作。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">BROWSE</span><h3>浏览器 / 电脑控制</h3><p>完成一个带截图证据的网页任务。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">CODE</span><h3>代码智能</h3><p>按需检索符号、引用和项目结构。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">KNOW</span><h3>知识 / 记忆</h3><p>保存带来源、时间和作用域的结构化事实。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">FLOW</span><h3>Workflow / SubAgent</h3><p>拆分研究、实现、验收三个角色。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">DESIGN</span><h3>设计到代码</h3><p>读取设计信息，输出可运行页面和对比截图。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">SHIP</span><h3>GitHub / CI</h3><p>汇总 PR、检查 CI，并输出可追踪链接。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">TRACE</span><h3>可观察性</h3><p>展示耗时、成本、调用链和失败位置。</p></article>
+          <article class="type-cell" style="border-color: var(--line);"><span class="id">MEDIA</span><h3>语音 / 多模态</h3><p>把音视频输入转成可检索、可确认的任务结果。</p></article>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>20</span></div>
+    </section>
+
+    <section class="page paper-lavender" data-screen-label="21 Future opportunities">
+      <div class="page-inner">
+        <div class="kicker">NEXT 12–24 MONTHS</div>
+        <h2 class="display small">未来价值，不在插件数量，而在可信组合。</h2>
+        <div class="future-band">
+          <section class="future-col">
+            <h3>现在就能做</h3>
+            <p>以现有插件机制构建更好的开发与使用体验。</p>
+            <ul>
+              <li>inspect 驱动的插件向导</li>
+              <li>摘要输出与按需展开</li>
+              <li>业务知识 Skill</li>
+              <li>需求到验收 Workflow</li>
+              <li>成本与调用链面板</li>
+              <li>多 Harness 适配层</li>
+            </ul>
+          </section>
+          <section class="future-col">
+            <h3>需要平台成熟</h3>
+            <p>插件生态扩大后，需要统一的治理和运行标准。</p>
+            <ul>
+              <li>机器可读权限与副作用</li>
+              <li>认证、兼容性和运行时声明</li>
+              <li>签名、来源、撤回和迁移</li>
+              <li>团队策略与质量评分</li>
+              <li>持久任务和跨 Agent 协作</li>
+              <li>稳定 Slot 与 UI 隔离</li>
+            </ul>
+          </section>
+          <section class="future-col">
+            <h3>不适合先做</h3>
+            <p>这些方向看起来强大，但会快速扩大权限和错误成本。</p>
+            <ul>
+              <li>默认全权限自动执行</li>
+              <li>保存全部对话为记忆</li>
+              <li>一次加载全部工具</li>
+              <li>直接依赖产品私有 DOM</li>
+              <li>无来源自动更新</li>
+              <li>未经复核写入生产系统</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>21</span></div>
+    </section>
+
+    <section class="page magenta" data-screen-label="22 Product comparison">
+      <div class="page-inner">
+        <div class="kicker">PRODUCT MAP</div>
+        <h2 class="display small">四个产品，解决的是四种不同层级的问题。</h2>
+        <div class="product-grid">
+          <article class="product"><span class="tag">RUNTIME-FIRST</span><h3>DeepSeek Harness</h3><p>用 Plugin、Service、Event、Tool、Slot 和 preset 构建自己的 Agent 运行时。强调能力替换、组合、权限和生命周期。</p></article>
+          <article class="product"><span class="tag">WORKBENCH-FIRST</span><h3>WorkBuddy</h3><p>面向通用办公与桌面任务的工作台。通过 Skill、专家、连接器和 MCP 增加能力，更接近开箱即用产品。</p></article>
+          <article class="product"><span class="tag">CODING-FIRST</span><h3>Codex</h3><p>围绕本地、IDE、桌面和云端的软件开发 Agent。强调代码工作流、工具、Skill、MCP、Hook、线程与 worktree。</p></article>
+          <article class="product"><span class="tag">ENGINEERING-FIRST</span><h3>Claude Code</h3><p>围绕终端、IDE、Web 与 CI 的工程 Agent。提供 Skill、Subagent、Hook、MCP、Plugin、LSP 与团队协作机制。</p></article>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>22</span></div>
+    </section>
+
+    <section class="page paper-pink" data-screen-label="23 How to choose">
+      <div class="page-inner">
+        <div class="kicker">HOW TO CHOOSE</div>
+        <h2 class="display small">不要问谁更强。先问你要控制哪一层。</h2>
+        <div class="choice-flow">
+          <div class="choice-row"><span class="n">01</span><h3>我要做自己的 Agent 产品</h3><p>选 DeepSeek Harness。你需要控制服务、事件、状态、权限、客户端 Slot 和 Agent 组合。</p></div>
+          <div class="choice-row"><span class="n">02</span><h3>我要完成通用办公任务</h3><p>选 WorkBuddy。重点是开箱即用的桌面工作、专家角色和外部服务连接。</p></div>
+          <div class="choice-row"><span class="n">03</span><h3>我要在开发流程中使用 OpenAI Agent</h3><p>选 Codex。它适合代码修改、并行任务、工作区隔离和云端协作。</p></div>
+          <div class="choice-row"><span class="n">04</span><h3>我要深度定制终端工程 Agent</h3><p>选 Claude Code。它在 Hook、Subagent、Plugin、LSP 和工程自动化方面提供完整组合。</p></div>
+        </div>
+        <div class="practice"><span class="label">关系，而不是对立</span><p>DeepSeek Harness 可以通过插件连接外部 CLI、MCP 或服务。Codex 与 Claude Code 也可以作为你的开发工具。它们可以位于同一工作流的不同层。</p></div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>23</span></div>
+    </section>
+
+    <section class="page" data-screen-label="24 Delivery path">
+      <div class="page-inner">
+        <div class="kicker">07 · FROM IDEA TO DELIVERY</div>
+        <h2 class="display small">把想法变成可交付插件，只走九步。</h2>
+        <div class="delivery">
+          <article class="delivery-step"><span class="n">01</span><h3>写用户结果</h3><p>用一句话说明用户最终能完成什么。</p></article>
+          <article class="delivery-step"><span class="n">02</span><h3>缩小第一版</h3><p>只保留最短、可运行、可观察路径。</p></article>
+          <article class="delivery-step"><span class="n">03</span><h3>选插件类型</h3><p>Tool、Skill、Event、Service 或组合。</p></article>
+          <article class="delivery-step"><span class="n">04</span><h3>inspect 真实接口</h3><p>确认注册表、Slot、Service 和执行位置。</p></article>
+          <article class="delivery-step"><span class="n">05</span><h3>证明最小路径</h3><p>先让插件加载，再让一次调用成功。</p></article>
+          <article class="delivery-step"><span class="n">06</span><h3>增加结果证据</h3><p>输出文件、链接、截图、状态或 diff。</p></article>
+          <article class="delivery-step"><span class="n">07</span><h3>处理生命周期</h3><p>明确启动、停止、更新和资源清理。</p></article>
+          <article class="delivery-step"><span class="n">08</span><h3>选择发布方式</h3><p>Dynamic、正式包或 Bundle。</p></article>
+          <article class="delivery-step"><span class="n">09</span><h3>从真实失败扩展</h3><p>只有出现具体问题后，再增加复杂度。</p></article>
+        </div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>24</span></div>
+    </section>
+
+    <section class="page paper-lavender" data-screen-label="25 Acceptance and FAQ">
+      <div class="page-inner">
+        <div class="kicker">FINAL CHECK</div>
+        <h2 class="display small">交付前，用这张清单验收。</h2>
+        <div class="check-grid">
+          <section>
+            <h3 class="mini-title">九项验收</h3>
+            <ul class="checklist">
+              <li>用户目标清楚</li>
+              <li>调用入口可发现</li>
+              <li>结果证据可复核</li>
+              <li>权限范围明确</li>
+              <li>上下文开销可控</li>
+              <li>启动与停止可观察</li>
+              <li>持久化策略明确</li>
+              <li>组合位置正确</li>
+              <li>失败后知道下一步</li>
+            </ul>
+          </section>
+          <section>
+            <h3 class="mini-title">常见问题</h3>
+            <div class="faq-item"><h3>加载了，但模型不调用？</h3><p>检查工具是否在当前列表中，description 是否说明使用时机，参数是否过多。</p></div>
+            <div class="faq-item"><h3>Client 界面不出现？</h3><p>检查 Slot、审批、异步启动状态，并查看最新 pluginRunId 的诊断。</p></div>
+            <div class="faq-item"><h3>MCP 在终端能用，桌面不能？</h3><p>比较 PATH、运行时、环境变量、启动方式和认证上下文。</p></div>
+            <div class="faq-item"><h3>工具越多，Agent 反而越差？</h3><p>减少当前工具集，缩短默认输出，只按任务加载相关能力。</p></div>
+            <div class="faq-item"><h3>何时转正式包？</h3><p>需要重启后保留、团队版本管理、稳定配置、状态或 preset 时。</p></div>
+          </section>
+        </div>
+        <div class="practice"><span class="label">最终原则</span><p>第一版必须可运行、可观察、可验证。稳定之后，再扩大能力。</p></div>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>25</span></div>
+    </section>
+
+    <section class="page dark" data-screen-label="26 Social and closing">
+      <div class="cover-shape one" style="top: -57mm; right: -33mm; opacity: 0.8;"></div>
+      <div class="cover-ring" style="top: 25mm; left: 66mm;"></div>
+      <div class="page-inner">
+        <div class="kicker">KEEP BUILDING</div>
+        <h2 class="display">从一个能运行的小插件开始。</h2>
+        <p class="lead">让你的 AI Agent 多一项真实、可控、可验证的能力。然后再做下一项。</p>
+        <div class="social-handle">@大师的AI小灶</div>
+        <p class="social-note">关注后续教程、插件案例和 AI Agent 实践。</p>
+        <nav class="social-links" aria-label="社交媒体链接">
+          <a class="social-link" href="https://github.com/chuspeeism">
+            <span class="social-head"><img src="assets/github.svg" alt="GitHub"><span class="social-card-name">GitHub</span></span>
+            <span class="social-url">https://github.com/chuspeeism</span>
+          </a>
+          <a class="social-link" href="https://www.douyin.com/user/MS4wLjABAAAAohe8JB4RvITJitJ69b7cV4NTaYTMYrVI43C-3SUnPPc">
+            <span class="social-head"><img src="assets/douyin.svg" alt="抖音"><span class="social-card-name">抖音</span></span>
+            <span class="social-url">https://www.douyin.com/user/MS4wLjABAAAAohe8JB4RvITJitJ69b7cV4NTaYTMYrVI43C-3SUnPPc</span>
+          </a>
+          <a class="social-link" href="https://www.xiaohongshu.com/user/profile/62e0c2bb000000001501408c">
+            <span class="social-head"><img src="assets/redbook.svg" alt="小红书"><span class="social-card-name">小红书</span></span>
+            <span class="social-url">https://www.xiaohongshu.com/user/profile/62e0c2bb000000001501408c</span>
+          </a>
+          <a class="social-link" href="https://space.bilibili.com/3537118131391269/">
+            <span class="social-head"><img src="assets/bilibili.svg" alt="Bilibili"><span class="social-card-name">Bilibili</span></span>
+            <span class="social-url">https://space.bilibili.com/3537118131391269/</span>
+          </a>
+        </nav>
+      </div>
+      <div class="footer"><span>DEEPSEEK HARNESS PLUGIN GUIDE</span><span>26</span></div>
+    </section>
+  </main>
+
+  <div class="screen-toolbar" aria-label="文档操作">
+    <button type="button" onclick="window.print()">打印 / 导出 PDF</button>
+  </div>
+</body>
+</html>

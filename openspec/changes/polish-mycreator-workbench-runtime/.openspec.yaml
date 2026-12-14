@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-14
+goal: 在不改布局契约与工具面的前提下，让 MyCreator 工作台在视觉、异步可靠性、项目模式与对话交接四方面达到可验收状态

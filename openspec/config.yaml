@@ -1,0 +1,39 @@
+schema: spec-driven
+
+context: |
+  SimpleDSHPlugins：DeepSeek Harness（DSH）插件集合仓库。目标版本 DSH 0.2.x（文档基线 dsh 0.2.2-rc.1）。
+  所有产物用简体中文；change-id 用 kebab-case（动词开头）。
+  保留 OpenSpec 结构标题与 SHALL / MUST 关键字为英文。
+
+  目录边界：openspec/ 是唯一活动计划；docs/ 是设计与调研；thirdparty/ 为留档/对照（可按用户要求新增留档，禁止改既有样例与上游工作树业务文件）；
+  插件目录在仓库根（ComfyUIPlugin/、MotionAnythingPlugin/ 等，本轮不迁到 packages/）；未批准 change 前不得写插件业务实现。
+
+  插件规范以 docs/how-to-build-a-dsh-plugin.md 与官方文档为准，禁止自造未记载的 DSH API。
+  ComfyUI 集成默认走「外部服务客户端」；motion-anything 集成默认走「本机本地 HTTP 服务客户端」；均不内嵌完整上游运行时进 Electron。
+
+  纯重构 / 工具 / 文档类变更在 .openspec.yaml 设 skip_specs: true，不为通过校验编造需求；
+  行为变化必须有 delta spec。
+
+rules:
+  proposal:
+    - 明确为什么做、做什么、明确不做的范围
+    - 区分「文档已证实的 DSH/ComfyUI 能力」与「推断/待核实」；禁止空话堆砌
+  design:
+    - 必须覆盖：插件目录与 bundle 形态、外部/本地服务客户端边界、工具面、长任务/取消、配置项、分阶段验收
+    - 不得把 ComfyUI 或 motion-anything 完整运行时/Studio 内嵌进 Electron 作为默认架构
+  tasks:
+    - 任务可执行、可勾选；标注「待用户批准后实施」
+    - 不要在 tasks 里夹带已完成的业务实现声称
+  specs:
+    - 每个 Requirement 至少一个 Scenario
+    - 用 ADDED/MODIFIED/REMOVED Requirements 语法
+
+operations:
+  apply:
+    guidance:
+      - 仅在用户明确批准该 change 后实施
+      - 不修改 docs/how-to-build-a-dsh-plugin.md；不修改 thirdparty 既有样例/留档业务文件（用户明确要求的新增留档除外）
+      - 不 vendor ComfyUI 或 motion-anything 进插件默认发行物；不安装与当前任务无关的重型依赖
+  archive:
+    guidance:
+      - 归档前确认 tasks 完成且 validate --strict 通过

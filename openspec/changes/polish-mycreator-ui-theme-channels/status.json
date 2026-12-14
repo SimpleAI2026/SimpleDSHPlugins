@@ -1,0 +1,106 @@
+{
+  "changeName": "polish-mycreator-ui-theme-channels",
+  "schemaName": "spec-driven",
+  "planningHome": {
+    "kind": "repo",
+    "root": "/Volumes/my/github/SimpleDSHPlugins",
+    "changesDir": "/Volumes/my/github/SimpleDSHPlugins/openspec/changes",
+    "defaultSchema": "spec-driven"
+  },
+  "changeRoot": "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels",
+  "artifactPaths": {
+    "proposal": {
+      "outputPath": "proposal.md",
+      "resolvedOutputPath": "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/proposal.md",
+      "existingOutputPaths": [
+        "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/proposal.md"
+      ]
+    },
+    "specs": {
+      "outputPath": "specs/**/*.md",
+      "resolvedOutputPath": "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/specs/**/*.md",
+      "existingOutputPaths": [
+        "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/specs/mycreator-channel-presets/spec.md",
+        "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/specs/mycreator-select-reliability/spec.md",
+        "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/specs/mycreator-theme-appearance/spec.md"
+      ]
+    },
+    "design": {
+      "outputPath": "design.md",
+      "resolvedOutputPath": "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/design.md",
+      "existingOutputPaths": [
+        "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/design.md"
+      ]
+    },
+    "tasks": {
+      "outputPath": "tasks.md",
+      "resolvedOutputPath": "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/tasks.md",
+      "existingOutputPaths": [
+        "/Volumes/my/github/SimpleDSHPlugins/openspec/changes/polish-mycreator-ui-theme-channels/tasks.md"
+      ]
+    }
+  },
+  "isPlanningComplete": true,
+  "isComplete": false,
+  "applyRequires": [
+    "tasks"
+  ],
+  "nextSteps": [
+    "Planning artifacts are complete; implementation is pending user approval. Run openspec instructions apply --change \"polish-mycreator-ui-theme-channels\" --json to inspect task progress."
+  ],
+  "actionContext": {
+    "mode": "repo-local",
+    "sourceOfTruth": "repo",
+    "planningArtifacts": [
+      "proposal",
+      "specs",
+      "design",
+      "tasks"
+    ],
+    "linkedContext": [],
+    "allowedEditRoots": [
+      "/Volumes/my/github/SimpleDSHPlugins"
+    ],
+    "requiresAffectedAreaSelection": false,
+    "constraints": [
+      "Repo-local change artifacts and implementation edits are scoped to this project."
+    ]
+  },
+  "artifacts": [
+    {
+      "id": "proposal",
+      "outputPath": "proposal.md",
+      "status": "done",
+      "requires": []
+    },
+    {
+      "id": "specs",
+      "outputPath": "specs/**/*.md",
+      "status": "done",
+      "requires": [
+        "proposal"
+      ]
+    },
+    {
+      "id": "design",
+      "outputPath": "design.md",
+      "status": "done",
+      "requires": [
+        "proposal"
+      ]
+    },
+    {
+      "id": "tasks",
+      "outputPath": "tasks.md",
+      "status": "done",
+      "requires": [
+        "specs",
+        "design"
+      ]
+    }
+  ],
+  "root": {
+    "path": "/Volumes/my/github/SimpleDSHPlugins",
+    "source": "nearest"
+  }
+}

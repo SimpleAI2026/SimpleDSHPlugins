@@ -1,0 +1,39 @@
+# OS / editor
+.DS_Store
+**/.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# dependencies
+node_modules/
+**/node_modules/
+
+# logs, caches, test output
+*.log
+.cache/
+**/.cache/
+coverage/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# local secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# session temp directories
+.session_tmps/
+
+# packed npm artifacts
+*.tgz
+
+# vendor clones and unpacked reference packages.
+# These directories contain their own .git history, or are large unpacked packages.
+# Keep the index that records where they came from.
+thirdparty/*
+!thirdparty/README.md

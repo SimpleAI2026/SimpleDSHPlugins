@@ -1,0 +1,4 @@
+# Star500Plugin bundle patch: 把「精选插件」插件插入 profile 的配置层。
+- insert:
+    - id: star500
+      name: dsh-star500-plugin

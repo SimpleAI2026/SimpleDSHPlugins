@@ -1,0 +1,7 @@
+✓ change/integrate-comfyui-plugin
+✓ change/integrate-motion-anything-plugin
+✓ change/integrate-mycreator-plugin
+✓ change/integrate-simplephoto-webmcp-plugin
+✓ change/polish-mycreator-ui-theme-channels
+✓ change/polish-mycreator-workbench-runtime
+Totals: 6 passed, 0 failed (6 items)

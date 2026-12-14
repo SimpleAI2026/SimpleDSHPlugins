@@ -1,0 +1,4307 @@
+// Generated from src/host/index.ts. Do not edit; run npm run build.
+
+// src/host/index.ts
+import { existsSync as existsSync7 } from "node:fs";
+import { dirname as dirname2, join as join9 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+// src/host/config/schema.ts
+import Schema from "@deepseek-ai/schemastery";
+var DEFAULT_CHANNELS = [
+  {
+    id: "minimax",
+    name: "MiniMax (海螺 / Image-01)",
+    driver: "minimax",
+    baseUrl: "https://api.minimax.io",
+    apiKey: "",
+    models: ["image-01", "image-01-live", "MiniMax-Hailuo-2.3", "MiniMax-Hailuo-2.3-Fast", "MiniMax-Hailuo-02"],
+    enabled: true
+  },
+  {
+    id: "openai",
+    name: "OpenAI Images 兼容",
+    driver: "openai-images",
+    baseUrl: "https://api.openai.com",
+    apiKey: "",
+    models: ["gpt-image-1", "dall-e-3"],
+    enabled: false
+  },
+  {
+    id: "siliconflow",
+    name: "SiliconFlow (硅基流动)",
+    driver: "openai-images",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    apiKey: "",
+    models: ["Kwai-Kolors/Kolors", "black-forest-labs/FLUX.1-schnell"],
+    enabled: false
+  }
+];
+var ChannelSchema = Schema.object({
+  id: Schema.string().required(),
+  name: Schema.string(),
+  driver: Schema.union(["minimax", "openai-images", "mote"]).default("minimax"),
+  baseUrl: Schema.string(),
+  apiKey: Schema.string().default(""),
+  models: Schema.array(Schema.string()).default([]),
+  enabled: Schema.boolean().default(true)
+});
+var Config = Schema.object({
+  channels: Schema.array(ChannelSchema).default(DEFAULT_CHANNELS),
+  imageModel: Schema.string().default("image-01"),
+  videoModel: Schema.string().default("MiniMax-Hailuo-2.3"),
+  imageChannelId: Schema.string().default(""),
+  videoChannelId: Schema.string().default(""),
+  outputDir: Schema.string().default(""),
+  stateDir: Schema.string().default(""),
+  pollIntervalMs: Schema.number().min(500).max(6e4).default(3e3),
+  requestTimeoutMs: Schema.number().min(1e3).max(6e5).default(6e4),
+  allowNonLocalhostProxy: Schema.boolean().default(false),
+  confirmSpending: Schema.boolean().default(false),
+  trustedHosts: Schema.array(Schema.string()).default([]),
+  baseUrl: Schema.string(),
+  apiKey: Schema.string()
+});
+function assertValidConfig(raw) {
+  if (!raw || typeof raw !== "object") return;
+  if (typeof raw.pollIntervalMs === "number" && (!Number.isFinite(raw.pollIntervalMs) || raw.pollIntervalMs < 500)) {
+    throw new Error(`Invalid MyCreatorPlugin config: pollIntervalMs must be >= 500 (got ${raw.pollIntervalMs})`);
+  }
+  if (typeof raw.requestTimeoutMs === "number" && (!Number.isFinite(raw.requestTimeoutMs) || raw.requestTimeoutMs < 1e3)) {
+    throw new Error(`Invalid MyCreatorPlugin config: requestTimeoutMs must be >= 1000 (got ${raw.requestTimeoutMs})`);
+  }
+  if (typeof raw.baseUrl === "string" && raw.baseUrl.trim() !== "") {
+    assertHttpUrl(raw.baseUrl.trim(), "baseUrl");
+  }
+  if (Array.isArray(raw.channels)) {
+    for (const ch of raw.channels) {
+      if (!ch || typeof ch !== "object") throw new Error("Invalid MyCreatorPlugin config: channel entry must be an object");
+      if (typeof ch.baseUrl === "string" && ch.baseUrl.trim() !== "") {
+        assertHttpUrl(ch.baseUrl.trim(), `channels[${ch.id || "?"}].baseUrl`);
+      }
+    }
+  }
+  if (Array.isArray(raw.trustedHosts)) {
+    for (const entry of raw.trustedHosts) {
+      if (typeof entry !== "string" || !entry.trim() || /[\s/?#]/.test(entry.trim())) {
+        throw new Error(`Invalid MyCreatorPlugin config: invalid trustedHosts entry "${String(entry)}"`);
+      }
+    }
+  }
+}
+function assertHttpUrl(value, field) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`Invalid MyCreatorPlugin config: ${field} must be a valid URL ("${value}")`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Invalid MyCreatorPlugin config: ${field} must use http or https protocol`);
+  }
+}
+
+// src/host/config/store.ts
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+var PACKAGE_NAME = "dsh-mycreator-plugin";
+var DEFAULT_MINIMAX_BASE_URL = "https://api.minimax.io";
+var DEFAULT_IMAGE_MODEL = "image-01";
+var DEFAULT_VIDEO_MODEL = "MiniMax-Hailuo-2.3";
+function trimBase(url) {
+  return String(url || "").trim().replace(/\/+$/, "");
+}
+function resolveDefaultStateDir(environment = process.env) {
+  const dshHome = typeof environment.DSH_HOME === "string" && environment.DSH_HOME.trim() ? environment.DSH_HOME.trim() : join(homedir(), ".dsh");
+  return resolve(dshHome, "plugins", PACKAGE_NAME);
+}
+function normalizeChannel(raw, index = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const driver = raw.driver === "openai-images" ? "openai-images" : raw.driver === "mote" ? "mote" : "minimax";
+  const defaultBase = driver === "minimax" ? DEFAULT_MINIMAX_BASE_URL : "";
+  const baseUrl = trimBase(typeof raw.baseUrl === "string" && raw.baseUrl.trim() ? raw.baseUrl : defaultBase);
+  if (baseUrl !== "") assertHttpUrl(baseUrl, `channels[${index}].baseUrl`);
+  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `${driver}-${index + 1}`;
+  const name2 = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : id;
+  const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+  const models = Array.isArray(raw.models) ? [...new Set(raw.models.map((m) => typeof m === "string" ? m.trim() : "").filter(Boolean))] : [];
+  const enabled = raw.enabled !== false;
+  return { id, name: name2, driver, baseUrl, apiKey, models, enabled };
+}
+function normalizeConfig(raw, environment = process.env) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  let channels = [];
+  if (Array.isArray(src.channels)) {
+    channels = src.channels.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
+  }
+  if (channels.length === 0) {
+    if (typeof src.baseUrl === "string" && src.baseUrl.trim()) {
+      const legacy = normalizeChannel({ id: "custom", name: "Custom", driver: "minimax", baseUrl: src.baseUrl.trim(), apiKey: src.apiKey || "", enabled: true }, 0);
+      if (legacy) channels.push(legacy);
+    } else {
+      channels = DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
+    }
+  } else if (typeof src.apiKey === "string" && src.apiKey.trim() !== "" && channels[0] && !channels[0].apiKey) {
+    channels[0] = { ...channels[0], apiKey: src.apiKey.trim() };
+  }
+  const stateDir = typeof src.stateDir === "string" && src.stateDir.trim() ? resolve(src.stateDir.trim()) : resolveDefaultStateDir(environment);
+  const pollIntervalMs = Number.isFinite(src.pollIntervalMs) ? Math.max(500, Math.min(6e4, Math.trunc(src.pollIntervalMs))) : 3e3;
+  const requestTimeoutMs = Number.isFinite(src.requestTimeoutMs) ? Math.max(1e3, Math.min(6e5, Math.trunc(src.requestTimeoutMs))) : 6e4;
+  return {
+    channels,
+    imageModel: typeof src.imageModel === "string" && src.imageModel.trim() ? src.imageModel.trim() : DEFAULT_IMAGE_MODEL,
+    videoModel: typeof src.videoModel === "string" && src.videoModel.trim() ? src.videoModel.trim() : DEFAULT_VIDEO_MODEL,
+    imageChannelId: typeof src.imageChannelId === "string" ? src.imageChannelId.trim() : "",
+    videoChannelId: typeof src.videoChannelId === "string" ? src.videoChannelId.trim() : "",
+    outputDir: typeof src.outputDir === "string" ? src.outputDir.trim() : "",
+    stateDir,
+    pollIntervalMs,
+    requestTimeoutMs,
+    allowNonLocalhostProxy: src.allowNonLocalhostProxy === true,
+    confirmSpending: src.confirmSpending === true,
+    trustedHosts: Array.isArray(src.trustedHosts) ? [...new Set(src.trustedHosts.map((h) => typeof h === "string" ? h.trim().toLowerCase() : "").filter(Boolean))] : []
+  };
+}
+function createConfigStore(initialStateDir, environment = process.env) {
+  const stateDir = initialStateDir && initialStateDir.trim() ? resolve(initialStateDir.trim()) : resolveDefaultStateDir(environment);
+  const overlayPath = join(stateDir, "state.json");
+  const submissionsDir = join(stateDir, "submissions");
+  function readOverlay() {
+    try {
+      const parsed = JSON.parse(readFileSync(overlayPath, "utf8"));
+      return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  function writeOverlay(patch) {
+    mkdirSync(stateDir, { recursive: true, mode: 448 });
+    const next = { ...readOverlay(), ...patch };
+    writeFileSync(overlayPath, `${JSON.stringify(next, null, 2)}
+`, { mode: 384 });
+    return next;
+  }
+  function findConfigEditorEntry(editor) {
+    try {
+      const entries = editor?.entries?.();
+      if (!Array.isArray(entries)) return void 0;
+      return entries.find((entry) => {
+        const name2 = entry?.name ?? entry?.options?.name ?? entry?.data?.name;
+        return name2 === PACKAGE_NAME;
+      });
+    } catch {
+      return void 0;
+    }
+  }
+  function canEditConfig(ctx) {
+    const editor = ctx?.get?.("configEditor");
+    return Boolean(editor && findConfigEditorEntry(editor));
+  }
+  async function resolveFromCredentials(ctx, keyName) {
+    const creds = ctx?.get?.("credentials");
+    if (creds) {
+      try {
+        if (typeof creds.resolve === "function") {
+          const hit = await creds.resolve(keyName);
+          if (typeof hit?.value === "string" && hit.value.trim()) return hit.value.trim();
+        }
+        if (typeof creds.get === "function") {
+          const value = await creds.get(keyName);
+          if (typeof value === "string" && value.trim()) return value.trim();
+        }
+      } catch {
+      }
+    }
+    const envVal = environment[keyName];
+    return typeof envVal === "string" ? envVal.trim() : "";
+  }
+  async function resolveConfig(raw, ctx) {
+    const overlay = readOverlay();
+    const base = normalizeConfig(raw, environment);
+    const merged = normalizeConfig({ ...base, ...overlay, stateDir }, environment);
+    if (merged.channels.every((ch) => ch.apiKey === "")) {
+      const minimaxKey = await resolveFromCredentials(ctx, "MINIMAX_API_KEY");
+      const openaiKey = await resolveFromCredentials(ctx, "OPENAI_API_KEY");
+      const siliconKey = await resolveFromCredentials(ctx, "SILICONFLOW_API_KEY");
+      merged.channels = merged.channels.map((ch) => {
+        if (ch.driver === "minimax" && minimaxKey) return { ...ch, apiKey: minimaxKey };
+        if (ch.id === "siliconflow" && siliconKey) return { ...ch, apiKey: siliconKey, enabled: true };
+        if (ch.driver === "openai-images" && openaiKey) return { ...ch, apiKey: openaiKey, enabled: true };
+        return ch;
+      });
+    }
+    return merged;
+  }
+  async function saveConfig(ctx, media, patch) {
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      return { status: 400, data: { ok: false, error: { message: "patch must be an object" } } };
+    }
+    const next = {};
+    for (const key of ["imageModel", "videoModel", "imageChannelId", "videoChannelId", "outputDir"]) {
+      if (typeof patch[key] === "string") next[key] = patch[key].trim();
+    }
+    if (typeof patch.allowNonLocalhostProxy === "boolean") next.allowNonLocalhostProxy = patch.allowNonLocalhostProxy;
+    if (typeof patch.confirmSpending === "boolean") next.confirmSpending = patch.confirmSpending;
+    if (Number.isFinite(patch.pollIntervalMs) && patch.pollIntervalMs >= 500) {
+      next.pollIntervalMs = Math.trunc(patch.pollIntervalMs);
+    }
+    if (Array.isArray(patch.channels)) {
+      const rejected = [];
+      const rawList = patch.channels;
+      rawList.forEach((ch, idx) => {
+        const rawId = typeof ch?.id === "string" ? ch.id.trim() : "";
+        if (!rawId) rejected.push({ index: idx, reason: "channel id must be a non-empty string" });
+      });
+      if (rejected.length > 0) {
+        return {
+          status: 400,
+          data: { ok: false, error: { message: "invalid channels: id is required", details: rejected } }
+        };
+      }
+      const current = media.channels({ includeSecrets: true });
+      const seenIds = /* @__PURE__ */ new Set();
+      const channels = [];
+      for (let idx = 0; idx < rawList.length; idx += 1) {
+        const normalized = normalizeChannel(rawList[idx], idx);
+        if (!normalized || seenIds.has(normalized.id)) continue;
+        seenIds.add(normalized.id);
+        channels.push(normalized.apiKey !== "" || !current.find((item) => item.id === normalized.id)?.apiKey ? normalized : { ...normalized, apiKey: current.find((item) => item.id === normalized.id).apiKey });
+      }
+      next.channels = channels.length > 0 ? channels : DEFAULT_CHANNELS.map((ch, idx) => normalizeChannel(ch, idx)).filter((ch) => ch !== null);
+    }
+    const currentConfig = media.getConfig();
+    const channelIds = new Set((next.channels ?? currentConfig.channels).map((ch) => ch.id));
+    for (const key of ["imageChannelId", "videoChannelId"]) {
+      const id = next[key] ?? currentConfig[key];
+      if (typeof id === "string" && id && !channelIds.has(id)) next[key] = "";
+    }
+    if (Object.keys(next).length === 0) {
+      return { status: 400, data: { ok: false, error: { message: "nothing to save" } } };
+    }
+    media.configure(next);
+    let mirrored = false;
+    const editor = ctx?.get?.("configEditor");
+    const entry = editor ? findConfigEditorEntry(editor) : void 0;
+    if (editor && entry && typeof editor.edit === "function") {
+      try {
+        await editor.edit(entry, (current) => ({ ...current || {}, ...next }));
+        mirrored = true;
+      } catch {
+        mirrored = false;
+      }
+    }
+    if (mirrored) {
+      try {
+        rmSync(overlayPath, { force: true });
+      } catch {
+      }
+    } else {
+      try {
+        writeOverlay(next);
+      } catch (err) {
+        return {
+          status: 500,
+          data: {
+            ok: false,
+            error: { message: `cannot write ${overlayPath}: ${err instanceof Error ? err.message : String(err)}` }
+          }
+        };
+      }
+    }
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        mirrored,
+        canEditConfig: canEditConfig(ctx),
+        ...media.status()
+      }
+    };
+  }
+  return {
+    stateDir,
+    overlayPath,
+    submissionsDir,
+    resolveConfig,
+    canEditConfig,
+    saveConfig
+  };
+}
+
+// src/host/media/service.ts
+import { isAbsolute as isAbsolute2 } from "node:path";
+
+// src/host/channels/registry.ts
+import { homedir as homedir2 } from "node:os";
+import { join as join2, resolve as resolve2 } from "node:path";
+function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceDir) {
+  let config = initialConfig;
+  function configure(patch) {
+    if (!patch || typeof patch !== "object") return config;
+    config = normalizeConfig({ ...config, ...patch });
+    onClearCache();
+    return config;
+  }
+  function getConfig() {
+    return config;
+  }
+  function enabledChannels() {
+    return config.channels.filter((ch) => ch.enabled && ch.apiKey !== "" && ch.baseUrl !== "");
+  }
+  function channelById(id) {
+    const key = String(id || "").trim();
+    return config.channels.find((ch) => ch.id === key || ch.name === key);
+  }
+  function requireChannel(channel) {
+    if (!channel) throw new Error("channel not found");
+    if (!channel.enabled) throw new Error(`channel "${channel.name}" is disabled`);
+    if (!channel.apiKey) throw new Error(`channel "${channel.name}" has no API key`);
+    if (!channel.baseUrl) throw new Error(`channel "${channel.name}" has no baseUrl`);
+    return channel;
+  }
+  function channelForModel(modelId, catalog) {
+    const match = catalog.find((item) => item.id === modelId);
+    if (match) {
+      const ch = channelById(match.channelId);
+      if (ch && ch.enabled && ch.apiKey) return ch;
+    }
+    const candidates = enabledChannels();
+    if (candidates.length === 0) {
+      throw new Error("尚未配置可用媒体渠道密钥，请在 MyCreator 渠道设置或 cordis.patch.yml 中配置");
+    }
+    return candidates[0];
+  }
+  function channels({ includeSecrets = false } = {}) {
+    return config.channels.map((ch) => {
+      const base = {
+        id: ch.id,
+        name: ch.name,
+        driver: ch.driver,
+        baseUrl: ch.baseUrl,
+        models: ch.models,
+        enabled: ch.enabled,
+        configured: ch.apiKey !== ""
+      };
+      return includeSecrets ? { ...base, apiKey: ch.apiKey } : base;
+    });
+  }
+  function status() {
+    const active = enabledChannels();
+    return {
+      configured: active.length > 0,
+      channels: channels({ includeSecrets: false }),
+      imageModel: config.imageModel,
+      videoModel: config.videoModel,
+      imageChannelId: config.imageChannelId,
+      videoChannelId: config.videoChannelId,
+      outputDir: resolveOutputDir(),
+      pollIntervalMs: config.pollIntervalMs,
+      confirmSpending: config.confirmSpending
+    };
+  }
+  function resolveOutputDir() {
+    if (config.outputDir) return resolve2(config.outputDir);
+    const ws = getDefaultWorkspaceDir?.();
+    if (ws && ws.trim()) return join2(resolve2(ws.trim()), "mycreator-output");
+    return join2(config.stateDir || join2(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
+  }
+  return {
+    configure,
+    getConfig,
+    enabledChannels,
+    channelById,
+    requireChannel,
+    channelForModel,
+    channels,
+    status,
+    resolveOutputDir
+  };
+}
+
+// src/host/channels/request.ts
+import { setTimeout as delay } from "node:timers/promises";
+function messageOf(error) {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+function abortableSleep(ms, signal) {
+  if (ms <= 0) {
+    signal?.throwIfAborted();
+    return Promise.resolve();
+  }
+  return delay(ms, void 0, signal ? { signal } : void 0);
+}
+function parseBody(text) {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { raw: text.slice(0, 2e3) };
+  }
+}
+var ERROR_HINTS = {
+  unsupported_parameter: "该模型不接受这个字段，去掉后重试",
+  model_not_found: "模型 id 不在当前密钥的目录里",
+  model_not_authorized: "当前密钥未开通这个模型",
+  invalid_request: "请求字段或取值不合法",
+  invalid_prompt: "提示词为空或超过长度限制",
+  content_review_failed: "提示词或参考素材未通过内容审核",
+  rate_limited: "触发限流，退避后重试",
+  insufficient_quota: "额度不足",
+  task_not_cancelable: "任务已开始生成，不能取消",
+  task_not_found: "任务 id 不存在或已过期",
+  media_request_too_large: "请求体超过 4 MiB，减少或压缩参考素材"
+};
+function platformError(status, data) {
+  const detail = data && typeof data === "object" ? data.error : void 0;
+  const message = detail && typeof detail === "object" && typeof detail.message === "string" ? detail.message : void 0;
+  const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : void 0;
+  const stage = detail && typeof detail === "object" && typeof detail.stage === "string" ? detail.stage : void 0;
+  const parts = [`HTTP ${status}`];
+  if (code) parts.push(code);
+  if (stage) parts.push(`(${stage})`);
+  const body = message ?? (data && typeof data === "object" ? JSON.stringify(data).slice(0, 400) : void 0);
+  const hint = code && ERROR_HINTS[code] ? `（${ERROR_HINTS[code]}）` : "";
+  return Object.assign(new Error(parts.join(" ") + (body ? `: ${body}` : "") + hint), { httpStatus: status, code });
+}
+function compact(source) {
+  const out = {};
+  if (!source || typeof source !== "object") return out;
+  for (const [key, value] of Object.entries(source)) {
+    if (value === void 0 || value === null || value === "") continue;
+    out[key] = value;
+  }
+  return out;
+}
+async function request(channel, path, { method = "GET", body, idempotencyKey, timeoutMs = 12e4, retries = 2, signal } = {}) {
+  const headers = {
+    Authorization: `Bearer ${channel.apiKey}`,
+    Accept: "application/json"
+  };
+  if (body !== void 0) headers["Content-Type"] = "application/json";
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  const payload = body === void 0 ? void 0 : JSON.stringify(body);
+  for (let attempt = 0; ; attempt += 1) {
+    signal?.throwIfAborted();
+    let response;
+    try {
+      response = await fetch(channel.baseUrl + path, {
+        method,
+        headers,
+        body: payload,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
+      });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (attempt < retries) {
+        await abortableSleep(400 * (attempt + 1), signal);
+        continue;
+      }
+      throw new Error(`${channel.name} ${method} ${path} failed: ${messageOf(error)}`);
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < retries) {
+      await abortableSleep(800 * (attempt + 1), signal);
+      continue;
+    }
+    const text = await response.text();
+    const data = parseBody(text);
+    if (!response.ok) throw platformError(response.status, data);
+    return data;
+  }
+}
+
+// src/host/channels/minimax.ts
+import { randomUUID } from "node:crypto";
+
+// src/host/media/artifacts.ts
+import { spawn } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join as join3, relative, resolve as resolve3, isAbsolute } from "node:path";
+var ASSET_PATH = "/api/mycreator/asset";
+function directoryOpenCommand(directory, platform = process.platform) {
+  if (platform === "darwin") return { command: "open", args: [directory] };
+  if (platform === "win32") return { command: "explorer", args: [directory] };
+  return { command: "xdg-open", args: [directory] };
+}
+async function revealDirectory(directory) {
+  const { command, args } = directoryOpenCommand(directory);
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn(command, args, { stdio: "ignore", windowsHide: true });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0) resolvePromise();
+      else reject(new Error(`${command} exited with code ${code ?? "unknown"}`));
+    });
+  });
+}
+function sniffMime(bytes) {
+  if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "RIFF" && Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP") return "image/webp";
+  if (bytes.length >= 6 && (Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF87a" || Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF89a")) return "image/gif";
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(4, 8)).toString("ascii") === "ftyp") return "video/mp4";
+  if (bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return "video/webm";
+  return "application/octet-stream";
+}
+function extensionFor(artifact) {
+  const mime = String(artifact?.mime_type || "").toLowerCase();
+  if (mime.includes("png")) return "png";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("gif")) return "gif";
+  if (mime.includes("webm")) return "webm";
+  if (mime.includes("mp4")) return "mp4";
+  if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
+  if (mime.includes("wav")) return "wav";
+  return artifact?.kind === "video" ? "mp4" : "png";
+}
+function artifactUrlFor(localPath, outputDir) {
+  const rel = relative(resolve3(outputDir), resolve3(localPath));
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return "";
+  return `${ASSET_PATH}?path=${encodeURIComponent(rel.replace(/\\/g, "/"))}`;
+}
+function sanitizeSlug(value, fallback = "artifact") {
+  const cleaned = String(value || "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return cleaned || fallback;
+}
+async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } = {}) {
+  const dir = resolve3(outputDir);
+  await mkdir(dir, { recursive: true });
+  const list = Array.isArray(task?.artifacts) ? task.artifacts : [];
+  const selected = Number.isInteger(artifactIndex) ? list.filter((_, idx) => idx === artifactIndex) : list;
+  const saved = [];
+  for (let i = 0; i < selected.length; i += 1) {
+    signal?.throwIfAborted();
+    const item = selected[i];
+    const index = Number.isInteger(item?.index) ? item.index : i;
+    if (typeof item?.local_path === "string" && item.local_path) {
+      const ext2 = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
+      const dest2 = join3(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
+      try {
+        const bytes = await readFile(item.local_path);
+        if (resolve3(item.local_path) !== dest2) await writeFile(dest2, bytes);
+        saved.push({
+          index,
+          kind: item.kind || task.type || "image",
+          path: resolve3(item.local_path) === dest2 ? item.local_path : dest2,
+          bytes: bytes.byteLength,
+          mime_type: item.mime_type || sniffMime(bytes)
+        });
+      } catch (err) {
+        saved.push({
+          index,
+          kind: item.kind || task.type || "image",
+          path: dest2,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+      continue;
+    }
+    if (typeof item?.url !== "string" || !/^https?:\/\//i.test(item.url)) {
+      saved.push({ index, kind: item?.kind || "image", path: "", error: "no downloadable url" });
+      continue;
+    }
+    const ext = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
+    const filename = `${sanitizeSlug(task.id || "task")}-${index}.${ext}`;
+    const dest = join3(dir, basename(filename));
+    try {
+      const fetchSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(45e3)]) : AbortSignal.timeout(45e3);
+      const response = await fetch(item.url, { signal: fetchSignal });
+      if (!response.ok) {
+        saved.push({ index, kind: item.kind || "image", path: dest, error: `HTTP ${response.status}` });
+        continue;
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      await writeFile(dest, bytes);
+      saved.push({
+        index,
+        kind: item.kind || task.type || "image",
+        path: dest,
+        bytes: bytes.byteLength,
+        mime_type: item.mime_type || sniffMime(bytes)
+      });
+    } catch (err) {
+      signal?.throwIfAborted();
+      saved.push({
+        index,
+        kind: item.kind || "image",
+        path: dest,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  }
+  return { dir, saved };
+}
+
+// src/host/media/references.ts
+function toReferences(list) {
+  if (!Array.isArray(list)) return void 0;
+  const out = [];
+  for (const item of list) {
+    if (typeof item === "string" && item.trim() !== "") {
+      const value = item.trim();
+      out.push(
+        value.startsWith("http") ? { role: "reference", type: "image", url: value } : { role: "reference", type: "image", file_id: value }
+      );
+      continue;
+    }
+    if (item === null || typeof item !== "object") continue;
+    const raw = item;
+    const role = typeof raw.role === "string" ? raw.role : "reference";
+    const type = typeof raw.type === "string" ? raw.type : "image";
+    const entry = { role, type };
+    if (typeof raw.url === "string" && raw.url.trim() !== "") entry.url = raw.url.trim();
+    else if (typeof raw.file_id === "string" && raw.file_id.trim() !== "") entry.file_id = raw.file_id.trim();
+    else if (typeof raw.asset_id === "string" && raw.asset_id.trim() !== "") entry.asset_id = raw.asset_id.trim();
+    else continue;
+    out.push(entry);
+  }
+  return out.length > 0 ? out : void 0;
+}
+function isNonPublicHost(hostname) {
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "") return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    return true;
+  }
+  if (host === "0.0.0.0" || host === "::" || host === "::1") return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  return /^(fc|fd|fe8|fe9|fea|feb)/.test(host);
+}
+function isNonPublicUrl(value) {
+  if (typeof value !== "string" || value === "") return false;
+  if (value.startsWith("data:")) return false;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  return isNonPublicHost(parsed.hostname);
+}
+async function fetchAsDataUrl(url, signal) {
+  let response;
+  try {
+    response = await fetch(url, {
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25e3)]) : AbortSignal.timeout(25e3)
+    });
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw new Error(`局域网素材读取失败：${url} · ${messageOf(error)}`);
+  }
+  if (!response.ok) throw new Error(`局域网素材读取失败：HTTP ${response.status} · ${url}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error(`局域网素材为空：${url}`);
+  if (bytes.byteLength > 25e5) {
+    throw new Error(
+      `局域网素材 ${(bytes.byteLength / 1048576).toFixed(1)} MB，内联后超过平台 4 MiB 请求上限，请压缩后重试`
+    );
+  }
+  const header = String(response.headers.get("content-type") || "").split(";")[0]?.trim() || "";
+  const mime = header.startsWith("image/") ? header : sniffMime(bytes);
+  return `data:${mime};base64,${bytes.toString("base64")}`;
+}
+async function inlineReferences(references, signal) {
+  if (!Array.isArray(references) || references.length === 0) return { references: void 0, inlined: 0 };
+  const out = [];
+  let budget = 36e5;
+  let inlined = 0;
+  for (const reference of references) {
+    signal?.throwIfAborted();
+    if (!reference || typeof reference.url !== "string" || !isNonPublicUrl(reference.url)) {
+      out.push(reference);
+      continue;
+    }
+    if (reference.type !== "image") {
+      throw new Error(`参考${reference.type === "video" ? "视频" : "音频"}必须是公网可访问的 URL（内联 data: 只支持图片）`);
+    }
+    const dataUrl = await fetchAsDataUrl(reference.url, signal);
+    budget -= dataUrl.length;
+    if (budget < 0) throw new Error("参考图内联后超过平台 4 MiB 请求上限，请减少张数或压缩后重试");
+    inlined += 1;
+    out.push({ ...reference, url: dataUrl });
+  }
+  return { references: out, inlined };
+}
+
+// src/host/channels/minimax.ts
+var MINIMAX_IMAGE_MODELS = [
+  {
+    id: "image-01",
+    type: "image",
+    parameters: {
+      aspect_ratio: { enum: ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"], default: "16:9" },
+      resolution: { enum: ["1K", "2K"], default: "2K" }
+    },
+    references: [{ role: "reference", type: "image", max_items: 1 }]
+  },
+  {
+    id: "image-01-live",
+    type: "image",
+    parameters: {
+      aspect_ratio: { enum: ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"], default: "16:9" },
+      resolution: { enum: ["1K", "2K"], default: "2K" }
+    },
+    references: [{ role: "reference", type: "image", max_items: 1 }]
+  }
+];
+var H3_IMAGE_RATIOS = ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"];
+var MINIMAX_H3_IMAGE_MODELS = [
+  {
+    id: "MiniMax-H3-Image",
+    type: "image",
+    parameters: {
+      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: "16:9" },
+      resolution: { enum: ["1K", "2K", "4K"], default: "2K" }
+    },
+    references: [{ role: "reference", type: "image", max_items: 16 }]
+  },
+  {
+    id: "MiniMax-H3-Image-Highspeed",
+    type: "image",
+    parameters: {
+      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: "16:9" },
+      resolution: { enum: ["1K", "2K", "4K"], default: "2K" }
+    },
+    references: [{ role: "reference", type: "image", max_items: 16 }]
+  }
+];
+var H3_VIDEO_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
+var hourRange = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+function h3VideoModel(id, resolutions, durations) {
+  return {
+    id,
+    type: "video",
+    parameters: {
+      aspect_ratio: { enum: H3_VIDEO_RATIOS, default: "16:9" },
+      resolution: { enum: resolutions, default: resolutions[0] },
+      duration: { enum: durations, default: durations[0] },
+      generate_audio: { default: true }
+    },
+    references: [
+      { role: "first_frame", type: "image", max_items: 1 },
+      { role: "last_frame", type: "image", max_items: 1 },
+      { role: "reference", type: "image", max_items: 9 }
+    ]
+  };
+}
+var MINIMAX_H3_VIDEO_MODELS = [
+  h3VideoModel("MiniMax-H3", ["768P", "2K"], hourRange(4, 15)),
+  h3VideoModel("MiniMax-H3-Highspeed", ["480P", "768P"], hourRange(4, 15)),
+  h3VideoModel("MiniMax-H3-Lite", ["480P", "768P"], hourRange(4, 15)),
+  h3VideoModel("MiniMax-H3-Max", ["480P", "768P"], hourRange(5, 15))
+];
+var MINIMAX_VIDEO_MODELS = [
+  {
+    id: "MiniMax-Hailuo-2.3",
+    type: "video",
+    parameters: {
+      aspect_ratio: { enum: ["16:9", "9:16", "1:1"], default: "16:9" },
+      resolution: { enum: ["768P", "1080P"], default: "1080P" },
+      duration: { enum: [6, 10], default: 6 }
+    },
+    references: [
+      { role: "first_frame", type: "image", max_items: 1 },
+      { role: "last_frame", type: "image", max_items: 1 }
+    ]
+  },
+  {
+    id: "MiniMax-Hailuo-2.3-Fast",
+    type: "video",
+    parameters: {
+      aspect_ratio: { enum: ["16:9", "9:16", "1:1"], default: "16:9" },
+      resolution: { enum: ["768P", "1080P"], default: "768P" },
+      duration: { enum: [6, 10], default: 6 }
+    },
+    references: [
+      { role: "first_frame", type: "image", max_items: 1 }
+    ]
+  },
+  {
+    id: "MiniMax-Hailuo-02",
+    type: "video",
+    parameters: {
+      aspect_ratio: { enum: ["16:9", "9:16", "1:1"], default: "16:9" },
+      resolution: { enum: ["512P", "768P", "1080P"], default: "768P" },
+      duration: { enum: [6, 10], default: 6 }
+    },
+    references: [
+      { role: "first_frame", type: "image", max_items: 1 },
+      { role: "last_frame", type: "image", max_items: 1 }
+    ]
+  },
+  {
+    id: "T2V-01",
+    type: "video",
+    parameters: {
+      aspect_ratio: { enum: ["16:9"], default: "16:9" },
+      resolution: { enum: ["720P"], default: "720P" },
+      duration: { enum: [6], default: 6 }
+    },
+    references: []
+  },
+  {
+    id: "I2V-01",
+    type: "video",
+    parameters: {
+      aspect_ratio: { enum: ["16:9"], default: "16:9" },
+      resolution: { enum: ["720P"], default: "720P" },
+      duration: { enum: [6], default: 6 }
+    },
+    references: [{ role: "first_frame", type: "image", max_items: 1 }]
+  }
+];
+function minimaxCatalog(channel) {
+  const custom = Array.isArray(channel.models) && channel.models.length > 0 ? channel.models : null;
+  const builtins = [...MINIMAX_IMAGE_MODELS, ...MINIMAX_H3_IMAGE_MODELS, ...MINIMAX_VIDEO_MODELS, ...MINIMAX_H3_VIDEO_MODELS].map((m) => ({
+    id: m.id,
+    channelId: channel.id,
+    channelName: channel.name,
+    driver: channel.driver,
+    type: m.type,
+    provider: "minimax",
+    sync: m.type === "image",
+    supportsCancel: false,
+    parameters: m.parameters,
+    references: m.references,
+    providerOptions: null
+  }));
+  if (!custom) return builtins;
+  const existingIds = new Set(builtins.map((b) => b.id));
+  const extra = custom.filter((id) => !existingIds.has(id)).map((id) => ({
+    id,
+    channelId: channel.id,
+    channelName: channel.name,
+    driver: channel.driver,
+    type: /hailuo|t2v|i2v|s2v|video/i.test(id) ? "video" : "image",
+    provider: "minimax",
+    sync: !/hailuo|t2v|i2v|s2v|video/i.test(id),
+    supportsCancel: false,
+    parameters: {},
+    references: [],
+    providerOptions: null
+  }));
+  return [...builtins, ...extra];
+}
+function assertBaseResp(data, action) {
+  const code = data?.base_resp?.status_code;
+  if (typeof code === "number" && code !== 0) {
+    const msg = data?.base_resp?.status_msg || `status_code ${code}`;
+    throw Object.assign(new Error(`MiniMax ${action} 失败 (${code}): ${msg}`), { code: String(code) });
+  }
+}
+function mapVideoStatus(rawStatus) {
+  switch (rawStatus) {
+    case "Preparing":
+    case "Queueing":
+      return "queued";
+    case "Processing":
+      return "running";
+    case "Success":
+      return "succeeded";
+    case "Fail":
+      return "failed";
+    default:
+      return "running";
+  }
+}
+function createMiniMaxDriver({
+  request: request2,
+  settle,
+  localTasks
+}) {
+  const H3_IMAGE_RE = /^MiniMax-H3-Image/;
+  const H3_VIDEO_RE = /^MiniMax-H3(-|$)/;
+  function normalizeArea(value) {
+    const raw = typeof value === "string" ? value.trim().toUpperCase() : "";
+    return ["1K", "2K", "4K"].includes(raw) ? raw : "";
+  }
+  async function generateH3Image(channel, input, prepared) {
+    const refs = (prepared.references || []).filter((r) => typeof r.url === "string" && r.url);
+    if (refs.length > 16) throw new Error("MiniMax H3 图片编辑最多支持 16 张参考图");
+    const body = compact({
+      model: input.model,
+      prompt: input.prompt,
+      n: Number.isFinite(input.n) ? input.n : 1,
+      size: "auto",
+      aspect_ratio: input.aspect_ratio,
+      area: normalizeArea(input.resolution),
+      response_format: "url",
+      aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0
+    });
+    if (refs.length > 0) body.images = refs.map((r) => ({ image_url: r.url }));
+    await input.onDispatch?.();
+    const data = await request2(channel, refs.length > 0 ? "/v1/images/edits" : "/v1/images/generations", {
+      method: "POST",
+      body,
+      retries: 0,
+      signal: input.signal,
+      timeoutMs: 6e5
+    });
+    const outputFormat = typeof data?.output_format === "string" ? data.output_format : "jpeg";
+    const mime = outputFormat === "png" ? "image/png" : outputFormat === "webp" ? "image/webp" : "image/jpeg";
+    const artifacts = [];
+    const warnings = [];
+    const items = Array.isArray(data?.data) ? data.data : [];
+    items.forEach((item, index) => {
+      if (item?.error) {
+        warnings.push({
+          index,
+          code: item.error.code === void 0 ? "image_failed" : String(item.error.code),
+          message: typeof item.error.message === "string" ? item.error.message : "图片生成失败"
+        });
+        return;
+      }
+      if (typeof item?.url === "string" && item.url) {
+        artifacts.push({ index, kind: "image", mime_type: mime, state: "available", url: item.url, url_type: "upstream", expires_at: null });
+        return;
+      }
+      if (typeof item?.b64_json === "string" && item.b64_json) {
+        artifacts.push({ index, kind: "image", mime_type: mime, state: "available", url: `data:${mime};base64,${item.b64_json}`, url_type: "inline", expires_at: null });
+      }
+    });
+    if (artifacts.length === 0) {
+      const first = warnings[0];
+      throw Object.assign(
+        new Error(`MiniMax 图片生成全部失败${first ? ` (${first.code}): ${first.message}` : ""}`),
+        { code: first?.code ? String(first.code) : void 0 }
+      );
+    }
+    const taskId = `mm_img_${data?.request_id || randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const now = Math.floor(Date.now() / 1e3);
+    const task = {
+      id: taskId,
+      object: "media.task",
+      model: input.model,
+      type: "image",
+      status: "succeeded",
+      progress: 100,
+      created_at: now,
+      finished_at: now,
+      artifacts,
+      error: null,
+      billing: null,
+      request_id: data?.request_id || null,
+      channel_id: channel.id,
+      ...warnings.length > 0 ? { warnings } : {},
+      ...(prepared.inlined || 0) > 0 ? { inlined: prepared.inlined } : {}
+    };
+    localTasks.set(taskId, { task, channelId: channel.id, at: Date.now() });
+    await input.onAccepted?.(task);
+    return task;
+  }
+  async function generateImage(channel, input) {
+    const modelId = input.model || "image-01";
+    if (H3_IMAGE_RE.test(modelId)) {
+      const prepared2 = await inlineReferences(toReferences(input.references), input.signal);
+      return generateH3Image(channel, { ...input, model: modelId }, prepared2);
+    }
+    const prepared = await inlineReferences(toReferences(input.references), input.signal);
+    const subjectRef = prepared.references?.find((r) => r.url);
+    const body = compact({
+      model: modelId,
+      prompt: input.prompt,
+      aspect_ratio: input.aspect_ratio,
+      n: Number.isFinite(input.n) ? input.n : 1,
+      response_format: "url",
+      prompt_optimizer: true,
+      aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0,
+      subject_reference: subjectRef?.url ? [{ type: "character", image_file: subjectRef.url }] : void 0
+    });
+    await input.onDispatch?.();
+    const data = await request2(channel, "/v1/image_generation", {
+      method: "POST",
+      body,
+      retries: 0,
+      signal: input.signal,
+      timeoutMs: 12e4
+    });
+    assertBaseResp(data, "image_generation");
+    const urls = Array.isArray(data?.data?.image_urls) ? data.data.image_urls : Array.isArray(data?.data) ? data.data.map((d) => d?.url).filter(Boolean) : [];
+    const b64s = Array.isArray(data?.data?.image_base64) ? data.data.image_base64 : [];
+    const artifacts = [];
+    urls.forEach((url, index) => {
+      if (typeof url === "string" && url) {
+        artifacts.push({
+          index,
+          kind: "image",
+          mime_type: "image/jpeg",
+          state: "available",
+          url,
+          url_type: "upstream",
+          expires_at: null
+        });
+      }
+    });
+    if (artifacts.length === 0 && b64s.length > 0) {
+      b64s.forEach((b64, index) => {
+        if (typeof b64 === "string" && b64) {
+          artifacts.push({
+            index,
+            kind: "image",
+            mime_type: "image/png",
+            state: "available",
+            url: `data:image/png;base64,${b64}`,
+            url_type: "inline",
+            expires_at: null
+          });
+        }
+      });
+    }
+    if (artifacts.length === 0) throw new Error("MiniMax image_generation 未返回图片结果");
+    const taskId = `mm_img_${data?.id || randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const now = Math.floor(Date.now() / 1e3);
+    const task = {
+      id: taskId,
+      object: "media.task",
+      model: modelId,
+      type: "image",
+      status: "succeeded",
+      progress: 100,
+      created_at: now,
+      finished_at: now,
+      artifacts,
+      error: null,
+      billing: null,
+      request_id: data?.id || null,
+      channel_id: channel.id,
+      ...prepared.inlined > 0 ? { inlined: prepared.inlined } : {}
+    };
+    localTasks.set(taskId, { task, channelId: channel.id, at: Date.now() });
+    await input.onAccepted?.(task);
+    return task;
+  }
+  function videoTaskFromQuery(data, channel, taskId, options) {
+    const status = options.status;
+    const artifacts = [];
+    if (status === "succeeded" && typeof options.url === "string" && options.url) {
+      artifacts.push({
+        index: 0,
+        kind: "video",
+        mime_type: "video/mp4",
+        state: "available",
+        url: options.url,
+        url_type: "upstream",
+        expires_at: null
+      });
+    }
+    return {
+      id: String(data?.task_id || data?.task?.id || data?.id || taskId),
+      object: "media.task",
+      model: options.model || data?.model || "MiniMax-Hailuo-2.3",
+      type: "video",
+      status,
+      progress: status === "succeeded" ? 100 : status === "running" ? 50 : 10,
+      created_at: Number(data?.created_at) || Math.floor(Date.now() / 1e3),
+      finished_at: status === "succeeded" || status === "failed" ? Math.floor(Date.now() / 1e3) : null,
+      artifacts,
+      error: options.error && status === "failed" ? { code: String(options.error.code || "failed"), message: String(options.error.message || "MiniMax 视频生成失败") } : null,
+      billing: null,
+      request_id: String(data?.request_id || data?.task_id || data?.task?.id || taskId),
+      channel_id: channel.id
+    };
+  }
+  const VERSION_CACHE_LIMIT = 200;
+  const versions = /* @__PURE__ */ new Map();
+  function rememberVersion(taskId, version) {
+    versions.set(taskId, version);
+    if (versions.size > VERSION_CACHE_LIMIT) {
+      const oldest = versions.keys().next().value;
+      if (oldest !== void 0) versions.delete(oldest);
+    }
+  }
+  async function queryVideoV2Task(channel, taskId, signal) {
+    const data = await request2(channel, `/v2/query/video_generation/${encodeURIComponent(taskId)}`, {
+      method: "GET",
+      signal
+    });
+    const baseResp = data?.base_resp;
+    if (baseResp && typeof baseResp.status_code === "number" && baseResp.status_code !== 0) {
+      return videoTaskFromQuery(data?.task || data || {}, channel, taskId, {
+        status: "failed",
+        error: { code: baseResp.status_code, message: baseResp.status_msg || `status_code ${baseResp.status_code}` }
+      });
+    }
+    const task = data?.task || data || {};
+    const rawStatus = String(task.status || "queued");
+    const status = ["queued", "running", "succeeded", "failed", "cancelled"].includes(rawStatus) ? rawStatus : mapVideoStatus(rawStatus);
+    return videoTaskFromQuery(task, channel, taskId, {
+      model: typeof task.model === "string" ? task.model : void 0,
+      status,
+      url: task.content?.url,
+      error: task.error
+    });
+  }
+  async function queryVideoV1Task(channel, taskId, signal) {
+    const data = await request2(channel, `/v1/query/video_generation?task_id=${encodeURIComponent(taskId)}`, {
+      method: "GET",
+      signal
+    });
+    assertBaseResp(data, "query/video_generation");
+    const status = mapVideoStatus(String(data?.status || "Processing"));
+    let url;
+    if (status === "succeeded" && data?.file_id) {
+      const fileData = await request2(channel, `/v1/files/retrieve?file_id=${encodeURIComponent(String(data.file_id))}`, {
+        method: "GET",
+        signal
+      });
+      assertBaseResp(fileData, "files/retrieve");
+      url = typeof fileData?.file?.download_url === "string" ? fileData.file.download_url : void 0;
+    }
+    return videoTaskFromQuery(data, channel, taskId, {
+      status,
+      url,
+      error: { code: data?.base_resp?.status_code, message: data?.base_resp?.status_msg }
+    });
+  }
+  async function queryVideoTask(channel, taskId, signal) {
+    const knownModel = localTasks.get(taskId)?.task?.model;
+    if (typeof knownModel === "string") {
+      const version = H3_VIDEO_RE.test(knownModel) ? "v2" : "v1";
+      rememberVersion(taskId, version);
+      return version === "v2" ? queryVideoV2Task(channel, taskId, signal) : queryVideoV1Task(channel, taskId, signal);
+    }
+    const cached = versions.get(taskId);
+    if (cached) {
+      return cached === "v2" ? queryVideoV2Task(channel, taskId, signal) : queryVideoV1Task(channel, taskId, signal);
+    }
+    try {
+      const task = await queryVideoV2Task(channel, taskId, signal);
+      rememberVersion(taskId, "v2");
+      return task;
+    } catch (error) {
+      signal?.throwIfAborted();
+      void error;
+      const task = await queryVideoV1Task(channel, taskId, signal);
+      rememberVersion(taskId, "v1");
+      return task;
+    }
+  }
+  function h3VideoContent(input, refs) {
+    const text = typeof input.prompt === "string" ? input.prompt.trim() : "";
+    if (!text) throw new Error("MiniMax H3 视频需要非空 prompt");
+    const first = refs.find((r) => r.role === "first_frame" && r.url)?.url;
+    const last = refs.find((r) => r.role === "last_frame" && r.url)?.url;
+    const referenceImages = refs.filter((r) => r.role === "reference" && r.url);
+    if (referenceImages.length > 0 && (first || last)) {
+      throw new Error("图生视频与多模态参考生视频不能混用，请移除参考图或首尾帧");
+    }
+    if (referenceImages.length > 9) throw new Error("MiniMax H3 参考图最多 9 张");
+    const content = [{ type: "text", text }];
+    if (first) content.push({ type: "image_url", image_url: { url: first }, role: "first_frame" });
+    if (last) content.push({ type: "image_url", image_url: { url: last }, role: "last_frame" });
+    for (const ref of referenceImages) {
+      content.push({ type: "image_url", image_url: { url: ref.url }, role: "reference_image" });
+    }
+    return content;
+  }
+  async function generateH3Video(channel, input, prepared, refs) {
+    const body = compact({
+      model: input.model,
+      content: h3VideoContent(input, refs),
+      resolution: typeof input.resolution === "string" ? input.resolution.toUpperCase() : "768P",
+      duration: Number.isFinite(input.duration) ? input.duration : 5,
+      ratio: typeof input.aspect_ratio === "string" && input.aspect_ratio !== "adaptive" ? input.aspect_ratio : "16:9",
+      generate_audio: typeof input.generateAudio === "boolean" ? input.generateAudio : void 0,
+      aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0
+    });
+    await input.onDispatch?.();
+    const data = await request2(channel, "/v2/video_generation", {
+      method: "POST",
+      body,
+      retries: 0,
+      signal: input.signal,
+      timeoutMs: 9e4
+    });
+    const taskId = String(data?.task_id || data?.task?.id || "");
+    if (!taskId) throw new Error("MiniMax H3 video_generation 未返回 task_id");
+    const initialTask = {
+      id: taskId,
+      object: "media.task",
+      model: input.model,
+      type: "video",
+      status: "queued",
+      progress: 5,
+      created_at: Math.floor(Date.now() / 1e3),
+      finished_at: null,
+      artifacts: [],
+      error: null,
+      billing: null,
+      request_id: taskId,
+      channel_id: channel.id,
+      ...(prepared.inlined || 0) > 0 ? { inlined: prepared.inlined } : {}
+    };
+    localTasks.set(taskId, { task: initialTask, channelId: channel.id, at: Date.now() });
+    await input.onAccepted?.(initialTask);
+    return settle(initialTask, input.waitSeconds ?? 0, channel, input.signal);
+  }
+  async function generateVideo(channel, input) {
+    const modelId = input.model || "MiniMax-Hailuo-2.3";
+    const prepared = await inlineReferences(toReferences(input.references), input.signal);
+    const refs = prepared.references || [];
+    if (H3_VIDEO_RE.test(modelId)) {
+      return generateH3Video(channel, { ...input, model: modelId }, prepared, refs);
+    }
+    const firstFrame = refs.find((r) => r.role === "first_frame")?.url;
+    const lastFrame = refs.find((r) => r.role === "last_frame")?.url;
+    const subjectRef = refs.find((r) => r.role === "reference")?.url;
+    const rawRes = typeof input.resolution === "string" ? input.resolution.toUpperCase() : void 0;
+    const body = compact({
+      model: modelId,
+      prompt: input.prompt,
+      duration: Number.isFinite(input.duration) ? input.duration : 6,
+      resolution: rawRes,
+      first_frame_image: firstFrame,
+      last_frame_image: lastFrame,
+      subject_reference: subjectRef ? [{ type: "character", image_file: subjectRef }] : void 0,
+      prompt_optimizer: true
+    });
+    await input.onDispatch?.();
+    const data = await request2(channel, "/v1/video_generation", {
+      method: "POST",
+      body,
+      retries: 0,
+      signal: input.signal,
+      timeoutMs: 9e4
+    });
+    assertBaseResp(data, "video_generation");
+    const taskId = String(data?.task_id || "");
+    if (!taskId) throw new Error("MiniMax video_generation 未返回 task_id");
+    const initialTask = {
+      id: taskId,
+      object: "media.task",
+      model: modelId,
+      type: "video",
+      status: "queued",
+      progress: 5,
+      created_at: Math.floor(Date.now() / 1e3),
+      finished_at: null,
+      artifacts: [],
+      error: null,
+      billing: null,
+      request_id: taskId,
+      channel_id: channel.id,
+      ...prepared.inlined > 0 ? { inlined: prepared.inlined } : {}
+    };
+    localTasks.set(taskId, { task: initialTask, channelId: channel.id, at: Date.now() });
+    await input.onAccepted?.(initialTask);
+    return settle(initialTask, input.waitSeconds ?? 0, channel, input.signal);
+  }
+  return { generateImage, generateVideo, queryVideoTask };
+}
+
+// src/host/channels/openai-images.ts
+import { mkdir as mkdir2, writeFile as writeFile2 } from "node:fs/promises";
+import { join as join4 } from "node:path";
+import { randomUUID as randomUUID2 } from "node:crypto";
+function openAiImagesPath(baseUrl) {
+  return /\/v1$/i.test(trimBase(baseUrl)) ? "/images/generations" : "/v1/images/generations";
+}
+function openAiModelsPath(baseUrl) {
+  return /\/v1$/i.test(trimBase(baseUrl)) ? "/models" : "/v1/models";
+}
+var IMAGE_ID_HINTS = /(image|dall-?e|flux|stable-?diffusion|sd3|sdxl|seedream|imagen|nano-?banana|gpt-image|midjourney|kolors|ideogram|recraft|playground|kling|seedance|wan|hunyuan)/i;
+function openAiCatalog(channel) {
+  return channel.models.map((id) => ({
+    id,
+    channelId: channel.id,
+    channelName: channel.name,
+    driver: channel.driver,
+    type: "image",
+    provider: "openai-images",
+    sync: true,
+    supportsCancel: false,
+    parameters: {
+      prompt: { type: "string", required: true },
+      n: { type: "integer", minimum: 1, maximum: 4, default: 1 },
+      size: { type: "string", description: "1024x1024, 1536x1024, ..." }
+    },
+    references: [],
+    providerOptions: null
+  }));
+}
+function createOpenAiImages({
+  request: request2,
+  resolveOutputDir,
+  localTasks
+}) {
+  async function generateImage(channel, input) {
+    const body = compact({
+      model: input.model,
+      prompt: input.prompt,
+      n: Number.isFinite(input.n) ? input.n : void 0,
+      size: input.size
+    });
+    await input.onDispatch?.();
+    const data = await request2(channel, openAiImagesPath(channel.baseUrl), {
+      method: "POST",
+      body,
+      timeoutMs: 18e4,
+      retries: 0,
+      signal: input.signal
+    });
+    const items = data && Array.isArray(data.data) ? data.data : [];
+    if (items.length === 0) throw new Error(`${channel.name} returned no image`);
+    const dir = resolveOutputDir();
+    await mkdir2(dir, { recursive: true });
+    const taskId = `local_${randomUUID2().replace(/-/g, "").slice(0, 20)}`;
+    const artifacts = [];
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index] || {};
+      let url = typeof item.url === "string" && item.url !== "" ? item.url : "";
+      let localPath = "";
+      let mimeType = "image/png";
+      if (url === "" && typeof item.b64_json === "string" && item.b64_json !== "") {
+        const bytes = Buffer.from(item.b64_json, "base64");
+        mimeType = sniffMime(bytes);
+        const extension = extensionFor({ mime_type: mimeType });
+        localPath = join4(dir, `${taskId}-${index}.${extension}`);
+        await writeFile2(localPath, bytes);
+        url = artifactUrlFor(localPath, dir);
+      }
+      if (url === "") continue;
+      artifacts.push({
+        index,
+        kind: "image",
+        mime_type: mimeType,
+        state: "available",
+        url,
+        url_type: localPath === "" ? "upstream" : "local",
+        expires_at: null,
+        ...localPath === "" ? {} : { local_path: localPath }
+      });
+    }
+    if (artifacts.length === 0) throw new Error(`${channel.name} returned no usable image`);
+    const task = {
+      id: taskId,
+      object: "media.task",
+      model: input.model,
+      type: "image",
+      status: "succeeded",
+      progress: 100,
+      created_at: Math.floor(Date.now() / 1e3),
+      started_at: Math.floor(Date.now() / 1e3),
+      finished_at: Math.floor(Date.now() / 1e3),
+      artifacts,
+      error: null,
+      billing: null,
+      metadata: { channel: channel.id },
+      request_id: null,
+      channel_id: channel.id
+    };
+    localTasks.set(taskId, { task, channelId: channel.id, at: Date.now() });
+    await input.onAccepted?.(task);
+    return task;
+  }
+  return { generateImage };
+}
+
+// src/host/channels/mote.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+var IMAGE_PATH = "/media/v1/images/generations";
+var VIDEO_PATH = "/media/v1/videos/generations";
+function clampWait(value, fallback) {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(50, Math.max(0, Math.trunc(value)));
+}
+function createMoteDriver({
+  request: request2,
+  settle
+}) {
+  async function generateImage(channel, input) {
+    const modelId = input.model;
+    const prepared = await inlineReferences(toReferences(input.references), input.signal);
+    const body = compact({
+      model: modelId,
+      prompt: input.prompt,
+      n: input.n,
+      resolution: input.resolution,
+      aspect_ratio: input.aspect_ratio,
+      size: input.size,
+      output_format: input.output_format,
+      provider_options: input.providerOptions,
+      metadata: input.metadata,
+      references: prepared.references,
+      wait: clampWait(input.waitSeconds, 50)
+    });
+    await input.onDispatch?.();
+    const task = await request2(channel, IMAGE_PATH, {
+      method: "POST",
+      body,
+      idempotencyKey: input.idempotencyKey || randomUUID3(),
+      retries: 0,
+      signal: input.signal,
+      timeoutMs: 9e4
+    });
+    await input.onAccepted?.(task);
+    const settled = await settle(task, input.waitSeconds ?? 60, channel, input.signal);
+    if (settled && prepared.inlined > 0) settled.inlined = prepared.inlined;
+    return settled;
+  }
+  async function generateVideo(channel, input) {
+    const modelId = input.model;
+    const prepared = await inlineReferences(toReferences(input.references), input.signal);
+    const body = compact({
+      model: modelId,
+      prompt: input.prompt,
+      duration: input.duration,
+      resolution: input.resolution,
+      aspect_ratio: input.aspect_ratio,
+      generate_audio: input.generateAudio,
+      seed: input.seed,
+      provider_options: input.providerOptions,
+      metadata: input.metadata,
+      references: prepared.references,
+      wait: clampWait(input.waitSeconds, 0)
+    });
+    await input.onDispatch?.();
+    const task = await request2(channel, VIDEO_PATH, {
+      method: "POST",
+      body,
+      idempotencyKey: input.idempotencyKey || randomUUID3(),
+      retries: 0,
+      signal: input.signal,
+      timeoutMs: 9e4
+    });
+    await input.onAccepted?.(task);
+    const settled = await settle(task, input.waitSeconds ?? 0, channel, input.signal);
+    if (settled && prepared.inlined > 0) settled.inlined = prepared.inlined;
+    return settled;
+  }
+  return { generateImage, generateVideo };
+}
+
+// src/host/media/catalog.ts
+var MODELS_TTL_MS = 5 * 60 * 1e3;
+function createModelCatalog({
+  registry,
+  request: request2,
+  modelCache
+}) {
+  const { channelById, requireChannel, enabledChannels } = registry;
+  async function listModels({ category, refresh = false, channelId, signal } = {}) {
+    const rows = [];
+    const targets = channelId ? [requireChannel(channelById(channelId))] : enabledChannels();
+    for (const channel of targets) {
+      signal?.throwIfAborted();
+      if (channel.driver === "minimax") {
+        for (const model of minimaxCatalog(channel)) rows.push(model);
+        continue;
+      }
+      if (channel.driver === "openai-images") {
+        for (const model of openAiCatalog(channel)) rows.push(model);
+        continue;
+      }
+      const cached = modelCache.get(channel.id);
+      const fresh = cached && Date.now() - cached.at < MODELS_TTL_MS;
+      if (!fresh || refresh) {
+        const data = await request2(channel, "/media/v1/models", { signal });
+        const list = data && Array.isArray(data.data) ? data.data : [];
+        modelCache.set(channel.id, { at: Date.now(), rows: list });
+      }
+      const cachedRows = modelCache.get(channel.id);
+      for (const row of cachedRows ? cachedRows.rows : []) {
+        rows.push({
+          id: row.id,
+          channelId: channel.id,
+          channelName: channel.name,
+          driver: channel.driver,
+          type: row.type,
+          provider: row.provider,
+          sync: row.sync === true,
+          supportsCancel: row.supports_cancel === true,
+          parameters: row.parameters && typeof row.parameters === "object" ? row.parameters : {},
+          references: Array.isArray(row.references) ? row.references : [],
+          providerOptions: row.provider_options_schema ?? null
+        });
+      }
+    }
+    return typeof category === "string" && category !== "" ? rows.filter((row) => row.type === category) : rows;
+  }
+  function modelInfo(models, modelId) {
+    return models.find((row) => row.id === modelId) || null;
+  }
+  async function discoverModels({ driver, baseUrl, apiKey, channelId } = {}) {
+    const stored = channelId ? channelById(channelId) : void 0;
+    const effectiveDriver = driver === "minimax" || driver === "openai-images" || driver === "mote" ? driver : stored?.driver || "minimax";
+    const effectiveBase = trimBase(baseUrl || "") || stored?.baseUrl || "";
+    const effectiveKey = String(apiKey || "").trim() || stored?.apiKey || "";
+    if (effectiveBase === "") throw new Error("base URL is required");
+    if (effectiveKey === "") throw new Error("API key is required");
+    if (effectiveDriver === "minimax") {
+      const probeUrl = `${effectiveBase}/v1/files/list?purpose=video_generation`;
+      let response2;
+      try {
+        response2 = await fetch(probeUrl, {
+          headers: { Authorization: `Bearer ${effectiveKey}`, Accept: "application/json" },
+          signal: AbortSignal.timeout(15e3)
+        });
+      } catch (error) {
+        throw new Error(`${probeUrl} · ${messageOf(error)}`);
+      }
+      const text2 = await response2.text();
+      const data2 = parseBody(text2);
+      if (!response2.ok) throw platformError(response2.status, data2);
+      if (typeof data2?.base_resp?.status_code === "number" && data2.base_resp.status_code !== 0) {
+        throw new Error(`MiniMax 鉴权失败 (${data2.base_resp.status_code}): ${data2.base_resp.status_msg || "请检查 API Key"}`);
+      }
+      const models2 = minimaxCatalog({ id: stored?.id || "minimax", name: stored?.name || "MiniMax", driver: "minimax", baseUrl: effectiveBase, apiKey: "", models: stored?.models || [], enabled: true });
+      return {
+        url: probeUrl,
+        models: models2.map((m) => ({ id: m.id, type: m.type })),
+        image: models2.filter((m) => m.type === "image").map((m) => m.id),
+        video: models2.filter((m) => m.type === "video").map((m) => m.id)
+      };
+    }
+    const url = effectiveDriver === "mote" ? `${effectiveBase}/media/v1/models` : effectiveBase + openAiModelsPath(effectiveBase);
+    let response;
+    try {
+      response = await fetch(url, {
+        headers: { Authorization: `Bearer ${effectiveKey}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(2e4)
+      });
+    } catch (error) {
+      throw new Error(`${url} · ${messageOf(error)}`);
+    }
+    const text = await response.text();
+    const data = parseBody(text);
+    if (!response.ok) throw platformError(response.status, data);
+    const rows = data && Array.isArray(data.data) ? data.data : [];
+    const models = rows.map((row) => {
+      const id = String(row && row.id || "").trim();
+      if (id === "") return null;
+      const type = row && typeof row.type === "string" ? row.type : IMAGE_ID_HINTS.test(id) ? "image" : "other";
+      return { id, type };
+    }).filter(Boolean);
+    return {
+      url,
+      models,
+      image: models.filter((row) => row.type === "image").map((row) => row.id),
+      video: models.filter((row) => row.type === "video").map((row) => row.id)
+    };
+  }
+  return { listModels, modelInfo, discoverModels };
+}
+
+// src/host/media/tasks.ts
+var PENDING_STATUSES = /* @__PURE__ */ new Set(["queued", "running", "reconciling"]);
+function createMediaTasks({
+  request: request2,
+  enabledChannels,
+  localTasks,
+  getPollIntervalMs,
+  queryMinimaxVideo
+}) {
+  function localTask(id) {
+    const hit = localTasks.get(id);
+    return hit ? hit.task : void 0;
+  }
+  async function queryByChannel(channel, taskId, signal) {
+    if (channel.driver === "minimax" && queryMinimaxVideo) {
+      return queryMinimaxVideo(channel, taskId, signal);
+    }
+    return request2(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}`, { signal });
+  }
+  async function getTask(id, channelId, signal) {
+    signal?.throwIfAborted();
+    if (typeof id !== "string" || id.trim() === "") throw new Error("task id is required");
+    const local = localTask(id.trim());
+    if (local && !PENDING_STATUSES.has(local.status)) return local;
+    const taskId = id.trim();
+    const candidates = enabledChannels().filter(
+      (channel) => (channel.driver === "minimax" || channel.driver === "mote") && (!channelId || channel.id === channelId)
+    );
+    if (candidates.length === 0) throw new Error("未配置可用的 MiniMax 或媒体任务查询渠道");
+    let lastError = null;
+    for (const channel of candidates) {
+      try {
+        return await queryByChannel(channel, taskId, signal);
+      } catch (error) {
+        signal?.throwIfAborted();
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("task not found");
+  }
+  async function getTasks(ids, signal) {
+    const list = Array.isArray(ids) ? ids.slice(0, 50) : [];
+    const results = [];
+    for (const id of list) {
+      signal?.throwIfAborted();
+      try {
+        results.push({ id, task: await getTask(String(id), void 0, signal) });
+      } catch (error) {
+        signal?.throwIfAborted();
+        results.push({ id, error: messageOf(error) });
+      }
+    }
+    return results;
+  }
+  async function cancelTask(id, channelId, signal) {
+    signal?.throwIfAborted();
+    if (typeof id !== "string" || id.trim() === "") throw new Error("task id is required");
+    const local = localTask(id.trim());
+    if (local && !PENDING_STATUSES.has(local.status)) throw new Error("同步生成结果不支持取消");
+    const taskId = id.trim();
+    const candidates = enabledChannels().filter((channel) => channel.driver === "mote" && (!channelId || channel.id === channelId));
+    if (candidates.length === 0) {
+      throw new Error("当前渠道不支持远端取消任务，可中断本地等待或前往控制台查看");
+    }
+    let lastError = null;
+    for (const channel of candidates) {
+      try {
+        return await request2(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST", signal });
+      } catch (error) {
+        signal?.throwIfAborted();
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("task not found");
+  }
+  async function settle(task, waitSeconds, channel, signal) {
+    if (!task || typeof task.id !== "string") return task;
+    if (!PENDING_STATUSES.has(task.status)) return task;
+    const budgetMs = Math.max(0, waitSeconds) * 1e3;
+    if (budgetMs === 0) return task;
+    const deadline = Date.now() + budgetMs;
+    let current = task;
+    let queryError = null;
+    let failures = 0;
+    while (PENDING_STATUSES.has(current.status) && Date.now() < deadline) {
+      await abortableSleep(Math.min(getPollIntervalMs(), Math.max(0, deadline - Date.now())), signal);
+      try {
+        current = channel ? await queryByChannel(channel, task.id, signal) : await getTask(task.id, void 0, signal);
+        failures = 0;
+        queryError = null;
+      } catch (error) {
+        signal?.throwIfAborted();
+        failures += 1;
+        queryError = {
+          message: messageOf(error),
+          code: error?.code,
+          at: Date.now(),
+          failures
+        };
+        break;
+      }
+    }
+    return queryError ? { ...current, queryError } : current;
+  }
+  return { localTask, getTask, getTasks, cancelTask, settle };
+}
+
+// src/host/media/service.ts
+function createMediaService(initialConfig, getDefaultWorkspaceDir) {
+  const modelCache = /* @__PURE__ */ new Map();
+  const localTasks = /* @__PURE__ */ new Map();
+  const registry = createChannelRegistry(initialConfig, () => modelCache.clear(), getDefaultWorkspaceDir);
+  const { configure, status, channels, channelById, requireChannel, channelForModel, resolveOutputDir, getConfig } = registry;
+  const { listModels, modelInfo, discoverModels } = createModelCatalog({ registry, request, modelCache });
+  let minimaxDriver;
+  const { getTask, getTasks, cancelTask, settle, localTask } = createMediaTasks({
+    request,
+    enabledChannels: registry.enabledChannels,
+    localTasks,
+    getPollIntervalMs: () => getConfig().pollIntervalMs,
+    queryMinimaxVideo: (channel, taskId, signal) => minimaxDriver.queryVideoTask(channel, taskId, signal)
+  });
+  minimaxDriver = createMiniMaxDriver({ request, settle, localTasks });
+  const openAi = createOpenAiImages({ request, resolveOutputDir, localTasks });
+  const moteDriver = createMoteDriver({ request, settle });
+  async function saveArtifacts(task, options = {}) {
+    const requestedDir = typeof options.outputDir === "string" ? options.outputDir.trim() : "";
+    if (requestedDir && !isAbsolute2(requestedDir)) {
+      throw Object.assign(new Error("保存目录必须是绝对路径"), { code: "invalid_output_dir" });
+    }
+    return downloadTaskArtifacts(task, requestedDir || resolveOutputDir(), options);
+  }
+  async function generateImage(input) {
+    if (input.n !== void 0 && input.n !== 1) {
+      throw Object.assign(new Error("每个图片任务只支持单图；多张图片请分别创建独立任务"), { code: "single_image_required" });
+    }
+    const normalizedInput = { ...input, n: 1 };
+    const catalog = normalizedInput.catalog || await listModels({ category: "image", signal: normalizedInput.signal });
+    const modelId = normalizedInput.model || getConfig().imageModel || (catalog[0] ? catalog[0].id : "");
+    if (modelId === "") throw new Error("没有可用的图片模型，请先配置 MiniMax 或兼容渠道密钥");
+    const selectedChannel = normalizedInput.channelId || (!normalizedInput.model ? getConfig().imageChannelId : "");
+    const channel = selectedChannel ? requireChannel(channelById(selectedChannel)) : channelForModel(modelId, catalog);
+    if (channel.driver === "minimax") {
+      return minimaxDriver.generateImage(channel, { ...normalizedInput, model: modelId });
+    }
+    if (channel.driver === "openai-images") {
+      if (normalizedInput.references?.length) {
+        throw new Error(`渠道 "${channel.name}" 的 OpenAI Images 驱动不支持参考图`);
+      }
+      return openAi.generateImage(channel, { ...normalizedInput, model: modelId });
+    }
+    return moteDriver.generateImage(channel, { ...normalizedInput, model: modelId });
+  }
+  async function generateVideo(input) {
+    const catalog = input.catalog || await listModels({ category: "video", signal: input.signal });
+    const modelId = input.model || getConfig().videoModel || (catalog[0] ? catalog[0].id : "");
+    if (modelId === "") throw new Error("没有可用的视频模型，请先配置 MiniMax 渠道密钥");
+    const selectedChannel = input.channelId || (!input.model ? getConfig().videoChannelId : "");
+    const channel = selectedChannel ? requireChannel(channelById(selectedChannel)) : channelForModel(modelId, catalog);
+    if (channel.driver === "minimax") {
+      return minimaxDriver.generateVideo(channel, { ...input, model: modelId });
+    }
+    if (channel.driver === "mote") {
+      return moteDriver.generateVideo(channel, { ...input, model: modelId });
+    }
+    throw new Error(`渠道 "${channel.name}" 不支持视频生成`);
+  }
+  return {
+    configure,
+    getConfig,
+    status,
+    channels,
+    channelById,
+    listModels,
+    discoverModels,
+    modelInfo,
+    generateImage,
+    generateVideo,
+    getTask,
+    getTasks,
+    cancelTask,
+    settle,
+    saveArtifacts,
+    resolveOutputDir,
+    localTask
+  };
+}
+
+// src/host/media/submissions.ts
+import { createHash, randomUUID as randomUUID4 } from "node:crypto";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync as mkdirSync2,
+  openSync,
+  readdirSync,
+  readFileSync as readFileSync2,
+  realpathSync,
+  renameSync,
+  statSync,
+  writeFileSync as writeFileSync2
+} from "node:fs";
+import { isAbsolute as isAbsolute3, join as join5, relative as relative2, resolve as resolve4 } from "node:path";
+
+// src/host/media/task-view.ts
+function trimTask(task) {
+  if (!task || typeof task !== "object") return task;
+  const artifacts = Array.isArray(task.artifacts) ? task.artifacts.map((artifact) => ({
+    index: artifact.index,
+    kind: artifact.kind,
+    state: artifact.state,
+    mimeType: artifact.mime_type,
+    url: artifact.url,
+    urlType: artifact.url_type,
+    expiresAt: artifact.expires_at ?? null
+  })) : [];
+  return {
+    id: task.id,
+    type: task.type,
+    model: task.model,
+    status: task.status,
+    progress: task.progress,
+    createdAt: task.created_at ?? null,
+    finishedAt: task.finished_at ?? null,
+    artifacts,
+    error: task.error === null || task.error === void 0 ? null : {
+      code: task.error.code,
+      message: task.error.message,
+      stage: task.error.stage,
+      retryable: task.error.retryable
+    },
+    warnings: Array.isArray(task.warnings) ? task.warnings.map((warning) => ({
+      index: warning.index,
+      code: warning.code,
+      message: warning.message
+    })) : [],
+    billing: task.billing ?? null,
+    queryError: task.queryError ? {
+      message: String(task.queryError.message ?? ""),
+      code: task.queryError.code ?? null,
+      at: task.queryError.at ?? null,
+      failures: Number(task.queryError.failures ?? 1)
+    } : null,
+    requestId: task.request_id ?? null,
+    inlined: Number.isFinite(task.inlined) ? task.inlined : 0
+  };
+}
+function summarize(task) {
+  if (!task || typeof task !== "object") return "no task";
+  const head = `${task.model ?? "model"} ${task.type ?? ""} ${task.id ?? ""} → ${task.status ?? "unknown"}`;
+  if (task.error && typeof task.error.message === "string") return `${head} (${task.error.message})`;
+  const count = Array.isArray(task.artifacts) ? task.artifacts.filter((a) => a.state === "available").length : 0;
+  const warnings = Array.isArray(task.warnings) ? task.warnings.length : 0;
+  if (count > 0) return `${head}, ${count} artifact(s) ready${warnings > 0 ? `, ${warnings} item(s) failed` : ""}`;
+  if (PENDING_STATUSES.has(task.status)) return `${head}, still generating`;
+  return head;
+}
+
+// src/host/media/submissions.ts
+function failure(message, code) {
+  return Object.assign(new Error(message), { code });
+}
+function unknownFailure(message) {
+  return Object.assign(new Error(message), { code: "submission_unknown", submissionUnknown: true });
+}
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value).sort().map((key) => [key, canonical(value[key])])
+    );
+  }
+  return value;
+}
+function createSubmissionStore(directory, media) {
+  const active = /* @__PURE__ */ new Map();
+  const downloads = /* @__PURE__ */ new Map();
+  const paths = (id) => {
+    if (typeof id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(id)) {
+      throw failure("submissionId is required", "submission_id_required");
+    }
+    const name2 = createHash("sha256").update(id).digest("hex");
+    return { record: join5(directory, `${name2}.json`), claim: join5(directory, `${name2}.lock`) };
+  };
+  function read(id) {
+    const filePath = paths(id).record;
+    try {
+      const entry = JSON.parse(readFileSync2(filePath, "utf8"));
+      if (entry.id !== id || !entry.snapshot) throw new Error("invalid record");
+      return entry;
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw failure("生成记录不可读，请保留提交标识并核实结果", "submission_store_unavailable");
+    }
+  }
+  function update(id, patch) {
+    const entry = read(id);
+    if (!entry) throw failure("生成记录不存在", "submission_not_found");
+    const next = { ...entry, ...patch, updatedAt: Date.now() };
+    if (entry.task && !PENDING_STATUSES.has(entry.task.status) && patch.task && PENDING_STATUSES.has(patch.task.status)) {
+      next.task = entry.task;
+    }
+    const filePath = paths(id).record;
+    const temporary = `${filePath}.${randomUUID4()}.tmp`;
+    writeFileSync2(temporary, JSON.stringify(next), { mode: 384 });
+    renameSync(temporary, filePath);
+    return next;
+  }
+  function view(entry, includeSnapshot = false) {
+    let state = entry.state;
+    if (state === "prepared" && existsSync(paths(entry.id).claim)) state = active.has(entry.id) ? "submitting" : "unknown";
+    if (state === "submitting" && !active.has(entry.id) && !entry.task) state = "unknown";
+    return {
+      id: entry.id,
+      state,
+      channelId: entry.snapshot.channelId,
+      kind: entry.snapshot.kind,
+      model: entry.snapshot.model,
+      createdAt: entry.createdAt,
+      snapshotAvailable: true,
+      task: entry.task ? trimTask(entry.task) : null,
+      error: entry.error || (state === "unknown" ? { code: "submission_unknown", message: "提交结果待核实，请恢复查询，避免重复生成" } : null),
+      ...entry.context?.source === "chat" ? {
+        source: "chat",
+        creation: {
+          prompt: entry.snapshot.prompt,
+          originalPrompt: entry.snapshot.originalPrompt || entry.snapshot.prompt,
+          params: Object.fromEntries(
+            Object.entries(entry.snapshot.params).filter(([key]) => !["providerOptions", "waitSeconds"].includes(key))
+          )
+        },
+        saved: entry.saved || []
+      } : {},
+      ...includeSnapshot ? { snapshot: entry.snapshot } : {}
+    };
+  }
+  function prepare(id, raw, context) {
+    paths(id);
+    if (!raw || !["image", "video"].includes(raw.kind) || typeof raw.model !== "string" || !raw.model || typeof raw.prompt !== "string" || !raw.prompt.trim()) {
+      throw failure("生成输入不完整", "invalid_snapshot");
+    }
+    const channel = media.channelById(raw.channelId);
+    if (!channel || !channel.enabled || !channel.apiKey) throw failure("请选择已配置的渠道和模型", "channel_unavailable");
+    if (raw.kind === "video" && channel.driver !== "minimax" && channel.driver !== "mote") {
+      throw failure("该渠道不支持视频生成", "channel_unavailable");
+    }
+    if (channel.driver === "openai-images" && raw.references?.length) throw failure("该 OpenAI 图片驱动不支持参考素材", "references_unsupported");
+    if (raw.params !== void 0 && (!raw.params || typeof raw.params !== "object" || Array.isArray(raw.params)) || raw.references !== void 0 && !Array.isArray(raw.references)) {
+      throw failure("生成参数或参考素材格式错误", "invalid_snapshot");
+    }
+    const snapshot = JSON.parse(JSON.stringify({
+      kind: raw.kind,
+      channelId: channel.id,
+      model: raw.model,
+      prompt: raw.prompt.trim(),
+      params: raw.params && typeof raw.params === "object" && !Array.isArray(raw.params) ? raw.params : {},
+      references: Array.isArray(raw.references) ? raw.references : [],
+      ...typeof raw.originalPrompt === "string" ? { originalPrompt: raw.originalPrompt } : {}
+    }));
+    const encoded = JSON.stringify(snapshot);
+    if (Buffer.byteLength(encoded) > 4 * 1024 * 1024) throw failure("输入快照超过 4 MiB，请减少或压缩参考素材", "snapshot_too_large");
+    const fingerprint = createHash("sha256").update(JSON.stringify(canonical(snapshot))).digest("hex");
+    const existing = read(id);
+    if (existing) {
+      if (existing.fingerprint !== fingerprint) throw failure("同一提交标识不能用于不同输入", "submission_conflict");
+      return view(existing);
+    }
+    if (existsSync(paths(id).claim)) throw failure("提交标记已存在，结果待核实", "submission_unknown");
+    snapshot.references = snapshot.references.map((reference) => {
+      if (!reference || typeof reference !== "object" || !["image", "video", "audio"].includes(reference.type) || !(reference.url || reference.file_id || reference.asset_id)) {
+        throw failure("参考素材不完整", "invalid_reference");
+      }
+      if (typeof reference.url !== "string" || !reference.url.startsWith(`${ASSET_PATH}?`)) return reference;
+      const requested = new URL(reference.url, "http://owned.invalid").searchParams.get("path");
+      const outputDirectory = media.resolveOutputDir();
+      const target = requested ? resolve4(outputDirectory, requested) : outputDirectory;
+      const rel = relative2(outputDirectory, target);
+      if (!rel || rel.startsWith("..") || isAbsolute3(rel) || reference.type !== "image") throw failure("本地参考素材路径无效", "invalid_reference");
+      const actual = realpathSync(target);
+      const actualRelative = relative2(realpathSync(outputDirectory), actual);
+      if (!actualRelative || actualRelative.startsWith("..") || isAbsolute3(actualRelative)) throw failure("本地参考素材路径无效", "invalid_reference");
+      if (statSync(actual).size > 25e5) throw failure("本地参考图过大，请压缩后重试", "snapshot_too_large");
+      const bytes = readFileSync2(actual);
+      return { ...reference, url: `data:${sniffMime(bytes)};base64,${bytes.toString("base64")}` };
+    });
+    if (Buffer.byteLength(JSON.stringify(snapshot)) > 4 * 1024 * 1024) throw failure("输入快照超过 4 MiB，请压缩参考素材", "snapshot_too_large");
+    mkdirSync2(directory, { recursive: true, mode: 448 });
+    const entry = {
+      id,
+      snapshot,
+      fingerprint,
+      ...context ? { context } : {},
+      upstreamKey: randomUUID4(),
+      state: "prepared",
+      dispatched: false,
+      createdAt: Date.now()
+    };
+    try {
+      writeFileSync2(paths(id).record, JSON.stringify(entry), { flag: "wx", mode: 384 });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw failure("无法保存输入快照，未提交生成", "submission_store_unavailable");
+      const winner = read(id);
+      if (winner.fingerprint !== fingerprint) throw failure("同一提交标识不能用于不同输入", "submission_conflict");
+      return view(winner);
+    }
+    return view(entry);
+  }
+  async function get(id, { includeSnapshot = false, includeContext = false, refresh = true, signal } = {}) {
+    signal?.throwIfAborted();
+    let entry = read(id);
+    if (!entry) throw failure("生成记录不存在", "submission_not_found");
+    if (refresh && entry.task?.id && PENDING_STATUSES.has(entry.task.status)) {
+      try {
+        const task2 = await media.getTask(entry.task.id, entry.snapshot.channelId, signal);
+        entry = update(id, { task: task2, state: "accepted", error: null });
+      } catch (error) {
+        signal?.throwIfAborted();
+        return { ...view(entry, includeSnapshot), ...includeContext ? { context: entry.context || null } : {}, queryError: error.message };
+      }
+    }
+    return { ...view(entry, includeSnapshot), ...includeContext ? { context: entry.context || null } : {} };
+  }
+  async function generate(id, { signal } = {}) {
+    signal?.throwIfAborted();
+    if (active.has(id)) return active.get(id);
+    let entry = read(id);
+    if (!entry) throw failure("请先保存生成输入", "submission_not_found");
+    if (entry.state === "accepted" || entry.state === "failed") return get(id, { signal });
+    const claimPath = paths(id).claim;
+    if (entry.state !== "prepared" || entry.dispatched) throw unknownFailure("提交结果待核实，请恢复查询，避免重复生成");
+    let fd;
+    try {
+      fd = openSync(claimPath, "wx", 384);
+    } catch (error) {
+      if (error.code === "EEXIST") throw unknownFailure("提交结果待核实，请恢复查询，避免重复生成");
+      throw failure("无法保存提交锁，未提交生成", "submission_store_unavailable");
+    }
+    try {
+      writeFileSync2(fd, JSON.stringify({ id, at: Date.now() }));
+    } finally {
+      closeSync(fd);
+    }
+    const run = (async () => {
+      entry = update(id, { state: "submitting" });
+      const { snapshot } = entry;
+      const input = {
+        ...snapshot.params,
+        model: snapshot.model,
+        channelId: snapshot.channelId,
+        prompt: snapshot.prompt,
+        references: snapshot.references,
+        idempotencyKey: entry.upstreamKey,
+        signal,
+        onDispatch: () => {
+          entry = update(id, { dispatched: true });
+        },
+        onAccepted: (task2) => {
+          entry = update(id, { dispatched: true, state: "accepted", task: task2, error: null });
+        }
+      };
+      try {
+        const task2 = snapshot.kind === "video" ? await media.generateVideo(input) : await media.generateImage(input);
+        entry = update(id, { dispatched: true, state: "accepted", task: task2, error: null });
+        return view(entry);
+      } catch (error) {
+        const latest = read(id);
+        const dispatched = latest?.dispatched === true;
+        const unknown = dispatched || error.code === "submission_unknown";
+        const errorInfo = { code: error.code || "generate_failed", message: error.message };
+        entry = update(id, { state: unknown ? "unknown" : "failed", error: errorInfo });
+        if (unknown) throw Object.assign(new Error(error.message), { code: "submission_unknown", submissionUnknown: true });
+        throw Object.assign(new Error(error.message), { code: error.code || "generate_failed", submissionUnknown: false });
+      }
+    })();
+    active.set(id, run);
+    try {
+      return await run;
+    } finally {
+      active.delete(id);
+    }
+  }
+  function task(id) {
+    const entry = read(id);
+    if (!entry?.task) throw failure("任务尚未生成，无法保存", "task_not_found");
+    return entry.task;
+  }
+  async function save(id, { artifactIndex, outputDir, signal } = {}) {
+    signal?.throwIfAborted();
+    const downloadKey = `${id}:${outputDir || ""}`;
+    if (artifactIndex === void 0 && downloads.has(downloadKey)) return downloads.get(downloadKey);
+    const entry = read(id);
+    if (!entry?.task) throw failure("任务尚未生成，无法保存", "task_not_found");
+    const run = (async () => {
+      const result = await media.saveArtifacts(entry.task, { artifactIndex, outputDir, signal });
+      if (artifactIndex === void 0) {
+        const ok = (result.saved || []).filter((item) => item.path && !item.error);
+        if (ok.length > 0 && entry.context?.source === "chat") update(id, { saved: ok });
+      }
+      return result;
+    })();
+    if (artifactIndex !== void 0) return run;
+    downloads.set(downloadKey, run);
+    try {
+      return await run;
+    } finally {
+      downloads.delete(downloadKey);
+    }
+  }
+  function listChat(limit = 30) {
+    if (!existsSync(directory)) return [];
+    const entries = [];
+    for (const name2 of readdirSync(directory)) {
+      if (!name2.endsWith(".json")) continue;
+      try {
+        const entry = JSON.parse(readFileSync2(join5(directory, name2), "utf8"));
+        if (entry?.context?.source === "chat" && entry.snapshot && entry.id) entries.push(entry);
+      } catch {
+      }
+    }
+    return entries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, limit).map((entry) => view(entry));
+  }
+  return { prepare, generate, get, task, save, listChat };
+}
+
+// src/host/ui/bridge.ts
+var CLIENT_TTL_MS = 25e3;
+function createUiBridge() {
+  let latestHeartbeat = null;
+  let seq = 0;
+  let pendingCommand = null;
+  function recordHeartbeat(payload) {
+    const now = Date.now();
+    latestHeartbeat = {
+      clientId: typeof payload.clientId === "string" && payload.clientId.trim() ? payload.clientId.trim() : "default",
+      mainSlotReady: payload.mainSlotReady === true,
+      layoutAvailable: payload.layoutAvailable === true,
+      activePanelId: typeof payload.activePanelId === "string" ? payload.activePanelId : null,
+      activeMode: payload.activeMode || "image",
+      activeWorkspace: typeof payload.activeWorkspace === "string" ? payload.activeWorkspace : "",
+      activeSessionId: typeof payload.activeSessionId === "string" ? payload.activeSessionId : "",
+      lastSeenAt: now
+    };
+    return latestHeartbeat;
+  }
+  function isClientReady(now = Date.now()) {
+    if (!latestHeartbeat) {
+      return { ready: false, reason: "未检测到活跃的 DSH Web Client 心跳（可能处于 CLI headless 模式或浏览器未打开）", heartbeat: null };
+    }
+    if (now - latestHeartbeat.lastSeenAt > CLIENT_TTL_MS) {
+      return { ready: false, reason: "DSH Web Client 心跳已超时，请刷新或保持浏览器标签页打开", heartbeat: latestHeartbeat };
+    }
+    if (!latestHeartbeat.mainSlotReady) {
+      return { ready: false, reason: "目标 DSH Web Client 尚未成功挂载 main 工作台槽位", heartbeat: latestHeartbeat };
+    }
+    return { ready: true, heartbeat: latestHeartbeat };
+  }
+  function requestUiAction(action, { mode, workspace } = {}) {
+    const status = isClientReady();
+    if (!status.ready) {
+      return {
+        ok: false,
+        clientReady: false,
+        code: "CLIENT_NOT_CONNECTED",
+        message: status.reason || "Web Client 槽位未就绪",
+        heartbeat: status.heartbeat
+      };
+    }
+    seq += 1;
+    pendingCommand = {
+      seq,
+      action,
+      ...mode ? { mode } : {},
+      ...workspace ? { workspace } : {},
+      updatedAt: Date.now()
+    };
+    return {
+      ok: true,
+      clientReady: true,
+      message: action === "open" ? `已请求打开 MyCreator 创作控制台${mode ? `（模式：${mode}）` : ""}` : "已请求关闭 MyCreator 创作控制台并返回对话",
+      command: pendingCommand,
+      heartbeat: status.heartbeat
+    };
+  }
+  function getUiState() {
+    const status = isClientReady();
+    return {
+      clientReady: status.ready,
+      heartbeat: status.heartbeat,
+      uiCommand: pendingCommand
+    };
+  }
+  return { recordHeartbeat, isClientReady, requestUiAction, getUiState };
+}
+
+// src/host/workspace/preflight.ts
+import { execFile } from "node:child_process";
+import { existsSync as existsSync2 } from "node:fs";
+import { promisify } from "node:util";
+var execFileAsync = promisify(execFile);
+var cachedReport = null;
+var CACHE_TTL_MS = 6e4;
+async function probeBinary(candidates, args, timeoutMs = 2500) {
+  for (const cmd of candidates) {
+    try {
+      const { stdout, stderr } = await execFileAsync(cmd, args, { timeout: timeoutMs });
+      const line = `${stdout || ""}
+${stderr || ""}`.split(/\r?\n/).map((s) => s.trim()).find(Boolean);
+      return { ok: true, command: cmd, version: line ? line.slice(0, 120) : "available" };
+    } catch {
+    }
+  }
+  return { ok: false };
+}
+async function probePlaywright() {
+  try {
+    const pkg = "playwright-core";
+    await import(pkg);
+    return { ok: true, command: "playwright-core", version: "installed" };
+  } catch {
+    return { ok: false, note: "可选依赖 playwright-core 未安装；仍可使用内建浏览器沙箱试玩" };
+  }
+}
+async function runPreflight({ refresh = false } = {}) {
+  if (!refresh && cachedReport && Date.now() - cachedReport.checkedAt < CACHE_TTL_MS) {
+    return cachedReport;
+  }
+  const wechatCandidates = ["wechatide", "cli"];
+  if (process.platform === "darwin" && existsSync2("/Applications/wechatwebdevtools.app/Contents/MacOS/cli")) {
+    wechatCandidates.push("/Applications/wechatwebdevtools.app/Contents/MacOS/cli");
+  }
+  const [python, ffmpeg, ffprobe, playwright, wechatide, gh, cloudflared] = await Promise.all([
+    probeBinary(["python3", "python"], ["--version"]),
+    probeBinary(["ffmpeg"], ["-version"]),
+    probeBinary(["ffprobe"], ["-version"]),
+    probePlaywright(),
+    probeBinary(wechatCandidates, ["--version"]),
+    probeBinary(["gh"], ["--version"]),
+    probeBinary(["cloudflared"], ["--version"])
+  ]);
+  cachedReport = {
+    checkedAt: Date.now(),
+    python,
+    ffmpeg,
+    ffprobe,
+    playwright,
+    wechatide,
+    gh,
+    cloudflared
+  };
+  return cachedReport;
+}
+
+// src/host/workspace/projects.ts
+import { copyFileSync, cpSync, existsSync as existsSync3, mkdirSync as mkdirSync3, readdirSync as readdirSync2, readFileSync as readFileSync3, realpathSync as realpathSync2, statSync as statSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import { dirname, extname, isAbsolute as isAbsolute4, join as join6, relative as relative3, resolve as resolve5 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// src/host/workspace/views.ts
+function classifyName(rel) {
+  const norm = rel.replace(/\\/g, "/");
+  const base = norm.split("/").pop() || norm;
+  if (/大纲/.test(norm) || /outline/i.test(norm)) return { view: "outline", label: "大纲" };
+  if (/正文/.test(norm) || /^第\d+章/.test(base) || base === "正文.md") return { view: "body", label: "正文" };
+  if (/时间线|追踪|timeline/i.test(norm)) return { view: "timeline", label: "追踪" };
+  if (/设定|角色|世界观/.test(norm)) return { view: "settings", label: "设定" };
+  return { view: "other", label: base };
+}
+function classifyFiles(files) {
+  return files.map((f) => {
+    const { view, label } = classifyName(f.path);
+    return { ...f, view, label };
+  });
+}
+
+// src/host/workspace/zip.ts
+import { deflateRawSync, crc32 as zlibCrc32 } from "node:zlib";
+import { createHash as createHash2 } from "node:crypto";
+function u16(n) {
+  const b = Buffer.alloc(2);
+  b.writeUInt16LE(n, 0);
+  return b;
+}
+function u32(n) {
+  const b = Buffer.alloc(4);
+  b.writeUInt32LE(n >>> 0, 0);
+  return b;
+}
+function dosDateTime(d = /* @__PURE__ */ new Date()) {
+  const time = (d.getHours() & 31) << 11 | (d.getMinutes() & 63) << 5 | Math.floor(d.getSeconds() / 2) & 31;
+  const date = (d.getFullYear() - 1980 & 127) << 9 | (d.getMonth() + 1 & 15) << 5 | d.getDate() & 31;
+  return { time, date };
+}
+function crcOf(buf) {
+  if (typeof zlibCrc32 === "function") return zlibCrc32(buf) >>> 0;
+  let c = ~0;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i] ?? 0;
+    for (let k = 0; k < 8; k++) c = c >>> 1 ^ 3988292384 & -(c & 1);
+  }
+  return ~c >>> 0;
+}
+function buildZip(entries) {
+  const { time, date } = dosDateTime();
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name2 = Buffer.from(entry.name.replace(/\\/g, "/"), "utf8");
+    const raw = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data, "utf8");
+    let compressed = raw;
+    let method = 0;
+    try {
+      const deflated = deflateRawSync(raw, { level: 9 });
+      if (deflated.length < raw.length) {
+        compressed = deflated;
+        method = 8;
+      }
+    } catch {
+    }
+    const crc = crcOf(raw);
+    const local = Buffer.concat([
+      u32(67324752),
+      u16(20),
+      u16(0),
+      u16(method),
+      u16(time),
+      u16(date),
+      u32(crc),
+      u32(compressed.length),
+      u32(raw.length),
+      u16(name2.length),
+      u16(0),
+      name2,
+      compressed
+    ]);
+    const central = Buffer.concat([
+      u32(33639248),
+      u16(20),
+      u16(20),
+      u16(0),
+      u16(method),
+      u16(time),
+      u16(date),
+      u32(crc),
+      u32(compressed.length),
+      u32(raw.length),
+      u16(name2.length),
+      u16(0),
+      u16(0),
+      u16(0),
+      u16(0),
+      u32(0),
+      u32(offset),
+      name2
+    ]);
+    locals.push(local);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const centralDir = Buffer.concat(centrals);
+  const end = Buffer.concat([
+    u32(101010256),
+    u16(0),
+    u16(0),
+    u16(entries.length),
+    u16(entries.length),
+    u32(centralDir.length),
+    u32(offset),
+    u16(0)
+  ]);
+  return Buffer.concat([...locals, centralDir, end]);
+}
+function sha12(data) {
+  return createHash2("sha256").update(data).digest("hex").slice(0, 12);
+}
+
+// src/host/workspace/projects.ts
+var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".next", "dist", "build", ".DS_Store", "__pycache__", ".studio", "export"]);
+function resolveBundledCollectorDir() {
+  let cur = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 4; i += 1) {
+    const candidate = join6(cur, "templates", "game", "collector");
+    if (existsSync3(join6(candidate, "game.json"))) return candidate;
+    cur = dirname(cur);
+  }
+  return null;
+}
+function resolveInsideRoot(rootDir, relPath) {
+  const root = realpathSync2(resolve5(rootDir));
+  const candidate = resolve5(root, relPath);
+  const rel = relative3(root, candidate);
+  if (!rel || rel.startsWith("..") || isAbsolute4(rel)) {
+    throw new Error(`路径越界：${relPath}`);
+  }
+  if (existsSync3(candidate)) {
+    const actual = realpathSync2(candidate);
+    const actualRel = relative3(root, actual);
+    if (!actualRel || actualRel.startsWith("..") || isAbsolute4(actualRel)) {
+      throw new Error(`符号链接越界：${relPath}`);
+    }
+    return actual;
+  }
+  const parent = dirname(candidate);
+  if (existsSync3(parent)) {
+    const actualParent = realpathSync2(parent);
+    const parentRel = relative3(root, actualParent);
+    if (parentRel.startsWith("..") || isAbsolute4(parentRel)) {
+      throw new Error(`父目录越界：${relPath}`);
+    }
+  }
+  return candidate;
+}
+function mimeOfAsset(file) {
+  const ext = extname(file).toLowerCase();
+  if (ext === ".svg") return "image/svg+xml";
+  if (ext === ".png") return "image/png";
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  if (ext === ".mp3") return "audio/mpeg";
+  if (ext === ".wav") return "audio/wav";
+  if (ext === ".mp4") return "video/mp4";
+  if (ext === ".webm") return "video/webm";
+  return "application/octet-stream";
+}
+function inlineSafe(text) {
+  return text.replace(/<\/(script)/giu, "<\\/$1").replace(/<!--/gu, "<\\!--");
+}
+function escapeHtml(text) {
+  return text.replace(/[&<>"]/gu, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] || c);
+}
+function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
+  if (depth > 8 || out.length >= maxFiles || !existsSync3(baseDir)) return out;
+  let entries;
+  try {
+    entries = readdirSync2(baseDir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
+  for (const entry of entries) {
+    if (out.length >= maxFiles) break;
+    if (entry.name.startsWith(".") && entry.name !== ".story") continue;
+    if (SKIP_DIRS.has(entry.name)) continue;
+    const full = join6(baseDir, entry.name);
+    if (entry.isDirectory()) {
+      walkFiles(full, rootDir, maxFiles, depth + 1, out);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    let size = 0;
+    try {
+      size = statSync2(full).size;
+    } catch {
+      continue;
+    }
+    const rel = relative3(rootDir, full).replace(/\\/g, "/");
+    const ext = extname(entry.name).toLowerCase();
+    const topGroup = rel.includes("/") ? rel.split("/")[0] : "根目录";
+    let words;
+    if ((ext === ".md" || ext === ".txt") && size <= 512 * 1024) {
+      try {
+        const text = readFileSync3(full, "utf8");
+        words = text.replace(/\s+/g, "").length;
+      } catch {
+        words = void 0;
+      }
+    }
+    out.push({ path: rel, name: entry.name, group: topGroup, size, ext, words });
+  }
+  return out;
+}
+function findGameProjects(rootDir) {
+  const results = [];
+  const checkDir = (dir, relName) => {
+    const manifestPath = join6(dir, "game.json");
+    if (!existsSync3(manifestPath)) return;
+    try {
+      const data = JSON.parse(readFileSync3(manifestPath, "utf8"));
+      const buildFile = existsSync3(join6(dir, "build", "index.html")) ? join6(dir, "build", "index.html") : existsSync3(join6(dir, "dist", "index.html")) ? join6(dir, "dist", "index.html") : "";
+      const buildRel = buildFile ? relative3(rootDir, buildFile).replace(/\\/g, "/") : void 0;
+      let lastBuild = null;
+      const lastBuildPath = join6(dir, ".studio", "last-build.json");
+      if (existsSync3(lastBuildPath)) {
+        try {
+          lastBuild = JSON.parse(readFileSync3(lastBuildPath, "utf8"));
+        } catch {
+          lastBuild = null;
+        }
+      }
+      let versionsCount = 0;
+      const versionsDir = join6(dir, ".studio", "versions");
+      if (existsSync3(versionsDir)) {
+        try {
+          versionsCount = readdirSync2(versionsDir).filter((f) => f.endsWith(".json")).length;
+        } catch {
+          versionsCount = 0;
+        }
+      }
+      const slotEntries = Object.entries(data.slots && typeof data.slots === "object" ? data.slots : {});
+      results.push({
+        name: relName,
+        dir: relName,
+        title: typeof data.title === "string" && data.title ? data.title : relName,
+        template: typeof data.template === "string" ? data.template : void 0,
+        orientation: typeof data.orientation === "string" ? data.orientation : "landscape",
+        hasBuild: Boolean(buildFile),
+        buildPath: buildRel,
+        lastBuild,
+        versionsCount,
+        slots: slotEntries.map(([id, spec]) => {
+          const file = typeof spec?.file === "string" ? spec.file : `assets/${id}.svg`;
+          const full = join6(dir, file);
+          const exists = existsSync3(full);
+          let bytes = 0;
+          let previewDataUrl;
+          if (exists) {
+            try {
+              const buf = readFileSync3(full);
+              bytes = buf.byteLength;
+              if (bytes <= 128 * 1024 && /\.(svg|png|jpe?g|webp|gif)$/i.test(file)) {
+                previewDataUrl = `data:${mimeOfAsset(file)};base64,${buf.toString("base64")}`;
+              }
+            } catch {
+            }
+          }
+          return {
+            id,
+            label: typeof spec?.label === "string" ? spec.label : id,
+            file,
+            exists,
+            bytes,
+            ...previewDataUrl ? { previewDataUrl } : {}
+          };
+        })
+      });
+    } catch {
+    }
+  };
+  checkDir(rootDir, ".");
+  try {
+    for (const entry of readdirSync2(rootDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
+      checkDir(join6(rootDir, entry.name), entry.name);
+      const gamesSub = join6(rootDir, entry.name);
+      if (entry.name === "games" || entry.name === "互动游戏") {
+        for (const nested of readdirSync2(gamesSub, { withFileTypes: true })) {
+          if (nested.isDirectory()) checkDir(join6(gamesSub, nested.name), `${entry.name}/${nested.name}`);
+        }
+      }
+    }
+  } catch {
+  }
+  return results;
+}
+function scanWorkspace(rootDir, mode) {
+  const emptySummary = { fileCount: 0, totalWords: 0, gameCount: 0 };
+  if (!rootDir || !existsSync3(rootDir)) {
+    return { exists: false, reason: "missing", rootDir, mode, empty: true, files: [], games: [], summary: emptySummary };
+  }
+  let absRoot;
+  try {
+    absRoot = realpathSync2(resolve5(rootDir));
+  } catch (error) {
+    const denied = error?.code === "EACCES" || error?.code === "EPERM";
+    return { exists: false, reason: denied ? "permission" : "missing", rootDir, mode, empty: true, files: [], games: [], summary: emptySummary };
+  }
+  try {
+    readdirSync2(absRoot);
+  } catch (error) {
+    if (error?.code === "EACCES" || error?.code === "EPERM") {
+      return { exists: true, readable: false, reason: "permission", rootDir: absRoot, mode, empty: true, files: [], games: [], summary: emptySummary };
+    }
+    throw error;
+  }
+  const allFiles = walkFiles(absRoot, absRoot);
+  const games = findGameProjects(absRoot);
+  let modeFiles = allFiles;
+  if (mode === "novel") {
+    const filtered = allFiles.filter((f) => /^(大纲|设定|正文|追踪|人物|参考)/.test(f.path));
+    if (filtered.length > 0) modeFiles = filtered;
+  } else if (mode === "game") {
+    const filtered = allFiles.filter((f) => f.path.endsWith("game.json") || f.path.endsWith("game.js") || f.path.includes("/assets/") || f.path.endsWith(".html"));
+    if (filtered.length > 0) modeFiles = filtered;
+  }
+  const totalWords = modeFiles.reduce((acc, f) => acc + (f.words || 0), 0);
+  const empty = mode === "game" ? games.length === 0 : modeFiles.length === 0;
+  const classified = classifyFiles(modeFiles.map((f) => ({ path: f.path, type: "file" })));
+  const taggedFiles = modeFiles.map((f, idx) => ({
+    ...f,
+    view: classified[idx]?.view || "other",
+    label: classified[idx]?.label || f.name
+  }));
+  return {
+    exists: true,
+    rootDir: absRoot,
+    mode,
+    empty,
+    files: taggedFiles,
+    games,
+    summary: {
+      fileCount: taggedFiles.length,
+      totalWords,
+      gameCount: games.length
+    }
+  };
+}
+function readWorkspaceText(rootDir, relPath, maxBytes = 512 * 1024) {
+  const target = resolveInsideRoot(rootDir, relPath);
+  const info = statSync2(target);
+  if (info.size > maxBytes) throw new Error(`文件过大（${info.size} bytes > ${maxBytes}）`);
+  return { path: relPath, content: readFileSync3(target, "utf8"), size: info.size };
+}
+function writeWorkspaceText(rootDir, relPath, content) {
+  const target = resolveInsideRoot(rootDir, relPath);
+  mkdirSync3(dirname(target), { recursive: true });
+  writeFileSync3(target, content, "utf8");
+  return { path: relPath, bytes: Buffer.byteLength(content, "utf8") };
+}
+function arcadeGameSource(title) {
+  return `// ${title} — MyCreator Starlight Dodger
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const resize = () => { canvas.width = Math.max(480, window.innerWidth); canvas.height = Math.max(320, window.innerHeight); };
+  resize(); window.addEventListener('resize', resize);
+  let px = canvas.width / 2, score = 0, over = false, frame = 0;
+  const meteors = [], keys = new Set();
+  window.addEventListener('keydown', (e) => { keys.add(e.key.toLowerCase()); if (over && e.key === ' ') { over = false; score = 0; meteors.length = 0; } });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  function loop() {
+    frame++;
+    if (!over) {
+      if (keys.has('arrowleft') || keys.has('a')) px -= 6;
+      if (keys.has('arrowright') || keys.has('d')) px += 6;
+      px = Math.max(20, Math.min(canvas.width - 20, px));
+      if (frame % 18 === 0) meteors.push({ x: 20 + Math.random() * (canvas.width - 40), y: -20, v: 3 + Math.random() * 3, good: Math.random() > 0.65 });
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i]; m.y += m.v;
+        if (Math.hypot(m.x - px, m.y - (canvas.height - 42)) < 26) {
+          if (m.good) { score += 15; meteors.splice(i, 1); } else { over = true; }
+        } else if (m.y > canvas.height + 30) { if (!m.good) score += 1; meteors.splice(i, 1); }
+      }
+    }
+    const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    g.addColorStop(0, '#090d16'); g.addColorStop(1, '#162036');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const m of meteors) {
+      ctx.fillStyle = m.good ? '#5ef2c0' : '#fb7185';
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.good ? 11 : 14, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(px - 18, canvas.height - 52, 36, 18);
+    ctx.fillStyle = '#e5e7eb';
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.fillText(over ? 'Game Over! Score ' + score + ' (Space to restart)' : 'Starlight Dodger · Score: ' + score + ' (A/D or Left/Right)', 16, 28);
+    try { parent.postMessage({ source: 'mycreator-game', type: 'state', phase: over ? 'gameover' : 'playing', score }, '*'); } catch {}
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+`;
+}
+function fallbackCollectorGameSource(title) {
+  return `// ${title} — MyCreator 2D Collector
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const state = { x: 240, y: 180, score: 0, keys: new Set(), stars: [], hazards: [], over: false };
+  const resize = () => { canvas.width = Math.max(480, window.innerWidth); canvas.height = Math.max(320, window.innerHeight); };
+  resize(); window.addEventListener('resize', resize);
+  for (let i = 0; i < 8; i++) state.stars.push({ x: 60 + Math.random() * 400, y: 60 + Math.random() * 240, r: 10 });
+  for (let i = 0; i < 3; i++) state.hazards.push({ x: 100 + i * 130, y: 90 + i * 60, dx: (i % 2 ? 1 : -1) * 1.8, dy: 1.5, r: 14 });
+  window.addEventListener('keydown', (e) => {
+    state.keys.add(e.key.toLowerCase());
+    if (state.over && e.key === ' ') { state.over = false; state.score = 0; state.x = canvas.width / 2; state.y = canvas.height / 2; }
+  });
+  window.addEventListener('keyup', (e) => state.keys.delete(e.key.toLowerCase()));
+  function tick() {
+    if (!state.over) {
+      const sp = 4.2;
+      if (state.keys.has('arrowleft') || state.keys.has('a')) state.x -= sp;
+      if (state.keys.has('arrowright') || state.keys.has('d')) state.x += sp;
+      if (state.keys.has('arrowup') || state.keys.has('w')) state.y -= sp;
+      if (state.keys.has('arrowdown') || state.keys.has('s')) state.y += sp;
+      state.x = Math.max(18, Math.min(canvas.width - 18, state.x));
+      state.y = Math.max(18, Math.min(canvas.height - 18, state.y));
+      for (const s of state.stars) {
+        if (Math.hypot(s.x - state.x, s.y - state.y) < 26) {
+          state.score += 10;
+          s.x = 30 + Math.random() * (canvas.width - 60);
+          s.y = 30 + Math.random() * (canvas.height - 60);
+        }
+      }
+      for (const h of state.hazards) {
+        h.x += h.dx; h.y += h.dy;
+        if (h.x < 16 || h.x > canvas.width - 16) h.dx *= -1;
+        if (h.y < 16 || h.y > canvas.height - 16) h.dy *= -1;
+        if (Math.hypot(h.x - state.x, h.y - state.y) < 26) state.over = true;
+      }
+    }
+    ctx.fillStyle = '#0d1321';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const s of state.stars) { ctx.fillStyle = '#5ef2c0'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); }
+    for (const h of state.hazards) { ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#60a5fa';
+    ctx.beginPath(); ctx.arc(state.x, state.y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e5e7eb';
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.fillText(state.over ? 'Game Over! Score ' + state.score + ' (Space to restart)' : 'Score: ' + state.score + ' · WASD / Arrows', 16, 28);
+    try { parent.postMessage({ source: 'mycreator-game', type: 'state', phase: state.over ? 'gameover' : 'playing', score: state.score }, '*'); } catch {}
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+`;
+}
+var GAME_CSP = [
+  "default-src 'none'",
+  "img-src data: blob:",
+  "media-src data: blob:",
+  "font-src data:",
+  "style-src 'unsafe-inline'",
+  "script-src 'unsafe-inline'",
+  "connect-src 'none'",
+  "form-action 'none'"
+].join("; ");
+function buildGameHtml(rootDir, projectRel = ".") {
+  const projectDir = projectRel === "." ? realpathSync2(resolve5(rootDir)) : resolveInsideRoot(rootDir, projectRel);
+  const manifestPath = join6(projectDir, "game.json");
+  if (!existsSync3(manifestPath)) throw new Error(`未找到 ${projectRel}/game.json`);
+  const manifest = JSON.parse(readFileSync3(manifestPath, "utf8"));
+  const title = typeof manifest.title === "string" && manifest.title ? manifest.title : "MyCreator Game";
+  const entryFile = typeof manifest.entry === "string" && manifest.entry ? manifest.entry : "game.js";
+  const gameJsPath = join6(projectDir, entryFile);
+  if (!existsSync3(gameJsPath)) throw new Error(`未找到游戏脚本 ${entryFile}`);
+  const code = readFileSync3(gameJsPath, "utf8");
+  const assets = {};
+  for (const [slot, spec] of Object.entries(manifest.slots || {})) {
+    if (!spec?.file) continue;
+    const assetPath = join6(projectDir, spec.file);
+    if (!existsSync3(assetPath)) continue;
+    const raw = readFileSync3(assetPath);
+    assets[slot] = `data:${mimeOfAsset(spec.file)};base64,${raw.toString("base64")}`;
+  }
+  const gamePayload = {
+    title,
+    rules: manifest.rules || {},
+    slots: Object.fromEntries(
+      Object.entries(manifest.slots || {}).map(([slot, spec]) => [slot, { tile: spec?.tile === true, custom: false }])
+    ),
+    assets
+  };
+  const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="${GAME_CSP}" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0d1321;color:#e5e7eb;font-family:system-ui,sans-serif;user-select:none}
+    canvas{display:block;width:100%;height:100%;touch-action:none}
+    #game-root{width:100%;height:100%}
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0"></canvas>
+  <div id="game-root" hidden></div>
+  <script>
+    window.addEventListener('error', (e) => {
+      try { window.parent?.postMessage({ type: 'mycreator-game-error', message: e.message || String(e.error) }, '*'); } catch {}
+    });
+    window.GAME = ${inlineSafe(JSON.stringify(gamePayload))};
+  </script>
+  <script>
+    ${inlineSafe(code)}
+  </script>
+</body>
+</html>
+`;
+  const buildDir = join6(projectDir, "build");
+  mkdirSync3(buildDir, { recursive: true });
+  const outFile = join6(buildDir, "index.html");
+  writeFileSync3(outFile, html, "utf8");
+  const buildId = sha12(html);
+  const bytes = Buffer.byteLength(html, "utf8");
+  const studioDir = join6(projectDir, ".studio");
+  const versionsDir = join6(studioDir, "versions");
+  mkdirSync3(versionsDir, { recursive: true });
+  const record = { buildId, bytes, title, builtAt: (/* @__PURE__ */ new Date()).toISOString(), artifact: "build/index.html" };
+  writeFileSync3(join6(versionsDir, `${buildId}.json`), JSON.stringify(record, null, 2), "utf8");
+  writeFileSync3(join6(studioDir, "last-build.json"), JSON.stringify(record, null, 2), "utf8");
+  const outPath = relative3(realpathSync2(resolve5(rootDir)), outFile).replace(/\\/g, "/");
+  return { html, outPath, title, bytes, buildId };
+}
+function importGameAsset(rootDir, projectRel, sourcePath, preferredName) {
+  const absRoot = realpathSync2(resolve5(rootDir));
+  const projectDir = projectRel === "." ? absRoot : resolveInsideRoot(absRoot, projectRel);
+  if (!existsSync3(join6(projectDir, "game.json"))) throw new Error(`未找到 ${projectRel}/game.json`);
+  const source = realpathSync2(resolve5(sourcePath));
+  if (!statSync2(source).isFile()) throw new Error(`素材不是文件：${sourcePath}`);
+  const ext = extname(source).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 10);
+  const stem = preferredName.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "media";
+  const filename = `${stem}${ext || ".bin"}`;
+  const projectPrefix = projectRel === "." ? "" : `${projectRel.replace(/\/+$/g, "")}/`;
+  const target = resolveInsideRoot(absRoot, `${projectPrefix}assets/${filename}`);
+  mkdirSync3(dirname(target), { recursive: true });
+  copyFileSync(source, target);
+  return {
+    path: relative3(absRoot, target).replace(/\\/g, "/"),
+    name: filename,
+    bytes: statSync2(target).size
+  };
+}
+function exportGameZip(rootDir, projectRel = ".") {
+  const built = buildGameHtml(rootDir, projectRel);
+  const projectDir = projectRel === "." ? realpathSync2(resolve5(rootDir)) : resolveInsideRoot(rootDir, projectRel);
+  const slug = (built.title || "game").normalize("NFKC").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "game";
+  const entries = [
+    { name: `${slug}/index.html`, data: built.html },
+    { name: `${slug}/game.json`, data: readFileSync3(join6(projectDir, "game.json")) },
+    { name: `${slug}/game.js`, data: readFileSync3(join6(projectDir, "game.js")) }
+  ];
+  const assetsDir = join6(projectDir, "assets");
+  if (existsSync3(assetsDir)) {
+    for (const fileName of readdirSync2(assetsDir)) {
+      const full = join6(assetsDir, fileName);
+      if (statSync2(full).isFile()) entries.push({ name: `${slug}/assets/${fileName}`, data: readFileSync3(full) });
+    }
+  }
+  const zipBuf = buildZip(entries);
+  const exportDir = join6(projectDir, "export");
+  mkdirSync3(exportDir, { recursive: true });
+  const zipFile = join6(exportDir, `${slug}.zip`);
+  writeFileSync3(zipFile, zipBuf);
+  const outPath = relative3(realpathSync2(resolve5(rootDir)), zipFile).replace(/\\/g, "/");
+  return {
+    zipBase64: zipBuf.toString("base64"),
+    filename: `${slug}.zip`,
+    outPath,
+    bytes: zipBuf.byteLength,
+    entries: entries.map((e) => e.name)
+  };
+}
+function scaffoldProject(rootDir, mode, options = {}) {
+  const absRoot = realpathSync2(resolve5(rootDir));
+  const created = [];
+  if (mode === "game") {
+    const slug = (options.name || "my-game").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "my-game";
+    const tpl = options.template === "arcade" ? "arcade" : "collector";
+    const dir = resolveInsideRoot(absRoot, slug);
+    mkdirSync3(join6(dir, "assets"), { recursive: true });
+    const bundledCollector = tpl === "collector" ? resolveBundledCollectorDir() : null;
+    if (bundledCollector) {
+      cpSync(join6(bundledCollector, "game.json"), join6(dir, "game.json"));
+      cpSync(join6(bundledCollector, "game.js"), join6(dir, "game.js"));
+      if (existsSync3(join6(bundledCollector, "assets"))) {
+        cpSync(join6(bundledCollector, "assets"), join6(dir, "assets"), { recursive: true });
+      }
+      if (options.title) {
+        const parsed = JSON.parse(readFileSync3(join6(dir, "game.json"), "utf8"));
+        parsed.title = options.title;
+        writeFileSync3(join6(dir, "game.json"), JSON.stringify(parsed, null, 2), "utf8");
+      }
+    } else {
+      const title = options.title || (tpl === "arcade" ? "星际闪避" : "星光收集者");
+      const heroSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#60a5fa"/><circle cx="25" cy="27" r="3" fill="#0f172a"/><circle cx="39" cy="27" r="3" fill="#0f172a"/></svg>';
+      writeFileSync3(join6(dir, "assets", "hero.svg"), heroSvg, "utf8");
+      writeFileSync3(join6(dir, "game.json"), JSON.stringify({
+        title,
+        template: tpl,
+        orientation: "landscape",
+        entry: "game.js",
+        slots: { hero: { label: "主角", file: "assets/hero.svg" } }
+      }, null, 2), "utf8");
+      writeFileSync3(join6(dir, "game.js"), tpl === "arcade" ? arcadeGameSource(title) : fallbackCollectorGameSource(title), "utf8");
+    }
+    const built = buildGameHtml(absRoot, slug);
+    created.push(`${slug}/game.json`, `${slug}/game.js`, built.outPath);
+    return { mode, project: slug, created, built };
+  }
+  if (mode === "novel") {
+    const title = options.title || "未命名小说";
+    const files = [
+      ["大纲/总纲.md", `# ${title} 总纲
+
+## 核心设定
+- 题材风格：
+- 主角核心目标：
+- 主线冲突：
+
+## 卷纲规划
+1. 第一卷：
+2. 第二卷：
+`],
+      ["设定/人物卡.md", `# 人物设定
+
+## 主角
+- 姓名：
+- 性格与执念：
+- 金手指/核心能力：
+`],
+      ["设定/世界观.md", `# 世界观设定
+
+## 力量体系 / 社会规则
+- 基础规则：
+- 关键势力：
+`],
+      ["正文/第001章.md", `# 第1章 开篇
+
+夜色沉沉，灯火初明。
+
+（在此撰写正文，或唤起 DeepSeek 协作抽屉续写）
+`],
+      ["追踪/时间线.md", `# 剧情追踪与时间线
+
+- Day 1：主角登场，主线事件触发
+`]
+    ];
+    for (const [rel, body] of files) {
+      const target = resolveInsideRoot(absRoot, rel);
+      if (!existsSync3(target)) {
+        mkdirSync3(dirname(target), { recursive: true });
+        writeFileSync3(target, body, "utf8");
+        created.push(rel);
+      }
+    }
+    return { mode, project: ".", created };
+  }
+  return { mode, created };
+}
+
+// src/host/llm/direct-text.ts
+function llmService(ctx) {
+  return ctx.get?.("llm") || ctx.llm;
+}
+function failure2(message, code) {
+  return Object.assign(new Error(message), { code });
+}
+function requiredString(value, field) {
+  if (typeof value !== "string" || !value.trim()) throw failure2(`${field} is required`, "llm_invalid_request");
+  return value.trim();
+}
+function providerRank(id) {
+  if (id === "deepseek-account") return 0;
+  if (id === "deepseek-official") return 1;
+  return 2;
+}
+async function listDirectTextModels(ctx) {
+  const llm = llmService(ctx);
+  if (!llm || typeof llm.listProviders !== "function" || typeof llm.listModels !== "function") {
+    return { available: false, models: [], errors: [] };
+  }
+  const listed = await llm.listProviders();
+  const originalOrder = new Map(listed.map((provider, index) => [provider.id, index]));
+  const providers = [...listed].sort((a, b) => providerRank(a.id) - providerRank(b.id) || (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0));
+  const errors = [];
+  const groups = await Promise.all(providers.map(async (provider) => {
+    try {
+      const models = await llm.listModels(provider.id);
+      return models.map((model) => ({
+        id: model.id,
+        name: model.name || model.id,
+        description: model.description || "",
+        provider: provider.id,
+        providerName: provider.name || provider.id
+      }));
+    } catch (error) {
+      errors.push({ provider: provider.id, message: error instanceof Error ? error.message : String(error) });
+      return [];
+    }
+  }));
+  return { available: true, models: groups.flat(), errors };
+}
+async function generateDirectText(ctx, input, signal) {
+  const llm = llmService(ctx);
+  if (!llm || typeof llm.stream !== "function") throw failure2("当前 DSH 环境未提供文本模型服务", "llm_unavailable");
+  const provider = requiredString(input.provider, "provider");
+  const model = requiredString(input.model, "model");
+  const prompt = requiredString(input.prompt, "prompt");
+  const mode = input.mode === "image" || input.mode === "video" || input.mode === "game" || input.mode === "novel" ? input.mode : "image";
+  const stream = llm.stream({
+    provider,
+    model,
+    system: `你是创作控制台中的轻量文本生成助手。当前创作模式为 ${mode}。只返回用户请求的创作文本；不要执行或声称已经执行文件修改、构建、媒体生成等工具任务。需要这些操作时，明确建议用户改用 Agent 协作。`,
+    messages: [{ role: "user", content: [{ type: "text", text: prompt }] }],
+    signal
+  });
+  let text = "";
+  let usage;
+  let truncated = false;
+  let toolCallRequested = false;
+  const deltaIndexes = /* @__PURE__ */ new Set();
+  for await (const chunk of stream) {
+    if (chunk.type === "text-delta") {
+      if (chunk.text) {
+        deltaIndexes.add(chunk.index);
+        text += chunk.text;
+      }
+    } else if (chunk.type === "block-end") {
+      if (chunk.block.type === "text" && !deltaIndexes.has(chunk.index)) text += chunk.block.text;
+      if (chunk.block.type === "tool-call") toolCallRequested = true;
+    } else if (chunk.type === "tool-call-delta") {
+      toolCallRequested = true;
+    } else if (chunk.type === "usage") {
+      usage = chunk.usage;
+    } else if (chunk.type === "finish") {
+      if (chunk.reason.kind === "error" || chunk.reason.kind === "aborted") {
+        throw failure2(chunk.reason.failure?.message || `模型请求已${chunk.reason.kind === "aborted" ? "取消" : "失败"}`, chunk.reason.failure?.code || `llm_${chunk.reason.kind}`);
+      }
+      if (chunk.reason.kind === "max-tokens") truncated = true;
+      if (chunk.reason.kind === "tool-calls") toolCallRequested = true;
+    }
+  }
+  if (toolCallRequested) throw failure2("快速生成不执行工具调用，请切换到 Agent 协作完成该任务", "llm_tool_calls_unsupported");
+  if (!text.trim()) throw failure2("模型未返回可见文本，请重试或切换模型", "llm_empty_response");
+  return { text, provider, model, usage, truncated };
+}
+
+// src/host/routes/api.ts
+var ROUTE_PATH = "/api/mycreator";
+var ACTION_FAILURE = (error) => ({
+  ok: false,
+  error: {
+    message: error instanceof Error ? error.message : String(error),
+    code: error?.code
+  }
+});
+function json(value, status = 200) {
+  return new Response(JSON.stringify(value), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+  });
+}
+function directoryPickerCapability(ctx) {
+  const picker = ctx.get?.("directoryPicker") || ctx.directoryPicker;
+  if (!picker || typeof picker.capability !== "function") {
+    throw Object.assign(new Error("当前 DSH 环境未提供目录选择器"), { code: "directory_picker_unavailable" });
+  }
+  return picker.capability();
+}
+function browseDirectoryCapability(ctx) {
+  const capability = directoryPickerCapability(ctx);
+  if (capability.kind !== "browse") {
+    throw Object.assign(new Error("当前目录选择器不支持应用内目录浏览"), { code: "directory_browse_unsupported" });
+  }
+  return capability;
+}
+function createRouteHandler({
+  media,
+  ctx,
+  diag,
+  configStore,
+  submissions,
+  uiBridge,
+  getDefaultWorkspace
+}) {
+  function resolveWorkspaceRoot(explicit) {
+    if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+    const fallback = getDefaultWorkspace();
+    if (fallback && fallback.trim()) return fallback.trim();
+    throw Object.assign(new Error("当前未选定工作区，请先选择工作区目录"), { code: "workspace_required" });
+  }
+  return async function handle(request2) {
+    try {
+      const canEdit = configStore.canEditConfig(ctx);
+      if (request2.method === "GET") {
+        return json({
+          ok: true,
+          ...media.status(),
+          canEditConfig: canEdit,
+          ...uiBridge.getUiState(),
+          defaultWorkspace: getDefaultWorkspace() || ""
+        });
+      }
+      const body = await request2.json().catch(() => null);
+      if (body === null || typeof body !== "object") {
+        return json({ ok: false, error: { message: "invalid JSON body" } }, 400);
+      }
+      const action = typeof body.action === "string" ? body.action : "";
+      switch (action) {
+        case "state":
+          return json({
+            ok: true,
+            ...media.status(),
+            canEditConfig: canEdit,
+            defaultWorkspace: getDefaultWorkspace() || "",
+            ...uiBridge.getUiState(),
+            route: { path: ROUTE_PATH, registered: diag.registered, error: diag.error, connection: diag.connection }
+          });
+        case "heartbeat": {
+          const heartbeat = uiBridge.recordHeartbeat({
+            clientId: body.clientId,
+            mainSlotReady: body.mainSlotReady,
+            layoutAvailable: body.layoutAvailable,
+            activePanelId: body.activePanelId,
+            activeMode: body.activeMode,
+            activeWorkspace: body.activeWorkspace,
+            activeSessionId: body.sessionId
+          });
+          return json({
+            ok: true,
+            heartbeat,
+            ...uiBridge.getUiState()
+          });
+        }
+        case "selftest":
+          return json({
+            ok: true,
+            route: { path: ROUTE_PATH, registered: diag.registered, error: diag.error, connection: diag.connection },
+            configEditor: canEdit,
+            configured: media.status().configured,
+            stateDir: configStore.stateDir,
+            overlayPath: configStore.overlayPath,
+            ...uiBridge.getUiState()
+          });
+        case "models": {
+          const models = await media.listModels({
+            category: body.category,
+            refresh: body.refresh === true,
+            channelId: typeof body.channelId === "string" ? body.channelId : void 0
+          });
+          return json({ ok: true, models, channels: media.channels() });
+        }
+        case "llm_models":
+          return json({ ok: true, ...await listDirectTextModels(ctx) });
+        case "llm_generate":
+          return json({ ok: true, result: await generateDirectText(ctx, body, request2.signal) });
+        case "prepare":
+          return json({ ok: true, submission: submissions.prepare(body.submissionId, body.snapshot) });
+        case "generate": {
+          try {
+            const submission = await submissions.generate(body.submissionId);
+            return json({ ok: true, submission, task: submission.task });
+          } catch (error) {
+            const failure3 = ACTION_FAILURE(error);
+            return json({ ...failure3, error: { ...failure3.error, submissionUnknown: error?.submissionUnknown === true } });
+          }
+        }
+        case "submission":
+          return json({
+            ok: true,
+            submission: await submissions.get(body.submissionId, { includeSnapshot: body.includeSnapshot === true })
+          });
+        case "submissions": {
+          const ids = [...new Set(Array.isArray(body.ids) ? body.ids : [])].slice(0, 50);
+          const rows = await Promise.all(
+            ids.map(async (id) => {
+              try {
+                return { id, submission: await submissions.get(id) };
+              } catch (error) {
+                return { id, error: ACTION_FAILURE(error).error };
+              }
+            })
+          );
+          return json({ ok: true, submissions: rows });
+        }
+        case "chat_works":
+          return json({ ok: true, submissions: submissions.listChat() });
+        case "tasks": {
+          const rows = await media.getTasks(Array.isArray(body.ids) ? body.ids : []);
+          return json({
+            ok: true,
+            tasks: rows.map((row) => row.task ? { id: row.id, task: trimTask(row.task) } : { id: row.id, error: row.error })
+          });
+        }
+        case "task": {
+          const task = await media.getTask(body.id);
+          return json({ ok: true, task: trimTask(task) });
+        }
+        case "cancel": {
+          const task = await media.cancelTask(body.id);
+          return json({ ok: true, task: trimTask(task) });
+        }
+        case "pick_output_directory": {
+          const capability = directoryPickerCapability(ctx);
+          if (capability.kind === "native") {
+            const selected = await capability.pick(new AbortController().signal);
+            return json({ ok: true, kind: "native", path: selected || "", cancelled: !selected });
+          }
+          if (capability.kind === "browse") return json({ ok: true, kind: "browse" });
+          return json({ ok: false, error: { code: "directory_picker_unavailable", message: "当前目录选择器不可用" } });
+        }
+        case "list_output_directory": {
+          const capability = browseDirectoryCapability(ctx);
+          const path = typeof body.path === "string" && body.path.trim() ? body.path.trim() : void 0;
+          const listing = await capability.list(path, new AbortController().signal);
+          return json({ ok: true, ...listing });
+        }
+        case "create_output_directory": {
+          const capability = browseDirectoryCapability(ctx);
+          if (typeof body.path !== "string" || !body.path.trim() || typeof body.name !== "string") {
+            return json({ ok: false, error: { message: "parent directory and folder name are required" } }, 400);
+          }
+          const path = await capability.createDirectory(body.path.trim(), body.name);
+          return json({ ok: true, path });
+        }
+        case "download": {
+          const task = body.submissionId ? submissions.task(body.submissionId) : await media.getTask(body.id, body.channelId);
+          const outputDir = typeof body.outputDir === "string" ? body.outputDir : void 0;
+          const result = body.submissionId ? await submissions.save(body.submissionId, { artifactIndex: body.artifactIndex, outputDir }) : await media.saveArtifacts(task, { artifactIndex: body.artifactIndex, outputDir });
+          let revealed = false;
+          let revealError = "";
+          if (body.reveal === true) {
+            try {
+              await revealDirectory(result.dir);
+              revealed = true;
+            } catch (error) {
+              revealError = error instanceof Error ? error.message : String(error);
+            }
+          }
+          return json({ ok: true, dir: result.dir, saved: result.saved, task: trimTask(task), revealed, revealError });
+        }
+        case "probe": {
+          const result = await media.discoverModels({
+            driver: typeof body.driver === "string" ? body.driver : void 0,
+            baseUrl: typeof body.baseUrl === "string" ? body.baseUrl : void 0,
+            apiKey: typeof body.apiKey === "string" ? body.apiKey : void 0,
+            channelId: typeof body.channelId === "string" ? body.channelId : void 0
+          });
+          return json({ ok: true, ...result });
+        }
+        case "config": {
+          const result = await configStore.saveConfig(ctx, media, body.patch);
+          return json(result.data, result.status);
+        }
+        case "preflight": {
+          const report = await runPreflight({ refresh: body.refresh === true });
+          return json({ ok: true, report });
+        }
+        case "workspace_scan": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          const mode = body.mode === "game" || body.mode === "novel" ? body.mode : "novel";
+          return json({ ok: true, ...scanWorkspace(rootDir, mode) });
+        }
+        case "workspace_read": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          if (typeof body.path !== "string" || !body.path.trim()) {
+            return json({ ok: false, error: { message: "path is required" } }, 400);
+          }
+          return json({ ok: true, ...readWorkspaceText(rootDir, body.path.trim()) });
+        }
+        case "workspace_write": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          if (typeof body.path !== "string" || !body.path.trim() || typeof body.content !== "string") {
+            return json({ ok: false, error: { message: "path and content are required" } }, 400);
+          }
+          return json({ ok: true, ...writeWorkspaceText(rootDir, body.path.trim(), body.content) });
+        }
+        case "workspace_scaffold": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          const mode = body.mode === "novel" ? "novel" : "game";
+          return json({
+            ok: true,
+            ...scaffoldProject(rootDir, mode, {
+              name: typeof body.name === "string" ? body.name : void 0,
+              title: typeof body.title === "string" ? body.title : void 0,
+              template: typeof body.template === "string" ? body.template : void 0
+            })
+          });
+        }
+        case "game_import_assets": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          const project = typeof body.project === "string" && body.project.trim() ? body.project.trim() : "";
+          if (!project) return json({ ok: false, error: { message: "project is required" } }, 400);
+          const assets = Array.isArray(body.assets) ? body.assets.slice(0, 24) : [];
+          const imported = [];
+          for (const asset of assets) {
+            const artifactIndex = Number.isInteger(asset?.artifactIndex) ? asset.artifactIndex : void 0;
+            const result = asset?.submissionId ? await submissions.save(asset.submissionId, { artifactIndex }) : await media.saveArtifacts(await media.getTask(asset?.id, asset?.channelId), { artifactIndex });
+            const saved = (result.saved || []).find((row) => row.path && !row.error && (artifactIndex === void 0 || row.index === artifactIndex));
+            if (!saved) {
+              const detail = (result.saved || []).find((row) => row.error)?.error || "素材没有可下载产物";
+              throw Object.assign(new Error(detail), { code: "asset_import_failed" });
+            }
+            const copied = importGameAsset(rootDir, project, saved.path, `${asset.submissionId || asset.id || "media"}-${saved.index}`);
+            imported.push({ ...copied, kind: saved.kind || asset.kind || "image" });
+          }
+          return json({ ok: true, assets: imported });
+        }
+        case "game_build": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          const project = typeof body.project === "string" && body.project.trim() ? body.project.trim() : ".";
+          const built = buildGameHtml(rootDir, project);
+          return json({ ok: true, ...built });
+        }
+        case "game_export_zip": {
+          const rootDir = resolveWorkspaceRoot(body.workspace);
+          const project = typeof body.project === "string" && body.project.trim() ? body.project.trim() : ".";
+          const exported = exportGameZip(rootDir, project);
+          return json({ ok: true, ...exported });
+        }
+        case "chat_send": {
+          const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+          const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
+          if (!prompt) return json({ ok: false, error: { message: "prompt is required" } }, 400);
+          const agents = ctx.get?.("agents");
+          if (agents && sessionId && typeof agents.get === "function") {
+            const agent = agents.get(sessionId);
+            if (agent && typeof agent.followup === "function") {
+              await agent.followup({
+                role: "user",
+                content: [{ type: "text", text: prompt }],
+                source: { kind: "user" }
+              });
+              return json({ ok: true, dispatched: true, via: "host.agents", sessionId });
+            }
+          }
+          return json({
+            ok: false,
+            error: {
+              code: "agent_unavailable",
+              message: "当前会话尚未在 Host 激活，请在工作台抽屉选择已有会话或点击「返回对话」直接发送"
+            }
+          });
+        }
+        default:
+          return json({ ok: false, error: { message: `unknown action: ${action}` } }, 400);
+      }
+    } catch (error) {
+      return json(ACTION_FAILURE(error));
+    }
+  };
+}
+
+// src/host/routes/assets.ts
+import { existsSync as existsSync4, realpathSync as realpathSync3 } from "node:fs";
+import { readFile as readFile2 } from "node:fs/promises";
+import { extname as extname2, isAbsolute as isAbsolute5, relative as relative4, resolve as resolve6 } from "node:path";
+function mimeForExt(path, bytes) {
+  const ext = extname2(path).toLowerCase();
+  if (ext === ".svg") return "image/svg+xml";
+  if (ext === ".html" || ext === ".htm") return "text/html; charset=utf-8";
+  if (ext === ".json") return "application/json; charset=utf-8";
+  if (ext === ".md" || ext === ".txt") return "text/plain; charset=utf-8";
+  return sniffMime(bytes);
+}
+async function serveAsset(request2, media, getDefaultWorkspace) {
+  const url = new URL(request2.url);
+  const cfg = media.getConfig();
+  const remote = url.searchParams.get("url");
+  if (remote !== null && remote !== "") {
+    if (!cfg.allowNonLocalhostProxy) {
+      return new Response("proxy disabled by configuration", { status: 403 });
+    }
+    if (!/^https?:\/\//i.test(remote) || !isNonPublicUrl(remote)) {
+      return new Response("only non-public LAN targets are proxied", { status: 403 });
+    }
+    let upstream;
+    try {
+      upstream = await fetch(remote, { signal: AbortSignal.timeout(3e4) });
+    } catch {
+      return new Response("upstream unreachable", { status: 502 });
+    }
+    if (!upstream.ok) return new Response(`upstream ${upstream.status}`, { status: 502 });
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (bytes.byteLength > 64 * 1024 * 1024) return new Response("too large", { status: 413 });
+    return new Response(bytes, {
+      headers: {
+        "content-type": upstream.headers.get("content-type") || "application/octet-stream",
+        "cache-control": "private, max-age=300"
+      }
+    });
+  }
+  const requested = url.searchParams.get("path");
+  if (requested === null || requested === "") return new Response("missing path", { status: 400 });
+  const wsParam = url.searchParams.get("workspace");
+  const rootDir = wsParam && wsParam.trim() ? resolve6(wsParam.trim()) : url.searchParams.get("scope") === "workspace" && getDefaultWorkspace?.() ? resolve6(getDefaultWorkspace()) : media.resolveOutputDir();
+  if (!existsSync4(rootDir)) return new Response("not found", { status: 404 });
+  const realRoot = realpathSync3(resolve6(rootDir));
+  const target = resolve6(realRoot, requested);
+  const rel = relative4(realRoot, target);
+  if (rel.startsWith("..") || isAbsolute5(rel) || rel === "") {
+    return new Response("forbidden", { status: 403 });
+  }
+  if (!existsSync4(target)) return new Response("not found", { status: 404 });
+  const realTarget = realpathSync3(target);
+  const realRel = relative4(realRoot, realTarget);
+  if (realRel.startsWith("..") || isAbsolute5(realRel) || realRel === "") {
+    return new Response("forbidden", { status: 403 });
+  }
+  try {
+    const bytes = await readFile2(realTarget);
+    return new Response(bytes, {
+      headers: {
+        "content-type": mimeForExt(realTarget, bytes),
+        "cache-control": "private, max-age=3600"
+      }
+    });
+  } catch {
+    return new Response("not found", { status: 404 });
+  }
+}
+
+// src/host/routes/register.ts
+function registerRoutes({
+  ctx,
+  media,
+  diag,
+  configStore,
+  submissions,
+  uiBridge,
+  getDefaultWorkspace
+}) {
+  let disposeRoute = null;
+  let disposeAsset = null;
+  const installAsset = (connection) => {
+    if (disposeAsset !== null) return;
+    try {
+      disposeAsset = connection.fetch.register({
+        path: ASSET_PATH,
+        methods: ["GET"],
+        requestBody: "buffered",
+        fetch: (request2) => serveAsset(request2, media, getDefaultWorkspace)
+      });
+    } catch (error) {
+      diag.error = error instanceof Error ? error.message : String(error);
+    }
+  };
+  const install = (scope) => {
+    const connection = scope?.get?.("connection");
+    diag.connection = Boolean(connection);
+    if (!connection || typeof connection.fetch?.register !== "function") {
+      diag.error = "connection service does not expose fetch.register()";
+      return;
+    }
+    installAsset(connection);
+    if (diag.registered) return;
+    try {
+      disposeRoute = connection.fetch.register({
+        path: ROUTE_PATH,
+        methods: ["GET", "POST"],
+        requestBody: "buffered",
+        fetch: createRouteHandler({ media, ctx, diag, configStore, submissions, uiBridge, getDefaultWorkspace })
+      });
+      diag.registered = true;
+      diag.error = null;
+    } catch (error) {
+      diag.error = error instanceof Error ? error.message : String(error);
+    }
+  };
+  install(ctx);
+  if (typeof ctx.inject === "function") {
+    try {
+      ctx.inject(["connection"], (scope) => {
+        install(scope);
+      });
+    } catch {
+    }
+  }
+  ctx.effect(() => () => {
+    for (const dispose of [disposeRoute, disposeAsset]) {
+      if (dispose === null) continue;
+      try {
+        dispose();
+      } catch {
+      }
+    }
+    disposeRoute = null;
+    disposeAsset = null;
+    diag.registered = false;
+  }, "mycreator: route cleanup");
+  const mountWebServerProbe = (scope) => {
+    const webServer = scope?.get?.("webServer");
+    if (!webServer || typeof webServer.register !== "function") return;
+    scope.effect(
+      () => webServer.register({
+        kind: "exact",
+        path: "/mycreator/status",
+        handler: (request2, response) => {
+          const host = String(request2.headers?.host || "");
+          const secFetch = String(request2.headers?.["sec-fetch-site"] || "").toLowerCase();
+          const loopback = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host);
+          if (!loopback || secFetch === "cross-site") {
+            response.writeHead(403);
+            response.end("forbidden");
+            return;
+          }
+          const body = {
+            ok: true,
+            route: ROUTE_PATH,
+            assetRoute: ASSET_PATH,
+            registered: diag.registered,
+            connection: diag.connection,
+            error: diag.error,
+            configured: media.status().configured,
+            channels: media.channels(),
+            canEditConfig: configStore.canEditConfig(ctx),
+            ...uiBridge.getUiState()
+          };
+          response.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+          response.end(JSON.stringify(body));
+        }
+      }),
+      "mycreator: status probe"
+    );
+  };
+  if (ctx.get?.("webServer")) {
+    mountWebServerProbe(ctx);
+  } else if (typeof ctx.inject === "function") {
+    try {
+      ctx.inject(["webServer"], (scope) => mountWebServerProbe(scope));
+    } catch {
+    }
+  }
+}
+
+// src/host/tools/register.ts
+import { defineTool } from "@deepseek-ai/dsh-tools";
+
+// src/host/tools/image-workflow.ts
+import { randomUUID as randomUUID5 } from "node:crypto";
+function toReferences2(args) {
+  if (!Array.isArray(args?.references)) return void 0;
+  return args.references.filter((v) => typeof v === "string" && v.trim() !== "").map((v) => ({
+    role: "reference",
+    type: "image",
+    ...v.trim().startsWith("http") ? { url: v.trim() } : { file_id: v.trim() }
+  }));
+}
+async function resolveChannelAndModel(media, args, signal) {
+  const catalog = await media.listModels({ category: "image", signal });
+  const cfg = media.getConfig();
+  const model = typeof args?.model === "string" && args.model.trim() ? args.model.trim() : cfg.imageModel || catalog[0]?.id || "";
+  if (!model) throw new Error("没有可用的图片模型，请先配置渠道密钥并刷新模型目录");
+  const explicitChannel = typeof args?.channel === "string" && args.channel.trim() ? args.channel.trim() : "";
+  const channel = explicitChannel || (!args?.model ? cfg.imageChannelId : "") || catalog.find((m) => m.id === model)?.channelId || media.channels().find((c) => c.configured && c.enabled)?.id;
+  if (!channel) throw new Error("尚未配置可用渠道，请在 MyCreator 渠道设置或配置中设置 API 密钥");
+  return { model, channelId: channel };
+}
+function createImageWorkflow(media, submissions, maybeRequestApproval) {
+  async function generate(args, exec) {
+    const signal = exec?.signal;
+    signal?.throwIfAborted();
+    const count = Number.isInteger(args?.n) ? Math.min(15, Math.max(1, args.n)) : 1;
+    const { model, channelId } = await resolveChannelAndModel(media, args, signal);
+    if (maybeRequestApproval) {
+      await maybeRequestApproval(`调用 ${model} 生成 ${count} 张图片（渠道：${channelId}）`, exec);
+    }
+    const save = args?.save !== false;
+    const waitSeconds = Number.isFinite(args?.wait_seconds) ? args.wait_seconds : count > 1 ? 0 : 50;
+    const baseSnapshot = {
+      kind: "image",
+      channelId,
+      model,
+      prompt: String(args.prompt || "").trim(),
+      ...typeof args.original_prompt === "string" && args.original_prompt.trim() ? { originalPrompt: args.original_prompt.trim() } : {},
+      params: {
+        n: 1,
+        ...args.resolution ? { resolution: args.resolution } : {},
+        ...args.aspect_ratio ? { aspect_ratio: args.aspect_ratio } : {},
+        ...args.size ? { size: args.size } : {},
+        ...args.output_format ? { output_format: args.output_format } : {},
+        ...typeof args.watermark === "boolean" ? { providerOptions: { watermark: args.watermark } } : {},
+        waitSeconds
+      },
+      references: toReferences2(args) || []
+    };
+    if (count === 1) {
+      const submissionId = `mc_${randomUUID5().replace(/-/g, "").slice(0, 16)}`;
+      submissions.prepare(submissionId, baseSnapshot, { source: "chat" });
+      const sub = await submissions.generate(submissionId, { signal });
+      let saved = [];
+      if (save && sub.task?.status === "succeeded") {
+        const dl = await submissions.save(submissionId, { signal });
+        saved = dl.saved || [];
+      }
+      return {
+        submissionId,
+        state: sub.state,
+        task: sub.task,
+        creation: sub.creation,
+        saved,
+        summary: sub.task ? summarize(sub.task) : `submission ${submissionId} (${sub.state})`
+      };
+    }
+    const ids = Array.from({ length: count }, () => `mc_${randomUUID5().replace(/-/g, "").slice(0, 16)}`);
+    for (const id of ids) {
+      signal?.throwIfAborted();
+      submissions.prepare(id, baseSnapshot, { source: "chat" });
+    }
+    const results = [];
+    for (const id of ids) {
+      signal?.throwIfAborted();
+      try {
+        const sub = await submissions.generate(id, { signal });
+        let saved = [];
+        if (save && sub.task?.status === "succeeded") {
+          const dl = await submissions.save(id, { signal });
+          saved = dl.saved || [];
+        }
+        results.push({
+          submissionId: id,
+          state: sub.state,
+          task: sub.task,
+          creation: sub.creation,
+          saved
+        });
+      } catch (err) {
+        signal?.throwIfAborted();
+        results.push({ submissionId: id, state: "unknown", error: messageOf(err) });
+      }
+    }
+    return {
+      results,
+      summary: `已提交 ${results.length} 个独立生图任务，请对未完成任务使用 mycreator_task 查询`
+    };
+  }
+  async function inspect(args, exec) {
+    const signal = exec?.signal;
+    signal?.throwIfAborted();
+    const id = String(args.submission_id || "").trim();
+    if (args.action === "cancel") {
+      const sub2 = await submissions.get(id, { refresh: false, signal });
+      if (!sub2.task?.id) return { submissionId: id, error: "该提交尚未产生远端任务 ID，无法取消" };
+      const task = await media.cancelTask(sub2.task.id, sub2.channelId, signal);
+      return { submissionId: id, task: trimTask(task), summary: summarize(task) };
+    }
+    const waitSeconds = Number.isFinite(args.wait_seconds) ? Math.max(0, args.wait_seconds) : 0;
+    let sub = await submissions.get(id, { refresh: true, signal });
+    const deadline = Date.now() + waitSeconds * 1e3;
+    const pollMs = media.getConfig().pollIntervalMs || 3e3;
+    while (sub.task && PENDING_STATUSES.has(sub.task.status) && Date.now() < deadline) {
+      await abortableSleep(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
+      sub = await submissions.get(id, { refresh: true, signal });
+    }
+    let saved = sub.saved || [];
+    if ((args.action === "download" || args.action === "status" && sub.task?.status === "succeeded") && sub.task?.status === "succeeded" && saved.length === 0) {
+      const dl = await submissions.save(id, { signal });
+      saved = dl.saved || [];
+    }
+    return {
+      submissionId: id,
+      state: sub.state,
+      task: sub.task,
+      saved,
+      summary: sub.task ? summarize(sub.task) : `submission ${id} (${sub.state})`,
+      ...sub.queryError ? { error: sub.queryError } : {}
+    };
+  }
+  return { generate, inspect };
+}
+
+// src/host/tools/presenters.ts
+function asObj(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function mediaPresentation(_args, value) {
+  const row = asObj(value);
+  return {
+    mycreator: 1,
+    submissionId: typeof row.submissionId === "string" ? row.submissionId : null,
+    state: typeof row.state === "string" ? row.state : null,
+    task: row.task ?? null,
+    saved: Array.isArray(row.saved) ? row.saved : [],
+    results: Array.isArray(row.results) ? row.results : [],
+    summary: typeof row.summary === "string" ? row.summary : null,
+    error: typeof row.error === "string" ? row.error : null
+  };
+}
+function textContent(text) {
+  return [{ type: "text", text }];
+}
+function purePresentCall(title, rawInput) {
+  return {
+    card: "generic",
+    kind: "execute",
+    title,
+    ...rawInput !== void 0 ? { rawInput } : {}
+  };
+}
+function purePresentResult(title, result) {
+  return {
+    card: "generic",
+    title: result.isError ? `${title}（失败）` : title
+  };
+}
+function summarizePrompt(args) {
+  const a = asObj(args);
+  const p = typeof a.prompt === "string" ? a.prompt.trim() : "";
+  return p.length > 48 ? `${p.slice(0, 48)}...` : p;
+}
+
+// src/host/tools/register.ts
+var asText = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
+function asSource(value) {
+  return value.startsWith("http") ? { url: value } : { file_id: value };
+}
+function registerTools({
+  ctx,
+  media,
+  submissions,
+  uiBridge,
+  getDefaultWorkspace
+}) {
+  async function maybeRequestApproval(summary, exec) {
+    if (!media.getConfig().confirmSpending) return;
+    const approval = ctx.get?.("approval");
+    if (!approval || typeof approval.request !== "function") return;
+    const decision = await approval.request({
+      title: "MyCreator 付费生成确认",
+      description: summary,
+      signal: exec?.signal
+    });
+    if (decision === false || decision?.kind === "deny" || decision?.approved === false) {
+      throw new Error("用户取消了此次付费媒体生成");
+    }
+  }
+  const images = createImageWorkflow(media, submissions, maybeRequestApproval);
+  const register = (def) => {
+    ctx.effect(() => ctx.tools.register(def), `mycreator: tool ${def.name}`);
+  };
+  register(defineTool({
+    name: "mycreator_open",
+    description: "Open the MyCreator Creator Console in the connected DSH Web/Desktop Client (replacing the default chat main area) and optionally select a creation mode (image, video, game, novel). Reports clientReady: false honestly when running headless or when no browser client is connected.",
+    parameters: {
+      mode: {
+        type: "string",
+        enum: ["image", "video", "game", "novel"],
+        description: "Target workbench mode to focus."
+      },
+      workspace: {
+        type: "string",
+        description: "Optional workspace directory path to focus in project modes."
+      }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          ok: { type: "boolean", required: true },
+          clientReady: { type: "boolean", required: true },
+          action: { type: "string", required: true },
+          mode: { type: "string" },
+          workspace: { type: "string" },
+          sessionId: { type: "string" },
+          seq: { type: "integer" },
+          code: { type: "string" },
+          message: { type: "string", required: true }
+        }
+      },
+      render: (_args, value) => textContent(asText(value)),
+      presentationMeta: (_args, value) => ({
+        mycreator: 1,
+        uiAction: "open",
+        ok: value?.ok === true,
+        mode: value?.mode || null,
+        workspace: value?.workspace || null,
+        seq: value?.seq ?? null
+      })
+    },
+    presentCall: (args) => purePresentCall(`打开 创作控制台${args?.mode ? `（${args.mode}）` : ""}`),
+    presentResult: (_args, result) => purePresentResult("打开 创作控制台", result),
+    async execute(args) {
+      const res = uiBridge.requestUiAction("open", {
+        mode: args?.mode,
+        workspace: typeof args?.workspace === "string" ? args.workspace : void 0
+      });
+      const hb = res.heartbeat;
+      return {
+        ok: res.ok,
+        clientReady: res.clientReady,
+        action: "open",
+        ...res.command?.mode ? { mode: res.command.mode } : args?.mode ? { mode: args.mode } : hb ? { mode: hb.activeMode } : {},
+        ...res.command?.workspace ? { workspace: res.command.workspace } : hb ? { workspace: hb.activeWorkspace } : {},
+        ...hb ? { sessionId: hb.activeSessionId } : {},
+        ...res.command ? { seq: res.command.seq } : {},
+        ...res.code ? { code: res.code } : {},
+        message: res.message
+      };
+    }
+  }));
+  register(defineTool({
+    name: "mycreator_close",
+    description: "Close the MyCreator Creator Console in the connected DSH Web/Desktop Client and restore the default conversation chat view.",
+    parameters: {},
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          ok: { type: "boolean", required: true },
+          clientReady: { type: "boolean", required: true },
+          action: { type: "string", required: true },
+          mode: { type: "string" },
+          workspace: { type: "string" },
+          sessionId: { type: "string" },
+          seq: { type: "integer" },
+          code: { type: "string" },
+          message: { type: "string", required: true }
+        }
+      },
+      render: (_args, value) => textContent(asText(value)),
+      presentationMeta: (_args, value) => ({
+        mycreator: 1,
+        uiAction: "close",
+        ok: value?.ok === true,
+        mode: value?.mode || null,
+        workspace: value?.workspace || null,
+        sessionId: value?.sessionId || null,
+        seq: value?.seq ?? null
+      })
+    },
+    presentCall: () => purePresentCall("退出创作模式并返回对话"),
+    presentResult: (_args, result) => purePresentResult("返回对话", result),
+    async execute() {
+      const res = uiBridge.requestUiAction("close");
+      const hb = res.heartbeat;
+      return {
+        ok: res.ok,
+        clientReady: res.clientReady,
+        action: "close",
+        // 交接信息：客户端已连接时如实报告模式 / 工作区 / 目标会话（C4）
+        ...hb ? { mode: hb.activeMode, workspace: hb.activeWorkspace, sessionId: hb.activeSessionId } : {},
+        ...res.command ? { seq: res.command.seq } : {},
+        ...res.code ? { code: res.code } : {},
+        message: res.message
+      };
+    }
+  }));
+  register(defineTool({
+    name: "mycreator_models",
+    description: "List configured image/video channels and available model IDs, parameters, and defaults.",
+    parameters: {
+      category: { type: "string", enum: ["image", "video"], description: "Filter by media type." },
+      channel: { type: "string", description: "Optional channel ID or name." },
+      refresh: { type: "boolean", description: "Bypass 5-minute model catalog cache." }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          models: { type: "array", items: { type: "json" } },
+          channels: { type: "array", items: { type: "json" } },
+          error: { type: "string" }
+        }
+      },
+      render: (_args, value) => textContent(asText(value))
+    },
+    isConcurrencySafe: () => true,
+    presentCall: (args) => purePresentCall("查询 MyCreator 媒体模型目录", args),
+    presentResult: (_args, result) => purePresentResult("查询 MyCreator 媒体模型目录", result),
+    async execute(args, exec) {
+      try {
+        const models = await media.listModels({
+          category: args?.category,
+          refresh: args?.refresh === true,
+          channelId: typeof args?.channel === "string" && args.channel ? args.channel : void 0,
+          signal: exec?.signal
+        });
+        const state = media.status();
+        return {
+          models,
+          channels: media.channels(),
+          defaults: {
+            image: { model: state.imageModel, channel: state.imageChannelId },
+            video: { model: state.videoModel, channel: state.videoChannelId }
+          }
+        };
+      } catch (error) {
+        if (exec?.signal?.aborted) {
+          return { models: [], channels: media.channels(), cancelled: true, error: "已取消查询模型目录" };
+        }
+        return { models: [], channels: media.channels(), error: error instanceof Error ? error.message : String(error) };
+      }
+    }
+  }));
+  register(defineTool({
+    name: "mycreator_image",
+    description: "Generate or edit images via configured channels using durable prepare->generate receipts. For n>1, creates n independent tasks and returns submissionIds to poll with mycreator_task. Honors exec.signal cancellation.",
+    parameters: {
+      prompt: { type: "string", required: true, description: "Visual prompt describing the image." },
+      original_prompt: { type: "string", description: "Original user prompt before enrichment." },
+      model: { type: "string", description: "Model ID from mycreator_models." },
+      channel: { type: "string", description: "Optional channel ID or name." },
+      resolution: { type: "string", description: "Quality tier e.g. 1K, 2K, 4K." },
+      aspect_ratio: { type: "string", description: "Aspect ratio e.g. 16:9, 1:1, 9:16." },
+      size: { type: "string", description: "Exact pixel size e.g. 1024x1024." },
+      n: { type: "integer", description: "Number of independent tasks (1-15)." },
+      output_format: { type: "string", enum: ["jpeg", "png"], description: "Output format when supported." },
+      watermark: { type: "boolean", description: "Whether to include vendor AI watermark." },
+      references: { type: "array", items: { type: "string" }, description: "Reference image URLs or file IDs." },
+      save: { type: "boolean", description: "Save completed images to outputDir (default true)." },
+      wait_seconds: { type: "integer", description: "Wait budget in seconds (0-50)." }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          submissionId: { type: "string" },
+          state: { type: "string" },
+          task: { type: "json" },
+          saved: { type: "array", items: { type: "json" } },
+          results: { type: "array", items: { type: "json" } },
+          summary: { type: "string" },
+          error: { type: "string" }
+        }
+      },
+      render: (_args, value) => textContent(asText(value)),
+      presentationMeta: mediaPresentation
+    },
+    presentCall: (args) => purePresentCall(`生成图片: ${summarizePrompt(args)}`),
+    presentResult: (_args, result) => purePresentResult("图片生成", result),
+    async execute(args, exec) {
+      try {
+        return await images.generate(args, exec);
+      } catch (error) {
+        if (exec?.signal?.aborted) {
+          return { state: "cancelled", cancelled: true, error: "图片生成等待已取消（已提交的远端任务可通过 mycreator_task 查询）" };
+        }
+        return { error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    timeoutMs: 24e4
+  }));
+  register(defineTool({
+    name: "mycreator_video",
+    description: "Generate a video through a configured MiniMax (Hailuo) or compatible channel (text-to-video, first frame, first+last frame, or reference). Defaults wait_seconds to 0 and returns a task receipt for mycreator_task. Honors exec.signal cancellation.",
+    parameters: {
+      prompt: { type: "string", description: "Shot description." },
+      model: { type: "string", description: "Video model ID from mycreator_models." },
+      channel: { type: "string", description: "Optional mote channel ID or name." },
+      duration: { type: "integer", description: "Video duration in seconds." },
+      resolution: { type: "string", description: "Video resolution e.g. 720p, 1080p." },
+      aspect_ratio: { type: "string", description: "Aspect ratio e.g. 16:9, 9:16, 1:1." },
+      generate_audio: { type: "boolean", description: "Generate audio if supported." },
+      seed: { type: "integer", description: "Optional seed." },
+      first_frame: { type: "string", description: "First frame URL or file ID." },
+      last_frame: { type: "string", description: "Last frame URL or file ID." },
+      references: { type: "array", items: { type: "json" }, description: "Multimodal references." },
+      watermark: { type: "boolean", description: "Vendor watermark toggle." },
+      wait_seconds: { type: "integer", description: "Submit-side wait in seconds (default 0)." }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          task: { type: "json" },
+          summary: { type: "string" },
+          error: { type: "string" }
+        }
+      },
+      render: (_args, value) => textContent(asText(value)),
+      presentationMeta: mediaPresentation
+    },
+    presentCall: (args) => purePresentCall(`生成视频: ${summarizePrompt(args)}`),
+    presentResult: (_args, result) => purePresentResult("视频生成", result),
+    async execute(args, exec) {
+      const signal = exec?.signal;
+      signal?.throwIfAborted();
+      try {
+        await maybeRequestApproval(`生成视频（模型：${args?.model || media.getConfig().videoModel}）`, exec);
+        const references = Array.isArray(args?.references) ? args.references.slice() : [];
+        if (typeof args?.first_frame === "string" && args.first_frame.trim()) {
+          references.push({ role: "first_frame", type: "image", ...asSource(args.first_frame.trim()) });
+        }
+        if (typeof args?.last_frame === "string" && args.last_frame.trim()) {
+          references.push({ role: "last_frame", type: "image", ...asSource(args.last_frame.trim()) });
+        }
+        const task = await media.generateVideo({
+          prompt: args?.prompt,
+          model: args?.model,
+          channelId: typeof args?.channel === "string" && args.channel ? args.channel : void 0,
+          duration: args?.duration,
+          resolution: args?.resolution,
+          aspect_ratio: args?.aspect_ratio,
+          generateAudio: args?.generate_audio,
+          seed: args?.seed,
+          references: references.length > 0 ? references : void 0,
+          providerOptions: typeof args?.watermark === "boolean" ? { watermark: args.watermark } : void 0,
+          waitSeconds: Number.isFinite(args?.wait_seconds) ? args.wait_seconds : 0,
+          signal
+        });
+        return { task: trimTask(task), summary: summarize(task) };
+      } catch (error) {
+        if (signal?.aborted) {
+          return { cancelled: true, error: "视频生成等待已取消" };
+        }
+        return { error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    timeoutMs: 18e4
+  }));
+  register(defineTool({
+    name: "mycreator_task",
+    description: "Check status, cancel, or download artifacts for a mycreator_image (via submission_id) or mycreator_video (via task_id) task. Polling honors exec.signal.",
+    parameters: {
+      action: { type: "string", required: true, enum: ["status", "cancel", "download"], description: "Task action." },
+      submission_id: { type: "string", description: "Durable submissionId from mycreator_image." },
+      task_id: { type: "string", description: "Task ID from mycreator_video or legacy task." },
+      channel: { type: "string", description: "Optional channel ID." },
+      wait_seconds: { type: "integer", description: "Max poll wait in seconds (0-600)." }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          submissionId: { type: "string" },
+          state: { type: "string" },
+          task: { type: "json" },
+          saved: { type: "array", items: { type: "json" } },
+          summary: { type: "string" },
+          error: { type: "string" }
+        }
+      },
+      render: (_args, value) => textContent(asText(value)),
+      presentationMeta: mediaPresentation
+    },
+    presentCall: (args) => purePresentCall(`查询任务 (${args?.action || "status"})`),
+    presentResult: (_args, result) => purePresentResult("媒体任务状态", result),
+    async execute(args, exec) {
+      const signal = exec?.signal;
+      signal?.throwIfAborted();
+      try {
+        if (args?.submission_id) {
+          if (args.task_id) return { error: "请二选一传入 submission_id 或 task_id" };
+          return await images.inspect(args, exec);
+        }
+        const id = typeof args?.task_id === "string" ? args.task_id.trim() : "";
+        if (!id) return { error: "submission_id 或 task_id 必填其一" };
+        if (args.action === "cancel") {
+          const task2 = await media.cancelTask(id, args.channel, signal);
+          return { task: trimTask(task2), summary: summarize(task2) };
+        }
+        const waitSeconds = Number.isFinite(args?.wait_seconds) ? Math.max(0, args.wait_seconds) : 0;
+        let task = await media.getTask(id, args.channel, signal);
+        const pollMs = media.getConfig().pollIntervalMs || 3e3;
+        const deadline = Date.now() + waitSeconds * 1e3;
+        while (PENDING_STATUSES.has(task.status) && Date.now() < deadline) {
+          await abortableSleep(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
+          task = await media.getTask(id, args.channel, signal);
+        }
+        if (args.action === "download") {
+          const saved = await media.saveArtifacts(task, { signal });
+          return { task: trimTask(task), saved: saved.saved, summary: summarize(task) };
+        }
+        return { task: trimTask(task), summary: summarize(task) };
+      } catch (error) {
+        if (signal?.aborted) {
+          return { cancelled: true, error: "任务查询/等待已取消" };
+        }
+        return { error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    timeoutMs: 66e4
+  }));
+  register(defineTool({
+    name: "mycreator_project",
+    description: "Inspect, preflight-check host binaries (playwright, gh, wechatide), scaffold on explicit request, or build single-file HTML5 games in the workspace for game and novel modes.",
+    parameters: {
+      action: { type: "string", required: true, enum: ["scan", "preflight", "scaffold", "build_game"], description: "Workspace project operation." },
+      mode: { type: "string", enum: ["game", "novel"], description: "Creator project mode." },
+      workspace: { type: "string", description: "Optional workspace root directory; defaults to session workingDirectory." },
+      project: { type: "string", description: "Game project subdirectory (for build_game) or new project slug (for scaffold)." },
+      title: { type: "string", description: "Optional title when scaffolding." },
+      template: { type: "string", enum: ["collector", "arcade"], description: "Game template when scaffolding game mode." }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          ok: { type: "boolean", required: true },
+          action: { type: "string", required: true },
+          error: { type: "string" }
+        }
+      },
+      render: (_args, value) => textContent(asText(value))
+    },
+    isConcurrencySafe: (args) => args?.action === "scan" || args?.action === "preflight",
+    presentCall: (args) => purePresentCall(`项目操作: ${args?.action || "scan"} (${args?.mode || "workspace"})`),
+    presentResult: (_args, result) => purePresentResult("MyCreator 项目操作", result),
+    async execute(args, exec) {
+      try {
+        if (args.action === "preflight") {
+          const report = await runPreflight({ refresh: true });
+          return { ok: true, action: "preflight", report };
+        }
+        let root = typeof args.workspace === "string" && args.workspace.trim() ? args.workspace.trim() : "";
+        if (!root && exec?.agent?.session?.header?.cwd) {
+          root = String(exec.agent.session.header.cwd);
+        }
+        if (!root && exec?.agent) {
+          const wd = ctx.get?.("workingDirectory");
+          if (wd && typeof wd.ensure === "function") {
+            try {
+              root = await wd.ensure(exec.agent, exec.signal);
+            } catch {
+            }
+          }
+        }
+        if (!root) root = getDefaultWorkspace() || "";
+        if (!root) {
+          return { ok: false, action: args.action, error: "当前未绑定工作区目录，请传入 workspace 参数或在会话中选择工作区" };
+        }
+        const mode = args.mode || "game";
+        if (args.action === "scan") {
+          return { ok: true, action: "scan", ...scanWorkspace(root, mode) };
+        }
+        if (args.action === "scaffold") {
+          return {
+            ok: true,
+            action: "scaffold",
+            ...scaffoldProject(root, mode, {
+              name: args.project,
+              title: args.title,
+              template: args.template
+            })
+          };
+        }
+        if (args.action === "build_game") {
+          const built = buildGameHtml(root, args.project || ".");
+          return { ok: true, action: "build_game", outPath: built.outPath, title: built.title, bytes: built.bytes };
+        }
+        return { ok: false, action: args.action, error: `unsupported action: ${args.action}` };
+      } catch (error) {
+        return { ok: false, action: args?.action || "unknown", error: error instanceof Error ? error.message : String(error) };
+      }
+    }
+  }));
+}
+
+// src/host/skills/register.ts
+import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
+import { join as join7 } from "node:path";
+var SKILL_NAMES = [
+  "mycreator-image",
+  "mycreator-creator",
+  "game-build",
+  "story"
+];
+function registerBundledSkills(ctx, packageRoot) {
+  const definitions = [];
+  for (const skillName of SKILL_NAMES) {
+    const directory = join7(packageRoot, "skills", skillName);
+    const filePath = join7(directory, "SKILL.md");
+    if (!existsSync5(filePath)) continue;
+    const source = readFileSync4(filePath, "utf8");
+    const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(source);
+    const name2 = match?.[1]?.match(/^name:\s*(.+)$/m)?.[1]?.trim();
+    const description = match?.[1]?.match(/^description:\s*(.+)$/m)?.[1]?.trim();
+    if (!name2 || !description || !match?.[2]?.trim()) continue;
+    definitions.push({
+      name: name2,
+      description,
+      content: match[2],
+      path: filePath,
+      source: "bundled",
+      resourceBase: { kind: "directory", path: directory },
+      invocation: { modelInvocable: true, userInvocable: true }
+    });
+  }
+  if (definitions.length === 0) return;
+  const install = (scope) => {
+    const skills = scope?.get?.("skills");
+    if (!skills || typeof skills.register !== "function") return;
+    for (const def of definitions) {
+      scope.effect(() => skills.register(def), `mycreator: skill ${def.name}`);
+    }
+  };
+  if (ctx.get?.("skills")) {
+    install(ctx);
+  } else if (typeof ctx.inject === "function") {
+    try {
+      ctx.inject(["skills"], install);
+    } catch {
+    }
+  }
+}
+
+// src/host/hooks/outline-guard.ts
+import { existsSync as existsSync6, readdirSync as readdirSync3, readFileSync as readFileSync5 } from "node:fs";
+import { join as join8 } from "node:path";
+function isNovelGuardWorkspace(cwd) {
+  return existsSync6(join8(cwd, "大纲")) || existsSync6(join8(cwd, "追踪"));
+}
+var MUTATION_TOOLS = /* @__PURE__ */ new Set(["write", "edit", "str_replace_editor", "apply_patch"]);
+function argumentRecord(args) {
+  return typeof args === "object" && args !== null && !Array.isArray(args) ? args : void 0;
+}
+function mutationPath(name2, args) {
+  const record = argumentRecord(args);
+  if (!MUTATION_TOOLS.has(name2) || record === void 0) return void 0;
+  if (name2 === "apply_patch") return void 0;
+  if (name2 === "str_replace_editor") {
+    if (!(/* @__PURE__ */ new Set(["create", "str_replace", "insert"])).has(String(record.command))) return void 0;
+    return typeof record.path === "string" ? record.path : void 0;
+  }
+  return typeof record.file_path === "string" ? record.file_path : typeof record.path === "string" ? record.path : void 0;
+}
+function isNewProsePath(rel) {
+  const norm = rel.replace(/\\/g, "/");
+  if (norm === "正文.md" || norm.endsWith("/正文.md")) return true;
+  if (/\/正文\/第\d+章/.test("/" + norm) || /^正文\/第\d+章/.test(norm)) return true;
+  return false;
+}
+function hasUsableOutline(cwd) {
+  const outlineDir = join8(cwd, "大纲");
+  if (!existsSync6(outlineDir)) return false;
+  let entries = [];
+  try {
+    entries = readdirSync3(outlineDir);
+  } catch {
+    return false;
+  }
+  for (const name2 of entries) {
+    if (!name2.endsWith(".md")) continue;
+    const full = join8(outlineDir, name2);
+    try {
+      const text = readFileSync5(full, "utf8");
+      const body = text.replace(/^#.+$/gm, "").replace(/由用户触发初始化写入/g, "").trim();
+      if (body.length >= 40) return true;
+    } catch {
+    }
+  }
+  return false;
+}
+function proseAlreadyExists(cwd, rel) {
+  const target = join8(cwd, rel);
+  return existsSync6(target);
+}
+function decideOutlineGuard(input) {
+  const cwd = input.cwd;
+  if (!cwd || !isNovelGuardWorkspace(cwd)) return { kind: "allow" };
+  const path = mutationPath(input.toolName, input.args);
+  if (!path) return { kind: "allow" };
+  const normCwd = cwd.replace(/\\/g, "/").replace(/\/$/, "");
+  const rel = path.replace(/\\/g, "/");
+  const under = rel.startsWith(normCwd + "/") ? rel.slice(normCwd.length + 1) : rel;
+  if (!isNewProsePath(under)) return { kind: "allow" };
+  if (proseAlreadyExists(cwd, under) && input.toolName !== "write") return { kind: "allow" };
+  if (proseAlreadyExists(cwd, under)) return { kind: "allow" };
+  if (hasUsableOutline(cwd)) return { kind: "allow" };
+  return {
+    kind: "deny",
+    reason: "MyCreator 大纲守卫：检测到小说工作区（含 大纲/ 或 追踪/），但大纲尚无可用正文（需非空大纲稿）。请先完善 大纲/ 再新建章节。此守卫仅对该匹配工作区生效，不影响其他模式。"
+  };
+}
+function registerOutlineGuard(ctx) {
+  if (typeof ctx?.on !== "function") {
+    ctx.logger?.warn?.("[mycreator] tools/pre-execute hook API unavailable; outline guard not registered");
+    return { registered: false, reason: "no ctx.on" };
+  }
+  try {
+    ctx.on("tools/pre-execute", async (exec, next) => {
+      const cwd = exec?.agent?.session?.header?.cwd;
+      const decision = decideOutlineGuard({ toolName: exec?.name, args: exec?.arguments, cwd });
+      if (decision.kind === "deny") return { kind: "deny", reason: decision.reason };
+      return next();
+    });
+    return { registered: true };
+  } catch (error) {
+    ctx.logger?.warn?.("[mycreator] outline guard registration failed: " + (error?.message || error));
+    return { registered: false, reason: error?.message || String(error) };
+  }
+}
+
+// src/host/index.ts
+var name = "mycreator";
+var inject = ["tools"];
+function resolvePackageRoot() {
+  let cur = dirname2(fileURLToPath2(import.meta.url));
+  for (let i = 0; i < 3; i += 1) {
+    if (existsSync7(join9(cur, "package.json"))) return cur;
+    cur = dirname2(cur);
+  }
+  return dirname2(dirname2(fileURLToPath2(import.meta.url)));
+}
+async function apply(ctx, rawConfig = {}) {
+  assertValidConfig(rawConfig);
+  const packageRoot = resolvePackageRoot();
+  const configStore = createConfigStore(rawConfig.stateDir);
+  const resolvedConfig = await configStore.resolveConfig(rawConfig, ctx);
+  const getDefaultWorkspace = () => {
+    try {
+      const wsReg = ctx.get?.("workspaceRegistry");
+      const listed = typeof wsReg?.list === "function" ? wsReg.list() : void 0;
+      if (Array.isArray(listed) && listed[0]?.cwd) return listed[0].cwd;
+    } catch {
+    }
+    try {
+      const wd = ctx.get?.("workingDirectory");
+      if (wd && typeof wd.path === "string" && wd.path) return wd.path;
+      if (wd && typeof wd.current === "function" && wd.current.length === 0) return wd.current();
+    } catch {
+    }
+    return void 0;
+  };
+  const diag = { registered: false, error: null, connection: false };
+  const media = createMediaService(resolvedConfig, getDefaultWorkspace);
+  const submissions = createSubmissionStore(configStore.submissionsDir, media);
+  const uiBridge = createUiBridge();
+  registerBundledSkills(ctx, packageRoot);
+  registerOutlineGuard(ctx);
+  registerTools({ ctx, media, submissions, uiBridge, getDefaultWorkspace });
+  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, getDefaultWorkspace });
+}
+var index_default = { name, inject, Config, apply };
+export {
+  Config,
+  apply,
+  index_default as default,
+  inject,
+  name
+};

@@ -1,0 +1,4 @@
+✓ change/integrate-comfyui-plugin
+✓ change/integrate-motion-anything-plugin
+✓ change/integrate-simplephoto-webmcp-plugin
+Totals: 3 passed, 0 failed (3 items)

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-12
+goal: 交付可校验 OpenSpec：thirdparty 留档三上游；定义 MyCreatorPlugin
+  融合创作台（图/视频/游戏/短剧/小说；视频解说已按用户要求移除），创作模式替代聊天主区；用户批准前不写业务实现

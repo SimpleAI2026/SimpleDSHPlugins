@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+import { PLATFORM_EXTERNALS } from './build.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const requireFromNode = createRequire(import.meta.url);
+
+const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+assert.equal(manifest.type, 'module', 'package.json must be ESM');
+assert.equal(manifest.main, './lib/index.js', 'main must point to ./lib/index.js');
+assert.equal(manifest.exports?.['.'], './lib/index.js', 'exports["."] must point to ./lib/index.js');
+assert.equal(manifest.exports?.['./client'], './lib/client.js', 'exports["./client"] must point to ./lib/client.js');
+assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml', 'dsh.bundle.patch must be declared');
+assert.equal(manifest.dsh?.client?.platform, 'web', 'dsh.client.platform must be web');
+assert.ok(typeof manifest.engines?.dsh === 'string' && manifest.engines.dsh.length > 0, 'engines.dsh must be declared');
+assert.equal(Object.keys(manifest.dependencies ?? {}).length, 0, 'runtime dependencies must stay empty');
+
+const patchYaml = await readFile(join(root, 'cordis.patch.yml'), 'utf8');
+assert.ok(patchYaml.includes('name: ' + manifest.name), 'cordis.patch.yml must reference package name');
+
+for (const file of ['lib/index.js', 'lib/client.js', 'README.md']) {
+  const info = await stat(join(root, file));
+  assert.ok(info.size > 0, file + ' must exist and be non-empty');
+}
+
+const clientCode = await readFile(join(root, 'lib/client.js'), 'utf8');
+assert.ok(
+  clientCode.includes('window.__ModuleLoader__.load({ id: ' + JSON.stringify(manifest.name)),
+  'client.js must register via __ModuleLoader__.load',
+);
+
+const requiredMatches = [...clientCode.matchAll(/require\(["']([^"']+)["']\)/g)].map((m) => m[1]);
+for (const mod of requiredMatches) {
+  assert.ok(PLATFORM_EXTERNALS.includes(mod), 'Disallowed external require in client bundle: ' + mod);
+}
+
+let loaded;
+vm.runInNewContext(
+  clientCode,
+  {
+    window: { __ModuleLoader__: { load: (def) => { loaded = def; } } },
+    document: undefined,
+  },
+  { filename: 'lib/client.js' },
+);
+assert.equal(loaded?.id, manifest.name, 'loaded module id must match package name');
+const React = requireFromNode('react');
+const jsxRuntime = requireFromNode('react/jsx-runtime');
+const clientPlugin = loaded.factory((name) => {
+  if (name === 'react') return React;
+  if (name === 'react/jsx-runtime') return jsxRuntime;
+  throw new Error('Unexpected runtime require during smoke load: ' + name);
+});
+assert.equal(typeof clientPlugin.apply, 'function', 'client plugin must export apply(ctx)');
+assert.deepEqual([...clientPlugin.inject], ['slots'], 'client plugin must inject slots');
+
+const hostPlugin = await import(pathToFileURL(join(root, 'lib/index.js')).href);
+assert.equal(typeof hostPlugin.apply, 'function', 'host plugin must export apply(ctx)');
+assert.equal(hostPlugin.name, 'star500', 'host plugin name must be star500');
+
+console.log('Bundle check passed for ' + manifest.name + ': Host + Client contracts valid.');
