@@ -25,6 +25,7 @@ export interface InspirationStore {
   catalog(): Promise<InspirationCatalogResponse>;
   library(libraryId: string): Promise<InspirationLibraryResponse>;
   localImage(libraryId: string, caseId: string): Promise<Buffer>;
+  localThumbnail(libraryId: string, caseId: string): Promise<Buffer>;
 }
 
 function fail(message: string, code = 'inspiration-package-invalid'): never {
@@ -127,6 +128,9 @@ export function createInspirationStore(packageRoot: string): InspirationStore {
           if (!isHttpUrl(item.image)) {
             if (!isSafePackageImagePath(item.image) || !archive.entries.has(item.image)) fail(`案例图片不在包中: ${item.id}`);
           }
+          if (item.thumbnail && (!isSafePackageImagePath(item.thumbnail) || !archive.entries.has(item.thumbnail))) {
+            fail(`案例缩略图不在包中: ${item.id}`);
+          }
           cases.push(item);
         }
       }
@@ -162,6 +166,13 @@ export function createInspirationStore(packageRoot: string): InspirationStore {
       if (!item) fail(`未知案例: ${caseId}`, 'inspiration-case-not-found');
       if (isHttpUrl(item.image)) fail(`该案例使用远程图片: ${caseId}`, 'inspiration-image-not-local');
       return loaded.archive.read(item.image);
+    },
+    async localThumbnail(libraryId, caseId) {
+      const loaded = await loadLibrary(libraryId);
+      const item = loaded.casesById.get(caseId);
+      if (!item) fail(`未知案例: ${caseId}`, 'inspiration-case-not-found');
+      if (!item.thumbnail) fail(`该案例没有本地缩略图: ${caseId}`, 'inspiration-thumbnail-not-found');
+      return loaded.archive.read(item.thumbnail);
     },
   };
 }

@@ -7,6 +7,25 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 const hostUrl = pathToFileURL(new URL('../lib/index.js', import.meta.url).pathname).href;
+const EXCLUDED_VIDEO_SOURCES = [
+  'GokuScraper-seedance-2-prompts-datasets',
+  'LearnPrompt-awesome-seedance',
+  'awesome-seedance',
+  'awesome-video-prompts',
+  'lanshu-awesome-ai-video-kit',
+  'awesome-minimax-h3-prompts',
+  'awesome-MiniMax-H3-cases',
+  'awesome-seedance-2.5-prompts-skills',
+  'awesome-seedance-2.5-prompts',
+  'xianyu110-awesome-minimax-h3-prompts',
+  'awesome-seedance-prompts',
+  'awesome_sora2_prompt',
+  'Awesome-Veo3-Prompts',
+  'awesome-veo3-videos',
+  'awesome-tiktok-shop-video-prompts',
+  'h3-prompt-journal',
+  'awesome-image-video-prompts',
+];
 
 async function setupHost(t, rawConfig = {}, { delayedConnection = false, services = {}, workspaceDir } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), 'mc-state-'));
@@ -1161,18 +1180,27 @@ test('chat_send 拒绝空参数并在双路径不可用时给出可操作错误'
   assert.equal(unavailable.data.error.message.includes('当前会话尚未在 Host 激活'), false);
 });
 
-test('灵感目录返回三库索引，案例按库从 zip 加载且不泄漏未纳入来源', async (t) => {
+test('灵感目录返回六库索引，案例按库从 zip 加载且不泄漏未纳入来源', async (t) => {
   const { callApi } = await setupHost(t);
   const { data } = await callApi('inspirations');
   assert.equal(data.ok, true);
   const catalog = data.catalog;
   assert.equal(catalog.schemaVersion, 2);
-  assert.deepEqual(catalog.libraries.map((library) => library.id), ['gpt-images', 'nano-banana', 'styles']);
+  assert.deepEqual(catalog.libraries.map((library) => library.id), ['gpt-images', 'nano-banana', 'styles', 'seedance', 'ad-video', 'other-videos']);
   assert.ok(catalog.libraries.every((library) => !('cases' in library)), '索引不得包含案例数组');
-  assert.ok(catalog.total > 2500);
+  assert.deepEqual(Object.fromEntries(catalog.libraries.map((library) => [library.id, library.caseCount])), {
+    'gpt-images': 1634,
+    'nano-banana': 616,
+    styles: 626,
+    seedance: 279,
+    'ad-video': 52,
+    'other-videos': 427,
+  });
+  assert.equal(catalog.total, 3634);
   assert.equal(catalog.total, catalog.libraries.reduce((sum, library) => sum + library.caseCount, 0));
 
   const fetched = {};
+  const thumbnailCounts = {};
   for (const summary of catalog.libraries) {
     const result = await callApi('inspiration-library', { libraryId: summary.id });
     assert.equal(result.data.ok, true, `${summary.id} 必须可读取`);
@@ -1183,7 +1211,16 @@ test('灵感目录返回三库索引，案例按库从 zip 加载且不泄漏未
     assert.equal(library.caseCount, summary.caseCount);
     assert.equal(library.cases.length, summary.caseCount);
     assert.deepEqual(library.sources, summary.sources);
+    thumbnailCounts[summary.id] = library.cases.filter((item) => typeof item.thumbnail === 'string').length;
   }
+  assert.deepEqual(thumbnailCounts, {
+    'gpt-images': 1634,
+    'nano-banana': 606,
+    styles: 626,
+    seedance: 279,
+    'ad-video': 52,
+    'other-videos': 427,
+  });
   assert.ok(fetched['gpt-images'].cases.length >= 1300);
   assert.ok(fetched['nano-banana'].cases.length >= 600);
   assert.ok(fetched.styles.cases.length >= 620);
@@ -1201,19 +1238,42 @@ test('灵感目录返回三库索引，案例按库从 zip 加载且不泄漏未
     'banana-prompt-quicker',
   ]);
   assert.deepEqual(fetched.styles.sources.map((source) => source.id), ['handraw-style']);
+  assert.ok(['gpt-images', 'nano-banana', 'styles'].every((id) => fetched[id].cases.every((item) => item.type === 'image')));
+  assert.ok(['seedance', 'ad-video', 'other-videos'].every((id) => fetched[id].cases.every((item) => item.type === 'video')), '三个视频库案例 type 必须为 video');
+  assert.deepEqual(fetched.seedance.sources.map((source) => source.id), [
+    'awesome-ai-video-prompts',
+    'awesome-seedance-2-prompts',
+    'awesome-seedance-2-5-prompts',
+  ]);
+  assert.deepEqual(fetched['ad-video'].sources.map((source) => source.id), ['awesome-ad-video-prompts']);
+  assert.deepEqual(fetched['other-videos'].sources.map((source) => source.id), [
+    'awesome-ai-video-prompts',
+    'awesome-grok-imagine-prompts',
+  ]);
+  const videoCaseIds = ['seedance', 'ad-video', 'other-videos'].flatMap((id) => fetched[id].cases.map((item) => item.id));
+  assert.equal(new Set(videoCaseIds).size, videoCaseIds.length, '同一视频案例不得出现在多个视频库');
   const allowed = new Set(Object.values(fetched).flatMap((library) => library.sources.map((source) => source.id)));
   for (const excluded of ['gpt4o-image-prompts', 'awesome-image-video-prompts', 'ai-image-prompts-skill']) {
     assert.equal(allowed.has(excluded), false);
     assert.equal(JSON.stringify(fetched).includes(`"${excluded}"`), false);
   }
+  for (const excluded of EXCLUDED_VIDEO_SOURCES) {
+    assert.equal(allowed.has(excluded), false, `${excluded} 不应出现在六库索引中`);
+    assert.equal(JSON.stringify(fetched).includes(`"${excluded}"`), false);
+  }
+  const ofox = fetched.seedance.sources.find((source) => source.id === 'awesome-ai-video-prompts');
+  assert.equal(ofox.license, 'CC0-1.0');
+  assert.deepEqual(ofox, fetched['other-videos'].sources.find((source) => source.id === 'awesome-ai-video-prompts'));
   const required = ['id', 'name', 'type', 'prompt', 'description', 'source', 'sourceId', 'image', 'category'];
   for (const library of Object.values(fetched)) {
     for (const item of library.cases) {
       for (const key of required) assert.ok(typeof item[key] === 'string' && item[key].trim(), `${item.id} 缺少 ${key}`);
       assert.ok(item.type === 'image' || item.type === 'video');
+      assert.equal(Object.prototype.hasOwnProperty.call(item, 'libraryId'), false, '案例 JSON 不得泄漏内部 libraryId');
       assert.match(item.id, new RegExp(`^${item.sourceId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}::`));
       assert.ok(item.description.length > 0);
       assert.ok(/^https?:\/\//.test(item.image) || /\.webp$/i.test(item.image));
+      if (item.thumbnail !== undefined) assert.match(item.thumbnail, /^thumbnails\/[0-9a-f]{40}\.webp$/);
       assert.equal(item.category.toUpperCase().includes('NSFW'), false);
     }
   }
@@ -1224,6 +1284,8 @@ test('灵感目录返回三库索引，案例按库从 zip 加载且不泄漏未
   const first = fetched['gpt-images'].cases.find((item) => item.id === 'awesome-gpt-image-2::544');
   assert.ok(first?.prompt.includes('vocabulary'));
   assert.match(first?.image ?? '', /^https:\/\//);
+  assert.match(first?.thumbnail ?? '', /^thumbnails\/[0-9a-f]{40}\.webp$/);
+  assert.equal(fetched['nano-banana'].cases.find((item) => item.id === 'awesome-nanobanana-pro::1.17')?.thumbnail, undefined);
   const gptSource = fetched['gpt-images'].sources.find((source) => source.id === 'awesome-gpt-image-2');
   assert.equal(gptSource.license, 'MIT');
   assert.equal(fetched.styles.sources[0].license, 'MIT with Attribution Requirement');
@@ -1238,30 +1300,37 @@ test('灵感目录返回三库索引，案例按库从 zip 加载且不泄漏未
     'Other Use Cases', 'Photography & Realism', 'Posters & Typography', 'Products & E-commerce',
     'Scenes & Storytelling', 'UI & Interfaces', 'Editing & Reference',
   ]);
-  for (const libraryId of ['gpt-images', 'nano-banana']) {
+  for (const libraryId of ['gpt-images', 'nano-banana', 'seedance', 'ad-video', 'other-videos']) {
     for (const item of fetched[libraryId].cases) assert.ok(modelCategories.has(item.category), `${item.id} category ${item.category}`);
   }
   assert.equal(new Set(fetched['gpt-images'].cases.map((item) => item.category)).size, 15);
   assert.ok(fetched['gpt-images'].cases.some((item) => item.additionalAttributions?.length), '跨来源重复 Prompt 应合并来源署名');
   const report = JSON.parse(await readFile(new URL('../scripts/inspiration/build-report.json', import.meta.url), 'utf8'));
+  assert.equal(report.totals.thumbnails.available, 3624);
+  assert.equal(report.totals.thumbnails.missing, 10);
+  assert.ok(report.totals.thumbnails.bytes > 0 && report.totals.thumbnails.maxBytes <= 10 * 1024);
+  assert.equal(report.totals.thumbnails.maxDimension, 160);
   const glidea = report.candidates.find((item) => item.id === 'banana-prompt-quicker');
   assert.equal(glidea.dropped.safety, 33);
   assert.ok(report.candidates.find((item) => item.id === 'awesome-gpt-image-2-API-Prompts').dropped.noImage > 0);
   assert.ok(report.candidates.find((item) => item.id === 'awesome-gpt-image-2-API-Prompts').dropped.noPrompt > 0);
-  assert.equal(report.candidates.length, 13);
-  assert.equal(report.candidates.filter((item) => item.included).length, 10);
+  assert.equal(report.candidates.length, 34);
+  assert.equal(report.candidates.filter((item) => item.included).length, 15);
+  assert.equal(report.candidates.find((item) => item.id === 'GokuScraper-seedance-2-prompts-datasets').included, false);
+  const ofoxReport = report.candidates.find((item) => item.id === 'awesome-ai-video-prompts');
+  assert.deepEqual(ofoxReport.libraryCounts, { seedance: 151, 'other-videos': 324 });
 });
 
-test('灵感包只包含索引与三个案例库 zip，满足体积预算且不含旧数据入口', async (t) => {
+test('灵感包只包含索引与六个案例库 zip，满足体积预算且不含旧数据入口', async (t) => {
   const root = new URL('../assets/inspiration/', import.meta.url);
   const files = (await readdir(root)).sort();
-  assert.deepEqual(files, ['gpt-images.zip', 'index.json', 'nano-banana.zip', 'styles.zip']);
+  assert.deepEqual(files, ['ad-video.zip', 'gpt-images.zip', 'index.json', 'nano-banana.zip', 'other-videos.zip', 'seedance.zip', 'styles.zip']);
   let total = 0;
   for (const name of files) total += (await stat(new URL(name, root))).size;
   assert.ok(total <= 50 * 1024 * 1024, `inspiration assets total ${total} > 50MB`);
   const index = JSON.parse(await readFile(new URL('index.json', root), 'utf8'));
   assert.equal(index.formatVersion, 1);
-  assert.equal(index.libraries.length, 3);
+  assert.equal(index.libraries.length, 6);
   assert.ok(index.libraries.every((library) => !Array.isArray(library.cases)));
   assert.equal(existsSync(new URL('../assets/inspiration/awesome-gpt-image-2', import.meta.url)), false);
   assert.equal(existsSync(new URL('../assets/inspiration/handraw-style', import.meta.url)), false);
@@ -1278,7 +1347,7 @@ test('灵感包只包含索引与三个案例库 zip，满足体积预算且不�
   assert.equal(result.data.error.code, 'inspiration-library-not-found');
 });
 
-test('灵感图片路由拒绝跨源、任意 URL、未知案例与远程图片，并随插件卸载清理', async (t) => {
+test('灵感缩略图路由按案例返回本地 WebP，并拒绝跨源、任意 URL、未知案例与非法变体', async (t) => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url) => {
@@ -1297,6 +1366,17 @@ test('灵感图片路由拒绝跨源、任意 URL、未知案例与远程图片�
   assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}`, { headers: { origin: 'https://evil.example' } }))).status, 403);
   assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images`))).status, 400);
   assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}`))).status, 404, '当前案例使用远程 URL 时不得走 Host 图片路由');
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}&variant=other`))).status, 400);
+  const thumbnail = await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}&variant=thumbnail`));
+  assert.equal(thumbnail.status, 200);
+  assert.equal(thumbnail.headers.get('content-type'), 'image/webp');
+  assert.match(thumbnail.headers.get('cache-control'), /private, max-age=86400, immutable/);
+  const thumbnailBytes = Buffer.from(await thumbnail.arrayBuffer());
+  assert.ok(thumbnailBytes.length > 0 && thumbnailBytes.length <= 10 * 1024);
+  assert.equal(thumbnailBytes.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(thumbnailBytes.subarray(8, 12).toString('ascii'), 'WEBP');
+  const missingCaseId = encodeURIComponent('awesome-nanobanana-pro::1.17');
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=nano-banana&caseId=${missingCaseId}&variant=thumbnail`))).status, 404);
   assert.equal(calls.length, 0, 'Host 不得为被拒绝或远程图片请求访问外部网络');
   host.dispose();
   assert.equal(host.routes.has('/api/mycreator/inspiration-image'), false, '路由应在插件卸载时清理');

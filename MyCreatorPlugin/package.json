@@ -1,9 +1,9 @@
 {
   "name": "dsh-mycreator-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "MyCreatorPlugin: unified DeepSeek Creator Console for DeepSeek Harness (image, video, ZIP-backed inspiration libraries with 2,800+ cases, game, and novel modes).",
+  "description": "MyCreatorPlugin: unified DeepSeek Creator Console for DeepSeek Harness (image, video, six ZIP-backed inspiration libraries with 3,600+ cases, game, and novel modes).",
   "license": "MIT",
   "keywords": [
     "deepseek-harness",
@@ -44,6 +44,7 @@
     "build": "node scripts/build.mjs",
     "templates:games": "node scripts/convert-game-templates.mjs",
     "assets:inspiration": "node scripts/build-inspiration-packages.mjs",
+    "assets:inspiration:refresh": "node scripts/build-inspiration-packages.mjs --refresh-thumbnails",
     "check:build": "node scripts/build.mjs --check",
     "check:bundle": "node scripts/check-bundle.mjs",
     "typecheck": "tsc --noEmit",
@@ -67,25 +68,25 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.0-0 <0.3.0",
+    "dsh": ">=0.2.0-0 <0.4.0-0",
     "node": ">=22.0.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.2 || ^4.1.0",
-    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.3.0",
-    "@deepseek-ai/schemastery": "^3.18.4 || ^3.19.0"
+    "@deepseek-ai/cordis": "^4.0.2 || ^4.1.0 || ^4.2.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.4.0-0",
+    "@deepseek-ai/schemastery": "^3.18.4 || ^3.19.0 || ^3.20.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
-    "@deepseek-ai/schemastery": "3.19.0",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/schemastery": "3.20.0",
     "@types/node": "^22.15.0",
-    "@types/react": "19.1.0",
-    "@types/react-dom": "^19.1.0",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
     "esbuild": "0.25.1",
     "jsdom": "26.1.0",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "^5.9.0"
   }
 }

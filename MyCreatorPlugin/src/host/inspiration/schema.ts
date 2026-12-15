@@ -19,6 +19,7 @@ export interface InspirationCase {
   source: string;
   sourceId: string;
   image: string;
+  thumbnail?: string;
   category: string;
   sourceCategory?: string;
   sourceUrl?: string;
@@ -185,6 +186,8 @@ export function validateCase(value: unknown): InspirationCase {
   if (type !== 'image' && type !== 'video') invalid('invalid case type');
   const image = requiredString(value.image, 'case.image', 2000);
   if (!isSafeImageValue(image)) invalid('unsafe case image address');
+  const thumbnail = optionalString(value.thumbnail, 'case.thumbnail', 300);
+  if (thumbnail !== undefined && !isSafePackageImagePath(thumbnail)) invalid('unsafe case thumbnail address');
   const sourceId = requiredString(value.sourceId, 'case.sourceId', 120);
   const id = requiredString(value.id, 'case.id', 240);
   if (!id.startsWith(`${sourceId}::`)) invalid('case id must be namespaced by sourceId');
@@ -200,6 +203,7 @@ export function validateCase(value: unknown): InspirationCase {
     source: requiredString(value.source, 'case.source', 240),
     sourceId,
     image,
+    ...(thumbnail ? { thumbnail } : {}),
     category: requiredString(value.category, 'case.category', 240),
     ...(optionalString(value.sourceCategory, 'case.sourceCategory', 400) ? { sourceCategory: optionalString(value.sourceCategory, 'case.sourceCategory', 400) } : {}),
     ...(optionalString(value.sourceUrl, 'case.sourceUrl', 2000) ? { sourceUrl: optionalString(value.sourceUrl, 'case.sourceUrl', 2000) } : {}),

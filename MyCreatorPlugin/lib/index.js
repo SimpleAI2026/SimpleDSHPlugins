@@ -4939,11 +4939,15 @@ function createInspirationImageHandler({ inspiration }) {
     if (!sameOrigin(request3)) return json2(403, { ok: false, error: "origin-rejected" });
     const url = new URL(request3.url);
     if (url.searchParams.has("url")) return json2(400, { ok: false, error: "arbitrary-url-rejected" });
+    const variant = url.searchParams.get("variant");
+    if (variant !== null && variant !== "image" && variant !== "thumbnail") {
+      return json2(400, { ok: false, error: "invalid-image-variant" });
+    }
     const libraryId = url.searchParams.get("libraryId")?.trim() ?? "";
     const caseId = url.searchParams.get("caseId")?.trim() ?? "";
     if (!libraryId || !caseId) return json2(400, { ok: false, error: "library-and-case-required" });
     try {
-      const bytes = await inspiration.localImage(libraryId, caseId);
+      const bytes = variant === "thumbnail" ? await inspiration.localThumbnail(libraryId, caseId) : await inspiration.localImage(libraryId, caseId);
       if (bytes.byteLength === 0) return json2(404, { ok: false, error: "image-empty" });
       return new Response(new Uint8Array(bytes), {
         status: 200,
@@ -4956,7 +4960,7 @@ function createInspirationImageHandler({ inspiration }) {
       });
     } catch (error) {
       const code = error?.code;
-      if (code === "inspiration-library-not-found" || code === "inspiration-case-not-found" || code === "inspiration-image-not-local") {
+      if (code === "inspiration-library-not-found" || code === "inspiration-case-not-found" || code === "inspiration-image-not-local" || code === "inspiration-thumbnail-not-found") {
         return json2(404, { ok: false, error: code });
       }
       return json2(500, { ok: false, error: code ?? "inspiration-image-failed" });
@@ -5204,6 +5208,8 @@ function validateCase(value) {
   if (type !== "image" && type !== "video") invalid("invalid case type");
   const image = requiredString2(value.image, "case.image", 2e3);
   if (!isSafeImageValue(image)) invalid("unsafe case image address");
+  const thumbnail = optionalString(value.thumbnail, "case.thumbnail", 300);
+  if (thumbnail !== void 0 && !isSafePackageImagePath(thumbnail)) invalid("unsafe case thumbnail address");
   const sourceId = requiredString2(value.sourceId, "case.sourceId", 120);
   const id = requiredString2(value.id, "case.id", 240);
   if (!id.startsWith(`${sourceId}::`)) invalid("case id must be namespaced by sourceId");
@@ -5219,6 +5225,7 @@ function validateCase(value) {
     source: requiredString2(value.source, "case.source", 240),
     sourceId,
     image,
+    ...thumbnail ? { thumbnail } : {},
     category: requiredString2(value.category, "case.category", 240),
     ...optionalString(value.sourceCategory, "case.sourceCategory", 400) ? { sourceCategory: optionalString(value.sourceCategory, "case.sourceCategory", 400) } : {},
     ...optionalString(value.sourceUrl, "case.sourceUrl", 2e3) ? { sourceUrl: optionalString(value.sourceUrl, "case.sourceUrl", 2e3) } : {},
@@ -5343,6 +5350,9 @@ function createInspirationStore(packageRoot) {
           if (!isHttpUrl(item.image)) {
             if (!isSafePackageImagePath(item.image) || !archive.entries.has(item.image)) fail2(`案例图片不在包中: ${item.id}`);
           }
+          if (item.thumbnail && (!isSafePackageImagePath(item.thumbnail) || !archive.entries.has(item.thumbnail))) {
+            fail2(`案例缩略图不在包中: ${item.id}`);
+          }
           cases.push(item);
         }
       }
@@ -5377,6 +5387,13 @@ function createInspirationStore(packageRoot) {
       if (!item) fail2(`未知案例: ${caseId}`, "inspiration-case-not-found");
       if (isHttpUrl(item.image)) fail2(`该案例使用远程图片: ${caseId}`, "inspiration-image-not-local");
       return loaded.archive.read(item.image);
+    },
+    async localThumbnail(libraryId, caseId) {
+      const loaded = await loadLibrary(libraryId);
+      const item = loaded.casesById.get(caseId);
+      if (!item) fail2(`未知案例: ${caseId}`, "inspiration-case-not-found");
+      if (!item.thumbnail) fail2(`该案例没有本地缩略图: ${caseId}`, "inspiration-thumbnail-not-found");
+      return loaded.archive.read(item.thumbnail);
     }
   };
 }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-star500-plugin",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Star500Plugin: 「精选插件」— curated DeepSeek Harness plugin market listing plugins with GitHub Stars > 500.",
@@ -51,12 +51,12 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "@types/react": "19.1.0",
-    "@types/react-dom": "19.1.0",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
     "esbuild": "0.25.1",
     "jsdom": "26.1.0",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "^5.9.0"
   }
 }

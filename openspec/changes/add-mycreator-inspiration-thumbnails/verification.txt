@@ -1,0 +1,44 @@
+# 实施验证（2026-12-15 15:36:36 CST）
+
+批准：用户明确要求“按照 add-mycreator-inspiration-thumbnails 实现”。
+
+构建命令与结果：
+- 使用构建期代理（https://wsrv.nl/?url={url}）运行 npm --prefix MyCreatorPlugin run assets:inspiration：退出码 0。
+- 第二次运行复用已提交缩略图：3,623 条复用，重试取得另外 1 条 YouMind CMS 缩略图；10 条源 URL 不可获取。
+- npm --prefix MyCreatorPlugin run assets:inspiration:check：退出码 0，不下载、不写资产，报告相同规模。
+- npm --prefix MyCreatorPlugin run verify：退出码 0；typecheck、check:build、check:bundle 通过；tests 186 / pass 186 / fail 0。
+- openspec validate --all --strict：11 passed / 0 failed；其中含本变更新增的 2 个 spec。
+- 针对旧变更中 URL 优先/卡片直接加载封面的冲突条款已按缩略图语义协调；旧变更与新增变更均通过 strict 校验。
+
+最终资产（MyCreatorPlugin/assets/inspiration/）：
+- 六个案例库 zip + index.json，共 14,042,270 字节（约 13.39 MiB）。
+- gpt-images.zip 6.3M、nano-banana.zip 2.0M、styles.zip 2.7M、seedance.zip 878K、
+  ad-video.zip 126K、other-videos.zip 1.4M（ls -lh 显示）。
+- 每个案例库包含 manifest.json、cases/*.json 和 thumbnails/*.webp；不包含原图或视频文件。
+- 缩略图条目：3,624；缩略图字节合计 11,016,434（约 10.5 MiB）。
+- 最大单张缩略图：10,072 字节；最大长边：160px；均为 WebP。
+- 构建报告：scripts/inspiration/build-report.json（约 2.0M），含逐案例 sourceType、source URL、sourceHash、输出尺寸/字节和失败 URL。
+- 缩略图来源统计（案例级）：local 2,821、remote 542、proxy 260、video-frame 1；reused 3,623。
+- 构建工具：Python 3.14.7、Pillow 12.2.0、ffmpeg 8.0.1。
+- 远程源缓存与下载原件位于构建忽略目录 .cache/inspiration-images/（约 292M），不进入 Git，也不进入插件包。
+- 运行时依赖仍为空；DSH bundle 仍为单一 dsh-mycreator-plugin。
+
+已知 10 条无缩略图案例：
+- nano-banana: awesome-nanobanana-pro::1.9、::1.17、::10.3
+- nano-banana: banana-prompt-quicker::h-e1142514d204、h-e46c595272c8、h-e7ac973a868a、
+  h-90333122d1cd、h-8e70c68a0d61、h-e7fef68ddcda、h-339d02843a81
+- 原因：6 个 X/Twitter 媒体（403/404）、2 个 linux.do、1 个 raw GitHub、1 个 jsDelivr；
+  均保留原 URL，无缩略图时回退原 URL 并保留提示词、收藏与「做同款」。
+- 另 1 条 awesome-gpt-image-2-API-Prompts::portrait:103:713c9e597583 的 image 实际为 MP4，
+  缩略图由 ffmpeg 首帧生成；该原 URL 在灯箱仍是视频字节。
+
+代码与边界：
+- 新增 Host 读取字段/缩略图路由变体；客户端卡片/详情使用缩略图，灯箱打开时才加载原图 URL。
+- 新增构建期 Python/Pillow 缩略图编码器、可选图片代理回退、ffmpeg 首帧处理、当前 zip 缩略图复用与
+  远程源缓存。
+- 未修改 docs/how-to-build-a-dsh-plugin.md。工作树中 thirdparty/README.md 的改动是相邻变更的既有改动，
+  本变更未向 thirdparty/ 写入或修改文件。
+- 当前 .git 约 9.3MB；本次未提交 Git。产物与代码仍为未提交工作树改动。
+
+未完成项：
+- 人工 DSH 桌面 UI 验收（任务 5.3）尚未执行；自动化 jsdom、Host 路由、资产、构建与校验均通过。

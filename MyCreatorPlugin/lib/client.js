@@ -336,7 +336,7 @@ var ZH = {
   inspirationSourcesAria: "素材来源",
   inspirationPromptLabel: "完整 Prompt",
   inspirationSelectHint: "选择一张素材，查看完整 Prompt 并带回工作台。",
-  inspirationZoomHint: "点击放大查看",
+  inspirationZoomHint: "点击查看原图",
   inspirationClose: "关闭",
   inspirationImageFailed: "图片暂时无法读取",
   inspirationAllLoaded: "已展示全部 {n} 个案例",
@@ -345,6 +345,9 @@ var ZH = {
   inspirationLibraryGpt: "GPT Images",
   inspirationLibraryNano: "Nano Banana",
   inspirationLibraryStyles: "风格图鉴",
+  inspirationLibrarySeedance: "Seedance",
+  inspirationLibraryAdVideo: "广告视频",
+  inspirationLibraryOtherVideos: "其他视频",
   inspirationSourceCount: "{n} 个来源",
   inspirationAlsoFoundIn: "相同 Prompt 的其他来源",
   inspirationSourceAwesome: "GPT Image 2 案例库",
@@ -757,7 +760,7 @@ var EN = {
   inspirationSourcesAria: "Sources",
   inspirationPromptLabel: "Full prompt",
   inspirationSelectHint: "Choose an example to read its full prompt and use it in the studio.",
-  inspirationZoomHint: "Click to zoom in",
+  inspirationZoomHint: "Click to view original",
   inspirationClose: "Close",
   inspirationImageFailed: "Image is temporarily unavailable",
   inspirationAllLoaded: "All {n} examples displayed",
@@ -766,6 +769,9 @@ var EN = {
   inspirationLibraryGpt: "GPT Images",
   inspirationLibraryNano: "Nano Banana",
   inspirationLibraryStyles: "Style Guide",
+  inspirationLibrarySeedance: "Seedance",
+  inspirationLibraryAdVideo: "Video Ads",
+  inspirationLibraryOtherVideos: "Other Videos",
   inspirationSourceCount: "{n} sources",
   inspirationAlsoFoundIn: "Same prompt also found in",
   inspirationSourceAwesome: "GPT Image 2 Examples",
@@ -3245,7 +3251,10 @@ var HAYSTACK_CACHE = /* @__PURE__ */ new WeakMap();
 var LIBRARY_LABEL_KEYS = {
   "gpt-images": "inspirationLibraryGpt",
   "nano-banana": "inspirationLibraryNano",
-  styles: "inspirationLibraryStyles"
+  styles: "inspirationLibraryStyles",
+  seedance: "inspirationLibrarySeedance",
+  "ad-video": "inspirationLibraryAdVideo",
+  "other-videos": "inspirationLibraryOtherVideos"
 };
 var TAG_MAP_ZH = {
   "Architecture & Spaces": "建筑空间",
@@ -3312,7 +3321,17 @@ function libraryLabel(library, t) {
 function isHttpImage(value) {
   return /^https?:\/\//i.test(value);
 }
-function imageUrl(libraryId, item, attempt) {
+function imageUrl(libraryId, item, attempt, variant) {
+  if (variant === "thumbnail" && item.thumbnail) {
+    const query2 = `libraryId=${encodeURIComponent(libraryId)}&caseId=${encodeURIComponent(item.id)}&variant=thumbnail${attempt > 0 ? `&retry=${attempt}` : ""}`;
+    const fallback2 = `/api/mycreator/inspiration-image?${query2}`;
+    try {
+      const base = typeof document !== "undefined" ? document.baseURI || "" : "";
+      if (base && base.endsWith("/")) return new URL(`api/mycreator/inspiration-image?${query2}`, base).href;
+    } catch {
+    }
+    return fallback2;
+  }
   if (isHttpImage(item.image)) {
     if (attempt <= 0) return item.image;
     return `${item.image}${item.image.includes("?") ? "&" : "?"}retry=${attempt}`;
@@ -3330,7 +3349,7 @@ function isSourceMeta(value) {
   return Boolean(value) && typeof value.id === "string" && typeof value.name === "string" && typeof value.repository === "string" && typeof value.license === "string" && typeof value.commit === "string" && typeof value.attribution === "string";
 }
 function isCase(value) {
-  return Boolean(value) && typeof value.id === "string" && typeof value.name === "string" && (value.type === "image" || value.type === "video") && typeof value.prompt === "string" && typeof value.description === "string" && typeof value.source === "string" && typeof value.sourceId === "string" && typeof value.image === "string" && typeof value.category === "string";
+  return Boolean(value) && typeof value.id === "string" && typeof value.name === "string" && (value.type === "image" || value.type === "video") && typeof value.prompt === "string" && typeof value.description === "string" && typeof value.source === "string" && typeof value.sourceId === "string" && typeof value.image === "string" && typeof value.category === "string" && (value.thumbnail === void 0 || typeof value.thumbnail === "string");
 }
 function isCatalog(value) {
   return Boolean(value) && value.schemaVersion === 2 && Array.isArray(value.libraries) && value.libraries.length > 0 && value.libraries.every((library) => Boolean(library) && typeof library.id === "string" && typeof library.name === "string" && typeof library.description === "string" && typeof library.caseCount === "number" && typeof library.package === "string" && Array.isArray(library.sources) && library.sources.every(isSourceMeta));
@@ -3424,14 +3443,15 @@ function InspirationMedia({
   item,
   t,
   alt,
-  className
+  className,
+  variant = "thumbnail"
 }) {
   const [failed, setFailed] = (0, import_react6.useState)(false);
   const [attempt, setAttempt] = (0, import_react6.useState)(0);
   (0, import_react6.useEffect)(() => {
     setFailed(false);
     setAttempt(0);
-  }, [libraryId, item.id]);
+  }, [libraryId, item.id, variant]);
   if (failed) {
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: `mc-insp-image-fail${className ? ` ${className}` : ""}`, children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationImageFailed") }),
@@ -3455,9 +3475,9 @@ function InspirationMedia({
     "img",
     {
       className,
-      src: imageUrl(libraryId, item, attempt),
+      src: imageUrl(libraryId, item, attempt, variant),
       alt: alt ?? item.imageAlt ?? item.name,
-      loading: "lazy",
+      loading: variant === "original" ? "eager" : "lazy",
       onError: () => setFailed(true)
     }
   );
@@ -3783,7 +3803,7 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
                       setLightbox({ libraryId: activeLibrary.id, item });
                     },
                     children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: activeLibrary.id, item, t }),
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: activeLibrary.id, item, t, variant: "thumbnail" }),
                       item.featured ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-featured", children: t("inspirationFeatured") }) : null
                     ]
                   }
@@ -3860,7 +3880,7 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
               setLightbox({ libraryId: activeLibrary.id, item: selectedCase });
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: activeLibrary.id, item: selectedCase, t, alt: selectedCase.imageAlt ?? selectedCase.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: activeLibrary.id, item: selectedCase, t, variant: "thumbnail", alt: selectedCase.imageAlt ?? selectedCase.name }),
               /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-zoom-hint", children: t("inspirationZoomHint") })
             ]
           }
@@ -3994,7 +4014,7 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
               children: "×"
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-image", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: lightbox.libraryId, item: lightbox.item, t, alt: lightbox.item.imageAlt ?? lightbox.item.name }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-image", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: lightbox.libraryId, item: lightbox.item, t, variant: "original", alt: lightbox.item.imageAlt ?? lightbox.item.name }) }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-caption", children: lightbox.item.name })
         ] })
       }

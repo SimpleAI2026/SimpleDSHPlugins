@@ -2,7 +2,7 @@
 
 ## Purpose
 
-以构建期可重复流程维护灵感案例库：登记来源与许可、抽取并归一案例、剔除无图条目、去重、过滤不安全内容，把每个案例库的一个或多个 JSON 与必要的本地图片打包为 zip，并优先使用远程图片 URL 以避免批量下载。
+以构建期可重复流程维护灵感案例库：登记来源与许可、抽取并归一案例、剔除无图条目、去重、过滤不安全内容，把每个案例库的一个或多个 JSON 与必要的本地图片打包为 zip。案例 `image` 保持原始公开 URL 或必要的本地图；列表缩略图由 `mycreator-inspiration-thumbnail-pipeline` 单独定义。
 
 ## ADDED Requirements
 
@@ -46,7 +46,7 @@
 
 ### Requirement: 构建期抽取与统一 case 归一
 
-构建 MUST 使用每个来源的专用适配器从 Markdown 或 JSON 中抽取案例，并输出统一 case schema：`id`、`name`、`type`、`prompt`、`description`、`source`、`sourceId`、`image`、`category` 必须存在；缺少名称、完整 Prompt 或 `image` 的条目 MUST 被丢弃并计入报告。`description` 优先取上游描述，缺失时由 Prompt 生成确定性摘要；构建 MUST 不批量下载远程图片。
+构建 MUST 使用每个来源的专用适配器从 Markdown 或 JSON 中抽取案例，并输出统一 case schema：`id`、`name`、`type`、`prompt`、`description`、`source`、`sourceId`、`image`、`category` 必须存在；缺少名称、完整 Prompt 或 `image` 的条目 MUST 被丢弃并计入报告。`description` 优先取上游描述，缺失时由 Prompt 生成确定性摘要；原始图片地址必须保留，缩略图处理不得改写该字段。
 
 #### Scenario: Markdown 来源抽取
 
@@ -111,14 +111,14 @@
 - **WHEN** 某来源条目没有分类字段且人工审核未确认
 - **THEN** 该条目不进入案例库，并在报告中标记为待确认
 
-### Requirement: 图片 URL 优先与本地兜底
+### Requirement: image 字段的 URL 优先与本地兜底
 
-能获得公开图片 URL 的案例 MUST 直接写入 URL，构建 MUST NOT 为入库批量下载远程图片。只有没有公开 URL、但来源提供可用本地图时，才可压缩为包内本地图；该图 MUST 为 WebP、长边不超过 1,024 像素、单张不超过 100KB。每条案例 MUST 恰有一个 `image`；无 URL 且无本地图的案例 MUST 剔除。`assets/inspiration/` 下索引、zip 与包内兜底图片合计 MUST 不超过 50MB。
+能获得公开图片 URL 的案例 MUST 直接写入 `image`；只有没有公开 URL、但来源提供可用本地图时，才可把图压缩为包内 `image`。该本地图 MUST 为 WebP、长边不超过 1,024 像素、单张不超过 100KB。每条案例 MUST 恰有一个 `image`；无 URL 且无本地图的案例 MUST 剔除。缩略图下载与打包由 `mycreator-inspiration-thumbnail-pipeline` 定义，不改变本字段规则。`assets/inspiration/` 下索引、zip、缩略图与包内兜底图合计 MUST 不超过 50MB。
 
 #### Scenario: 首选 URL
 
 - **WHEN** 某来源条目带有可公开访问的图片 URL
-- **THEN** 构建把它写入 `image`，不下载图片、不产生包内图片条目
+- **THEN** 构建把它写入 `image`，不为该字段下载原图或产生原图条目；独立缩略图可以另行生成
 
 #### Scenario: 无 URL 时使用本地图
 

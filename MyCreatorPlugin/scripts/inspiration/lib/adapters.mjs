@@ -502,6 +502,243 @@ async function extractHandraw(source, { root }) {
   return result;
 }
 
+// ---------------------------------------------------------------------------
+// 视频案例库（seedance / ad-video / other-videos）：所有案例 type 固定为 video，封面只用图片或远程图片 URL。
+// ---------------------------------------------------------------------------
+
+const VIDEO_SAFETY_PATTERNS = [
+  /\bnsfw\b/i,
+  /\bporn\w*/i,
+  /\berotic\w*/i,
+  /\btopless\b/i,
+  /\bhentai\b/i,
+  /\bnude\b(?![- ]?(?:pink|tone|colou?r|lips?|nails?|stockings?|beige|polish))/i,
+  /\bnaked\b(?! eye)/i,
+  /色情|情色|裸体|裸露身体/,
+];
+
+function isUnsafeVideoCase(name, prompt) {
+  const text = `${name}\n${prompt}`;
+  return VIDEO_SAFETY_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+function pushVideoCandidate(result, source, candidate, libraryId) {
+  if (candidate.prompt && candidate.name && isUnsafeVideoCase(candidate.name, candidate.prompt)) {
+    result.dropped.safety += 1;
+    return;
+  }
+  const before = result.cases.length;
+  pushCandidate(result, source, { ...candidate, type: 'video' });
+  if (libraryId && result.cases.length === before + 1) {
+    result.cases[result.cases.length - 1].libraryId = libraryId;
+  }
+}
+
+function firstNonBadgeImage(body) {
+  const tags = markdownImageCandidates(body).filter((item) => !/img\.shields\.io/i.test(item.src));
+  return tags[0]?.src;
+}
+
+function videoFence(body, markerPattern) {
+  const marker = body.search(markerPattern);
+  const scope = marker >= 0 ? body.slice(marker) : body;
+  const match = scope.match(/(?:```|~~~~)[^\n]*\n([\s\S]*?)(?:```|~~~~)/);
+  return match ? match[1].trim() : '';
+}
+
+async function extractYouMindVideo(source, { root }) {
+  const sourceRoot = join(root, 'thirdparty', source.id);
+  const text = await readFile(join(sourceRoot, 'README.md'), 'utf8');
+  const result = makeResult(0);
+  const headings = markdownOutline(text);
+  const levelTwo = headings.filter((heading) => heading.level === 2);
+  const featuredStart = levelTwo.find((heading) => heading.title.includes('Featured Prompts'))?.start ?? -1;
+  const allStart = levelTwo.find((heading) => heading.title.includes('All Prompts'))?.start ?? -1;
+  const sections = [];
+  if (featuredStart >= 0) {
+    const end = allStart > featuredStart ? allStart : (levelTwo.find((heading) => heading.start > featuredStart)?.start ?? text.length);
+    sections.push({ key: 'featured', start: featuredStart, end, featured: true });
+  }
+  if (allStart >= 0) {
+    const end = levelTwo.find((heading) => heading.start > allStart)?.start ?? text.length;
+    sections.push({ key: 'all', start: allStart, end, featured: false });
+  }
+  for (const section of sections) {
+    const entries = headings.filter((heading) => heading.level === 3 && heading.start > section.start && heading.start < section.end
+      && !/more prompts not shown/i.test(heading.title));
+    result.rawCount += entries.length;
+    let ordinal = 0;
+    for (const heading of entries) {
+      ordinal += 1;
+      const end = headings.find((h) => h.start > heading.start && h.level <= 3)?.start ?? section.end;
+      const body = text.slice(heading.start, Math.min(end, section.end));
+      const numbered = heading.title.match(/^No\. (\d+):\s*(.*)$/);
+      const title = cleanHeadingForName(numbered ? numbered[2] : heading.title);
+      const nativeId = numbered ? `${section.key}-${numbered[1]}` : `${section.key}-${ordinal}-${stableHash(title)}`;
+      const prompt = videoFence(body, /^####\s+.*Prompt.*$/m);
+      const description = cleanText(body.match(/^####\s+[^\n]*Description[^\n]*\n+([\s\S]*?)(?=\n####\s|$)/m)?.[1]
+        ?? body.match(/^>\s+(.+)$/m)?.[1] ?? '');
+      const image = firstNonBadgeImage(body);
+      const author = cleanText(body.match(/\*\*Author:\*\*\s*(?:\[([^\]]+)\]|([^|\n]+))/i)?.slice(1).find(Boolean) ?? '');
+      const sourceUrl = body.match(/\*\*Source:\*\*\s*\[[^\]]*\]\((https?:\/\/[^)]+)\)/i)?.[1];
+      const youmindId = body.match(/https:\/\/youmind\.com\/[^)\s]*[?&]id=(\d+)/)?.[1];
+      pushVideoCandidate(result, source, {
+        nativeId: youmindId ? `${section.key}-${youmindId}` : nativeId,
+        name: title,
+        prompt,
+        description: description || summarizePrompt(prompt, 240),
+        category: classifyCategory(title, prompt),
+        image: image ? resolveImageReference(image, source)?.url : undefined,
+        sourceUrl: safeHttpUrl(sourceUrl),
+        author: author || undefined,
+        imageAlt: title,
+        featured: section.featured,
+      });
+    }
+  }
+  return result;
+}
+
+async function extractKinoviSeedance25(source, { root }) {
+  const sourceRoot = join(root, 'thirdparty', source.id);
+  const text = await readFile(join(sourceRoot, 'README.md'), 'utf8');
+  const result = makeResult(0);
+  const headings = markdownOutline(text);
+  // Featured 区块是 All Prompts 的重复展示，只抽取 All Prompts。
+  const allStart = headings.find((heading) => heading.level === 2 && heading.title.includes('All Prompts'))?.start ?? -1;
+  if (allStart < 0) throw new Error(`${source.id}: All Prompts section not found`);
+  const allEnd = headings.find((heading) => heading.level === 2 && heading.start > allStart)?.start ?? text.length;
+  const entries = headings.filter((heading) => heading.level === 3 && heading.start > allStart && heading.start < allEnd && /^No\. \d+: /.test(heading.title));
+  result.rawCount = entries.length;
+  for (const heading of entries) {
+    const match = heading.title.match(/^No\. (\d+):\s*(.*)$/);
+    const end = headings.find((h) => h.start > heading.start && h.level <= 3)?.start ?? allEnd;
+    const body = text.slice(heading.start, Math.min(end, allEnd));
+    const title = cleanHeadingForName(match[2]);
+    const prompt = videoFence(body, /^####\s+.*Prompt.*$/m);
+    const description = cleanText(body.match(/^####\s+[^\n]*Description[^\n]*\n+([\s\S]*?)(?=\n####\s|$)/m)?.[1] ?? '');
+    const imageRel = firstNonBadgeImage(body);
+    const image = imageRel ? resolveImageReference(imageRel, source)?.url : undefined;
+    const sourceLine = body.match(/\*\*Source:\*\*\s*(.+)/)?.[1] ?? '';
+    const sourceLink = firstUrlLabel(sourceLine);
+    const rawCategory = cleanText(body.match(/\*\*Category:\*\*\s*(.+)/)?.[1] ?? '');
+    pushVideoCandidate(result, source, {
+      nativeId: match[1],
+      name: title,
+      prompt,
+      description: description || summarizePrompt(prompt, 240),
+      category: classifyCategory(`${title} ${rawCategory}`, prompt),
+      sourceCategory: rawCategory || undefined,
+      image,
+      sourceUrl: safeHttpUrl(sourceLink?.url ?? firstHttpUrl(sourceLine)),
+      author: sourceLink?.label,
+      imageAlt: title,
+    });
+  }
+  return result;
+}
+
+async function extractLichAmnesiaAdVideo(source, { root }) {
+  const sourceRoot = join(root, 'thirdparty', source.id);
+  const raw = await readJson(join(sourceRoot, 'prompts.json'));
+  const groups = Array.isArray(raw?.sections) ? raw.sections : Array.isArray(raw) ? raw : [];
+  const result = makeResult(0);
+
+  for (const group of groups) {
+    for (const item of Array.isArray(group.prompts) ? group.prompts : []) {
+      result.rawCount += 1;
+      const imagePath = `images/${item.slug}.png`;
+      const image = existsSync(join(sourceRoot, imagePath)) ? githubRawUrl(source, imagePath) : undefined;
+      pushVideoCandidate(result, source, {
+        nativeId: item.slug,
+        name: item.title,
+        prompt: item.prompt,
+        description: [group.brief, item.duration && item.aspect ? `${item.duration} · ${item.aspect}` : ''].filter(Boolean).join(' · ') || summarizePrompt(item.prompt, 240),
+        category: 'Products & E-commerce',
+        sourceCategory: group.name,
+        image,
+        author: 'LichAmnesia/awesome-ad-video-prompts',
+        imageAlt: item.title,
+        tags: [group.name, ...(Array.isArray(item.tags) ? item.tags : [])],
+      });
+    }
+  }
+  return result;
+}
+
+async function extractOfoxVideo(source, { root }) {
+  const sourceRoot = join(root, 'thirdparty', source.id);
+  const { readdir } = await import('node:fs/promises');
+  const { readFile: rf } = await import('node:fs/promises');
+  const models = [
+    { dir: 'seedance-2.5', label: 'Seedance 2.5' },
+    { dir: 'hailuo-3', label: 'MiniMax Hailuo 3' },
+    { dir: 'wan-3', label: 'Wan 3.0' },
+  ];
+  const modelDirs = (await readdir(join(sourceRoot, 'models'), { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  const knownDirs = new Set(models.map((model) => model.dir));
+  for (const modelDir of modelDirs) {
+    if (!knownDirs.has(modelDir)) throw new Error(`${source.id}: unregistered model directory ${modelDir}`);
+  }
+  for (const model of models) {
+    if (!modelDirs.includes(model.dir)) throw new Error(`${source.id}: missing model directory ${model.dir}`);
+  }
+  const routes = Array.isArray(source.libraryRoutes) ? source.libraryRoutes : [];
+  const routedModels = new Set();
+  for (const route of routes) {
+    for (const modelLabel of Array.isArray(route.models) ? route.models : []) {
+      if (routedModels.has(modelLabel)) throw new Error(`${source.id}: duplicate library route for model ${modelLabel}`);
+      if (!models.some((model) => model.label === modelLabel)) {
+        throw new Error(`${source.id}: library route references unknown model ${modelLabel}`);
+      }
+      routedModels.add(modelLabel);
+    }
+  }
+  const result = makeResult(0);
+  for (const { dir: modelDir, label: modelLabel } of models) {
+    const matchingRoutes = routes.filter((route) => Array.isArray(route.models) && route.models.includes(modelLabel));
+    if (matchingRoutes.length !== 1) throw new Error(`${source.id}: missing library route for model ${modelLabel}`);
+    const libraryId = matchingRoutes[0].library;
+    const dir = join(sourceRoot, 'models', modelDir, 'cases');
+    const files = (await readdir(dir)).filter((name) => name.endsWith('.md') && !/\.(zh-CN|ja)\.md$/.test(name)).sort();
+    for (const fileName of files) {
+      const categorySlug = fileName.replace(/\.md$/, '');
+      const text = await rf(join(dir, fileName), 'utf8');
+      const matches = [...text.matchAll(/^### Case (\d+):\s*(.*)$/gm)];
+      result.rawCount += matches.length;
+      for (let index = 0; index < matches.length; index += 1) {
+        const body = text.slice(matches[index].index, matches[index + 1]?.index ?? text.length);
+        const rawTitle = matches[index][2];
+        const title = cleanText(rawTitle.replace(/\s+—\s+by\s+.*$/, ''));
+        const author = rawTitle.match(/\s+—\s+by\s+(.+)$/)?.[1]?.trim();
+        const prompt = videoFence(body, /<summary>/);
+        const imgRel = body.match(/<img\b[^>]*\bsrc="([^"]+)"/i)?.[1];
+        const resolved = imgRel ? resolveImageReference(imgRel, source, `models/${modelDir}/cases`) : undefined;
+        const image = resolved?.path ? (existsSync(join(sourceRoot, resolved.path)) ? resolved.url : undefined) : resolved?.url;
+        const sourceLine = body.match(/^\*\*来源\*\*：.*$/m)?.[0] ?? '';
+        const sourceUrl = firstHttpUrl(sourceLine);
+        pushVideoCandidate(result, source, {
+          nativeId: `${modelDir}:${matches[index][1]}`,
+          name: title,
+          prompt,
+          description: summarizePrompt(prompt, 240),
+          category: classifyCategory(`${title} ${categorySlug.replace(/-/g, ' ')}`, prompt),
+          sourceCategory: `${modelLabel} / ${categorySlug}`,
+          image,
+          sourceUrl: safeHttpUrl(sourceUrl),
+          author,
+          imageAlt: title,
+          tags: [modelLabel, categorySlug],
+        }, libraryId);
+      }
+    }
+  }
+  return result;
+}
+
 export async function extractSource(source, context) {
   switch (source.adapter) {
     case 'awesome-gpt-image-2':
@@ -524,6 +761,14 @@ export async function extractSource(source, context) {
       return extractGlidea(source, context);
     case 'handraw-style':
       return extractHandraw(source, context);
+    case 'youmind-video':
+      return extractYouMindVideo(source, context);
+    case 'kinovi-seedance-2-5':
+      return extractKinoviSeedance25(source, context);
+    case 'lichamnesia-ad-video':
+      return extractLichAmnesiaAdVideo(source, context);
+    case 'ofox-ai-video':
+      return extractOfoxVideo(source, context);
     default:
       throw new Error(`No adapter for ${source.adapter}`);
   }

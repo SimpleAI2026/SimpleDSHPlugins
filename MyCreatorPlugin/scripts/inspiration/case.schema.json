@@ -14,6 +14,12 @@
     "source": { "type": "string", "minLength": 1 },
     "sourceId": { "type": "string", "minLength": 1 },
     "image": { "type": "string", "minLength": 1 },
+    "thumbnail": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*//)(?!\\.?\\.(?:/|$))(?!.*\\/\\.?\\.(?:/|$)).+\\.webp$",
+      "description": "Optional relative path to a WebP thumbnail within the current library zip."
+    },
     "category": { "type": "string", "minLength": 1 },
     "sourceCategory": { "type": "string" },
     "sourceUrl": { "type": "string" },

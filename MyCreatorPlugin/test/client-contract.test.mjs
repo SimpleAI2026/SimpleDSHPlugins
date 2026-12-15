@@ -65,6 +65,31 @@ const TEST_SOURCES = {
     repository: 'https://github.com/yang0/handraw-style', commit: 'd7a094f09aa98a150d8fbe294d5dce3e041c14ca',
     license: 'MIT with Attribution Requirement', attribution: 'yang0/handraw-style',
   },
+  'awesome-ai-video-prompts': {
+    id: 'awesome-ai-video-prompts', name: 'Ofox AI Video Prompts',
+    repository: 'https://github.com/ofoxai/awesome-ai-video-prompts', commit: '2dde84092283734d21bed71d1c6468c4cc944a2a',
+    license: 'CC0-1.0', attribution: 'ofoxai/awesome-ai-video-prompts',
+  },
+  'awesome-seedance-2-prompts': {
+    id: 'awesome-seedance-2-prompts', name: 'YouMind Seedance 2.0 Video Prompts',
+    repository: 'https://github.com/YouMind-OpenLab/awesome-seedance-2-prompts', commit: '8aa48d2fa229d2e660848a078ac91a95b14a1548',
+    license: 'CC BY 4.0', attribution: 'YouMind-OpenLab/awesome-seedance-2-prompts',
+  },
+  'awesome-seedance-2-5-prompts': {
+    id: 'awesome-seedance-2-5-prompts', name: 'Kinovi Seedance 2.5 Video Prompts',
+    repository: 'https://github.com/kinovi-ai/awesome-seedance-2-5-prompts', commit: 'f5c2a69c23034cb3bdfd948f4c70648bab434637',
+    license: 'MIT', attribution: 'kinovi-ai/awesome-seedance-2-5-prompts',
+  },
+  'awesome-ad-video-prompts': {
+    id: 'awesome-ad-video-prompts', name: 'Awesome AI Video-Ad Prompts',
+    repository: 'https://github.com/LichAmnesia/awesome-ad-video-prompts', commit: 'ac5b61177a81343e958f63212c4df7f25dc4c265',
+    license: 'CC BY 4.0', attribution: 'LichAmnesia/awesome-ad-video-prompts',
+  },
+  'awesome-grok-imagine-prompts': {
+    id: 'awesome-grok-imagine-prompts', name: 'YouMind Grok Imagine Video Prompts',
+    repository: 'https://github.com/YouMind-OpenLab/awesome-grok-imagine-prompts', commit: '7fa1dac9438cd511af0b61d9ca3bf4bbc5df4823',
+    license: 'CC BY 4.0', attribution: 'YouMind-OpenLab/awesome-grok-imagine-prompts',
+  },
 };
 
 const TEST_INSPIRATION_LIBRARIES = {
@@ -91,6 +116,7 @@ const TEST_INSPIRATION_LIBRARIES = {
         source: 'Awesome GPT Image 2',
         sourceId: 'awesome-gpt-image-2',
         image: '/images/case544.webp',
+        thumbnail: 'thumbnails/case-544.webp',
         imageAlt: '幼儿词汇拆解学习卡',
         category: 'Posters & Typography',
         tags: ['Poster'],
@@ -107,15 +133,15 @@ const TEST_INSPIRATION_LIBRARIES = {
         ],
       },
       {
-        id: 'awesome-gpt-image-2::video-1',
-        name: '视频灵感示例',
-        type: 'video',
-        prompt: 'A cinematic video prompt for a floating train at night.',
-        description: 'A cinematic video prompt used by the gallery.',
+        id: 'awesome-gpt-image-2::545',
+        name: '夜间悬浮列车海报',
+        type: 'image',
+        prompt: 'A cinematic poster of a floating train at night.',
+        description: 'A cinematic poster used by the gallery.',
         source: 'Awesome GPT Image 2',
         sourceId: 'awesome-gpt-image-2',
         image: 'https://example.invalid/case545.jpg',
-        imageAlt: '视频灵感示例',
+        imageAlt: '夜间悬浮列车海报',
         category: 'Architecture & Spaces',
         tags: ['3D'],
         featured: false,
@@ -144,6 +170,7 @@ const TEST_INSPIRATION_LIBRARIES = {
         source: 'Awesome Nano Banana Images',
         sourceId: 'Awesome-Nano-Banana-images',
         image: 'https://example.invalid/nano-pro-1.jpg',
+        thumbnail: 'thumbnails/nano-pro-1.webp',
         imageAlt: '浮世绘闪卡',
         category: 'Illustration & Art',
         tags: ['Nano Banana Pro'],
@@ -167,6 +194,7 @@ const TEST_INSPIRATION_LIBRARIES = {
         source: 'Handraw Style',
         sourceId: 'handraw-style',
         image: '/images/individual/FA/FA-001.webp',
+        thumbnail: 'thumbnails/s-001.webp',
         imageAlt: 'Playful Deadpan Doodle',
         category: '风格 · FA 国际社论幽默 / Editorial & Humor Doodle',
         tags: ['FA 国际社论幽默 / Editorial & Humor Doodle'],
@@ -174,11 +202,133 @@ const TEST_INSPIRATION_LIBRARIES = {
       },
     ],
   },
+  seedance: {
+    schemaVersion: 2,
+    id: 'seedance',
+    name: 'Seedance',
+    description: 'Seedance 2 / 2.5 等 Seedance 系列视频案例库',
+    caseCount: 3,
+    sources: [
+      TEST_SOURCES['awesome-ai-video-prompts'],
+      TEST_SOURCES['awesome-seedance-2-prompts'],
+      TEST_SOURCES['awesome-seedance-2-5-prompts'],
+    ],
+    cases: [
+      {
+        id: 'awesome-ai-video-prompts::seedance-2.5:1',
+        name: '霓虹雨夜列车镜头',
+        type: 'video',
+        prompt: 'A cinematic Seedance 2.5 shot of a neon rain train.',
+        description: '霓虹雨夜中的列车镜头。',
+        source: 'Ofox AI Video Prompts',
+        sourceId: 'awesome-ai-video-prompts',
+        image: 'https://example.invalid/seedance-1.jpg',
+        thumbnail: 'thumbnails/seedance-1.webp',
+        imageAlt: '霓虹雨夜列车镜头',
+        category: 'Scenes & Storytelling',
+        tags: ['Seedance 2.5'],
+        author: '@ofox',
+      },
+      {
+        id: 'awesome-seedance-2-prompts::all-1',
+        name: '山间云雾长镜头',
+        type: 'video',
+        prompt: 'A Seedance 2.0 long take through mountain mist.',
+        description: '山间云雾中的长镜头。',
+        source: 'YouMind Seedance 2.0 Video Prompts',
+        sourceId: 'awesome-seedance-2-prompts',
+        image: 'https://example.invalid/seedance-2.jpg',
+        thumbnail: 'thumbnails/seedance-2.webp',
+        imageAlt: '山间云雾长镜头',
+        category: 'Architecture & Spaces',
+        tags: ['Seedance 2.0'],
+      },
+      {
+        id: 'awesome-seedance-2-5-prompts::1',
+        name: '街头滑板跟拍',
+        type: 'video',
+        prompt: 'A Seedance 2.5 tracking shot following a skateboarder.',
+        description: '街头滑板跟拍镜头。',
+        source: 'Kinovi Seedance 2.5 Video Prompts',
+        sourceId: 'awesome-seedance-2-5-prompts',
+        image: 'https://example.invalid/seedance-3.jpg',
+        thumbnail: 'thumbnails/seedance-3.webp',
+        imageAlt: '街头滑板跟拍',
+        category: 'Characters & People',
+        tags: ['Seedance 2.5'],
+      },
+    ],
+  },
+  'ad-video': {
+    schemaVersion: 2,
+    id: 'ad-video',
+    name: '广告视频',
+    description: '广告与营销视频提示词案例库',
+    caseCount: 1,
+    sources: [TEST_SOURCES['awesome-ad-video-prompts']],
+    cases: [
+      {
+        id: 'awesome-ad-video-prompts::ad-1',
+        name: '夏日饮料广告',
+        type: 'video',
+        prompt: 'A bright summer beverage commercial with slow-motion ice.',
+        description: '夏日饮料广告。',
+        source: 'Awesome AI Video-Ad Prompts',
+        sourceId: 'awesome-ad-video-prompts',
+        image: 'https://example.invalid/ad-1.png',
+        thumbnail: 'thumbnails/ad-1.webp',
+        imageAlt: '夏日饮料广告',
+        category: 'Products & E-commerce',
+        tags: ['饮料广告'],
+      },
+    ],
+  },
+  'other-videos': {
+    schemaVersion: 2,
+    id: 'other-videos',
+    name: '其他视频',
+    description: 'Grok Imagine、Hailuo / 海螺、Wan 等视频模型案例库',
+    caseCount: 2,
+    sources: [
+      TEST_SOURCES['awesome-ai-video-prompts'],
+      TEST_SOURCES['awesome-grok-imagine-prompts'],
+    ],
+    cases: [
+      {
+        id: 'awesome-grok-imagine-prompts::all-1',
+        name: 'Grok 城市延时',
+        type: 'video',
+        prompt: 'A Grok Imagine hyperlapse across a futuristic city.',
+        description: 'Grok Imagine 城市延时。',
+        source: 'YouMind Grok Imagine Video Prompts',
+        sourceId: 'awesome-grok-imagine-prompts',
+        image: 'https://example.invalid/grok-1.jpg',
+        thumbnail: 'thumbnails/grok-1.webp',
+        imageAlt: 'Grok 城市延时',
+        category: 'Scenes & Storytelling',
+        tags: ['Grok Imagine'],
+      },
+      {
+        id: 'awesome-ai-video-prompts::hailuo-3:1',
+        name: '海螺海浪飞鸟',
+        type: 'video',
+        prompt: 'A Hailuo 3 aerial shot of waves and birds at sunset.',
+        description: 'Hailuo 3 海浪飞鸟。',
+        source: 'Ofox AI Video Prompts',
+        sourceId: 'awesome-ai-video-prompts',
+        image: 'https://example.invalid/hailuo-1.jpg',
+        thumbnail: 'thumbnails/hailuo-1.webp',
+        imageAlt: '海螺海浪飞鸟',
+        category: 'Scenes & Storytelling',
+        tags: ['Hailuo 3'],
+      },
+    ],
+  },
 };
 
 const TEST_INSPIRATION_CATALOG = {
   schemaVersion: 2,
-  total: 4,
+  total: 10,
   libraries: [
     {
       id: 'gpt-images', name: 'GPT Images', description: 'GPT Image 2 / 2.5 / 2.6 案例库', caseCount: 2, package: 'gpt-images.zip',
@@ -191,6 +341,18 @@ const TEST_INSPIRATION_CATALOG = {
     {
       id: 'styles', name: '风格图鉴', description: '手绘风格、排版图型与单色配方', caseCount: 1, package: 'styles.zip',
       sources: TEST_INSPIRATION_LIBRARIES.styles.sources,
+    },
+    {
+      id: 'seedance', name: 'Seedance', description: 'Seedance 2 / 2.5 等 Seedance 系列视频案例库', caseCount: 3, package: 'seedance.zip',
+      sources: TEST_INSPIRATION_LIBRARIES.seedance.sources,
+    },
+    {
+      id: 'ad-video', name: '广告视频', description: '广告与营销视频提示词案例库', caseCount: 1, package: 'ad-video.zip',
+      sources: TEST_INSPIRATION_LIBRARIES['ad-video'].sources,
+    },
+    {
+      id: 'other-videos', name: '其他视频', description: 'Grok Imagine、Hailuo / 海螺、Wan 等视频模型案例库', caseCount: 2, package: 'other-videos.zip',
+      sources: TEST_INSPIRATION_LIBRARIES['other-videos'].sources,
     },
   ],
 };
@@ -2798,7 +2960,8 @@ test('灵感页使用 MyCreator 控件与主题，支持案例库切换、检索
   assert.equal(section.querySelectorAll('.mc-insp-toolbar .mc-select-trigger').length, 1, '搜索区只保留分类 JimengSelect，不得再提供全部风格/全部场景选择');
   assert.equal(section.textContent.includes('全部风格'), false);
   assert.equal(section.textContent.includes('全部场景'), false);
-  assert.deepEqual([...section.querySelectorAll('.mc-insp-source')].map((node) => node.textContent), ['GPT Images', 'Nano Banana', '风格图鉴']);
+  assert.deepEqual([...section.querySelectorAll('.mc-insp-source')].map((node) => node.textContent), ['GPT Images', 'Nano Banana', '风格图鉴', 'Seedance', '广告视频', '其他视频']);
+  assert.equal(section.querySelector('.mc-insp-source[aria-selected="true"]').textContent, 'GPT Images');
   assert.equal(fetchCalls.filter((body) => body.action === 'inspirations').length, 1);
   assert.deepEqual(fetchCalls.filter((body) => body.action === 'inspiration-library').map((body) => body.libraryId), ['gpt-images'], '首屏只加载当前案例库');
   assert.equal(section.querySelectorAll('.mc-insp-card').length, 2);
@@ -2818,8 +2981,10 @@ test('灵感页使用 MyCreator 控件与主题，支持案例库切换、检索
   assert.match(css, /\.mc-insp-toolbar\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) max-content minmax\(150px, 200px\)/);
   assert.match(css, /\.mc-insp-toolbar \.mc-insp-search, \.mc-insp-toolbar \.mc-select-wrap\s*\{[^}]*width:\s*100%/);
   assert.match(css, /\.mc-insp-toolbar \.mc-select-trigger\s*\{[^}]*width:\s*100%/);
-  assert.match(section.querySelector('.mc-insp-visual img').getAttribute('src'), /\/api\/mycreator\/inspiration-image\?libraryId=gpt-images&caseId=awesome-gpt-image-2%3A%3A544/);
+  assert.match(section.querySelector('.mc-insp-visual img').getAttribute('src'), /\/api\/mycreator\/inspiration-image\?libraryId=gpt-images&caseId=awesome-gpt-image-2%3A%3A544&variant=thumbnail/);
   assert.equal(section.querySelectorAll('.mc-insp-visual img')[1].getAttribute('src'), 'https://example.invalid/case545.jpg', '远程图片地址应直接使用');
+  assert.match(section.querySelector('.mc-insp-inspector-image img').getAttribute('src'), /variant=thumbnail/);
+  assert.equal([...section.querySelectorAll('img')].some((node) => node.getAttribute('src') === '/images/case544.webp'), false, '打开灯箱前不得加载原图');
   assert.equal(section.querySelector('.mc-insp-card-source').textContent, 'Awesome GPT Image 2');
   assert.match(section.querySelector('.mc-insp-desc').textContent, /child-friendly educational vocabulary/);
   assert.match(section.querySelector('.mc-insp-extra-sources').textContent, /EvoLink GPT Image 2 Prompts/);
@@ -2871,6 +3036,90 @@ test('灵感页使用 MyCreator 控件与主题，支持案例库切换、检索
   assert.ok(reloaded.container.querySelector('.mc-insp-card-fav').classList.contains('active'), '收藏必须跨重新打开保留');
 });
 
+test('灵感页六个案例库页签按中英文显示且不包含旧视频创作库', async (t) => {
+  const zh = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const zhTabs = [...zh.container.querySelectorAll('.mc-insp-source')].map((node) => node.textContent);
+  assert.deepEqual(zhTabs, ['GPT Images', 'Nano Banana', '风格图鉴', 'Seedance', '广告视频', '其他视频']);
+  assert.equal(zhTabs.includes('视频创作'), false);
+
+  const en = await mountWorkbench(t, {
+    allModes: false,
+    language: 'en-US',
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const enTabs = [...en.container.querySelectorAll('.mc-insp-source')].map((node) => node.textContent);
+  assert.deepEqual(enTabs, ['GPT Images', 'Nano Banana', 'Style Guide', 'Seedance', 'Video Ads', 'Other Videos']);
+  assert.equal(enTabs.includes('Video Creation'), false);
+  assert.equal(en.container.querySelector('.mc-insp-source[aria-selected="true"]').textContent, 'GPT Images');
+});
+
+test('三个视频库按需加载与缓存，搜索和分类只作用于当前视频库', async (t) => {
+  const { container, dom, fetchCalls } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  const tabs = () => [...section.querySelectorAll('.mc-insp-source')];
+  const loads = () => fetchCalls
+    .filter((body) => body.action === 'inspiration-library')
+    .map((body) => body.libraryId);
+  const search = () => section.querySelector('.mc-insp-search input');
+
+  await click(tabs()[3]);
+  await flush();
+  assert.deepEqual(loads(), ['gpt-images', 'seedance']);
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 3);
+  assert.ok([...section.querySelectorAll('.mc-insp-card-meta')].every((node) => node.textContent.includes('视频')));
+  const footer = section.querySelector('.mc-insp-footer').textContent;
+  assert.match(footer, /Ofox AI Video Prompts/);
+  assert.match(footer, /CC0-1\.0/);
+  assert.match(footer, /Kinovi Seedance 2\.5 Video Prompts/);
+  assert.match(section.querySelector('.mc-insp-source-meta').textContent, /CC0-1\.0/);
+  assert.match(section.querySelector('.mc-insp-origin').textContent, /Ofox AI Video Prompts/);
+  const firstCover = section.querySelector('.mc-insp-card .mc-insp-visual img');
+  await act(async () => { firstCover.dispatchEvent(new dom.window.Event('error', { bubbles: true })); });
+  await flush();
+  assert.ok(section.querySelector('.mc-insp-card .mc-insp-image-fail'), '视频封面失败时必须显示占位');
+
+  await act(async () => { setInputValue(dom, search(), 'hailuo'); });
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 0, '搜索不得命中其他视频库');
+
+  await click(tabs()[5]);
+  await flush();
+  assert.deepEqual(loads(), ['gpt-images', 'seedance', 'other-videos']);
+  assert.equal(search().value, '', '切换视频库必须清空搜索');
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 2);
+  await act(async () => { setInputValue(dom, search(), 'hailuo'); });
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1);
+  assert.match(section.querySelector('.mc-insp-card-title').textContent, /海螺海浪飞鸟/);
+
+  await click(tabs()[4]);
+  await flush();
+  assert.deepEqual(loads(), ['gpt-images', 'seedance', 'other-videos', 'ad-video']);
+  assert.equal(search().value, '');
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1);
+  await click(tabs()[3]);
+  await flush();
+  assert.equal(loads().length, 4, '切回已加载的视频库不得重新请求');
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 3);
+
+  await click(section.querySelector('.mc-insp-toolbar .mc-select-trigger[aria-label="全部分类"]'));
+  const categoryOption = [...container.querySelectorAll('.mc-popover .mc-popover-item')].find((node) => node.textContent?.includes('场景故事'));
+  assert.ok(categoryOption, '视频案例库必须显示分类筛选');
+  await click(categoryOption);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1);
+  assert.match(section.querySelector('.mc-insp-card-title').textContent, /霓虹雨夜列车镜头/);
+});
+
 test('灵感页只加载当前案例库，切换后复用已加载案例并隔离单库错误', async (t) => {
   const { container, fetchCalls } = await mountWorkbench(t, {
     allModes: false,
@@ -2909,6 +3158,86 @@ test('灵感页只加载当前案例库，切换后复用已加载案例并隔�
   assert.equal(broken.container.querySelectorAll('.mc-insp-card').length, 2, '其他案例库仍可浏览');
 });
 
+test('单个视频库加载失败只影响当前视频库', async (t) => {
+  const { container } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+    handlers: {
+      'inspiration-library': async (body) => (body.libraryId === 'ad-video'
+        ? { ok: false, error: { code: 'inspiration-package-invalid', message: 'broken video package' } }
+        : { ok: true, library: TEST_INSPIRATION_LIBRARIES[body.libraryId] }),
+    },
+  });
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  await click(section.querySelectorAll('.mc-insp-source')[4]);
+  await flush();
+  const error = section.querySelector('.mc-insp-empty.error');
+  assert.ok(error, '广告视频库失败应显示错误');
+  assert.ok(error.querySelector('button'), '失败后应提供重试');
+  await click(section.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 3, '其他视频库仍可浏览');
+  assert.equal(section.querySelector('.mc-insp-empty.error'), null);
+});
+
+test('视频案例收藏按案例 ID 持久化，存储不可用时降级为会话收藏', async (t) => {
+  const favoriteId = TEST_INSPIRATION_LIBRARIES.seedance.cases[0].id;
+  const first = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const firstSection = first.container.querySelector('.mc-insp');
+  await click(firstSection.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  await click(firstSection.querySelector('.mc-insp-card-fav'));
+  await flush();
+  assert.deepEqual(
+    JSON.parse(first.dom.window.localStorage.getItem('mycreator.inspiration_favorites.v1')),
+    [favoriteId],
+  );
+
+  const reloaded = await mountWorkbench(t, {
+    allModes: false,
+    seed: {
+      'mycreator.active_mode.v1': 'inspiration',
+      'mycreator.inspiration_favorites.v1': JSON.stringify([favoriteId]),
+    },
+  });
+  await flush();
+  const reloadedSection = reloaded.container.querySelector('.mc-insp');
+  await click(reloadedSection.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  assert.ok(reloadedSection.querySelector('.mc-insp-card-fav').classList.contains('active'));
+  await click(reloadedSection.querySelector('.mc-insp-fav-filter'));
+  await flush();
+  assert.equal(reloadedSection.querySelectorAll('.mc-insp-card').length, 1);
+
+  const noPersist = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const noPersistSection = noPersist.container.querySelector('.mc-insp');
+  await click(noPersistSection.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  const storage = noPersist.dom.window.localStorage;
+  const storagePrototype = Object.getPrototypeOf(storage);
+  const originalSetItem = storagePrototype.setItem;
+  storagePrototype.setItem = function setItem(key, value) {
+    if (key === 'mycreator.inspiration_favorites.v1') throw new Error('denied');
+    return originalSetItem.call(this, key, value);
+  };
+  await click(noPersistSection.querySelector('.mc-insp-card-fav'));
+  await flush();
+  assert.ok(noPersistSection.querySelector('.mc-insp-card-fav').classList.contains('active'));
+  assert.equal(noPersist.dom.window.localStorage.getItem('mycreator.inspiration_favorites.v1'), null);
+  await click(noPersistSection.querySelector('.mc-insp-fav-filter'));
+  await flush();
+  assert.equal(noPersistSection.querySelectorAll('.mc-insp-card').length, 1, '会话内收藏筛选仍须生效');
+});
+
 test('灵感卡片做同款按图片/视频媒体类型切换并带入提示词，不触发生成', async (t) => {
   const { container, fetchCalls } = await mountWorkbench(t, {
     allModes: false,
@@ -2926,12 +3255,81 @@ test('灵感卡片做同款按图片/视频媒体类型切换并带入提示词�
   await flush();
   assert.equal(fetchCalls.filter((body) => body.action === 'inspirations').length, 1, '灵感目录成功加载后应在会话内复用');
   assert.equal(fetchCalls.filter((body) => body.action === 'inspiration-library').length, 1, '当前案例库加载后应在会话内复用');
-  const videoMake = container.querySelector('[data-inspiration-id="awesome-gpt-image-2::video-1"] [data-action="make-same"]');
+  const section = container.querySelector('.mc-insp');
+  await click(section.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 3, 'Seedance 案例库必须使用独立案例数据');
+  const videoMake = section.querySelector('[data-inspiration-id="awesome-ai-video-prompts::seedance-2.5:1"] [data-action="make-same"]');
   assert.ok(videoMake, '视频媒体类型的灵感卡片必须显示做同款');
   await click(videoMake);
   await flush();
   assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '视频');
-  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_LIBRARIES['gpt-images'].cases[1].prompt);
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_LIBRARIES.seedance.cases[0].prompt);
+  assert.equal(fetchCalls.some((body) => body.action === 'generate'), false);
+});
+
+test('视频案例详情复制 Prompt 显示成功与失败反馈', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  await click(section.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  const copied = [];
+  Object.defineProperty(dom.window.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (text) => { copied.push(text); } },
+  });
+  const copyButton = section.querySelector('.mc-insp-actions button');
+  assert.equal(copyButton.textContent, '复制 Prompt');
+  await click(copyButton);
+  await flush();
+  assert.deepEqual(copied, [TEST_INSPIRATION_LIBRARIES.seedance.cases[0].prompt]);
+  assert.equal(section.querySelector('.mc-insp-actions button').textContent, '已复制');
+
+  Object.defineProperty(dom.window.navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async () => { throw new Error('denied'); } },
+  });
+  dom.window.document.execCommand = () => false;
+  await click(section.querySelector('.mc-insp-actions button'));
+  await flush();
+  assert.equal(section.querySelector('.mc-insp-actions button').textContent, '复制失败');
+});
+
+test('视频灵感做同款只更新提示词，不修改视频模型、比例与时长', async (t) => {
+  const { container, fetchCalls } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'video' },
+  });
+  await flush();
+  const modelTrigger = container.querySelector('.mc-composer .mc-select-trigger[aria-label="模型"]');
+  const modelBefore = modelTrigger.textContent;
+  await click(container.querySelector('.mc-composer .mc-select-trigger[aria-label*="比例"]'));
+  const ratioOption = [...container.querySelectorAll('.mc-popover .mc-popover-item')].find((node) => node.textContent?.trim() === '9:16');
+  assert.ok(ratioOption);
+  await click(ratioOption);
+  await flush();
+  await click(container.querySelector('.mc-composer .mc-select-trigger[aria-label*="时长"]'));
+  const durationOption = [...container.querySelectorAll('.mc-popover .mc-popover-item')].find((node) => node.textContent?.trim() === '10s');
+  assert.ok(durationOption);
+  await click(durationOption);
+  await flush();
+
+  await click([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '灵感'));
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  await click(section.querySelectorAll('.mc-insp-source')[3]);
+  await flush();
+  await click(section.querySelector('[data-inspiration-id="awesome-ai-video-prompts::seedance-2.5:1"] [data-action="make-same"]'));
+  await flush();
+  assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '视频');
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_LIBRARIES.seedance.cases[0].prompt);
+  assert.equal(container.querySelector('.mc-composer .mc-select-trigger[aria-label="模型"]').textContent, modelBefore);
+  assert.match(container.querySelector('.mc-composer .mc-select-trigger[aria-label*="比例"]').textContent, /9:16/);
+  assert.match(container.querySelector('.mc-composer .mc-select-trigger[aria-label*="时长"]').textContent, /10s/);
   assert.equal(fetchCalls.some((body) => body.action === 'generate'), false);
 });
 
@@ -2979,7 +3377,7 @@ test('灵感图片加载失败显示占位和重试，不阻断 Prompt 浏览', 
   await click(retry);
   await flush();
   const retried = section.querySelector('.mc-insp-visual img');
-  assert.match(retried.getAttribute('src'), /retry=1/);
+  assert.match(retried.getAttribute('src'), /variant=thumbnail&retry=1/);
   assert.equal(section.querySelectorAll('.mc-insp-card').length, 2, '图片失败不得隐藏 Prompt 案例');
 });
 
@@ -3012,8 +3410,31 @@ test('灵感灯箱支持关闭按钮与 Escape 并回焦到触发图片', async 
   await flush();
   const lightbox = container.querySelector('.mc-insp-lightbox');
   assert.ok(lightbox, '点击图片打开灯箱');
+  assert.match(lightbox.querySelector('.mc-insp-lightbox-image img').getAttribute('src'), /\/api\/mycreator\/inspiration-image\?libraryId=gpt-images&caseId=awesome-gpt-image-2%3A%3A544$/);
   await act(async () => { dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
   await flush();
   assert.equal(container.querySelector('.mc-insp-lightbox'), null, 'Escape 必须关闭灯箱');
   assert.equal(dom.window.document.activeElement, trigger, '关闭后必须回焦触发图片');
+});
+
+test('六个案例库预览使用缩略图，点击灯箱才加载原始远程 URL', async (t) => {
+  const { container } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  const section = container.querySelector('.mc-insp');
+  for (let index = 0; index < 6; index += 1) {
+    await click(section.querySelectorAll('.mc-insp-source')[index]);
+    await flush();
+    const image = section.querySelector('.mc-insp-card .mc-insp-visual img');
+    assert.match(image.getAttribute('src'), /variant=thumbnail/, `第 ${index + 1} 个案例库的卡片必须使用缩略图`);
+  }
+  await click(section.querySelectorAll('.mc-insp-source')[1]);
+  await flush();
+  const original = 'https://example.invalid/nano-pro-1.jpg';
+  assert.equal([...section.querySelectorAll('img')].some((node) => node.getAttribute('src') === original), false, '打开灯箱前不得请求远程原图');
+  await click(section.querySelector('.mc-insp-visual'));
+  await flush();
+  assert.equal(section.querySelector('.mc-insp-lightbox-image img').getAttribute('src'), original, '灯箱必须加载原始远程 URL');
 });

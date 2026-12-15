@@ -1,0 +1,53 @@
+# 实施基线（缩略图变更）
+生成时间：2026-12-15 15:18:30 CST
+
+当前构建基线：
+index.formatVersion=1 total=3634 libraries=6
+  gpt-images: 1634 cases, package=gpt-images.zip
+  nano-banana: 616 cases, package=nano-banana.zip
+  styles: 626 cases, package=styles.zip
+  seedance: 279 cases, package=seedance.zip
+  ad-video: 52 cases, package=ad-video.zip
+  other-videos: 427 cases, package=other-videos.zip
+report.totals= {'cases': 3634, 'assetsBytes': 2209674, 'packages': 6}
+report.candidates= 34 included= 15
+unique image URLs in current six zips: 3624 (from feasibility probe)
+
+资产文件 SHA-256：
+e7e761da73c3331ec1846d81c398ed55e8d30c89cd3761a5a6a649bc640a1a88  MyCreatorPlugin/assets/inspiration/index.json
+dd049c6daf7e953b73dcc185ef7757680d0bddc943ed87125ccd16d20e45f015  MyCreatorPlugin/assets/inspiration/ad-video.zip
+afce99648434ad37fec5575698fdbf6f907c302545d6963600e9478773125e8f  MyCreatorPlugin/assets/inspiration/gpt-images.zip
+a87d7dad5cb8bf5c61cc28f50ce575542ffd793aa19b6fa922273da36ed0a3ae  MyCreatorPlugin/assets/inspiration/nano-banana.zip
+bea0322893c413776664a7f9820d39c9ab18ba2b7b68e362eb1913345d6d1e52  MyCreatorPlugin/assets/inspiration/other-videos.zip
+758690201240d38aee3bdf27b3ddf6056f2f42484823034bde14e62ff92361ff  MyCreatorPlugin/assets/inspiration/seedance.zip
+d7ce38f0eb5e726b0cfb04bdbad2528f0d859b0058b4f9b9b38f34e0afdde8d8  MyCreatorPlugin/assets/inspiration/styles.zip
+
+工作树状态：
+ M MyCreatorPlugin/NOTICE
+ M MyCreatorPlugin/README.md
+ M MyCreatorPlugin/assets/inspiration/index.json
+ M MyCreatorPlugin/lib/client.js
+ M MyCreatorPlugin/locale/en.json
+ M MyCreatorPlugin/locale/zh.json
+ M MyCreatorPlugin/package.json
+ M MyCreatorPlugin/scripts/build-inspiration-packages.mjs
+ M MyCreatorPlugin/scripts/inspiration/build-report.json
+ M MyCreatorPlugin/scripts/inspiration/lib/adapters.mjs
+ M MyCreatorPlugin/scripts/inspiration/sources.json
+ M MyCreatorPlugin/src/client/features/inspiration/InspirationView.tsx
+ M MyCreatorPlugin/src/client/i18n.ts
+ M MyCreatorPlugin/test/client-contract.test.mjs
+ M MyCreatorPlugin/test/host-contract.test.mjs
+ M MyCreatorPlugin/test/inspiration-package.test.mjs
+ M thirdparty/README.md
+?? MyCreatorPlugin/assets/inspiration/ad-video.zip
+?? MyCreatorPlugin/assets/inspiration/other-videos.zip
+?? MyCreatorPlugin/assets/inspiration/seedance.zip
+?? docs/inspiration-case-libraries.csv
+?? docs/inspiration-case-libraries.md
+?? openspec/changes/add-mycreator-inspiration-thumbnails/
+?? openspec/changes/add-mycreator-video-inspiration-libraries/
+
+相邻活动变更：
+add-mycreator-video-inspiration-libraries progress= {'total': 15, 'complete': 14, 'remaining': 1}
+expand-mycreator-inspiration-libraries progress= {'total': 39, 'complete': 38, 'remaining': 1}

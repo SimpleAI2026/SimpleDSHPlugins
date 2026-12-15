@@ -164,15 +164,59 @@ source links are preserved per case where the upstream provides them.
   License: MIT with Attribution Requirement
   Attribution: yang0/handraw-style
 
+- awesome-ai-video-prompts (Seedance and other-videos libraries; split by model directory)
+  Repository: https://github.com/ofoxai/awesome-ai-video-prompts
+  Commit: 2dde84092283734d21bed71d1c6468c4cc944a2a
+  License: CC0-1.0
+  Attribution: ofoxai/awesome-ai-video-prompts
+
+- awesome-seedance-2-prompts (Seedance library)
+  Repository: https://github.com/YouMind-OpenLab/awesome-seedance-2-prompts
+  Commit: 8aa48d2fa229d2e660848a078ac91a95b14a1548
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Attribution: YouMind-OpenLab/awesome-seedance-2-prompts
+
+- awesome-grok-imagine-prompts (other-videos library)
+  Repository: https://github.com/YouMind-OpenLab/awesome-grok-imagine-prompts
+  Commit: 7fa1dac9438cd511af0b61d9ca3bf4bbc5df4823
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Attribution: YouMind-OpenLab/awesome-grok-imagine-prompts
+
+- awesome-ad-video-prompts (ad-video library)
+  Repository: https://github.com/LichAmnesia/awesome-ad-video-prompts
+  Commit: ac5b61177a81343e958f63212c4df7f25dc4c265
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Attribution: LichAmnesia/awesome-ad-video-prompts
+
+- awesome-seedance-2-5-prompts (Seedance library)
+  Repository: https://github.com/kinovi-ai/awesome-seedance-2-5-prompts
+  Commit: f5c2a69c23034cb3bdfd948f4c70648bab434637
+  License: MIT
+  Attribution: kinovi-ai/awesome-seedance-2-5-prompts
+
 Additional candidate sources retained in the repository's thirdparty archive
 but not redistributed in the inspiration packages: gpt4o-image-prompts (no
 LICENSE found), awesome-image-video-prompts (GPL-3.0 repository code and
 publisher-owned mixed media), and ai-image-prompts-skill (CMS-wide copy
-without per-case attribution or bundled images).
+without per-case attribution or bundled images). Video-library candidates that
+are archived in thirdparty but not redistributed: awesome-image-video-prompts
+(GPL-3.0), LearnPrompt-awesome-seedance, awesome-minimax-h3-prompts,
+awesome-MiniMax-H3-cases and xianyu110-awesome-minimax-h3-prompts (third-party
+prompt rights reserved), awesome-seedance-2.5-prompts (contradictory license
+statements), awesome-video-prompts and awesome-veo3-videos (no LICENSE found),
+and sources without image covers: awesome-seedance, lanshu-awesome-ai-video-kit,
+awesome-seedance-2.5-prompts-skills, awesome-seedance-prompts,
+awesome_sora2_prompt, Awesome-Veo3-Prompts and
+awesome-tiktok-shop-video-prompts, plus h3-prompt-journal (case journal).
+GokuScraper-seedance-2-prompts-datasets is kept in thirdparty but excluded from
+these packages because its 8,831 cases exceed the curated video scope.
 
-The current inspiration zip packages contain manifest and case JSON only.
-Image fields point to publicly reachable upstream URLs; the plugin does not
-bundle or proxy those image bytes. If a source has no usable public image URL
-it is excluded from the generated packages. The build-time source registry,
-case schema, and build report are maintained under
-MyCreatorPlugin/scripts/inspiration/.
+The current inspiration zip packages contain manifest and case JSON plus
+derived WebP thumbnails. Image fields point to publicly reachable upstream
+URLs; the plugin does not bundle or proxy the original full-resolution image
+bytes at runtime. Thumbnails are resized derivatives of the source images
+(long side up to 160px, at most 10KiB) and remain subject to the source
+licenses and attribution listed above. Cases with no usable image URL are
+excluded; cases whose upstream image URL is no longer reachable retain the
+original URL without a thumbnail. The build-time source registry, case schema,
+and build report are maintained under MyCreatorPlugin/scripts/inspiration/.

@@ -2,8 +2,8 @@
 
 对象：公开仓库 [SimpleAI2026/SimpleDSHPlugins](https://github.com/SimpleAI2026/SimpleDSHPlugins) 里的两个插件。
 
-- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.1.0
-- `Star500Plugin/`，包名 `dsh-star500-plugin`，版本 0.1.0
+- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.1.1
+- `Star500Plugin/`，包名 `dsh-star500-plugin`，版本 0.1.1
 
 整理日期：2026-12-15（北京时间）。调研时的提交是 `de62018c516b09180e20b71652259ef61baa7394`。
 
@@ -158,7 +158,7 @@ description:
 - 怎么投：提 PR，往 `data/plugins.json` 的 plugins 数组加条目，然后运行 `node scripts/validate.mjs` 和 `node scripts/render.mjs`。
 - 子目录：支持，条目用 `path` 写子目录。
 - 要求：有真实安装路径，例如 `dsh.bundle`；描述要符合实际功能。
-- 现在能不能投：能。草稿加入本地副本后 `validate.mjs` 通过。`verifiedAgainst` 暂填 `0.2.2-rc.5`，`status` 填 `unverified`。提交前应确认实际测过的 DSH 版本。
+- 现在能不能投：能。草稿加入本地副本后 `validate.mjs` 通过。`verifiedAgainst` 暂填 `0.3.0-rc.2`，`status` 填 `unverified`。提交前应确认实际测过的 DSH 版本。
 - 发布状态：已开出 [PR #289](https://github.com/dshworks/awesome-dsh-plugins/pull/289)，仍在等待审核。检查 `check` 已通过。
 
 ```json
@@ -172,7 +172,7 @@ description:
     "tags": ["vision", "capabilities"],
     "added": "2026-12-15",
     "lastVerified": "2026-12-15",
-    "verifiedAgainst": "0.2.2-rc.5",
+    "verifiedAgainst": "0.3.0-rc.2",
     "status": "unverified"
   },
   {
@@ -184,7 +184,7 @@ description:
     "tags": ["marketplace", "ui"],
     "added": "2026-12-15",
     "lastVerified": "2026-12-15",
-    "verifiedAgainst": "0.2.2-rc.5",
+    "verifiedAgainst": "0.3.0-rc.2",
     "status": "unverified"
   }
 ]
@@ -215,9 +215,9 @@ MyCreator 的 Issue 草稿：
 - 插件地址：https://github.com/SimpleAI2026/SimpleDSHPlugins/tree/main/MyCreatorPlugin
 - 子目录：`MyCreatorPlugin`
 - 固定提交：调研时为 `de62018c516b09180e20b71652259ef61baa7394`，提交时改成当时的 HEAD
-- 版本：0.1.0，未发布 npm
+- 版本：0.1.1，未发布 npm
 - 简短说明：DeepSeek Harness 创作工作台，提供图片、视频、灵感、游戏和小说五种模式，可配置服务商渠道，内置 Prompt 案例库。
-- 补充：engines.dsh `>=0.2.0-0 <0.3.0`；许可证 MIT（`MyCreatorPlugin/LICENSE`）
+- 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；许可证 MIT（`MyCreatorPlugin/LICENSE`）
 
 Star500 的 Issue 草稿：
 
@@ -226,7 +226,7 @@ Star500 的 Issue 草稿：
 - 插件地址：https://github.com/SimpleAI2026/SimpleDSHPlugins/tree/main/Star500Plugin
 - 子目录：`Star500Plugin`
 - 固定提交：调研时为 `de62018c516b09180e20b71652259ef61baa7394`，提交时改成当时的 HEAD
-- 版本：0.1.0，未发布 npm
+- 版本：0.1.1，未发布 npm
 - 简短说明：「精选插件」面板，列出 GitHub Stars 大于 500 的 DeepSeek Harness 插件，支持分类筛选、搜索、详情弹窗和安装。
 - 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；`package.json` 声明 MIT，但目录里目前没有 LICENSE 文件
 
@@ -309,7 +309,7 @@ dsh plugin --profile web add github:SimpleAI2026/SimpleDSHPlugins#path:/MyCreato
 dsh plugin --profile web add github:SimpleAI2026/SimpleDSHPlugins#path:/Star500Plugin
 
 ### 兼容与运行要求
-Node.js >= 22；MyCreatorPlugin engines.dsh >=0.2.0-0 <0.3.0，Star500Plugin engines.dsh >=0.2.0-0 <0.4.0-0
+Node.js >= 22；MyCreatorPlugin engines.dsh >=0.2.0-0 <0.4.0-0，Star500Plugin engines.dsh >=0.2.0-0 <0.4.0-0
 
 ### 许可证
 MIT（MyCreatorPlugin/LICENSE；Star500Plugin 在 package.json 中声明 MIT）

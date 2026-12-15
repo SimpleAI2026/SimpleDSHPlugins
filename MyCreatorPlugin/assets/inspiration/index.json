@@ -117,7 +117,88 @@
           "attribution": "yang0/handraw-style"
         }
       ]
+    },
+    {
+      "id": "seedance",
+      "name": "Seedance",
+      "description": "Seedance 2 / 2.5 等 Seedance 系列视频案例库",
+      "caseCount": 279,
+      "package": "seedance.zip",
+      "sources": [
+        {
+          "id": "awesome-ai-video-prompts",
+          "name": "Ofox AI Video Prompts",
+          "repository": "https://github.com/ofoxai/awesome-ai-video-prompts",
+          "commit": "2dde84092283734d21bed71d1c6468c4cc944a2a",
+          "license": "CC0-1.0",
+          "licenseNote": "LICENSE 为 CC0 1.0；保留逐案例作者与来源链接",
+          "attribution": "ofoxai/awesome-ai-video-prompts"
+        },
+        {
+          "id": "awesome-seedance-2-prompts",
+          "name": "YouMind Seedance 2.0 Video Prompts",
+          "repository": "https://github.com/YouMind-OpenLab/awesome-seedance-2-prompts",
+          "commit": "8aa48d2fa229d2e660848a078ac91a95b14a1548",
+          "license": "CC BY 4.0",
+          "licenseNote": "LICENSE 为 CC BY 4.0；README 声明总数为 CMS 总量，这里只收录仓库内嵌案例",
+          "attribution": "YouMind-OpenLab/awesome-seedance-2-prompts"
+        },
+        {
+          "id": "awesome-seedance-2-5-prompts",
+          "name": "Kinovi Seedance 2.5 Video Prompts",
+          "repository": "https://github.com/kinovi-ai/awesome-seedance-2-5-prompts",
+          "commit": "f5c2a69c23034cb3bdfd948f4c70648bab434637",
+          "license": "MIT",
+          "licenseNote": "MIT；Featured 区块与 All Prompts 重复，只收录 All Prompts",
+          "attribution": "kinovi-ai/awesome-seedance-2-5-prompts"
+        }
+      ]
+    },
+    {
+      "id": "ad-video",
+      "name": "广告视频",
+      "description": "广告与营销视频提示词案例库",
+      "caseCount": 52,
+      "package": "ad-video.zip",
+      "sources": [
+        {
+          "id": "awesome-ad-video-prompts",
+          "name": "Awesome AI Video-Ad Prompts",
+          "repository": "https://github.com/LichAmnesia/awesome-ad-video-prompts",
+          "commit": "ac5b61177a81343e958f63212c4df7f25dc4c265",
+          "license": "CC BY 4.0",
+          "licenseNote": "LICENSE 为 CC BY 4.0；README 说明提示词为原创贡献",
+          "attribution": "LichAmnesia/awesome-ad-video-prompts"
+        }
+      ]
+    },
+    {
+      "id": "other-videos",
+      "name": "其他视频",
+      "description": "Grok Imagine、Hailuo / 海螺、Wan 等视频模型案例库",
+      "caseCount": 427,
+      "package": "other-videos.zip",
+      "sources": [
+        {
+          "id": "awesome-ai-video-prompts",
+          "name": "Ofox AI Video Prompts",
+          "repository": "https://github.com/ofoxai/awesome-ai-video-prompts",
+          "commit": "2dde84092283734d21bed71d1c6468c4cc944a2a",
+          "license": "CC0-1.0",
+          "licenseNote": "LICENSE 为 CC0 1.0；保留逐案例作者与来源链接",
+          "attribution": "ofoxai/awesome-ai-video-prompts"
+        },
+        {
+          "id": "awesome-grok-imagine-prompts",
+          "name": "YouMind Grok Imagine Video Prompts",
+          "repository": "https://github.com/YouMind-OpenLab/awesome-grok-imagine-prompts",
+          "commit": "7fa1dac9438cd511af0b61d9ca3bf4bbc5df4823",
+          "license": "CC BY 4.0",
+          "licenseNote": "LICENSE 为 CC BY 4.0；README 声明总数为 CMS 总量，这里只收录仓库内嵌案例",
+          "attribution": "YouMind-OpenLab/awesome-grok-imagine-prompts"
+        }
+      ]
     }
   ],
-  "total": 2876
+  "total": 3634
 }

@@ -13,6 +13,7 @@ export interface InspirationCase {
   source: string;
   sourceId: string;
   image: string;
+  thumbnail?: string;
   category: string;
   sourceCategory?: string;
   sourceUrl?: string;
@@ -78,6 +79,9 @@ const LIBRARY_LABEL_KEYS: Record<string, string> = {
   'gpt-images': 'inspirationLibraryGpt',
   'nano-banana': 'inspirationLibraryNano',
   styles: 'inspirationLibraryStyles',
+  seedance: 'inspirationLibrarySeedance',
+  'ad-video': 'inspirationLibraryAdVideo',
+  'other-videos': 'inspirationLibraryOtherVideos',
 };
 
 const TAG_MAP_ZH: Record<string, string> = {
@@ -149,7 +153,20 @@ function isHttpImage(value: string): boolean {
   return /^https?:\/\//i.test(value);
 }
 
-function imageUrl(libraryId: string, item: InspirationCase, attempt: number): string {
+type InspirationImageVariant = 'thumbnail' | 'original';
+
+function imageUrl(libraryId: string, item: InspirationCase, attempt: number, variant: InspirationImageVariant): string {
+  if (variant === 'thumbnail' && item.thumbnail) {
+    const query = `libraryId=${encodeURIComponent(libraryId)}&caseId=${encodeURIComponent(item.id)}&variant=thumbnail${attempt > 0 ? `&retry=${attempt}` : ''}`;
+    const fallback = `/api/mycreator/inspiration-image?${query}`;
+    try {
+      const base = typeof document !== 'undefined' ? document.baseURI || '' : '';
+      if (base && base.endsWith('/')) return new URL(`api/mycreator/inspiration-image?${query}`, base).href;
+    } catch {
+      /* use the absolute fallback */
+    }
+    return fallback;
+  }
   if (isHttpImage(item.image)) {
     if (attempt <= 0) return item.image;
     return `${item.image}${item.image.includes('?') ? '&' : '?'}retry=${attempt}`;
@@ -174,7 +191,8 @@ function isCase(value: any): value is InspirationCase {
   return Boolean(value) && typeof value.id === 'string' && typeof value.name === 'string'
     && (value.type === 'image' || value.type === 'video') && typeof value.prompt === 'string'
     && typeof value.description === 'string' && typeof value.source === 'string' && typeof value.sourceId === 'string'
-    && typeof value.image === 'string' && typeof value.category === 'string';
+    && typeof value.image === 'string' && typeof value.category === 'string'
+    && (value.thumbnail === undefined || typeof value.thumbnail === 'string');
 }
 
 function isCatalog(value: any): value is InspirationCatalog {
@@ -300,19 +318,21 @@ function InspirationMedia({
   t,
   alt,
   className,
+  variant = 'thumbnail',
 }: {
   libraryId: string;
   item: InspirationCase;
   t: (key: string) => string;
   alt?: string;
   className?: string;
+  variant?: InspirationImageVariant;
 }) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setFailed(false);
     setAttempt(0);
-  }, [libraryId, item.id]);
+  }, [libraryId, item.id, variant]);
   if (failed) {
     return (
       <div className={`mc-insp-image-fail${className ? ` ${className}` : ''}`}>
@@ -335,9 +355,9 @@ function InspirationMedia({
   return (
     <img
       className={className}
-      src={imageUrl(libraryId, item, attempt)}
+      src={imageUrl(libraryId, item, attempt, variant)}
       alt={alt ?? item.imageAlt ?? item.name}
-      loading="lazy"
+      loading={variant === 'original' ? 'eager' : 'lazy'}
       onError={() => setFailed(true)}
     />
   );
@@ -676,7 +696,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
                                 setLightbox({ libraryId: activeLibrary.id, item });
                               }}
                             >
-                              <InspirationMedia libraryId={activeLibrary.id} item={item} t={t} />
+                              <InspirationMedia libraryId={activeLibrary.id} item={item} t={t} variant="thumbnail" />
                               {item.featured ? <span className="mc-insp-featured">{t('inspirationFeatured')}</span> : null}
                             </div>
                             <button
@@ -763,7 +783,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
                   setLightbox({ libraryId: activeLibrary.id, item: selectedCase });
                 }}
               >
-                <InspirationMedia libraryId={activeLibrary.id} item={selectedCase} t={t} alt={selectedCase.imageAlt ?? selectedCase.name} />
+                <InspirationMedia libraryId={activeLibrary.id} item={selectedCase} t={t} variant="thumbnail" alt={selectedCase.imageAlt ?? selectedCase.name} />
                 <span className="mc-insp-zoom-hint">{t('inspirationZoomHint')}</span>
               </div>
               <div className="mc-insp-inspector-body">
@@ -924,7 +944,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
               ×
             </button>
             <div className="mc-insp-lightbox-image">
-              <InspirationMedia libraryId={lightbox.libraryId} item={lightbox.item} t={t} alt={lightbox.item.imageAlt ?? lightbox.item.name} />
+              <InspirationMedia libraryId={lightbox.libraryId} item={lightbox.item} t={t} variant="original" alt={lightbox.item.imageAlt ?? lightbox.item.name} />
             </div>
             <div className="mc-insp-lightbox-caption">{lightbox.item.name}</div>
           </div>

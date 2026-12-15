@@ -120,3 +120,35 @@ node cli/bin/motion.js serve 4321
 - 相关规划：`../openspec/changes/integrate-mycreator-plugin/`
 
 > 本副本仅供对照；**不要**在该工作树内修改业务文件。
+
+---
+
+## 视频创作案例库留档（2026-12-15 新增）
+
+用户要求在 MyCreatorPlugin「灵感」中增加视频创作案例库，并从 GitHub、Hugging Face 等平台收集视频提示词 / 案例库。以下留档均为只读对照副本，不要修改其中内容。GitHub 仓库使用 `git clone --depth 1`；Hugging Face 数据集只下载元数据文件。是否接入灵感见 `../docs/inspiration-case-libraries.md`。
+
+| 目录 | 来源 | 留档版本 | Stars（2026-12-15） | 许可证 | 灵感接入 |
+| --- | --- | --- | --- | --- | --- |
+| [`GokuScraper-seedance-2-prompts-datasets/`](./GokuScraper-seedance-2-prompts-datasets) | https://huggingface.co/datasets/GokuScraper/seedance-2-prompts-datasets | revision `66dacc5fd21062f9e078a6099b2ac817616a0717`（下载 README.md、metadata.jsonl、.gitattributes，未下载视频） | HF likes 51 | CC BY 4.0 | 已接入 videos |
+| [`awesome-ai-video-prompts/`](./awesome-ai-video-prompts) | `git@github.com:ofoxai/awesome-ai-video-prompts.git` | `2dde84092283734d21bed71d1c6468c4cc944a2a` | 7 | CC0-1.0 | 已接入 videos |
+| [`awesome-seedance-2-prompts/`](./awesome-seedance-2-prompts) | `git@github.com:YouMind-OpenLab/awesome-seedance-2-prompts.git` | `8aa48d2fa229d2e660848a078ac91a95b14a1548` | 2,293 | CC BY 4.0 | 已接入 videos |
+| [`awesome-grok-imagine-prompts/`](./awesome-grok-imagine-prompts) | `git@github.com:YouMind-OpenLab/awesome-grok-imagine-prompts.git` | `7fa1dac9438cd511af0b61d9ca3bf4bbc5df4823` | 63 | CC BY 4.0 | 已接入 videos |
+| [`awesome-ad-video-prompts/`](./awesome-ad-video-prompts) | `git@github.com:LichAmnesia/awesome-ad-video-prompts.git` | `ac5b61177a81343e958f63212c4df7f25dc4c265` | 86 | CC BY 4.0 | 已接入 videos |
+| [`awesome-seedance-2-5-prompts/`](./awesome-seedance-2-5-prompts) | `git@github.com:kinovi-ai/awesome-seedance-2-5-prompts.git` | `f5c2a69c23034cb3bdfd948f4c70648bab434637` | 50 | MIT | 已接入 videos |
+| [`awesome-seedance/`](./awesome-seedance) | `git@github.com:ZeroLu/awesome-seedance.git` | `e6b3bb795224e991a28490c9e590b4e331b82128` | 2,922 | MIT | 未接入：缺少图片封面 |
+| [`LearnPrompt-awesome-seedance/`](./LearnPrompt-awesome-seedance) | `git@github.com:LearnPrompt/awesome-seedance.git` | `0b6058ded794b5309b922ec2d8200a93971d2023` | 2,851 | 代码 MIT；提示词归原作者 | 未接入：再分发许可不清 |
+| [`awesome-video-prompts/`](./awesome-video-prompts) | `git@github.com:songguoxs/awesome-video-prompts.git` | `f519d7c69990ee11ec20a069ae453633252a6a49` | 604 | 未发现 LICENSE | 未接入：无许可证且缺少图片封面 |
+| [`h3-prompt-journal/`](./h3-prompt-journal) | `git@github.com:LoveRain1997/h3-prompt-journal.git` | `c65175ac4cf4d55947e002839ac4cfa088bb705a` | 608 | MIT | 未接入：案例日记形式 |
+| [`lanshu-awesome-ai-video-kit/`](./lanshu-awesome-ai-video-kit) | `git@github.com:cclank/lanshu-awesome-ai-video-kit.git` | `f4c1bbd09800a0002a169465d14060e3b6a88f1e` | 480 | MIT | 未接入：没有示例图或封面 |
+| [`awesome-seedance-2.5-prompts-skills/`](./awesome-seedance-2.5-prompts-skills) | `git@github.com:AtlasCloudAI/awesome-seedance-2.5-prompts-skills.git` | `7c04ae344c15198ff2fbdb7aa867de410c8204b6` | 290 | CC BY 4.0 | 未接入：多数案例只有视频预览 |
+| [`awesome-minimax-h3-prompts/`](./awesome-minimax-h3-prompts) | `git@github.com:BeatAPI/awesome-minimax-h3-prompts.git` | `9ab2729f8ed63a5e346187a7d18dca4759ae66ad` | 231 | 文档 CC BY 4.0；第三方提示词不重新授权 | 未接入：再分发许可不清 |
+| [`awesome-MiniMax-H3-cases/`](./awesome-MiniMax-H3-cases) | `git@github.com:SkyNotSilent/awesome-MiniMax-H3-cases.git` | `b67711725fd1d77772ab6954c32eb539b3b31e5f` | 224 | MIT 仅覆盖代码与文档 | 未接入：第三方权利保留，多数无完整提示词 |
+| [`awesome_sora2_prompt/`](./awesome_sora2_prompt) | `git@github.com:zhangchenchen/awesome_sora2_prompt.git` | `9e797e75506d384f96c75e94527b06a001bcf1e4` | 222 | MIT | 未接入：缺少示例图或封面 |
+| [`awesome-seedance-2.5-prompts/`](./awesome-seedance-2.5-prompts) | `git@github.com:Evolink-AI/awesome-seedance-2.5-prompts.git` | `899155e114711e541b3ff69c54ab318d05300606` | 194 | 许可证不清（LICENSE 与 README 矛盾） | 未接入：许可证不清 |
+| [`awesome-veo3-videos/`](./awesome-veo3-videos) | `git@github.com:jax-explorer/awesome-veo3-videos.git` | `20b84c07fa46ecb15c158e1174fba820281815a0` | 120 | 未发现 LICENSE | 未接入：无许可证且缺少图片封面 |
+| [`xianyu110-awesome-minimax-h3-prompts/`](./xianyu110-awesome-minimax-h3-prompts) | `git@github.com:xianyu110/awesome-minimax-h3-prompts.git` | `cd5168c0a4ddf3536e7b74c15d3641e7724beed0` | 77 | MIT 不覆盖作者原创提示词 | 未接入：混合授权 |
+| [`Awesome-Veo3-Prompts/`](./Awesome-Veo3-Prompts) | `git@github.com:liu-kaining/Awesome-Veo3-Prompts.git` | `366773db63827e07a09386a86fd0bbc9fd08eb39` | 77 | MIT | 未接入：缺少示例图或封面 |
+| [`awesome-seedance-prompts/`](./awesome-seedance-prompts) | `git@github.com:HuyLe82US/awesome-seedance-prompts.git` | `80692bb19aaf1c8a1eef9c22e882a959b953d461` | 75 | MIT（README 徽章写 CC BY 4.0） | 未接入：缺少图片封面 |
+| [`awesome-tiktok-shop-video-prompts/`](./awesome-tiktok-shop-video-prompts) | `git@github.com:Clipcat-ai/awesome-tiktok-shop-video-prompts.git` | `6afd5abb040768c7cb41a70b835bb0711971941e` | 15 | CC BY 4.0 | 未接入：缺少预览图 |
+
+另：[`awesome-image-video-prompts/`](./awesome-image-video-prompts)（ai-boost，GPL-3.0）在上次图像案例库调研时已留档，本次未改动，视频部分同样不接入。
