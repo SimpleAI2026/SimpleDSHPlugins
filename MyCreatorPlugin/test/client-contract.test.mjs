@@ -14,59 +14,186 @@ const clientUrl = new URL('../lib/client.js', import.meta.url);
 const MODE_VISIBILITY_KEY = 'mycreator.mode_visibility.v1';
 const ALL_MODES_VISIBILITY = { game: true, novel: true };
 
+const TEST_SOURCES = {
+  'awesome-gpt-image-2': {
+    id: 'awesome-gpt-image-2', name: 'Awesome GPT Image 2',
+    repository: 'https://github.com/freestylefly/awesome-gpt-image-2', commit: 'cbe4381e9722d57879b7bb41ec223e30de334b1a',
+    license: 'MIT', attribution: 'freestylefly/awesome-gpt-image-2',
+  },
+  'awesome-gpt-image-2-API-Prompts': {
+    id: 'awesome-gpt-image-2-API-Prompts', name: 'EvoLink GPT Image 2 Prompts',
+    repository: 'https://github.com/EvoLinkAI/awesome-gpt-image-2-API-Prompts', commit: 'e2a269ad1a055a0b4f6c1e170341c6c1aba30faa',
+    license: 'CC0-1.0', attribution: 'EvoLinkAI/awesome-gpt-image-2-API-Prompts',
+  },
+  'GPT-Image2-Skill': {
+    id: 'GPT-Image2-Skill', name: 'GPT-Image2-Skill',
+    repository: 'https://github.com/wuyoscar/GPT-Image2-Skill', commit: '90eba1849118467f6d8159807bdfac1e76b18868',
+    license: 'MIT', attribution: 'wuyoscar/GPT-Image2-Skill',
+  },
+  'awesome-gpt-image': {
+    id: 'awesome-gpt-image', name: 'Awesome GPT Image',
+    repository: 'https://github.com/ZeroLu/awesome-gpt-image', commit: '565dd16421c23744c0b6f9e863b25d872afe14db',
+    license: 'MIT', attribution: 'ZeroLu/awesome-gpt-image',
+  },
+  'YouMind-OpenLab-awesome-gpt-image-2': {
+    id: 'YouMind-OpenLab-awesome-gpt-image-2', name: 'YouMind GPT Image 2 Prompts',
+    repository: 'https://github.com/YouMind-OpenLab/awesome-gpt-image-2', commit: '70ecdeec182ac1ac85e920d52bd387073114cdd2',
+    license: 'CC BY 4.0', attribution: 'YouMind-OpenLab/awesome-gpt-image-2',
+  },
+  'Awesome-Nano-Banana-images': {
+    id: 'Awesome-Nano-Banana-images', name: 'Awesome Nano Banana Images',
+    repository: 'https://github.com/PicoTrex/Awesome-Nano-Banana-images', commit: '2558bf0bb825be150c5d1aeab918cd90004882d3',
+    license: 'Apache-2.0', attribution: 'PicoTrex/Awesome-Nano-Banana-images',
+  },
+  'awesome-nano-banana-pro-prompts': {
+    id: 'awesome-nano-banana-pro-prompts', name: 'YouMind Nano Banana Pro Prompts',
+    repository: 'https://github.com/YouMind-OpenLab/awesome-nano-banana-pro-prompts', commit: '72dfb0a0852519b40f4555d38dc021aafa6ce7e0',
+    license: 'CC BY 4.0', attribution: 'YouMind-OpenLab/awesome-nano-banana-pro-prompts',
+  },
+  'awesome-nanobanana-pro': {
+    id: 'awesome-nanobanana-pro', name: 'Awesome Nano Banana Pro',
+    repository: 'https://github.com/ZeroLu/awesome-nanobanana-pro', commit: '67425e73cfc1e0a59c295027607ebb0a36648560',
+    license: 'MIT', attribution: 'ZeroLu/awesome-nanobanana-pro',
+  },
+  'banana-prompt-quicker': {
+    id: 'banana-prompt-quicker', name: 'Banana Prompt Quicker',
+    repository: 'https://github.com/glidea/banana-prompt-quicker', commit: 'a8ea442947d095251143a2d7cddaa0a3a3eaf800',
+    license: 'MIT', attribution: 'glidea/banana-prompt-quicker',
+  },
+  'handraw-style': {
+    id: 'handraw-style', name: 'Handraw Style',
+    repository: 'https://github.com/yang0/handraw-style', commit: 'd7a094f09aa98a150d8fbe294d5dce3e041c14ca',
+    license: 'MIT with Attribution Requirement', attribution: 'yang0/handraw-style',
+  },
+};
+
+const TEST_INSPIRATION_LIBRARIES = {
+  'gpt-images': {
+    schemaVersion: 2,
+    id: 'gpt-images',
+    name: 'GPT Images',
+    description: 'GPT Image 2 / 2.5 / 2.6 案例库',
+    caseCount: 2,
+    sources: [
+      TEST_SOURCES['awesome-gpt-image-2'],
+      TEST_SOURCES['awesome-gpt-image-2-API-Prompts'],
+      TEST_SOURCES['GPT-Image2-Skill'],
+      TEST_SOURCES['awesome-gpt-image'],
+      TEST_SOURCES['YouMind-OpenLab-awesome-gpt-image-2'],
+    ],
+    cases: [
+      {
+        id: 'awesome-gpt-image-2::544',
+        name: '幼儿词汇拆解学习卡',
+        type: 'image',
+        prompt: 'Create a clean, child-friendly educational vocabulary poster.',
+        description: 'Create a clean, child-friendly educational vocabulary poster.',
+        source: 'Awesome GPT Image 2',
+        sourceId: 'awesome-gpt-image-2',
+        image: '/images/case544.webp',
+        imageAlt: '幼儿词汇拆解学习卡',
+        category: 'Posters & Typography',
+        tags: ['Poster'],
+        featured: true,
+        sourceUrl: 'https://x.com/Naiknelofar788/status/1',
+        author: '@Naiknelofar788',
+        additionalAttributions: [
+          {
+            source: 'EvoLink GPT Image 2 Prompts',
+            sourceId: 'awesome-gpt-image-2-API-Prompts',
+            sourceUrl: 'https://example.invalid/evolink-case',
+            author: '@EvoLink',
+          },
+        ],
+      },
+      {
+        id: 'awesome-gpt-image-2::video-1',
+        name: '视频灵感示例',
+        type: 'video',
+        prompt: 'A cinematic video prompt for a floating train at night.',
+        description: 'A cinematic video prompt used by the gallery.',
+        source: 'Awesome GPT Image 2',
+        sourceId: 'awesome-gpt-image-2',
+        image: 'https://example.invalid/case545.jpg',
+        imageAlt: '视频灵感示例',
+        category: 'Architecture & Spaces',
+        tags: ['3D'],
+        featured: false,
+      },
+    ],
+  },
+  'nano-banana': {
+    schemaVersion: 2,
+    id: 'nano-banana',
+    name: 'Nano Banana',
+    description: 'Nano Banana / Nano Banana Pro 案例库',
+    caseCount: 1,
+    sources: [
+      TEST_SOURCES['Awesome-Nano-Banana-images'],
+      TEST_SOURCES['awesome-nano-banana-pro-prompts'],
+      TEST_SOURCES['awesome-nanobanana-pro'],
+      TEST_SOURCES['banana-prompt-quicker'],
+    ],
+    cases: [
+      {
+        id: 'Awesome-Nano-Banana-images::pro-1',
+        name: '浮世绘闪卡',
+        type: 'image',
+        prompt: '一张日式浮世绘风格的收藏级集换式卡牌设计。',
+        description: '日式浮世绘收藏卡牌。',
+        source: 'Awesome Nano Banana Images',
+        sourceId: 'Awesome-Nano-Banana-images',
+        image: 'https://example.invalid/nano-pro-1.jpg',
+        imageAlt: '浮世绘闪卡',
+        category: 'Illustration & Art',
+        tags: ['Nano Banana Pro'],
+      },
+    ],
+  },
+  styles: {
+    schemaVersion: 2,
+    id: 'styles',
+    name: '风格图鉴',
+    description: '手绘风格、排版图型与单色配方',
+    caseCount: 1,
+    sources: [TEST_SOURCES['handraw-style']],
+    cases: [
+      {
+        id: 'handraw-style::s-001',
+        name: 'FA-001 Playful Deadpan Doodle',
+        type: 'image',
+        prompt: '手绘风格 FA-001 · Playful Deadpan Doodle（原参考：Gemma Correll）。',
+        description: '松散黑线、怪萌人物、少量点色、白底、日常吐槽与尴尬幽默。',
+        source: 'Handraw Style',
+        sourceId: 'handraw-style',
+        image: '/images/individual/FA/FA-001.webp',
+        imageAlt: 'Playful Deadpan Doodle',
+        category: '风格 · FA 国际社论幽默 / Editorial & Humor Doodle',
+        tags: ['FA 国际社论幽默 / Editorial & Humor Doodle'],
+        author: 'Gemma Correll',
+      },
+    ],
+  },
+};
+
 const TEST_INSPIRATION_CATALOG = {
-  schemaVersion: 1,
-  snapshot: { plugin: 'dsh-image-gen', version: '0.13.0', repository: 'https://github.com/shanliuling/dsh-image-gen', license: 'Apache-2.0' },
-  total: 3,
-  sources: [
+  schemaVersion: 2,
+  total: 4,
+  libraries: [
     {
-      id: 'awesome-gpt-image-2',
-      label: 'GPT Image 2 案例库',
-      repository: 'https://github.com/freestylefly/awesome-gpt-image-2',
-      version: 'c7d293963b21c60bf338003915438cc5c39dd3ca',
-      updatedAt: '2026-08-28T10:24:55Z',
-      license: 'Apache-2.0',
-      attribution: 'dsh-image-gen / awesome-gpt-image-2',
-      categories: ['Posters & Typography', 'Architecture & Spaces'],
-      styles: ['Poster', '3D'],
-      scenes: ['Creative'],
-      cases: [
-        {
-          id: '544', title: '幼儿词汇拆解学习卡', image: '/images/case544.jpg', imageAlt: '幼儿词汇拆解学习卡',
-          prompt: 'Create a clean, child-friendly educational vocabulary poster.', promptPreview: 'Create a clean...',
-          category: 'Posters & Typography', styles: ['Poster'], scenes: ['Creative'], featured: true, mediaType: 'image',
-          sourceLabel: '@Naiknelofar788', sourceUrl: 'https://x.com/Naiknelofar788/status/1',
-        },
-        {
-          id: 'video-1', title: '视频灵感示例', image: '/images/case545.jpg', imageAlt: '视频灵感示例',
-          prompt: 'A cinematic video prompt for a floating train at night.', promptPreview: 'A cinematic...',
-          category: 'Architecture & Spaces', styles: ['3D'], scenes: ['Creative'], featured: false, mediaType: 'video',
-        },
-      ],
+      id: 'gpt-images', name: 'GPT Images', description: 'GPT Image 2 / 2.5 / 2.6 案例库', caseCount: 2, package: 'gpt-images.zip',
+      sources: TEST_INSPIRATION_LIBRARIES['gpt-images'].sources,
     },
     {
-      id: 'handraw-style',
-      label: '手绘风格图鉴',
-      repository: 'https://github.com/yang0/handraw-style',
-      version: '50998b094866e22007001161bca12c892a3796b1',
-      updatedAt: '2026-09-27T14:24:28+08:00',
-      imageRevision: '3',
-      license: 'Apache-2.0',
-      attribution: 'dsh-image-gen / handraw-style',
-      categories: ['风格 · A 国际社论漫画 / 幽默手绘'],
-      styles: ['Playful Deadpan Doodle'],
-      scenes: [],
-      cases: [
-        {
-          id: 's-001', title: '#001 Playful Deadpan Doodle', image: '/images/individual/001-200/001.webp', imageAlt: '手绘风格 001 Playful Deadpan Doodle',
-          prompt: '手绘风格 #001 · Playful Deadpan Doodle（原参考：Gemma Correll）。', promptPreview: 'Playful Deadpan Doodle',
-          category: '风格 · A 国际社论漫画 / 幽默手绘', styles: ['Playful Deadpan Doodle'], scenes: [], featured: false, mediaType: 'image',
-        },
-      ],
+      id: 'nano-banana', name: 'Nano Banana', description: 'Nano Banana / Nano Banana Pro 案例库', caseCount: 1, package: 'nano-banana.zip',
+      sources: TEST_INSPIRATION_LIBRARIES['nano-banana'].sources,
+    },
+    {
+      id: 'styles', name: '风格图鉴', description: '手绘风格、排版图型与单色配方', caseCount: 1, package: 'styles.zip',
+      sources: TEST_INSPIRATION_LIBRARIES.styles.sources,
     },
   ],
 };
-
 
 const TEST_PROVIDER_PRESETS = [
   { id: 'minimax', provider: 'minimax', name: 'MiniMax Global', baseUrl: 'https://api.minimax.io', docsUrl: 'https://platform.minimax.io/docs', imageModel: 'image-01', videoModel: 'MiniMax-Hailuo-2.3', models: [{ id: 'image-01', type: 'image' }, { id: 'image-01-live', type: 'image' }, { id: 'MiniMax-Hailuo-2.3', type: 'video' }, { id: 'MiniMax-H3', type: 'video' }] },
@@ -133,6 +260,11 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, duplic
     }
     if (body.action === 'inspirations') {
       return new Response(JSON.stringify({ ok: true, catalog: TEST_INSPIRATION_CATALOG }), { status: 200 });
+    }
+    if (body.action === 'inspiration-library') {
+      const library = TEST_INSPIRATION_LIBRARIES[body.libraryId];
+      if (!library) return new Response(JSON.stringify({ ok: false, error: { code: 'inspiration-library-not-found', message: 'unknown library' } }), { status: 200 });
+      return new Response(JSON.stringify({ ok: true, library }), { status: 200 });
     }
     if (body.action === 'heartbeat') {
       return new Response(JSON.stringify({ ok: true, heartbeat: {}, uiCommand: null }), { status: 200 });
@@ -2654,7 +2786,7 @@ test('灵感模式常驻、不受游戏小说开关影响且可持久化恢复',
   assert.equal(fromHandoff.dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'inspiration');
 });
 
-test('灵感页使用 MyCreator 控件与主题，支持来源切换、检索筛选、收藏和键盘可达的做同款按钮', async (t) => {
+test('灵感页使用 MyCreator 控件与主题，支持案例库切换、检索筛选、收藏和键盘可达的做同款按钮', async (t) => {
   const { container, dom, fetchCalls } = await mountWorkbench(t, {
     allModes: false,
     seed: { 'mycreator.active_mode.v1': 'inspiration' },
@@ -2666,7 +2798,9 @@ test('灵感页使用 MyCreator 控件与主题，支持来源切换、检索筛
   assert.equal(section.querySelectorAll('.mc-insp-toolbar .mc-select-trigger').length, 1, '搜索区只保留分类 JimengSelect，不得再提供全部风格/全部场景选择');
   assert.equal(section.textContent.includes('全部风格'), false);
   assert.equal(section.textContent.includes('全部场景'), false);
-  assert.deepEqual([...section.querySelectorAll('.mc-insp-source')].map((node) => node.textContent), ['GPT Image 2 案例库', '手绘风格图鉴']);
+  assert.deepEqual([...section.querySelectorAll('.mc-insp-source')].map((node) => node.textContent), ['GPT Images', 'Nano Banana', '风格图鉴']);
+  assert.equal(fetchCalls.filter((body) => body.action === 'inspirations').length, 1);
+  assert.deepEqual(fetchCalls.filter((body) => body.action === 'inspiration-library').map((body) => body.libraryId), ['gpt-images'], '首屏只加载当前案例库');
   assert.equal(section.querySelectorAll('.mc-insp-card').length, 2);
   assert.equal(section.querySelectorAll('.mc-insp-card [data-action="make-same"]').length, 2);
   const firstMake = section.querySelector('.mc-insp-card [data-action="make-same"]');
@@ -2684,7 +2818,11 @@ test('灵感页使用 MyCreator 控件与主题，支持来源切换、检索筛
   assert.match(css, /\.mc-insp-toolbar\s*\{[^}]*display:\s*grid[^}]*grid-template-columns:\s*minmax\(0, 1fr\) max-content minmax\(150px, 200px\)/);
   assert.match(css, /\.mc-insp-toolbar \.mc-insp-search, \.mc-insp-toolbar \.mc-select-wrap\s*\{[^}]*width:\s*100%/);
   assert.match(css, /\.mc-insp-toolbar \.mc-select-trigger\s*\{[^}]*width:\s*100%/);
-  assert.match(section.querySelector('.mc-insp-visual img').getAttribute('src'), /\/api\/mycreator\/inspiration-image\?sourceId=awesome-gpt-image-2&caseId=544/);
+  assert.match(section.querySelector('.mc-insp-visual img').getAttribute('src'), /\/api\/mycreator\/inspiration-image\?libraryId=gpt-images&caseId=awesome-gpt-image-2%3A%3A544/);
+  assert.equal(section.querySelectorAll('.mc-insp-visual img')[1].getAttribute('src'), 'https://example.invalid/case545.jpg', '远程图片地址应直接使用');
+  assert.equal(section.querySelector('.mc-insp-card-source').textContent, 'Awesome GPT Image 2');
+  assert.match(section.querySelector('.mc-insp-desc').textContent, /child-friendly educational vocabulary/);
+  assert.match(section.querySelector('.mc-insp-extra-sources').textContent, /EvoLink GPT Image 2 Prompts/);
 
   const search = section.querySelector('.mc-insp-search input');
   await act(async () => { setInputValue(dom, search, 'floating train'); });
@@ -2702,11 +2840,12 @@ test('灵感页使用 MyCreator 控件与主题，支持来源切换、检索筛
   await flush();
   assert.equal(section.querySelectorAll('.mc-insp-card').length, 1, '分类筛选必须收敛结果');
 
-  await click(section.querySelectorAll('.mc-insp-source')[1]);
+  await click(section.querySelectorAll('.mc-insp-source')[2]);
   await flush();
-  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1, '切换来源后使用新来源案例');
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1, '切换案例库后使用新案例库数据');
   assert.ok(section.querySelector('.mc-insp-card-title').textContent.includes('Playful Deadpan Doodle'));
-  assert.equal(section.querySelector('.mc-insp-search input').value, '', '切换来源必须清空搜索与筛选');
+  assert.equal(section.querySelector('.mc-insp-search input').value, '', '切换案例库必须清空搜索与筛选');
+  assert.deepEqual(fetchCalls.filter((body) => body.action === 'inspiration-library').map((body) => body.libraryId), ['gpt-images', 'styles']);
 
   const favoriteButton = section.querySelector('.mc-insp-card-fav');
   await click(favoriteButton);
@@ -2727,9 +2866,47 @@ test('灵感页使用 MyCreator 控件与主题，支持来源切换、检索筛
     },
   });
   await flush();
-  await click(reloaded.container.querySelectorAll('.mc-insp-source')[1]);
+  await click(reloaded.container.querySelectorAll('.mc-insp-source')[2]);
   await flush();
   assert.ok(reloaded.container.querySelector('.mc-insp-card-fav').classList.contains('active'), '收藏必须跨重新打开保留');
+});
+
+test('灵感页只加载当前案例库，切换后复用已加载案例并隔离单库错误', async (t) => {
+  const { container, fetchCalls } = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+  });
+  await flush();
+  assert.deepEqual(fetchCalls.filter((body) => body.action === 'inspiration-library').map((body) => body.libraryId), ['gpt-images']);
+  const section = container.querySelector('.mc-insp');
+  await click(section.querySelectorAll('.mc-insp-source')[1]);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 1);
+  assert.match(section.querySelector('.mc-insp-card-title').textContent, /浮世绘闪卡/);
+  assert.deepEqual(fetchCalls.filter((body) => body.action === 'inspiration-library').map((body) => body.libraryId), ['gpt-images', 'nano-banana']);
+  await click(section.querySelectorAll('.mc-insp-source')[0]);
+  await flush();
+  assert.equal(section.querySelectorAll('.mc-insp-card').length, 2);
+  assert.equal(fetchCalls.filter((body) => body.action === 'inspiration-library').length, 2, '切回已加载案例库不得重新请求');
+
+  const broken = await mountWorkbench(t, {
+    allModes: false,
+    seed: { 'mycreator.active_mode.v1': 'inspiration' },
+    handlers: {
+      'inspiration-library': async (body) => (body.libraryId === 'nano-banana'
+        ? { ok: false, error: { code: 'inspiration-package-invalid', message: 'broken package' } }
+        : { ok: true, library: TEST_INSPIRATION_LIBRARIES[body.libraryId] }),
+    },
+  });
+  await flush();
+  await click(broken.container.querySelectorAll('.mc-insp-source')[1]);
+  await flush();
+  const error = broken.container.querySelector('.mc-insp-empty.error');
+  assert.ok(error, '单库加载失败应显示错误');
+  assert.ok(error.querySelector('button'), '失败后应提供重试');
+  await click(broken.container.querySelectorAll('.mc-insp-source')[0]);
+  await flush();
+  assert.equal(broken.container.querySelectorAll('.mc-insp-card').length, 2, '其他案例库仍可浏览');
 });
 
 test('灵感卡片做同款按图片/视频媒体类型切换并带入提示词，不触发生成', async (t) => {
@@ -2742,18 +2919,19 @@ test('灵感卡片做同款按图片/视频媒体类型切换并带入提示词�
   await click(imageMake);
   await flush();
   assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
-  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_CATALOG.sources[0].cases[0].prompt);
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_LIBRARIES['gpt-images'].cases[0].prompt);
   assert.equal(fetchCalls.some((body) => body.action === 'generate'), false);
 
   await click([...container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '灵感'));
   await flush();
   assert.equal(fetchCalls.filter((body) => body.action === 'inspirations').length, 1, '灵感目录成功加载后应在会话内复用');
+  assert.equal(fetchCalls.filter((body) => body.action === 'inspiration-library').length, 1, '当前案例库加载后应在会话内复用');
   const videoMake = container.querySelector('[data-inspiration-id="awesome-gpt-image-2::video-1"] [data-action="make-same"]');
   assert.ok(videoMake, '视频媒体类型的灵感卡片必须显示做同款');
   await click(videoMake);
   await flush();
   assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '视频');
-  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_CATALOG.sources[0].cases[1].prompt);
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_LIBRARIES['gpt-images'].cases[1].prompt);
   assert.equal(fetchCalls.some((body) => body.action === 'generate'), false);
 });
 
@@ -2778,7 +2956,7 @@ test('从灵感做同款回到图片模式时保留模型比例等草稿参数',
   await click(imageMake);
   await flush();
   assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
-  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_CATALOG.sources[0].cases[0].prompt);
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, TEST_INSPIRATION_LIBRARIES['gpt-images'].cases[0].prompt);
   assert.match(container.querySelector('.mc-composer .mc-select-trigger[aria-label*="比例"]').textContent, /16:9/, '做同款只更新提示词，不得重置比例');
   assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
 });

@@ -5,7 +5,7 @@ import { runPreflight } from '../workspace/preflight.ts';
 import { revealDirectory } from '../media/artifacts.ts';
 import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, scanWorkspace, scaffoldProject, writeWorkspaceText } from '../workspace/projects.ts';
 import { generateDirectText, listDirectTextModels } from '../llm/direct-text.ts';
-import { publicInspirationCatalog } from '../inspiration/catalog.ts';
+import type { InspirationStore } from '../inspiration/store.ts';
 
 export const ROUTE_PATH = '/api/mycreator';
 
@@ -47,6 +47,7 @@ export function createRouteHandler({
   configStore,
   submissions,
   uiBridge,
+  inspiration,
   getDefaultWorkspace,
 }: {
   media: any;
@@ -55,6 +56,7 @@ export function createRouteHandler({
   configStore: any;
   submissions: any;
   uiBridge: any;
+  inspiration: InspirationStore;
   getDefaultWorkspace: () => string | undefined;
 }) {
   function resolveWorkspaceRoot(explicit?: unknown): string {
@@ -126,7 +128,12 @@ export function createRouteHandler({
           return json({ ok: true, models, channels: media.channels() });
         }
         case 'inspirations':
-          return json({ ok: true, catalog: publicInspirationCatalog() });
+          return json({ ok: true, catalog: await inspiration.catalog() });
+        case 'inspiration-library': {
+          const libraryId = typeof body.libraryId === 'string' ? body.libraryId.trim() : '';
+          if (!libraryId) return json({ ok: false, error: { code: 'inspiration-library-required', message: 'libraryId is required' } }, 400);
+          return json({ ok: true, library: await inspiration.library(libraryId) });
+        }
         case 'llm_models':
           return json({ ok: true, ...await listDirectTextModels(ctx) });
         case 'llm_generate':

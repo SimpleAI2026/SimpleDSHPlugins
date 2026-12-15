@@ -1,0 +1,13 @@
+# 实施前基线（2026-12-15 10:31 CST）
+
+命令：npm --prefix MyCreatorPlugin test
+结果：退出码 0；tests 166 / pass 166 / fail 0。
+
+灵感实现基线：
+- 2 个来源页签：awesome-gpt-image-2（541 条）与 handraw-style（435 条）
+- 合计 976 条案例，schema v1
+- 976 张松散 WebP 图片位于 assets/inspiration/<sourceId>/ 下，约 60MB
+- 目录 JSON 内嵌在 Host bundle，客户端首次进入一次读取全部案例
+- 图片由 /api/mycreator/inspiration-image?sourceId=…&caseId=… 读取本地资产
+
+说明：该基线在开始重构前运行和记录；旧 data JSON 与松散图片在实施中已按新方案移除。

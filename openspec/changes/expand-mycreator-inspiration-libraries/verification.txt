@@ -1,0 +1,22 @@
+# 实施后验证（2026-12-15 11:07 CST）
+
+命令：npm --prefix MyCreatorPlugin run verify
+结果：退出码 0；typecheck、check:build、check:bundle 均通过；tests 173 / pass 173 / fail 0。
+
+构建产物：
+- assets/inspiration/index.json + gpt-images.zip + nano-banana.zip + styles.zip
+- 合计 2,876 条案例：GPT Images 1,634（5 来源）、Nano Banana 616（4 来源）、风格图鉴 626（1 来源）
+- assets/inspiration 约 1.4MB；三个 zip 只含 manifest 与 case JSON，无第三方图片字节
+- 旧 976 条案例 ID 全部保留（test/fixtures/inspiration-legacy-ids.json 回归）
+- 旧 data JSON、松散图片目录与下载/压缩脚本已移除
+
+额外验证：
+- npm run assets:inspiration 生成 3 个包与 index；npm run assets:inspiration:check 为 dry-run
+- 来源登记表 13 个候选、10 个纳入、3 个排除；许可、提交与 NOTICE 一致
+- 无图片/无 Prompt 条目构建期剔除；NSFW 33 条被排除
+- Host Zip 读取器、CRC、损坏包、索引按库加载、图片路由与本地图片用例均通过
+- 客户端按库懒加载、单库错误隔离、缓存、旧收藏、搜索、做同款均通过契约测试
+- README 的三个 case JSON 示例通过 Host validateCase
+
+未执行项：
+- 在真实 DSH 桌面 App 中的人工视觉验收尚未执行（需安装/重启客户端后由人工确认）。

@@ -341,9 +341,15 @@ var ZH = {
   inspirationImageFailed: "图片暂时无法读取",
   inspirationAllLoaded: "已展示全部 {n} 个案例",
   inspirationLoadMore: "加载更多",
+  inspirationLibrariesAria: "案例库",
+  inspirationLibraryGpt: "GPT Images",
+  inspirationLibraryNano: "Nano Banana",
+  inspirationLibraryStyles: "风格图鉴",
+  inspirationSourceCount: "{n} 个来源",
+  inspirationAlsoFoundIn: "相同 Prompt 的其他来源",
   inspirationSourceAwesome: "GPT Image 2 案例库",
   inspirationSourceHandraw: "手绘风格图鉴",
-  inspirationFooterAttribution: "素材来源：dsh-image-gen 快照（Apache-2.0）及上游案例库；图片已压缩并随插件内置",
+  inspirationFooterAttribution: "来源与许可：",
   cardTextToImage: "文生图创作",
   cardTextToImageDesc: "MiniMax Image-01 / 多渠道高画质出图",
   cardImageToImage: "参考图生图",
@@ -756,9 +762,15 @@ var EN = {
   inspirationImageFailed: "Image is temporarily unavailable",
   inspirationAllLoaded: "All {n} examples displayed",
   inspirationLoadMore: "Load more",
+  inspirationLibrariesAria: "Collections",
+  inspirationLibraryGpt: "GPT Images",
+  inspirationLibraryNano: "Nano Banana",
+  inspirationLibraryStyles: "Style Guide",
+  inspirationSourceCount: "{n} sources",
+  inspirationAlsoFoundIn: "Same prompt also found in",
   inspirationSourceAwesome: "GPT Image 2 Examples",
   inspirationSourceHandraw: "Hand-drawn Style Guide",
-  inspirationFooterAttribution: "Inspiration snapshots from dsh-image-gen (Apache-2.0) and upstream libraries; images are compressed and bundled locally",
+  inspirationFooterAttribution: "Sources and licenses:",
   cardTextToImage: "Text to Image",
   cardTextToImageDesc: "MiniMax Image-01 & multi-channel image generation",
   cardImageToImage: "Reference Image",
@@ -3227,13 +3239,22 @@ var import_jsx_runtime6 = require("react/jsx-runtime");
 var FAVORITES_PAGE_LIMIT = 60;
 var catalogCache = null;
 var catalogPromise = null;
+var libraryCache = /* @__PURE__ */ new Map();
+var libraryPromises = /* @__PURE__ */ new Map();
 var HAYSTACK_CACHE = /* @__PURE__ */ new WeakMap();
+var LIBRARY_LABEL_KEYS = {
+  "gpt-images": "inspirationLibraryGpt",
+  "nano-banana": "inspirationLibraryNano",
+  styles: "inspirationLibraryStyles"
+};
 var TAG_MAP_ZH = {
   "Architecture & Spaces": "建筑空间",
   "Brand & Logos": "品牌 Logo",
   "Characters & People": "角色人物",
   "Charts & Infographics": "图表信息图",
   "Documents & Publishing": "文档出版",
+  "Editing & Reference": "编辑与参考",
+  "Game & Entertainment": "游戏娱乐",
   "History & Classical Themes": "历史古典",
   "Illustration & Art": "插画艺术",
   "Other Use Cases": "其他案例",
@@ -3243,69 +3264,60 @@ var TAG_MAP_ZH = {
   "Scenes & Storytelling": "场景故事",
   "UI & Interfaces": "UI 界面",
   "3D": "3D 渲染",
-  "Architecture": "建筑空间",
-  "Brand": "品牌视觉",
-  "Character": "角色人物",
-  "Characters": "人物群像",
-  "Charts": "图表图解",
-  "Classical": "古典艺术",
-  "Documents": "文档出版",
-  "History": "历史人文",
-  "Illustration": "插画手绘",
-  "Infographic": "信息图表",
-  "Photography": "摄影写真",
-  "Poster": "海报封面",
-  "Product": "产品设计",
-  "Products": "商业产品",
-  "Realistic": "写实逼真",
-  "Scenes": "场景概念",
-  "UI": "UI 界面",
-  "Commerce": "商业电商",
-  "Creative": "创意设计",
-  "Education": "教育科普",
-  "Fashion": "时尚潮流",
-  "Food": "美食餐饮",
-  "Social": "社媒传播",
-  "Story": "故事剧情",
-  "Tech": "科技未来",
-  "Travel": "旅游出行",
-  "Art": "艺术创作",
-  "Minimalist": "极简主义",
-  "Vintage": "复古胶片",
-  "Cyberpunk": "赛博朋克",
-  "Anime": "二次元日系",
-  "Watercolor": "水彩手绘",
+  Architecture: "建筑空间",
+  Brand: "品牌视觉",
+  Character: "角色人物",
+  Characters: "人物群像",
+  Charts: "图表图解",
+  Classical: "古典艺术",
+  Documents: "文档出版",
+  History: "历史人文",
+  Illustration: "插画手绘",
+  Infographic: "信息图表",
+  Photography: "摄影写真",
+  Poster: "海报封面",
+  Product: "产品设计",
+  Products: "商业产品",
+  Realistic: "写实逼真",
+  Scenes: "场景概念",
+  UI: "UI 界面",
+  Commerce: "商业电商",
+  Creative: "创意设计",
+  Education: "教育科普",
+  Fashion: "时尚潮流",
+  Food: "美食餐饮",
+  Social: "社媒传播",
+  Story: "故事剧情",
+  Tech: "科技未来",
+  Travel: "旅游出行",
+  Art: "艺术创作",
+  Minimalist: "极简主义",
+  Vintage: "复古胶片",
+  Cyberpunk: "赛博朋克",
+  Anime: "二次元日系",
+  Watercolor: "水彩手绘",
   "Oil Painting": "油画质感"
 };
 function translateTag(name2, language) {
   return language === "zh" ? TAG_MAP_ZH[name2] ?? name2 : name2;
 }
-function caseKey(sourceId, caseId) {
-  return `${sourceId}::${caseId}`;
+function libraryLabel(library, t) {
+  const key = LIBRARY_LABEL_KEYS[library.id];
+  if (key) {
+    const translated = t(key);
+    if (translated && translated !== key) return translated;
+  }
+  return library.name;
 }
-function sourceName(source, t) {
-  if (source.id === "awesome-gpt-image-2") return t("inspirationSourceAwesome");
-  if (source.id === "handraw-style") return t("inspirationSourceHandraw");
-  return source.label;
+function isHttpImage(value) {
+  return /^https?:\/\//i.test(value);
 }
-function buildHaystack(item) {
-  const cached = HAYSTACK_CACHE.get(item);
-  if (cached !== void 0) return cached;
-  const text = [
-    item.title,
-    item.prompt,
-    item.category,
-    translateTag(item.category, "zh"),
-    ...item.styles,
-    ...item.styles.map((value) => translateTag(value, "zh")),
-    ...item.scenes,
-    ...item.scenes.map((value) => translateTag(value, "zh"))
-  ].join("\n").toLowerCase();
-  HAYSTACK_CACHE.set(item, text);
-  return text;
-}
-function imageUrl(sourceId, caseId, attempt) {
-  const query = `sourceId=${encodeURIComponent(sourceId)}&caseId=${encodeURIComponent(caseId)}${attempt > 0 ? `&retry=${attempt}` : ""}`;
+function imageUrl(libraryId, item, attempt) {
+  if (isHttpImage(item.image)) {
+    if (attempt <= 0) return item.image;
+    return `${item.image}${item.image.includes("?") ? "&" : "?"}retry=${attempt}`;
+  }
+  const query = `libraryId=${encodeURIComponent(libraryId)}&caseId=${encodeURIComponent(item.id)}${attempt > 0 ? `&retry=${attempt}` : ""}`;
   const fallback = `/api/mycreator/inspiration-image?${query}`;
   try {
     const base = typeof document !== "undefined" ? document.baseURI || "" : "";
@@ -3314,12 +3326,26 @@ function imageUrl(sourceId, caseId, attempt) {
   }
   return fallback;
 }
+function isSourceMeta(value) {
+  return Boolean(value) && typeof value.id === "string" && typeof value.name === "string" && typeof value.repository === "string" && typeof value.license === "string" && typeof value.commit === "string" && typeof value.attribution === "string";
+}
+function isCase(value) {
+  return Boolean(value) && typeof value.id === "string" && typeof value.name === "string" && (value.type === "image" || value.type === "video") && typeof value.prompt === "string" && typeof value.description === "string" && typeof value.source === "string" && typeof value.sourceId === "string" && typeof value.image === "string" && typeof value.category === "string";
+}
 function isCatalog(value) {
-  return Boolean(value) && value.schemaVersion === 1 && Array.isArray(value.sources) && value.sources.length > 0 && value.sources.every((source) => Array.isArray(source?.cases) && typeof source?.id === "string");
+  return Boolean(value) && value.schemaVersion === 2 && Array.isArray(value.libraries) && value.libraries.length > 0 && value.libraries.every((library) => Boolean(library) && typeof library.id === "string" && typeof library.name === "string" && typeof library.description === "string" && typeof library.caseCount === "number" && typeof library.package === "string" && Array.isArray(library.sources) && library.sources.every(isSourceMeta));
+}
+function isLibrary(value, libraryId) {
+  return Boolean(value) && value.schemaVersion === 2 && value.id === libraryId && typeof value.name === "string" && typeof value.description === "string" && Array.isArray(value.sources) && value.sources.every(isSourceMeta) && Array.isArray(value.cases) && value.cases.every(isCase) && value.caseCount === value.cases.length;
 }
 function validCatalogFromResponse(response) {
   const candidate = response?.catalog ?? response;
   if (!isCatalog(candidate)) throw new Error("invalid inspiration catalog");
+  return candidate;
+}
+function validLibraryFromResponse(response, libraryId) {
+  const candidate = response?.library ?? response;
+  if (!isLibrary(candidate, libraryId)) throw new Error("invalid inspiration library");
   return candidate;
 }
 function loadCatalog(call) {
@@ -3333,6 +3359,40 @@ function loadCatalog(call) {
     catalogPromise = null;
   });
   return catalogPromise;
+}
+function loadLibrary(call, libraryId) {
+  const cached = libraryCache.get(libraryId);
+  if (cached) return Promise.resolve(cached);
+  const pending = libraryPromises.get(libraryId);
+  if (pending) return pending;
+  const promise = call("inspiration-library", { libraryId }).then((response) => {
+    const library = validLibraryFromResponse(response, libraryId);
+    libraryCache.set(libraryId, library);
+    return library;
+  }).finally(() => {
+    libraryPromises.delete(libraryId);
+  });
+  libraryPromises.set(libraryId, promise);
+  return promise;
+}
+function buildHaystack(item) {
+  const cached = HAYSTACK_CACHE.get(item);
+  if (cached !== void 0) return cached;
+  const tags = item.tags ?? [];
+  const text = [
+    item.name,
+    item.prompt,
+    item.description,
+    item.category,
+    translateTag(item.category, "zh"),
+    item.source,
+    item.author ?? "",
+    ...(item.additionalAttributions ?? []).flatMap((attribution) => [attribution.source, attribution.author ?? ""]),
+    ...tags,
+    ...tags.map((value) => translateTag(value, "zh"))
+  ].join("\n").toLowerCase();
+  HAYSTACK_CACHE.set(item, text);
+  return text;
 }
 async function writeClipboard(text) {
   try {
@@ -3360,7 +3420,7 @@ async function writeClipboard(text) {
   return false;
 }
 function InspirationMedia({
-  sourceId,
+  libraryId,
   item,
   t,
   alt,
@@ -3368,7 +3428,10 @@ function InspirationMedia({
 }) {
   const [failed, setFailed] = (0, import_react6.useState)(false);
   const [attempt, setAttempt] = (0, import_react6.useState)(0);
-  const src = imageUrl(sourceId, item.id, attempt);
+  (0, import_react6.useEffect)(() => {
+    setFailed(false);
+    setAttempt(0);
+  }, [libraryId, item.id]);
   if (failed) {
     return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: `mc-insp-image-fail${className ? ` ${className}` : ""}`, children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationImageFailed") }),
@@ -3392,8 +3455,8 @@ function InspirationMedia({
     "img",
     {
       className,
-      src,
-      alt: alt ?? item.imageAlt,
+      src: imageUrl(libraryId, item, attempt),
+      alt: alt ?? item.imageAlt ?? item.name,
       loading: "lazy",
       onError: () => setFailed(true)
     }
@@ -3401,9 +3464,13 @@ function InspirationMedia({
 }
 function InspirationView({ t, call, storage, onUsePrompt }) {
   const [catalog, setCatalog] = (0, import_react6.useState)(() => catalogCache);
-  const [loading, setLoading] = (0, import_react6.useState)(() => catalogCache === null);
-  const [loadError, setLoadError] = (0, import_react6.useState)("");
-  const [activeSourceId, setActiveSourceId] = (0, import_react6.useState)("");
+  const [catalogLoading, setCatalogLoading] = (0, import_react6.useState)(() => catalogCache === null);
+  const [catalogError, setCatalogError] = (0, import_react6.useState)("");
+  const [activeLibraryId, setActiveLibraryId] = (0, import_react6.useState)("");
+  const [library, setLibrary] = (0, import_react6.useState)(null);
+  const [libraryLoading, setLibraryLoading] = (0, import_react6.useState)(false);
+  const [libraryError, setLibraryError] = (0, import_react6.useState)("");
+  const [libraryRetry, setLibraryRetry] = (0, import_react6.useState)(0);
   const [search, setSearch] = (0, import_react6.useState)("");
   const [category, setCategory] = (0, import_react6.useState)("");
   const [onlyFavorites, setOnlyFavorites] = (0, import_react6.useState)(false);
@@ -3418,64 +3485,115 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
   const sentinelRef = (0, import_react6.useRef)(null);
   const mounted = (0, import_react6.useRef)(true);
   const language = t("modeImage") === "Image" ? "en" : "zh";
-  const retryLoad = (0, import_react6.useCallback)(async () => {
-    setLoading(true);
-    setLoadError("");
+  const fetchCatalog = (0, import_react6.useCallback)(async () => {
+    setCatalogLoading(true);
+    setCatalogError("");
     try {
       const next = await loadCatalog(call);
       if (!mounted.current) return;
       setCatalog(next);
     } catch {
       if (!mounted.current) return;
-      setLoadError(t("inspirationLoadFailed"));
+      setCatalogError(t("inspirationLoadFailed"));
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current) setCatalogLoading(false);
     }
   }, [call, t]);
   (0, import_react6.useEffect)(() => {
     mounted.current = true;
     if (catalogCache) {
       setCatalog(catalogCache);
-      setLoading(false);
-      return () => {
-        mounted.current = false;
-      };
+      setCatalogLoading(false);
+    } else {
+      void fetchCatalog();
     }
-    void retryLoad();
     return () => {
       mounted.current = false;
     };
-  }, [retryLoad]);
+  }, [fetchCatalog]);
   (0, import_react6.useEffect)(() => {
     if (!copyFeedback) return void 0;
     const timer = window.setTimeout(() => setCopyFeedback(null), 2400);
     return () => window.clearTimeout(timer);
   }, [copyFeedback]);
-  const source = (0, import_react6.useMemo)(() => catalog?.sources.find((item) => item.id === activeSourceId) ?? catalog?.sources[0] ?? null, [catalog, activeSourceId]);
+  const effectiveLibraryId = (0, import_react6.useMemo)(() => {
+    if (!catalog) return "";
+    if (activeLibraryId && catalog.libraries.some((item) => item.id === activeLibraryId)) return activeLibraryId;
+    return catalog.libraries[0]?.id ?? "";
+  }, [catalog, activeLibraryId]);
+  const activeSummary = (0, import_react6.useMemo)(
+    () => catalog?.libraries.find((item) => item.id === effectiveLibraryId) ?? null,
+    [catalog, effectiveLibraryId]
+  );
+  const activeLibrary = library && library.id === effectiveLibraryId ? library : null;
   (0, import_react6.useEffect)(() => {
-    if (!source) {
-      setSelectedKey("");
-      return;
-    }
     setSearch("");
     setCategory("");
     setOnlyFavorites(false);
     setVisibleLimit(FAVORITES_PAGE_LIMIT);
-    const first = source.cases.find((item) => item.featured) ?? source.cases[0];
-    setSelectedKey(first ? caseKey(source.id, first.id) : "");
-  }, [source?.id]);
+    setSelectedKey("");
+    setLightbox(null);
+    setCopyFeedback(null);
+    setLibraryError("");
+  }, [effectiveLibraryId]);
+  (0, import_react6.useEffect)(() => {
+    let cancelled = false;
+    if (!effectiveLibraryId) {
+      setLibrary(null);
+      setLibraryLoading(false);
+      setLibraryError("");
+      return void 0;
+    }
+    const cached = libraryCache.get(effectiveLibraryId);
+    if (cached) {
+      setLibrary(cached);
+      setLibraryLoading(false);
+      setLibraryError("");
+      const first = cached.cases.find((item) => item.featured) ?? cached.cases[0];
+      setSelectedKey(first?.id ?? "");
+      return void 0;
+    }
+    setLibrary(null);
+    setLibraryLoading(true);
+    setLibraryError("");
+    void loadLibrary(call, effectiveLibraryId).then((next) => {
+      if (cancelled || !mounted.current) return;
+      setLibrary(next);
+      setLibraryLoading(false);
+      const first = next.cases.find((item) => item.featured) ?? next.cases[0];
+      setSelectedKey(first?.id ?? "");
+    }).catch(() => {
+      if (cancelled || !mounted.current) return;
+      setLibraryLoading(false);
+      setLibraryError(t("inspirationLoadFailed"));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveLibraryId, libraryRetry, call, t]);
   (0, import_react6.useEffect)(() => {
     setVisibleLimit(FAVORITES_PAGE_LIMIT);
   }, [search, category, onlyFavorites]);
+  const categories = (0, import_react6.useMemo)(() => {
+    if (!activeLibrary) return [];
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const item of activeLibrary.cases) {
+      if (seen.has(item.category)) continue;
+      seen.add(item.category);
+      out.push(item.category);
+    }
+    return out;
+  }, [activeLibrary]);
+  const cases = activeLibrary?.cases ?? [];
   const baseFiltered = (0, import_react6.useMemo)(() => {
-    if (!source) return [];
     const query = search.trim().toLowerCase();
-    return source.cases.filter((item) => {
-      if (onlyFavorites && !favorites.has(caseKey(source.id, item.id))) return false;
+    return cases.filter((item) => {
+      if (onlyFavorites && !favorites.has(item.id)) return false;
       if (!query) return true;
       return buildHaystack(item).includes(query);
     });
-  }, [source, search, onlyFavorites, favorites]);
+  }, [cases, search, onlyFavorites, favorites]);
   const matchingCases = (0, import_react6.useMemo)(
     () => category ? baseFiltered.filter((item) => item.category === category) : baseFiltered,
     [baseFiltered, category]
@@ -3487,22 +3605,18 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
   }, [baseFiltered]);
   const visibleCases = matchingCases.slice(0, visibleLimit);
   const visibleGroups = (0, import_react6.useMemo)(() => {
-    if (!source) return [];
     const groups = /* @__PURE__ */ new Map();
     for (const item of visibleCases) {
       const bucket = groups.get(item.category);
       if (bucket) bucket.push(item);
       else groups.set(item.category, [item]);
     }
-    const ordered = [
-      ...source.categories,
-      ...Array.from(groups.keys()).filter((name2) => !source.categories.includes(name2))
-    ];
+    const ordered = [...categories, ...Array.from(groups.keys()).filter((name2) => !categories.includes(name2))];
     return ordered.flatMap((name2) => {
       const items = groups.get(name2);
       return items ? [{ name: name2, items }] : [];
     });
-  }, [source, visibleCases]);
+  }, [categories, visibleCases]);
   (0, import_react6.useEffect)(() => {
     const el = sentinelRef.current;
     if (!el || visibleCases.length >= matchingCases.length) return void 0;
@@ -3515,17 +3629,21 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
     observer.observe(el);
     return () => observer.disconnect();
   }, [visibleCases.length, matchingCases.length]);
-  const selectedCase = (0, import_react6.useMemo)(() => {
-    if (!source || !selectedKey) return null;
-    return source.cases.find((item) => caseKey(source.id, item.id) === selectedKey) ?? null;
-  }, [source, selectedKey]);
-  const favoriteCount = (0, import_react6.useMemo)(() => {
-    if (!source) return 0;
-    const prefix = `${source.id}::`;
-    let count = 0;
-    for (const key of favorites) if (key.startsWith(prefix)) count += 1;
-    return count;
-  }, [favorites, source]);
+  const selectedCase = (0, import_react6.useMemo)(
+    () => selectedKey ? cases.find((item) => item.id === selectedKey) ?? null : null,
+    [cases, selectedKey]
+  );
+  const favoriteCount = (0, import_react6.useMemo)(
+    () => cases.reduce((count, item) => count + (favorites.has(item.id) ? 1 : 0), 0),
+    [cases, favorites]
+  );
+  const allSources = (0, import_react6.useMemo)(() => {
+    const map = /* @__PURE__ */ new Map();
+    for (const item of catalog?.libraries ?? []) {
+      for (const source of item.sources) map.set(source.id, source);
+    }
+    return [...map.values()];
+  }, [catalog]);
   const lightboxRef = useDialogFocus(lightbox !== null, () => setLightbox(null));
   const toggleFavorite = (key) => {
     setFavorites((previous) => {
@@ -3540,288 +3658,319 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
     const ok = await writeClipboard(prompt);
     setCopyFeedback(ok ? { key, status: "copied" } : { key, status: "failed" });
   };
-  const selectSource = (id) => {
-    if (id === source?.id) return;
-    setActiveSourceId(id);
+  const selectLibrary = (id) => {
+    if (id === effectiveLibraryId) return;
+    setActiveLibraryId(id);
+    setLibrary(null);
+    setLibraryLoading(true);
+    setLibraryError("");
     setLightbox(null);
     setCopyFeedback(null);
   };
-  const categoryOptions = source ? [{ value: "", label: t("inspirationAllCategories") }, ...source.categories.map((name2) => ({ value: name2, label: translateTag(name2, language) }))] : [];
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "mc-insp", "aria-label": t("modeInspiration"), children: [
-    loading ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", role: "status", children: t("inspirationLoading") }) : loadError ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-empty error", role: "alert", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: loadError }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void retryLoad(), children: t("inspirationRetry") })
-    ] }) : source === null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", children: t("inspirationLoadFailed") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-sources", role: "tablist", "aria-label": t("inspirationSourcesAria"), children: (catalog?.sources ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-        "button",
-        {
-          type: "button",
-          role: "tab",
-          "aria-selected": item.id === source.id,
-          className: `mc-insp-source${item.id === source.id ? " active" : ""}`,
-          onClick: () => selectSource(item.id),
-          children: sourceName(item, t)
-        },
-        item.id
-      )) }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-toolbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("label", { className: "mc-insp-search", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { "aria-hidden": "true", children: "⌕" }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-            "input",
-            {
-              type: "search",
-              value: search,
-              onChange: (event) => setSearch(event.target.value),
-              placeholder: t("inspirationSearchPlaceholder"),
-              "aria-label": t("inspirationSearchPlaceholder")
-            }
-          )
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
-          "button",
-          {
-            type: "button",
-            className: `mc-insp-fav-filter${onlyFavorites ? " active" : ""}`,
-            "aria-pressed": onlyFavorites,
-            onClick: () => setOnlyFavorites((value) => !value),
-            children: [
-              onlyFavorites ? "★" : "☆",
-              " ",
-              t("inspirationOnlyFavorites"),
-              favoriteCount > 0 ? ` (${favoriteCount})` : ""
-            ]
-          }
-        ),
+  const categoryOptions = [
+    { value: "", label: t("inspirationAllCategories") },
+    ...categories.map((name2) => ({ value: name2, label: translateTag(name2, language) }))
+  ];
+  const renderContent = activeLibrary ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-toolbar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("label", { className: "mc-insp-search", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { "aria-hidden": "true", children: "⌕" }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-          JimengSelect,
+          "input",
           {
-            label: t("inspirationAllCategories"),
-            hideLabel: true,
-            value: category,
-            options: categoryOptions,
-            width: 170,
-            searchable: true,
-            onChange: setCategory,
-            ariaLabel: t("inspirationAllCategories")
+            type: "search",
+            value: search,
+            onChange: (event) => setSearch(event.target.value),
+            placeholder: t("inspirationSearchPlaceholder"),
+            "aria-label": t("inspirationSearchPlaceholder")
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("nav", { className: "mc-insp-catnav", "aria-label": t("inspirationCategoryNav"), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+        "button",
+        {
+          type: "button",
+          className: `mc-insp-fav-filter${onlyFavorites ? " active" : ""}`,
+          "aria-pressed": onlyFavorites,
+          onClick: () => setOnlyFavorites((value) => !value),
+          children: [
+            onlyFavorites ? "★" : "☆",
+            " ",
+            t("inspirationOnlyFavorites"),
+            favoriteCount > 0 ? ` (${favoriteCount})` : ""
+          ]
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        JimengSelect,
+        {
+          label: t("inspirationAllCategories"),
+          hideLabel: true,
+          value: category,
+          options: categoryOptions,
+          width: 170,
+          searchable: true,
+          onChange: setCategory,
+          ariaLabel: t("inspirationAllCategories")
+        }
+      )
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("nav", { className: "mc-insp-catnav", "aria-label": t("inspirationCategoryNav"), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+        "button",
+        {
+          type: "button",
+          className: `mc-insp-chip${category === "" ? " active" : ""}`,
+          onClick: () => setCategory(""),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationAllCategories") }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: baseFiltered.length })
+          ]
+        }
+      ),
+      categories.map((name2) => {
+        const count = categoryCounts.get(name2) ?? 0;
+        return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
           "button",
           {
             type: "button",
-            className: `mc-insp-chip${category === "" ? " active" : ""}`,
-            onClick: () => setCategory(""),
+            disabled: count === 0,
+            className: `mc-insp-chip${category === name2 ? " active" : ""}`,
+            onClick: () => setCategory(name2),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationAllCategories") }),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: baseFiltered.length })
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(name2, language) }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: count })
             ]
-          }
-        ),
-        source.categories.map((name2) => {
-          const count = categoryCounts.get(name2) ?? 0;
-          return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
-            "button",
-            {
-              type: "button",
-              disabled: count === 0,
-              className: `mc-insp-chip${category === name2 ? " active" : ""}`,
-              onClick: () => setCategory(name2),
-              children: [
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(name2, language) }),
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: count })
-              ]
-            },
-            name2
-          );
-        })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-layout", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-results", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-summary", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("strong", { children: t("inspirationResults").replace("{n}", String(matchingCases.length)) }),
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: source.version.slice(0, 8) })
-          ] }),
-          matchingCases.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", children: onlyFavorites ? t("inspirationNoFavorites") : t("inspirationNoResults") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-list", children: visibleGroups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "mc-insp-group", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("h3", { className: "mc-insp-group-head", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(group.name, language) }),
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: categoryCounts.get(group.name) ?? group.items.length })
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-grid", children: group.items.map((item) => {
-                const key = caseKey(source.id, item.id);
-                const selected = key === selectedKey;
-                const favorited = favorites.has(key);
-                return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("article", { className: `mc-insp-card${selected ? " selected" : ""}`, "data-inspiration-id": key, children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
-                    "div",
-                    {
-                      className: "mc-insp-visual",
-                      role: "button",
-                      tabIndex: 0,
-                      "aria-label": `${item.title} ${t("inspirationZoomHint")}`,
-                      onClick: (event) => {
-                        event.currentTarget.focus();
-                        setSelectedKey(key);
-                        setLightbox({ sourceId: source.id, item });
-                      },
-                      onKeyDown: (event) => {
-                        if (event.key !== "Enter" && event.key !== " ") return;
-                        event.preventDefault();
-                        event.currentTarget.focus();
-                        setSelectedKey(key);
-                        setLightbox({ sourceId: source.id, item });
-                      },
-                      children: [
-                        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { sourceId: source.id, item, t }),
-                        item.featured ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-featured", children: t("inspirationFeatured") }) : null
-                      ]
-                    }
-                  ),
+          },
+          name2
+        );
+      })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-layout", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-results", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-summary", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("strong", { children: t("inspirationResults").replace("{n}", String(matchingCases.length)) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationSourceCount").replace("{n}", String(activeSummary?.sources.length ?? 0)) })
+        ] }),
+        matchingCases.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", children: onlyFavorites ? t("inspirationNoFavorites") : t("inspirationNoResults") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-list", children: visibleGroups.map((group) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "mc-insp-group", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("h3", { className: "mc-insp-group-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(group.name, language) }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("em", { children: categoryCounts.get(group.name) ?? group.items.length })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-grid", children: group.items.map((item) => {
+              const key = item.id;
+              const selected = key === selectedKey;
+              const favorited = favorites.has(key);
+              return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("article", { className: `mc-insp-card${selected ? " selected" : ""}`, "data-inspiration-id": key, children: [
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+                  "div",
+                  {
+                    className: "mc-insp-visual",
+                    role: "button",
+                    tabIndex: 0,
+                    "aria-label": `${item.name} ${t("inspirationZoomHint")}`,
+                    onClick: (event) => {
+                      event.currentTarget.focus();
+                      setSelectedKey(key);
+                      setLightbox({ libraryId: activeLibrary.id, item });
+                    },
+                    onKeyDown: (event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      event.currentTarget.focus();
+                      setSelectedKey(key);
+                      setLightbox({ libraryId: activeLibrary.id, item });
+                    },
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: activeLibrary.id, item, t }),
+                      item.featured ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-featured", children: t("inspirationFeatured") }) : null
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: `mc-insp-card-fav${favorited ? " active" : ""}`,
+                    "aria-label": `${t(favorited ? "inspirationFavorited" : "inspirationFavorite")} ${item.name}`,
+                    title: t(favorited ? "inspirationFavorited" : "inspirationFavorite"),
+                    onClick: (event) => {
+                      event.stopPropagation();
+                      toggleFavorite(key);
+                    },
+                    children: favorited ? "★" : "☆"
+                  }
+                ),
+                /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-card-body", children: [
                   /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
                     "button",
                     {
                       type: "button",
-                      className: `mc-insp-card-fav${favorited ? " active" : ""}`,
-                      "aria-label": `${t(favorited ? "inspirationFavorited" : "inspirationFavorite")} ${item.title}`,
-                      title: t(favorited ? "inspirationFavorited" : "inspirationFavorite"),
-                      onClick: (event) => {
-                        event.stopPropagation();
-                        toggleFavorite(key);
-                      },
-                      children: favorited ? "★" : "☆"
+                      className: "mc-insp-card-title",
+                      title: item.name,
+                      onClick: () => setSelectedKey(key),
+                      children: item.name
                     }
                   ),
-                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-card-body", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                      "button",
-                      {
-                        type: "button",
-                        className: "mc-insp-card-title",
-                        title: item.title,
-                        onClick: () => setSelectedKey(key),
-                        children: item.title
-                      }
-                    ),
-                    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-card-meta", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(item.category, language) }),
-                      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: item.mediaType === "video" ? t("kindVideo") : t("kindImage") })
-                    ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-card-foot", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                      "button",
-                      {
-                        type: "button",
-                        className: "mc-insp-make",
-                        "data-action": "make-same",
-                        onClick: (event) => {
-                          event.stopPropagation();
-                          onUsePrompt(item.prompt, item.mediaType);
-                        },
-                        children: t("inspirationMakeSame")
-                      }
-                    ) })
-                  ] })
-                ] }, key);
-              }) })
-            ] }, group.name)) }),
-            visibleCases.length < matchingCases.length ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { ref: sentinelRef, className: "mc-insp-sentinel", "aria-hidden": "true" }),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-more", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setVisibleLimit((value) => value + FAVORITES_PAGE_LIMIT), children: t("inspirationLoadMore") }) })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-end-hint", children: t("inspirationAllLoaded").replace("{n}", String(matchingCases.length)) })
-          ] })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("aside", { className: "mc-insp-inspector", "aria-label": t("inspirationPromptLabel"), children: selectedCase === null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-inspector-empty", children: t("inspirationSelectHint") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
-            "div",
-            {
-              className: "mc-insp-inspector-image",
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `${selectedCase.title} ${t("inspirationZoomHint")}`,
-              onClick: (event) => {
-                event.currentTarget.focus();
-                setLightbox({ sourceId: source.id, item: selectedCase });
-              },
-              onKeyDown: (event) => {
-                if (event.key !== "Enter" && event.key !== " ") return;
-                event.preventDefault();
-                event.currentTarget.focus();
-                setLightbox({ sourceId: source.id, item: selectedCase });
-              },
-              children: [
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { sourceId: source.id, item: selectedCase, t, alt: selectedCase.imageAlt }),
-                /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-zoom-hint", children: t("inspirationZoomHint") })
-              ]
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-inspector-body", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-inspector-head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h2", { children: selectedCase.title }),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                "button",
-                {
-                  type: "button",
-                  className: `mc-insp-inspector-fav${favorites.has(caseKey(source.id, selectedCase.id)) ? " active" : ""}`,
-                  "aria-label": t(favorites.has(caseKey(source.id, selectedCase.id)) ? "inspirationFavorited" : "inspirationFavorite"),
-                  title: t(favorites.has(caseKey(source.id, selectedCase.id)) ? "inspirationFavorited" : "inspirationFavorite"),
-                  onClick: () => toggleFavorite(caseKey(source.id, selectedCase.id)),
-                  children: favorites.has(caseKey(source.id, selectedCase.id)) ? "★" : "☆"
-                }
-              )
-            ] }),
-            selectedCase.sourceLabel ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-origin", children: selectedCase.sourceLabel }) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-tags", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(selectedCase.category, language) }),
-              selectedCase.styles.slice(0, 3).map((name2) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(name2, language) }, name2))
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-prompt-label", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationPromptLabel") }),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: selectedCase.prompt.length })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-prompt", children: selectedCase.prompt }),
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                "button",
-                {
-                  type: "button",
-                  onClick: () => void copyPrompt(caseKey(source.id, selectedCase.id), selectedCase.prompt),
-                  children: copyFeedback?.key === caseKey(source.id, selectedCase.id) ? copyFeedback.status === "copied" ? t("inspirationCopied") : t("inspirationCopyFailed") : t("inspirationCopy")
-                }
-              ),
-              selectedCase.sourceUrl ?? selectedCase.githubUrl ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                "a",
-                {
-                  className: "mc-insp-source-link",
-                  href: selectedCase.sourceUrl ?? selectedCase.githubUrl,
-                  target: "_blank",
-                  rel: "noreferrer",
-                  children: t("inspirationSource")
-                }
-              ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", {}),
-              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-                "button",
-                {
-                  type: "button",
-                  className: "primary mc-insp-make-large",
-                  "data-action": "make-same",
-                  onClick: () => onUsePrompt(selectedCase.prompt, selectedCase.mediaType),
-                  children: t("inspirationMakeSame")
-                }
-              )
-            ] })
-          ] })
-        ] }) })
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-card-source", title: item.source, children: item.source }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-card-meta", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(item.category, language) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: item.type === "video" ? t("kindVideo") : t("kindImage") })
+                  ] }),
+                  /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-card-foot", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "mc-insp-make",
+                      "data-action": "make-same",
+                      onClick: (event) => {
+                        event.stopPropagation();
+                        onUsePrompt(item.prompt, item.type);
+                      },
+                      children: t("inspirationMakeSame")
+                    }
+                  ) })
+                ] })
+              ] }, key);
+            }) })
+          ] }, group.name)) }),
+          visibleCases.length < matchingCases.length ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { ref: sentinelRef, className: "mc-insp-sentinel", "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-more", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setVisibleLimit((value) => value + FAVORITES_PAGE_LIMIT), children: t("inspirationLoadMore") }) })
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-end-hint", children: t("inspirationAllLoaded").replace("{n}", String(matchingCases.length)) })
+        ] })
       ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("aside", { className: "mc-insp-inspector", "aria-label": t("inspirationPromptLabel"), children: selectedCase === null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-inspector-empty", children: t("inspirationSelectHint") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+          "div",
+          {
+            className: "mc-insp-inspector-image",
+            role: "button",
+            tabIndex: 0,
+            "aria-label": `${selectedCase.name} ${t("inspirationZoomHint")}`,
+            onClick: (event) => {
+              event.currentTarget.focus();
+              setLightbox({ libraryId: activeLibrary.id, item: selectedCase });
+            },
+            onKeyDown: (event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              event.currentTarget.focus();
+              setLightbox({ libraryId: activeLibrary.id, item: selectedCase });
+            },
+            children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: activeLibrary.id, item: selectedCase, t, alt: selectedCase.imageAlt ?? selectedCase.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "mc-insp-zoom-hint", children: t("inspirationZoomHint") })
+            ]
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-inspector-body", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-inspector-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h2", { children: selectedCase.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+              "button",
+              {
+                type: "button",
+                className: `mc-insp-inspector-fav${favorites.has(selectedCase.id) ? " active" : ""}`,
+                "aria-label": t(favorites.has(selectedCase.id) ? "inspirationFavorited" : "inspirationFavorite"),
+                title: t(favorites.has(selectedCase.id) ? "inspirationFavorited" : "inspirationFavorite"),
+                onClick: () => toggleFavorite(selectedCase.id),
+                children: favorites.has(selectedCase.id) ? "★" : "☆"
+              }
+            )
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-origin", children: selectedCase.author ? `${selectedCase.source} · ${selectedCase.author}` : selectedCase.source }),
+          (() => {
+            const source = activeLibrary.sources.find((item) => item.id === selectedCase.sourceId);
+            return source ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { className: "mc-insp-source-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { href: source.repository, target: "_blank", rel: "noreferrer", children: source.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: source.license })
+            ] }) : null;
+          })(),
+          selectedCase.additionalAttributions?.length ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { className: "mc-insp-extra-sources", children: [
+            t("inspirationAlsoFoundIn"),
+            ":",
+            selectedCase.additionalAttributions.map((attribution, index) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
+              attribution.sourceUrl ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { href: attribution.sourceUrl, target: "_blank", rel: "noreferrer", children: attribution.source }) : attribution.source,
+              attribution.author ? ` (${attribution.author})` : "",
+              index < (selectedCase.additionalAttributions?.length ?? 0) - 1 ? " · " : ""
+            ] }, `${attribution.sourceId}-${index}`))
+          ] }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-desc", children: selectedCase.description }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-tags", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(selectedCase.category, language) }),
+            (selectedCase.tags ?? []).slice(0, 4).map((name2) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: translateTag(name2, language) }, name2))
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-prompt-label", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationPromptLabel") }),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: selectedCase.prompt.length })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "mc-insp-prompt", children: selectedCase.prompt }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-actions", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+              "button",
+              {
+                type: "button",
+                onClick: () => void copyPrompt(selectedCase.id, selectedCase.prompt),
+                children: copyFeedback?.key === selectedCase.id ? copyFeedback.status === "copied" ? t("inspirationCopied") : t("inspirationCopyFailed") : t("inspirationCopy")
+              }
+            ),
+            selectedCase.sourceUrl ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+              "a",
+              {
+                className: "mc-insp-source-link",
+                href: selectedCase.sourceUrl,
+                target: "_blank",
+                rel: "noreferrer",
+                children: t("inspirationSource")
+              }
+            ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", {}),
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "primary mc-insp-make-large",
+                "data-action": "make-same",
+                onClick: () => onUsePrompt(selectedCase.prompt, selectedCase.type),
+                children: t("inspirationMakeSame")
+              }
+            )
+          ] })
+        ] })
+      ] }) })
+    ] })
+  ] }) : null;
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "mc-insp", "aria-label": t("modeInspiration"), children: [
+    catalogLoading ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", role: "status", children: t("inspirationLoading") }) : catalogError ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-empty error", role: "alert", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: catalogError }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void fetchCatalog(), children: t("inspirationRetry") })
+    ] }) : catalog === null ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", children: t("inspirationLoadFailed") }) : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-sources", role: "tablist", "aria-label": t("inspirationLibrariesAria"), children: catalog.libraries.map((item) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          "aria-selected": item.id === effectiveLibraryId,
+          className: `mc-insp-source${item.id === effectiveLibraryId ? " active" : ""}`,
+          onClick: () => selectLibrary(item.id),
+          children: libraryLabel(item, t)
+        },
+        item.id
+      )) }),
+      libraryError ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-empty error", role: "alert", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { children: libraryError }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLibraryRetry((value) => value + 1), children: t("inspirationRetry") })
+      ] }) : activeLibrary ? renderContent : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-empty", role: "status", children: t("inspirationLoading") }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("footer", { className: "mc-insp-footer", children: [
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: t("inspirationFooterAttribution") }),
-        catalog?.snapshot ? /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("a", { href: catalog.snapshot.repository, target: "_blank", rel: "noreferrer", children: [
-          catalog.snapshot.plugin,
-          " ",
-          catalog.snapshot.version
-        ] }) : null,
-        (catalog?.sources ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { href: item.repository, target: "_blank", rel: "noreferrer", children: sourceName(item, t) }, item.id))
+        allSources.map((source) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("a", { href: source.repository, target: "_blank", rel: "noreferrer", title: source.license, children: source.name }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("small", { children: [
+            " · ",
+            source.license
+          ] })
+        ] }, source.id))
       ] })
     ] }),
     lightbox ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
@@ -3831,7 +3980,7 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
         ref: lightboxRef,
         role: "dialog",
         "aria-modal": "true",
-        "aria-label": lightbox.item.title,
+        "aria-label": lightbox.item.name,
         onClick: () => setLightbox(null),
         children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "mc-insp-lightbox-panel", onClick: (event) => event.stopPropagation(), children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
@@ -3845,8 +3994,8 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
               children: "×"
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-image", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { sourceId: lightbox.sourceId, item: lightbox.item, t, alt: lightbox.item.imageAlt }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-caption", children: lightbox.item.title })
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-image", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(InspirationMedia, { libraryId: lightbox.libraryId, item: lightbox.item, t, alt: lightbox.item.imageAlt ?? lightbox.item.name }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "mc-insp-lightbox-caption", children: lightbox.item.name })
         ] })
       }
     ) : null
@@ -6903,6 +7052,7 @@ button:focus-visible {
 .mc-insp-card-fav.active { color: var(--mc-accent); border-color: var(--mc-focus); }
 .mc-insp-card-body { display: flex; flex-direction: column; gap: 6px; padding: 10px; min-width: 0; }
 .mc-insp-card-title { width: 100%; padding: 0; border: 0; background: transparent; color: var(--mc-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-insp-card-source { overflow: hidden; color: var(--mc-muted); font-size: 10.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .mc-insp-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--mc-muted); font-size: 10.5px; }
 .mc-insp-card-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-insp-card-foot { display: flex; justify-content: flex-end; }
@@ -6923,6 +7073,14 @@ button:focus-visible {
 .mc-insp-inspector-fav { flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .mc-insp-inspector-fav:hover, .mc-insp-inspector-fav.active { border-color: var(--mc-focus); color: var(--mc-accent); }
 .mc-insp-origin { margin: 0; color: var(--mc-muted); font-size: 11px; }
+.mc-insp-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--mc-muted); font-size: 10.5px; }
+.mc-insp-source-meta a { min-width: 0; overflow: hidden; color: var(--mc-accent); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.mc-insp-source-meta a:hover { text-decoration: underline; }
+.mc-insp-source-meta span { flex: 0 0 auto; }
+.mc-insp-extra-sources { margin: 0; color: var(--mc-muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.mc-insp-extra-sources a { color: var(--mc-accent); text-decoration: none; }
+.mc-insp-extra-sources a:hover { text-decoration: underline; }
+.mc-insp-desc { margin: 0; color: var(--mc-text); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .mc-insp-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .mc-insp-tags span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-muted); font-size: 10px; }
 .mc-insp-prompt-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }
@@ -6941,6 +7099,7 @@ button:focus-visible {
 .mc-insp-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 12px; border-top: 1px solid var(--mc-divider); color: var(--mc-muted); font-size: 10.5px; }
 .mc-insp-footer a { color: var(--mc-accent); text-decoration: none; }
 .mc-insp-footer a:hover { text-decoration: underline; }
+.mc-insp-footer small { color: var(--mc-muted); font-size: inherit; }
 .mc-insp-lightbox { position: fixed; inset: 0; z-index: var(--mc-z-modal); display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--mc-mask); backdrop-filter: blur(8px); }
 .mc-insp-lightbox-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 90vw; max-height: 90vh; }
 .mc-insp-lightbox-close { position: absolute; top: -14px; right: -14px; z-index: var(--mc-z-sticky); width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: 50%; background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: var(--mc-shadow-1); }

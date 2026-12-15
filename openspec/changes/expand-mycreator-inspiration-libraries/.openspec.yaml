@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-15
+goal: 在统一 case JSON schema 与按案例库 zip 包的基础上，给 MyCreator 灵感页新增 Nano Banana 案例库，把多个 GPT Image 2
+  来源合并到 GPT Images，并把现有灵感数据与加载逻辑迁移到新格式。

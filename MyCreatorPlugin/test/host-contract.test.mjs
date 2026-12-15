@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -1161,76 +1161,124 @@ test('chat_send 拒绝空参数并在双路径不可用时给出可操作错误'
   assert.equal(unavailable.data.error.message.includes('当前会话尚未在 Host 激活'), false);
 });
 
-test('灵感目录随包内置 500+ 快照、来源元数据与媒体类型归一', async (t) => {
+test('灵感目录返回三库索引，案例按库从 zip 加载且不泄漏未纳入来源', async (t) => {
   const { callApi } = await setupHost(t);
   const { data } = await callApi('inspirations');
   assert.equal(data.ok, true);
   const catalog = data.catalog;
-  assert.equal(catalog.schemaVersion, 1);
-  assert.ok(catalog.total >= 500);
-  assert.equal(catalog.sources.length, 2);
-  const awesome = catalog.sources.find((source) => source.id === 'awesome-gpt-image-2');
-  const handraw = catalog.sources.find((source) => source.id === 'handraw-style');
-  assert.equal(awesome.cases.length, 541);
-  assert.equal(handraw.cases.length, 435);
-  assert.ok(awesome.cases.every((item) => item.mediaType === 'image'), '当前快照缺少媒体类型时应归一为图片');
-  assert.ok(awesome.repository.includes('github.com/freestylefly/awesome-gpt-image-2'));
-  assert.ok(handraw.repository.includes('github.com/yang0/handraw-style'));
-  assert.ok(awesome.license && awesome.attribution);
-  assert.equal(catalog.snapshot.plugin, 'dsh-image-gen');
-  assert.equal(catalog.snapshot.license, 'Apache-2.0');
-  const first = awesome.cases.find((item) => item.id === '544');
-  assert.ok(first && first.prompt.includes('vocabulary'));
-  assert.ok(first.image.startsWith('/images/'));
-  const sourceText = await readFile(new URL('../src/host/inspiration/catalog.ts', import.meta.url), 'utf8');
-  assert.equal(sourceText.includes('thirdparty/'), false, '运行时目录模块不得引用 thirdparty 路径');
-});
+  assert.equal(catalog.schemaVersion, 2);
+  assert.deepEqual(catalog.libraries.map((library) => library.id), ['gpt-images', 'nano-banana', 'styles']);
+  assert.ok(catalog.libraries.every((library) => !('cases' in library)), '索引不得包含案例数组');
+  assert.ok(catalog.total > 2500);
+  assert.equal(catalog.total, catalog.libraries.reduce((sum, library) => sum + library.caseCount, 0));
 
-test('灵感图片全部压缩为不超过 100KB 的本地 WebP 资产', async (t) => {
-  const { callApi } = await setupHost(t);
-  const { data } = await callApi('inspirations');
-  const catalog = data.catalog;
-  const localRoot = new URL('../assets/inspiration/', import.meta.url);
-  let localCount = 0;
-  for (const source of catalog.sources) {
-    for (const item of source.cases) {
-      const compressed = item.image.replace(/^\/+/, '').replace(/\.[a-z0-9]+$/i, '.webp');
-      const file = new URL(`${source.id}/${compressed}`, localRoot);
-      assert.ok(existsSync(file), `${source.id}/${compressed} 必须随包内置`);
-      const info = await stat(file);
-      assert.ok(info.size > 64 && info.size <= 100 * 1024, `${source.id}/${compressed} 必须在 100KB 以内`);
-      localCount += 1;
+  const fetched = {};
+  for (const summary of catalog.libraries) {
+    const result = await callApi('inspiration-library', { libraryId: summary.id });
+    assert.equal(result.data.ok, true, `${summary.id} 必须可读取`);
+    const library = result.data.library;
+    fetched[summary.id] = library;
+    assert.equal(library.schemaVersion, 2);
+    assert.equal(library.id, summary.id);
+    assert.equal(library.caseCount, summary.caseCount);
+    assert.equal(library.cases.length, summary.caseCount);
+    assert.deepEqual(library.sources, summary.sources);
+  }
+  assert.ok(fetched['gpt-images'].cases.length >= 1300);
+  assert.ok(fetched['nano-banana'].cases.length >= 600);
+  assert.ok(fetched.styles.cases.length >= 620);
+  assert.deepEqual(fetched['gpt-images'].sources.map((source) => source.id), [
+    'awesome-gpt-image-2',
+    'awesome-gpt-image-2-API-Prompts',
+    'GPT-Image2-Skill',
+    'awesome-gpt-image',
+    'YouMind-OpenLab-awesome-gpt-image-2',
+  ]);
+  assert.deepEqual(fetched['nano-banana'].sources.map((source) => source.id), [
+    'Awesome-Nano-Banana-images',
+    'awesome-nano-banana-pro-prompts',
+    'awesome-nanobanana-pro',
+    'banana-prompt-quicker',
+  ]);
+  assert.deepEqual(fetched.styles.sources.map((source) => source.id), ['handraw-style']);
+  const allowed = new Set(Object.values(fetched).flatMap((library) => library.sources.map((source) => source.id)));
+  for (const excluded of ['gpt4o-image-prompts', 'awesome-image-video-prompts', 'ai-image-prompts-skill']) {
+    assert.equal(allowed.has(excluded), false);
+    assert.equal(JSON.stringify(fetched).includes(`"${excluded}"`), false);
+  }
+  const required = ['id', 'name', 'type', 'prompt', 'description', 'source', 'sourceId', 'image', 'category'];
+  for (const library of Object.values(fetched)) {
+    for (const item of library.cases) {
+      for (const key of required) assert.ok(typeof item[key] === 'string' && item[key].trim(), `${item.id} 缺少 ${key}`);
+      assert.ok(item.type === 'image' || item.type === 'video');
+      assert.match(item.id, new RegExp(`^${item.sourceId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}::`));
+      assert.ok(item.description.length > 0);
+      assert.ok(/^https?:\/\//.test(item.image) || /\.webp$/i.test(item.image));
+      assert.equal(item.category.toUpperCase().includes('NSFW'), false);
     }
   }
-  assert.equal(localCount, catalog.total);
-  assert.equal(localCount, 976);
-  const sample = await readFile(new URL('awesome-gpt-image-2/images/case544.webp', localRoot));
-  assert.equal(sample.subarray(0, 4).toString('ascii'), 'RIFF');
-  assert.equal(sample.subarray(8, 12).toString('ascii'), 'WEBP');
+  assert.ok(fetched['gpt-images'].cases.some((item) => item.id === 'awesome-gpt-image-2::544'));
+  assert.ok(fetched['gpt-images'].cases.some((item) => item.id === 'awesome-gpt-image-2::108'), '同来源重复 Prompt 的不同 native ID 也必须保留');
+  assert.ok(fetched.styles.cases.some((item) => item.id === 'handraw-style::s-001'));
+  assert.ok(fetched.styles.cases.some((item) => item.id === 'handraw-style::s-044'), '旧风格 ID 必须迁移');
+  const first = fetched['gpt-images'].cases.find((item) => item.id === 'awesome-gpt-image-2::544');
+  assert.ok(first?.prompt.includes('vocabulary'));
+  assert.match(first?.image ?? '', /^https:\/\//);
+  const gptSource = fetched['gpt-images'].sources.find((source) => source.id === 'awesome-gpt-image-2');
+  assert.equal(gptSource.license, 'MIT');
+  assert.equal(fetched.styles.sources[0].license, 'MIT with Attribution Requirement');
+  assert.equal(fetched['gpt-images'].sources.some((source) => source.license.includes('Apache-2.0')), false);
+  assert.equal(fetched['nano-banana'].cases.filter((item) => item.sourceId === 'banana-prompt-quicker').length, 280);
+  assert.equal(fetched.styles.cases.filter((item) => item.category.startsWith('风格 · ')).length, 396);
+  assert.equal(fetched.styles.cases.filter((item) => item.category.startsWith('排版 · ')).length, 194);
+  assert.equal(fetched.styles.cases.filter((item) => item.category.startsWith('单色 · ')).length, 36);
+  const modelCategories = new Set([
+    'Architecture & Spaces', 'Brand & Logos', 'Characters & People', 'Charts & Infographics',
+    'Documents & Publishing', 'Game & Entertainment', 'History & Classical Themes', 'Illustration & Art',
+    'Other Use Cases', 'Photography & Realism', 'Posters & Typography', 'Products & E-commerce',
+    'Scenes & Storytelling', 'UI & Interfaces', 'Editing & Reference',
+  ]);
+  for (const libraryId of ['gpt-images', 'nano-banana']) {
+    for (const item of fetched[libraryId].cases) assert.ok(modelCategories.has(item.category), `${item.id} category ${item.category}`);
+  }
+  assert.equal(new Set(fetched['gpt-images'].cases.map((item) => item.category)).size, 15);
+  assert.ok(fetched['gpt-images'].cases.some((item) => item.additionalAttributions?.length), '跨来源重复 Prompt 应合并来源署名');
+  const report = JSON.parse(await readFile(new URL('../scripts/inspiration/build-report.json', import.meta.url), 'utf8'));
+  const glidea = report.candidates.find((item) => item.id === 'banana-prompt-quicker');
+  assert.equal(glidea.dropped.safety, 33);
+  assert.ok(report.candidates.find((item) => item.id === 'awesome-gpt-image-2-API-Prompts').dropped.noImage > 0);
+  assert.ok(report.candidates.find((item) => item.id === 'awesome-gpt-image-2-API-Prompts').dropped.noPrompt > 0);
+  assert.equal(report.candidates.length, 13);
+  assert.equal(report.candidates.filter((item) => item.included).length, 10);
 });
 
-test('灵感图片路由从本地压缩资产加载且不访问外网', async (t) => {
-  const originalFetch = globalThis.fetch;
-  let fetchCalls = 0;
-  globalThis.fetch = async () => {
-    fetchCalls += 1;
-    throw new Error('inspiration images must not use the network');
-  };
-  t.after(() => { globalThis.fetch = originalFetch; });
-  const host = await setupHost(t);
-  const route = host.routes.get('/api/mycreator/inspiration-image');
-  assert.ok(route, '必须注册 /api/mycreator/inspiration-image');
-  const file = await route.fetch(new Request('http://127.0.0.1/api/mycreator/inspiration-image?sourceId=awesome-gpt-image-2&caseId=544', { method: 'GET' }));
-  assert.equal(file.status, 200);
-  assert.equal(file.headers.get('content-type'), 'image/webp');
-  assert.match(file.headers.get('cache-control'), /max-age/);
-  assert.ok((await file.arrayBuffer()).byteLength > 64);
-  const cold = await route.fetch(new Request('http://127.0.0.1/api/mycreator/inspiration-image?sourceId=awesome-gpt-image-2&caseId=338', { method: 'GET' }));
-  assert.equal(cold.status, 200);
-  assert.equal(fetchCalls, 0, '本地资产均存在时不得发起外部网络请求');
+test('灵感包只包含索引与三个案例库 zip，满足体积预算且不含旧数据入口', async (t) => {
+  const root = new URL('../assets/inspiration/', import.meta.url);
+  const files = (await readdir(root)).sort();
+  assert.deepEqual(files, ['gpt-images.zip', 'index.json', 'nano-banana.zip', 'styles.zip']);
+  let total = 0;
+  for (const name of files) total += (await stat(new URL(name, root))).size;
+  assert.ok(total <= 50 * 1024 * 1024, `inspiration assets total ${total} > 50MB`);
+  const index = JSON.parse(await readFile(new URL('index.json', root), 'utf8'));
+  assert.equal(index.formatVersion, 1);
+  assert.equal(index.libraries.length, 3);
+  assert.ok(index.libraries.every((library) => !Array.isArray(library.cases)));
+  assert.equal(existsSync(new URL('../assets/inspiration/awesome-gpt-image-2', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../assets/inspiration/handraw-style', import.meta.url)), false);
+  assert.equal(existsSync(new URL('../src/host/inspiration/data', import.meta.url)), false);
+  const runtime = await Promise.all([
+    readFile(new URL('../src/host/inspiration/store.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/host/inspiration/zip.ts', import.meta.url), 'utf8'),
+  ]);
+  assert.equal(runtime.join('\n').includes('thirdparty/'), false);
+  assert.equal(runtime.join('\n').includes('/data/'), false);
+  const { callApi } = await setupHost(t);
+  const result = await callApi('inspiration-library', { libraryId: 'not-a-library' });
+  assert.equal(result.data.ok, false);
+  assert.equal(result.data.error.code, 'inspiration-library-not-found');
 });
 
-test('灵感图片路由拒绝跨源、任意 URL 与非法案例', async (t) => {
+test('灵感图片路由拒绝跨源、任意 URL、未知案例与远程图片，并随插件卸载清理', async (t) => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url) => {
@@ -1240,15 +1288,16 @@ test('灵感图片路由拒绝跨源、任意 URL 与非法案例', async (t) =>
   t.after(() => { globalThis.fetch = originalFetch; });
   const host = await setupHost(t);
   const route = host.routes.get('/api/mycreator/inspiration-image');
+  assert.ok(route, '必须注册 /api/mycreator/inspiration-image');
   const base = 'http://127.0.0.1/api/mycreator/inspiration-image';
-  assert.equal((await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=544&url=https://evil.example/a.jpg`))).status, 400);
-  assert.equal((await route.fetch(new Request(`${base}?sourceId=unknown&caseId=544`))).status, 404);
-  assert.equal((await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=unknown`))).status, 404);
-  assert.equal((await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=544`, { headers: { origin: 'https://evil.example' } }))).status, 403);
-  assert.equal(calls.length, 0, '被拒绝的请求不得访问任一上游');
-  const valid = await route.fetch(new Request(`${base}?sourceId=awesome-gpt-image-2&caseId=544`));
-  assert.equal(valid.status, 200);
-  assert.equal(calls.length, 0);
+  const caseId = encodeURIComponent('awesome-gpt-image-2::544');
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}&url=https://evil.example/a.jpg`))).status, 400);
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=unknown&caseId=${caseId}`))).status, 404);
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=unknown`))).status, 404);
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}`, { headers: { origin: 'https://evil.example' } }))).status, 403);
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images`))).status, 400);
+  assert.equal((await route.fetch(new Request(`${base}?libraryId=gpt-images&caseId=${caseId}`))).status, 404, '当前案例使用远程 URL 时不得走 Host 图片路由');
+  assert.equal(calls.length, 0, 'Host 不得为被拒绝或远程图片请求访问外部网络');
   host.dispose();
   assert.equal(host.routes.has('/api/mycreator/inspiration-image'), false, '路由应在插件卸载时清理');
 });

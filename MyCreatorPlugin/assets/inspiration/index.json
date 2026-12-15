@@ -1,0 +1,123 @@
+{
+  "formatVersion": 1,
+  "libraries": [
+    {
+      "id": "gpt-images",
+      "name": "GPT Images",
+      "description": "GPT Image 2 / 2.5 / 2.6 案例库",
+      "caseCount": 1634,
+      "package": "gpt-images.zip",
+      "sources": [
+        {
+          "id": "awesome-gpt-image-2",
+          "name": "Awesome GPT Image 2",
+          "repository": "https://github.com/freestylefly/awesome-gpt-image-2",
+          "commit": "cbe4381e9722d57879b7bb41ec223e30de334b1a",
+          "license": "MIT",
+          "licenseNote": "LICENSE 为 MIT；旧 dsh-image-gen 快照的 Apache-2.0 标注已过时",
+          "attribution": "freestylefly/awesome-gpt-image-2"
+        },
+        {
+          "id": "awesome-gpt-image-2-API-Prompts",
+          "name": "EvoLink GPT Image 2 Prompts",
+          "repository": "https://github.com/EvoLinkAI/awesome-gpt-image-2-API-Prompts",
+          "commit": "e2a269ad1a055a0b4f6c1e170341c6c1aba30faa",
+          "license": "CC0-1.0",
+          "licenseNote": "LICENSE 为 CC0 1.0",
+          "attribution": "EvoLinkAI/awesome-gpt-image-2-API-Prompts"
+        },
+        {
+          "id": "GPT-Image2-Skill",
+          "name": "GPT-Image2-Skill",
+          "repository": "https://github.com/wuyoscar/GPT-Image2-Skill",
+          "commit": "90eba1849118467f6d8159807bdfac1e76b18868",
+          "license": "MIT",
+          "licenseNote": "MIT；gallery 条目保留作者与来源署名",
+          "attribution": "wuyoscar/GPT-Image2-Skill"
+        },
+        {
+          "id": "awesome-gpt-image",
+          "name": "Awesome GPT Image",
+          "repository": "https://github.com/ZeroLu/awesome-gpt-image",
+          "commit": "565dd16421c23744c0b6f9e863b25d872afe14db",
+          "license": "MIT",
+          "licenseNote": "LICENSE 为 MIT；README 声明 CC BY 4.0，按更严格的署名要求保留作者与来源",
+          "attribution": "ZeroLu/awesome-gpt-image"
+        },
+        {
+          "id": "YouMind-OpenLab-awesome-gpt-image-2",
+          "name": "YouMind GPT Image 2 Prompts",
+          "repository": "https://github.com/YouMind-OpenLab/awesome-gpt-image-2",
+          "commit": "70ecdeec182ac1ac85e920d52bd387073114cdd2",
+          "license": "CC BY 4.0",
+          "licenseNote": "CC BY 4.0；README 声明总数为 CMS 总量，这里只收录仓库内嵌案例",
+          "attribution": "YouMind-OpenLab/awesome-gpt-image-2"
+        }
+      ]
+    },
+    {
+      "id": "nano-banana",
+      "name": "Nano Banana",
+      "description": "Nano Banana / Nano Banana Pro 案例库",
+      "caseCount": 616,
+      "package": "nano-banana.zip",
+      "sources": [
+        {
+          "id": "Awesome-Nano-Banana-images",
+          "name": "Awesome Nano Banana Images",
+          "repository": "https://github.com/PicoTrex/Awesome-Nano-Banana-images",
+          "commit": "2558bf0bb825be150c5d1aeab918cd90004882d3",
+          "license": "Apache-2.0",
+          "licenseNote": "LICENSE 为 Apache-2.0；README 徽标写 CC BY 4.0，按两者要求保留署名",
+          "attribution": "PicoTrex/Awesome-Nano-Banana-images"
+        },
+        {
+          "id": "awesome-nano-banana-pro-prompts",
+          "name": "YouMind Nano Banana Pro Prompts",
+          "repository": "https://github.com/YouMind-OpenLab/awesome-nano-banana-pro-prompts",
+          "commit": "72dfb0a0852519b40f4555d38dc021aafa6ce7e0",
+          "license": "CC BY 4.0",
+          "licenseNote": "CC BY 4.0；README 声明总数为 CMS 总量，这里只收录仓库内嵌案例",
+          "attribution": "YouMind-OpenLab/awesome-nano-banana-pro-prompts"
+        },
+        {
+          "id": "awesome-nanobanana-pro",
+          "name": "Awesome Nano Banana Pro",
+          "repository": "https://github.com/ZeroLu/awesome-nanobanana-pro",
+          "commit": "67425e73cfc1e0a59c295027607ebb0a36648560",
+          "license": "MIT",
+          "licenseNote": "LICENSE 为 MIT；README 徽标写 CC BY 4.0，按更严格的署名要求保留作者与来源",
+          "attribution": "ZeroLu/awesome-nanobanana-pro"
+        },
+        {
+          "id": "banana-prompt-quicker",
+          "name": "Banana Prompt Quicker",
+          "repository": "https://github.com/glidea/banana-prompt-quicker",
+          "commit": "a8ea442947d095251143a2d7cddaa0a3a3eaf800",
+          "license": "MIT",
+          "licenseNote": "MIT；NSFW 分类 33 条不进入案例库",
+          "attribution": "glidea/banana-prompt-quicker"
+        }
+      ]
+    },
+    {
+      "id": "styles",
+      "name": "风格图鉴",
+      "description": "手绘风格、排版图型与单色配方",
+      "caseCount": 626,
+      "package": "styles.zip",
+      "sources": [
+        {
+          "id": "handraw-style",
+          "name": "Handraw Style",
+          "repository": "https://github.com/yang0/handraw-style",
+          "commit": "d7a094f09aa98a150d8fbe294d5dce3e041c14ca",
+          "license": "MIT with Attribution Requirement",
+          "licenseNote": "LICENSE 为 MIT with Attribution Requirement；保留 yang0 与原仓库地址",
+          "attribution": "yang0/handraw-style"
+        }
+      ]
+    }
+  ],
+  "total": 2876
+}

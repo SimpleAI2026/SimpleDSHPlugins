@@ -1,0 +1,275 @@
+{
+  "formatVersion": 1,
+  "caseSchemaVersion": 1,
+  "totals": {
+    "cases": 2876,
+    "assetsBytes": 1415235,
+    "packages": 3
+  },
+  "libraries": [
+    {
+      "id": "gpt-images",
+      "caseCount": 1634,
+      "caseFiles": 5,
+      "package": "gpt-images.zip",
+      "packageBytes": 1010641,
+      "sources": [
+        "awesome-gpt-image-2",
+        "awesome-gpt-image-2-API-Prompts",
+        "GPT-Image2-Skill",
+        "awesome-gpt-image",
+        "YouMind-OpenLab-awesome-gpt-image-2"
+      ]
+    },
+    {
+      "id": "nano-banana",
+      "caseCount": 616,
+      "caseFiles": 2,
+      "package": "nano-banana.zip",
+      "packageBytes": 263926,
+      "sources": [
+        "Awesome-Nano-Banana-images",
+        "awesome-nano-banana-pro-prompts",
+        "awesome-nanobanana-pro",
+        "banana-prompt-quicker"
+      ]
+    },
+    {
+      "id": "styles",
+      "caseCount": 626,
+      "caseFiles": 2,
+      "package": "styles.zip",
+      "packageBytes": 135551,
+      "sources": [
+        "handraw-style"
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "id": "awesome-gpt-image-2",
+      "included": true,
+      "library": "gpt-images",
+      "rawCount": 546,
+      "keptBeforeDedup": 546,
+      "kept": 546,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 0,
+      "imageMode": {
+        "url": 546,
+        "local": 0
+      }
+    },
+    {
+      "id": "awesome-gpt-image-2-API-Prompts",
+      "included": true,
+      "library": "gpt-images",
+      "rawCount": 966,
+      "keptBeforeDedup": 732,
+      "kept": 722,
+      "dropped": {
+        "noPrompt": 191,
+        "noImage": 43,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 10,
+      "imageMode": {
+        "url": 722,
+        "local": 0
+      }
+    },
+    {
+      "id": "GPT-Image2-Skill",
+      "included": true,
+      "library": "gpt-images",
+      "rawCount": 191,
+      "keptBeforeDedup": 189,
+      "kept": 187,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 2,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 2,
+      "imageMode": {
+        "url": 187,
+        "local": 0
+      }
+    },
+    {
+      "id": "awesome-gpt-image",
+      "included": true,
+      "library": "gpt-images",
+      "rawCount": 72,
+      "keptBeforeDedup": 72,
+      "kept": 59,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 13,
+      "imageMode": {
+        "url": 59,
+        "local": 0
+      }
+    },
+    {
+      "id": "YouMind-OpenLab-awesome-gpt-image-2",
+      "included": true,
+      "library": "gpt-images",
+      "rawCount": 126,
+      "keptBeforeDedup": 126,
+      "kept": 120,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 6,
+      "imageMode": {
+        "url": 120,
+        "local": 0
+      }
+    },
+    {
+      "id": "Awesome-Nano-Banana-images",
+      "included": true,
+      "library": "nano-banana",
+      "rawCount": 138,
+      "keptBeforeDedup": 137,
+      "kept": 137,
+      "dropped": {
+        "noPrompt": 1,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 0,
+      "imageMode": {
+        "url": 137,
+        "local": 0
+      }
+    },
+    {
+      "id": "awesome-nano-banana-pro-prompts",
+      "included": true,
+      "library": "nano-banana",
+      "rawCount": 129,
+      "keptBeforeDedup": 129,
+      "kept": 129,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 0,
+      "imageMode": {
+        "url": 129,
+        "local": 0
+      }
+    },
+    {
+      "id": "awesome-nanobanana-pro",
+      "included": true,
+      "library": "nano-banana",
+      "rawCount": 70,
+      "keptBeforeDedup": 70,
+      "kept": 70,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 0,
+      "imageMode": {
+        "url": 70,
+        "local": 0
+      }
+    },
+    {
+      "id": "banana-prompt-quicker",
+      "included": true,
+      "library": "nano-banana",
+      "rawCount": 323,
+      "keptBeforeDedup": 290,
+      "kept": 280,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 33
+      },
+      "duplicateDrop": 10,
+      "imageMode": {
+        "url": 280,
+        "local": 0
+      }
+    },
+    {
+      "id": "handraw-style",
+      "included": true,
+      "library": "styles",
+      "rawCount": 626,
+      "keptBeforeDedup": 626,
+      "kept": 626,
+      "dropped": {
+        "noPrompt": 0,
+        "noImage": 0,
+        "noName": 0,
+        "noNativeId": 0,
+        "invalid": 0,
+        "safety": 0
+      },
+      "duplicateDrop": 0,
+      "imageMode": {
+        "url": 626,
+        "local": 0
+      }
+    },
+    {
+      "id": "gpt4o-image-prompts",
+      "included": false,
+      "reason": "未发现 LICENSE，无法确认可随包分发"
+    },
+    {
+      "id": "awesome-image-video-prompts",
+      "included": false,
+      "reason": "GPL/转载内容、混合媒体模型，超出本期许可与案例库边界"
+    },
+    {
+      "id": "ai-image-prompts-skill",
+      "included": false,
+      "reason": "与 YouMind Nano Banana Pro CMS 数据同源且缺少逐案例署名和图片"
+    }
+  ]
+}

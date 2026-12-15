@@ -89,33 +89,90 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-4. Inspiration snapshots (dsh-image-gen)
+4. Inspiration case data and UI reference
 
-MyCreatorPlugin includes read-only JSON snapshots of the prompt inspiration
-libraries copied from dsh-image-gen 0.13.0. The snapshots are consumed as
-static data at build time; the dsh-image-gen plugin itself is not bundled or
-loaded at runtime.
+The inspiration view's interaction patterns were informed by dsh-image-gen
+0.13.0, which is not bundled or loaded at runtime. The current data pipeline
+does not use dsh-image-gen snapshots:
 
-Plugin: dsh-image-gen
-Version: 0.13.0
+Reference UI: dsh-image-gen 0.13.0
 Repository: https://github.com/shanliuling/dsh-image-gen
 License: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)
 
-Upstream inspiration data sources referenced by the snapshots:
+Inspiration case JSON is generated from the following pinned upstream
+repositories. Prompt text, case titles, and images remain the work of their
+original authors and are used under the licenses listed below; author and
+source links are preserved per case where the upstream provides them.
 
 - awesome-gpt-image-2
   Repository: https://github.com/freestylefly/awesome-gpt-image-2
-  Snapshot commit: c7d293963b21c60bf338003915438cc5c39dd3ca
-  Cases: 541
+  Commit: cbe4381e9722d57879b7bb41ec223e30de334b1a
+  License: MIT
+  Attribution: freestylefly/awesome-gpt-image-2
+
+- awesome-gpt-image-2-API-Prompts
+  Repository: https://github.com/EvoLinkAI/awesome-gpt-image-2-API-Prompts
+  Commit: e2a269ad1a055a0b4f6c1e170341c6c1aba30faa
+  License: CC0-1.0
+  Attribution: EvoLinkAI/awesome-gpt-image-2-API-Prompts
+
+- GPT-Image2-Skill
+  Repository: https://github.com/wuyoscar/GPT-Image2-Skill
+  Commit: 90eba1849118467f6d8159807bdfac1e76b18868
+  License: MIT (preserve per-entry author/source credits)
+  Attribution: wuyoscar/GPT-Image2-Skill
+
+- awesome-gpt-image
+  Repository: https://github.com/ZeroLu/awesome-gpt-image
+  Commit: 565dd16421c23744c0b6f9e863b25d872afe14db
+  License: MIT; README additionally declares CC BY 4.0
+  Attribution: ZeroLu/awesome-gpt-image
+
+- YouMind-OpenLab/awesome-gpt-image-2
+  Repository: https://github.com/YouMind-OpenLab/awesome-gpt-image-2
+  Commit: 70ecdeec182ac1ac85e920d52bd387073114cdd2
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Attribution: YouMind-OpenLab/awesome-gpt-image-2
+
+- Awesome-Nano-Banana-images
+  Repository: https://github.com/PicoTrex/Awesome-Nano-Banana-images
+  Commit: 2558bf0bb825be150c5d1aeab918cd90004882d3
+  License: Apache-2.0 (LICENSE); README badge also states CC BY 4.0
+  Attribution: PicoTrex/Awesome-Nano-Banana-images
+
+- awesome-nano-banana-pro-prompts
+  Repository: https://github.com/YouMind-OpenLab/awesome-nano-banana-pro-prompts
+  Commit: 72dfb0a0852519b40f4555d38dc021aafa6ce7e0
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Attribution: YouMind-OpenLab/awesome-nano-banana-pro-prompts
+
+- awesome-nanobanana-pro
+  Repository: https://github.com/ZeroLu/awesome-nanobanana-pro
+  Commit: 67425e73cfc1e0a59c295027607ebb0a36648560
+  License: MIT; README additionally declares CC BY 4.0
+  Attribution: ZeroLu/awesome-nanobanana-pro
+
+- banana-prompt-quicker
+  Repository: https://github.com/glidea/banana-prompt-quicker
+  Commit: a8ea442947d095251143a2d7cddaa0a3a3eaf800
+  License: MIT
+  Attribution: glidea/banana-prompt-quicker
+
 - handraw-style
   Repository: https://github.com/yang0/handraw-style
-  Snapshot commit: 50998b094866e22007001161bca12c892a3796b1
-  Cases: 435
+  Commit: d7a094f09aa98a150d8fbe294d5dce3e041c14ca
+  License: MIT with Attribution Requirement
+  Attribution: yang0/handraw-style
 
-Case prompts, titles, and images remain the work of their original authors;
-source attribution and links are preserved in the inspiration catalog metadata
-and shown in the console. The referenced images are downloaded and compressed
-into WebP files no larger than about 100KB each under assets/inspiration/, and
-are served locally by the plugin without runtime network requests. The
-download and compression pipeline is documented in
-scripts/download-inspiration-assets.mjs and scripts/compress-inspiration-assets.py.
+Additional candidate sources retained in the repository's thirdparty archive
+but not redistributed in the inspiration packages: gpt4o-image-prompts (no
+LICENSE found), awesome-image-video-prompts (GPL-3.0 repository code and
+publisher-owned mixed media), and ai-image-prompts-skill (CMS-wide copy
+without per-case attribution or bundled images).
+
+The current inspiration zip packages contain manifest and case JSON only.
+Image fields point to publicly reachable upstream URLs; the plugin does not
+bundle or proxy those image bytes. If a source has no usable public image URL
+it is excluded from the generated packages. The build-time source registry,
+case schema, and build report are maintained under
+MyCreatorPlugin/scripts/inspiration/.

@@ -2,6 +2,7 @@ import { ASSET_PATH } from '../media/artifacts.ts';
 import { ROUTE_PATH, createRouteHandler } from './api.ts';
 import { serveAsset } from './assets.ts';
 import { createInspirationImageHandler, INSPIRATION_IMAGE_PATH } from './inspiration-image.ts';
+import { createInspirationStore } from '../inspiration/store.ts';
 
 export function registerRoutes({
   ctx,
@@ -25,6 +26,7 @@ export function registerRoutes({
   let disposeRoute: (() => void) | null = null;
   let disposeAsset: (() => void) | null = null;
   let disposeInspiration: (() => void) | null = null;
+  const inspiration = createInspirationStore(packageRoot);
 
   const installAsset = (connection: any) => {
     if (disposeAsset !== null) return;
@@ -47,7 +49,7 @@ export function registerRoutes({
         path: INSPIRATION_IMAGE_PATH,
         methods: ['GET'],
         requestBody: 'buffered',
-        fetch: createInspirationImageHandler({ assetsRoot: packageRoot }),
+        fetch: createInspirationImageHandler({ inspiration }),
       });
     } catch (error) {
       diag.error = error instanceof Error ? error.message : String(error);
@@ -69,7 +71,7 @@ export function registerRoutes({
         path: ROUTE_PATH,
         methods: ['GET', 'POST'],
         requestBody: 'buffered',
-        fetch: createRouteHandler({ media, ctx, diag, configStore, submissions, uiBridge, getDefaultWorkspace }),
+        fetch: createRouteHandler({ media, ctx, diag, configStore, submissions, uiBridge, inspiration, getDefaultWorkspace }),
       });
       diag.registered = true;
       diag.error = null;

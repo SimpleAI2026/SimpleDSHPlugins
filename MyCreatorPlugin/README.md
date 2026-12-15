@@ -1,6 +1,6 @@
 # MyCreatorPlugin (`dsh-mycreator-plugin`)
 
-面向创作者的 **DeepSeek 统一创作控制台**：以单一 DSH 双端 Bundle 融合即梦 AI 风格交互与视觉体验、MiniMax 官方图像/海螺视频生成、HTML5 小游戏构建试玩、小说创作与 500+ Prompt 灵感工作台五大模式，并在激活创作模式时用工作台整体替代默认聊天主区。
+面向创作者的 **DeepSeek 统一创作控制台**：以单一 DSH 双端 Bundle 融合即梦 AI 风格交互与视觉体验、MiniMax 官方图像/海螺视频生成、HTML5 小游戏构建试玩、小说创作与 2,800+ 案例的三库灵感工作台五大模式，并在激活创作模式时用工作台整体替代默认聊天主区。
 
 > 参考即梦 AI 信息架构与交互风格进行界面设计；本插件为开源融合实现，不宣称即梦官方品牌授权。
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 图片 (`image`) | `thirdparty/dsh-mote-media`（即梦式输入卡、悬浮下拉、瀑布流、幂等提交）+ MiniMax `image-01` 官方接口 | 剔除 `platform.sgt.site` 默认配置、包根目录 `.mote-state.json` 明文写密钥、轮询忽略 `exec.signal` |
 | 视频 (`video`) | `thirdparty/dsh-mote-media`（首尾帧/轮询体验）+ MiniMax Hailuo (`MiniMax-Hailuo-2.3` / `02`) 官方接口 | 剔除 `generateVideo` 漏传 `AbortSignal`、非受控公网代理 |
-| 灵感 (`inspiration`) | `thirdparty/dsh-image-gen` 的 500+ Prompt 灵感页交互与 `awesome-gpt-image-2` / `handraw-style` 快照 | 参考页蓝色色板、原生 `<select>`、远端刷新/缓存管理界面的依赖全部不引入，改为 MyCreator 主题与 `JimengSelect` |
+| 灵感 (`inspiration`) | 统一 case schema 与按库 zip 的三库案例库（GPT Images / Nano Banana / 风格图鉴），交互参考 `thirdparty/dsh-image-gen` 灵感页 | 参考页蓝色色板、原生 `<select>`、远端刷新/缓存管理界面不引入；不再使用 dsh-image-gen 静默快照与旧松散图片目录，改为 MyCreator 主题、按库加载与 `JimengSelect` |
 | 游戏 (`game`) | `thirdparty/dsh-game-studio`（Collector 模板、视口模拟器、资产槽位缩略图、HTML/ZIP 导出） | 剔除「右栏作为创作模式主入口」；Base 包不强绑重型 `playwright-core` 浏览器二进制 |
 | 小说 (`novel`) | `thirdparty/oh-story-dsh`（`大纲/`、`设定/`、`正文/`、`追踪/` 目录契约、Markdown 阅读排版与字数统计） | 剔除顶层强阻塞 `inject`、全局无作用域写拦截钩子 |
 
@@ -139,11 +139,80 @@ console.log(result.provider, result.models.length > 0);
 
 ### 灵感模式
 
-- 顶栏在图片、视频之后提供始终可见的「灵感」入口；内置从 `thirdparty/dsh-image-gen` 只读拷贝的 `awesome-gpt-image-2`（541 条）与 `handraw-style`（435 条）快照，合计 976 条 Prompt，离线即可搜索、筛选与复制；媒体类型缺省按图片处理。
-- 灵感卡片与详情提供「做同款」：图片案例切换到图片模式并带入提示词，视频案例切换到视频模式并带入提示词，不自动生成、不改动模型/比例等其他草稿参数。复制 Prompt、收藏（`mycreator.inspiration_favorites.v1`）、来源链接与灯箱查看均可用。
-- 全部 976 张灵感图片已下载并压缩为不超过 100KB 的 WebP，存放在 `MyCreatorPlugin/assets/inspiration/<sourceId>/...` 并随包发布；Host 同源路由 `/api/mycreator/inspiration-image` 只读取本地资产，不发起运行时外部请求。只接受内置快照案例，拒绝路径穿越与任意 URL；缺图或读取失败时显示占位与重试。维护者可用 `npm run assets:inspiration` 重新下载原图并压缩生成本地资产（需要 Python 3 与 Pillow）。
-- 灵感页使用 MyCreator 的 `.mc-*` 样式与 `--mc-*` / `--dsw-alias-*` 主题 token，跟随自动/浅色/深色外观；不提供远端刷新（检查更新）、缓存清理界面、宝玉维度组合或 Agent 灵感检索工具。
+- 顶栏在图片、视频之后提供始终可见的「灵感」入口，一级页签固定为 **GPT Images**、**Nano Banana**、**风格图鉴**。当前锁定快照构建出 2,876 条案例：GPT Images 1,634（5 个来源）、Nano Banana 616（4 个来源）、风格图鉴 626（1 个来源：396 种风格 + 194 种排版 + 36 种单色）。来源按模型/风格聚合，不按仓库拆页签。
+- 首次进入只读取 `assets/inspiration/index.json` 的轻量索引；选中或切换页签后按需读取对应 `gpt-images.zip` / `nano-banana.zip` / `styles.zip` 中的案例，并在会话内缓存。单个案例库包损坏时只在该页签显示错误与重试，不影响其他库。
+- 每个案例库都是一个 zip，内含 `manifest.json`、一个或多个 `cases/*.json` 以及（仅当案例使用本地图时）包内图片。没有零散案例 JSON、没有 `assets/inspiration/<sourceId>/` 图片目录。
+- 所有案例 JSON 共用统一 case schema（机器可读版本见 `scripts/inspiration/case.schema.json`）：
+  - 必填：`id`、`name`、`type`（`image` / `video`）、`prompt`、`description`、`source`、`sourceId`、`image`、`category`。
+  - `description` 优先取上游描述，缺失时由 Prompt 生成确定性纯文本摘要；空描述会被校验拒绝。
+  - `image` 为 HTTP(S) URL 或当前 zip 内的 `.webp` 相对路径；没有可用图片的案例在构建时剔除，不进入索引、搜索、收藏或 API。
+  - 案例 `id` 为 `<sourceId>::<nativeId>`，与旧收藏键兼容；例如 `awesome-gpt-image-2::544`、`handraw-style::s-001` 在升级后继续匹配。
+- 图片采用 URL 优先：能从来源取得公开图片 URL 的案例直接记录 URL，构建不批量下载；仅无 URL 且来源提供本地图时才压缩为 WebP 放入对应 zip。当前三个内置包的案例图片均为来源 URL，因此图片显示依赖网络；Host 不代理或抓取远程 URL，客户端直接加载，失败时显示占位与重试。包内图片才走 `/api/mycreator/inspiration-image?libraryId=…&caseId=…` 同源路由，该路由拒绝任意 URL、未知库/案例、路径穿越与跨源请求。
+- 案例卡片显示来源；详情显示 `description`、来源、作者、原始来源链接、仓库许可与完整 Prompt。搜索匹配名称、完整 Prompt、描述、分类、标签、来源与作者；来源筛选不进入工具栏。复制 Prompt、收藏（`mycreator.inspiration_favorites.v1`，存案例 ID）、灯箱与「做同款」均保留。
+- 「做同款」按案例 `type` 分流：图片案例进图片模式、视频案例进视频模式，填入完整 Prompt，不自动生成、不改模型/比例/时长等其他草稿参数、不强制切换模型。
+- 本期纳入 10 个来源：`awesome-gpt-image-2`、`awesome-gpt-image-2-API-Prompts`、`GPT-Image2-Skill`、`awesome-gpt-image`、`YouMind-OpenLab-awesome-gpt-image-2`、`Awesome-Nano-Banana-images`、`awesome-nano-banana-pro-prompts`、`awesome-nanobanana-pro`、`banana-prompt-quicker`、`handraw-style`。许可、提交与排除原因写入 `NOTICE` 和 `scripts/inspiration/sources.json`；暂不纳入 `gpt4o-image-prompts`（无 LICENSE）、`awesome-image-video-prompts`（GPL/转载内容、混合媒体）与 `ai-image-prompts-skill`（CMS 全量副本、缺少逐案例署名与图片）。刷新来源时先把 `thirdparty/<sourceId>` 留档更新到目标提交，再修改登记表中的 `commit`，最后运行 `npm run assets:inspiration` 并检查 `build-report.json` 与契约测试。
+- 维护者在 `MyCreatorPlugin` 目录运行 `npm run assets:inspiration`，即可从锁定提交的 `thirdparty/` 留档重建三个案例库包、索引和 `scripts/inspiration/build-report.json`；`npm run assets:inspiration:check` 是 dry-run。构建报告包含 13 个候选来源的准入结论、10 个纳入来源的原始/保留/去重/无图/无 Prompt/安全计数和 URL vs 本地图片数量。
 
+#### 案例 JSON 示例
+
+下面三条示例均通过 `scripts/inspiration/case.schema.json` 与 Host `validateCase` 校验，覆盖 GPT Images、Nano Banana 和风格图鉴：
+
+<!-- inspiration-case-examples:start -->
+```json
+[
+  {
+    "id": "awesome-gpt-image::h-6b7ea9ab1076",
+    "name": "Xuanwu Gate Incident Moments Feed",
+    "type": "image",
+    "prompt": "玄武门之变的朋友圈",
+    "description": "玄武门之变的朋友圈",
+    "source": "Awesome GPT Image",
+    "sourceId": "awesome-gpt-image",
+    "image": "https://pbs.twimg.com/media/HGa2ROUX0AAadhO?format=jpg&name=large",
+    "category": "UI & Interfaces",
+    "sourceCategory": "UI/UX & Social Media",
+    "sourceUrl": "https://x.com/Tz_2022/status/2046523491940225366",
+    "author": "@Tz 2022",
+    "imageAlt": "Xuanwu Gate Incident Moments Feed",
+    "tags": ["UI/UX & Social Media"]
+  },
+  {
+    "id": "Awesome-Nano-Banana-images::case-100",
+    "name": "将参考图像变为透明物体",
+    "type": "image",
+    "prompt": "使该对象透明",
+    "description": "使该对象透明",
+    "source": "Awesome Nano Banana Images",
+    "sourceId": "Awesome-Nano-Banana-images",
+    "image": "https://raw.githubusercontent.com/PicoTrex/Awesome-Nano-Banana-images/2558bf0bb825be150c5d1aeab918cd90004882d3/images/case100/output.jpg",
+    "category": "Editing & Reference",
+    "sourceCategory": "Nano Banana 例子",
+    "sourceUrl": "https://x.com/icreatelife/status/1967759082544332817",
+    "author": "icreatelife",
+    "imageAlt": "将参考图像变为透明物体",
+    "tags": ["Nano Banana"]
+  },
+  {
+    "id": "handraw-style::l-ip-003",
+    "name": "IP-003 16宫格角色微信表情包",
+    "type": "image",
+    "prompt": "请用16宫格设计角色的微信表情包。\n\nDesign a 16-grid WeChat emoji and sticker sheet for the character.",
+    "description": "请用16宫格设计角色的微信表情包。",
+    "source": "Handraw Style",
+    "sourceId": "handraw-style",
+    "image": "https://raw.githubusercontent.com/yang0/handraw-style/d7a094f09aa98a150d8fbe294d5dce3e041c14ca/images/layouts/ip-characters/IP-003.webp",
+    "category": "排版 · IP 设计",
+    "sourceCategory": "ip-character",
+    "author": "yang0/handraw-style",
+    "imageAlt": "16宫格角色微信表情包",
+    "tags": ["ip-character", "16宫格", "微信表情包", "表情包", "角色表情", "4x4宫格"]
+  }
+]
+```
+<!-- inspiration-case-examples:end -->
+
+- 灵感页使用 MyCreator 的 `.mc-*` 样式与 `--mc-*` / `--dsw-alias-*` 主题 token，跟随自动/浅色/深色外观；不提供远端刷新（检查更新）、缓存清理界面、宝玉维度组合或 Agent 灵感检索工具。
+- Host 端 action：`inspirations` 返回三库索引摘要；`inspiration-library`（参数 `libraryId`）读取对应 zip 并返回该库案例；图片路由参数见上。`mycreator_open` 与生成路由不受影响。
 
 ### 异步与生成可靠性
 
@@ -192,6 +261,8 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 npm install
 npm run build         # 构建 lib/index.js 与 lib/client.js（含 __ModuleLoader__.load 与纯度门禁）
 npm run verify        # tsc 类型检查 + build 一致性 + check:bundle + 全部单测
+npm run assets:inspiration        # 从锁定 thirdparty 数据重建 3 个案例库 zip、索引与构建报告
+npm run assets:inspiration:check  # 只检查抽取与包大小，不写 assets
 ```
 
 ---

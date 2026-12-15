@@ -1,11 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve } from 'node:path';
-import { findInspirationCase } from '../inspiration/catalog.ts';
+import type { InspirationStore } from '../inspiration/store.ts';
 
 export const INSPIRATION_IMAGE_PATH = '/api/mycreator/inspiration-image';
 
 export interface InspirationImageDeps {
-  assetsRoot: string;
+  inspiration: InspirationStore;
 }
 
 function json(status: number, body: unknown): Response {
@@ -29,28 +27,19 @@ function sameOrigin(request: Request): boolean {
   }
 }
 
-export function createInspirationImageHandler({ assetsRoot }: InspirationImageDeps) {
-  const root = resolve(assetsRoot);
+export function createInspirationImageHandler({ inspiration }: InspirationImageDeps) {
   return async function handleInspirationImage(request: Request): Promise<Response> {
     if (request.method !== 'GET') return json(405, { ok: false, error: 'method-not-allowed' });
     if (!sameOrigin(request)) return json(403, { ok: false, error: 'origin-rejected' });
     const url = new URL(request.url);
     if (url.searchParams.has('url')) return json(400, { ok: false, error: 'arbitrary-url-rejected' });
-    const sourceId = url.searchParams.get('sourceId')?.trim() ?? '';
+    const libraryId = url.searchParams.get('libraryId')?.trim() ?? '';
     const caseId = url.searchParams.get('caseId')?.trim() ?? '';
-    if (!sourceId || !caseId) return json(400, { ok: false, error: 'source-and-case-required' });
-    const item = findInspirationCase(sourceId, caseId);
-    if (!item) return json(404, { ok: false, error: 'case-not-found' });
-
-    const relativePath = item.image.replace(/^\/+/, '').replace(/\.[a-z0-9]+$/i, '.webp');
-    const sourceRoot = resolve(root, 'assets', 'inspiration', sourceId);
-    const target = resolve(sourceRoot, relativePath);
-    const rel = relative(sourceRoot, target);
-    if (rel.startsWith('..') || isAbsolute(rel) || rel === '') return json(403, { ok: false, error: 'path-rejected' });
+    if (!libraryId || !caseId) return json(400, { ok: false, error: 'library-and-case-required' });
     try {
-      const bytes = await readFile(target);
+      const bytes = await inspiration.localImage(libraryId, caseId);
       if (bytes.byteLength === 0) return json(404, { ok: false, error: 'image-empty' });
-      return new Response(bytes, {
+      return new Response(new Uint8Array(bytes), {
         status: 200,
         headers: {
           'content-type': 'image/webp',
@@ -59,8 +48,12 @@ export function createInspirationImageHandler({ assetsRoot }: InspirationImageDe
           'x-content-type-options': 'nosniff',
         },
       });
-    } catch {
-      return json(404, { ok: false, error: 'local-image-missing' });
+    } catch (error) {
+      const code = (error as any)?.code;
+      if (code === 'inspiration-library-not-found' || code === 'inspiration-case-not-found' || code === 'inspiration-image-not-local') {
+        return json(404, { ok: false, error: code });
+      }
+      return json(500, { ok: false, error: code ?? 'inspiration-image-failed' });
     }
   };
 }
