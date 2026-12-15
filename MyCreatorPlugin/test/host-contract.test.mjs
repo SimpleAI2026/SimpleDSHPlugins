@@ -1308,8 +1308,8 @@ test('灵感目录返回六库索引，案例按库从 zip 加载且不泄漏未
   const report = JSON.parse(await readFile(new URL('../scripts/inspiration/build-report.json', import.meta.url), 'utf8'));
   assert.equal(report.totals.thumbnails.available, 3624);
   assert.equal(report.totals.thumbnails.missing, 10);
-  assert.ok(report.totals.thumbnails.bytes > 0 && report.totals.thumbnails.maxBytes <= 10 * 1024);
-  assert.equal(report.totals.thumbnails.maxDimension, 160);
+  assert.ok(report.totals.thumbnails.bytes > 0 && report.totals.thumbnails.maxBytes <= 20 * 1024);
+  assert.equal(report.totals.thumbnails.maxDimension, 280);
   const glidea = report.candidates.find((item) => item.id === 'banana-prompt-quicker');
   assert.equal(glidea.dropped.safety, 33);
   assert.ok(report.candidates.find((item) => item.id === 'awesome-gpt-image-2-API-Prompts').dropped.noImage > 0);
@@ -1372,7 +1372,7 @@ test('灵感缩略图路由按案例返回本地 WebP，并拒绝跨源、任意
   assert.equal(thumbnail.headers.get('content-type'), 'image/webp');
   assert.match(thumbnail.headers.get('cache-control'), /private, max-age=86400, immutable/);
   const thumbnailBytes = Buffer.from(await thumbnail.arrayBuffer());
-  assert.ok(thumbnailBytes.length > 0 && thumbnailBytes.length <= 10 * 1024);
+  assert.ok(thumbnailBytes.length > 0 && thumbnailBytes.length <= 20 * 1024);
   assert.equal(thumbnailBytes.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.equal(thumbnailBytes.subarray(8, 12).toString('ascii'), 'WEBP');
   const missingCaseId = encodeURIComponent('awesome-nanobanana-pro::1.17');

@@ -297,6 +297,7 @@ async function main() {
       thumbnails: thumbnails.totals,
     },
     thumbnailTools: thumbnails.tools,
+    thumbnailSettings: thumbnails.settings,
     thumbnailItems: thumbnails.items,
     thumbnailFailures: thumbnails.failures,
     libraries: packages.map((pkg) => ({

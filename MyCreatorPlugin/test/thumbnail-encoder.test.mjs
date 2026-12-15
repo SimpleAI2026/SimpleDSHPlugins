@@ -25,7 +25,7 @@ async function hasTool(command, args) {
   }
 }
 
-test('缩略图编码器把图片压缩为 ≤160px/≤10KiB WebP，并支持视频首帧且不放大', async (t) => {
+test('缩略图编码器把图片压缩为 ≤280px/≤20KiB WebP，并支持视频首帧且不放大', async (t) => {
   if (!(await hasTool(python, ['-c', 'import PIL'])) || !(await hasTool('ffmpeg', ['-version']))) {
     t.skip('Python/Pillow or ffmpeg is unavailable');
     return;
@@ -44,8 +44,8 @@ test('缩略图编码器把图片压缩为 ≤160px/≤10KiB WebP，并支持视
   const resultPath = join(dir, 'results.json');
   const outputDir = join(dir, 'out');
   await writeFile(manifestPath, JSON.stringify({
-    maxSide: 160,
-    maxBytes: 10 * 1024,
+    maxSide: 280,
+    maxBytes: 20 * 1024,
     quality: 50,
     jobs: [
       { id: 'image', source: imagePath, output: 'image.webp' },
@@ -63,8 +63,8 @@ test('缩略图编码器把图片压缩为 ≤160px/≤10KiB WebP，并支持视
   for (const id of ['image', 'video', 'small']) {
     const result = resultById.get(id);
     assert.equal(result?.status, 'ok', `${id} 必须编码成功`);
-    assert.ok(result.bytes > 0 && result.bytes <= 10 * 1024);
-    assert.ok(result.width <= 160 && result.height <= 160);
+    assert.ok(result.bytes > 0 && result.bytes <= 20 * 1024);
+    assert.ok(result.width <= 280 && result.height <= 280);
     const bytes = await readFile(join(outputDir, `${id}.webp`));
     assert.equal(bytes.length, result.bytes);
     const dimensions = readWebpDimensions(bytes);
@@ -73,6 +73,6 @@ test('缩略图编码器把图片压缩为 ≤160px/≤10KiB WebP，并支持视
     assert.equal(result.sourceHash, expectedHash);
   }
   assert.equal(resultById.get('video').frame, true, '非图片视频必须走首帧路径');
-  assert.equal(resultById.get('small').width, 8, '小于 160px 的源图不得放大');
+  assert.equal(resultById.get('small').width, 8, '小于 280px 的源图不得放大');
   assert.equal(resultById.get('small').height, 8);
 });

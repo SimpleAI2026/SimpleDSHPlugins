@@ -425,15 +425,15 @@ test('六库缩略图覆盖、尺寸门禁、来源记录与包内条目一致',
   const report = JSON.parse(await readFile(new URL('../scripts/inspiration/build-report.json', import.meta.url), 'utf8'));
   assert.equal(report.totals.thumbnails.available, 3624);
   assert.equal(report.totals.thumbnails.missing, 10);
-  assert.equal(report.totals.thumbnails.maxDimension, 160);
-  assert.ok(report.totals.thumbnails.maxBytes <= 10 * 1024);
+  assert.equal(report.totals.thumbnails.maxDimension, 280);
+  assert.ok(report.totals.thumbnails.maxBytes <= 20 * 1024);
   assert.equal(report.thumbnailItems.length, 3624);
   assert.equal(report.thumbnailFailures.length, 10);
   assert.ok(report.thumbnailItems.some((item) => item.sourceType === 'video-frame'), '必须记录 MP4 首帧来源');
   for (const item of report.thumbnailItems) {
     assert.match(item.sourceHash, /^[0-9a-f]{64}$/);
-    assert.ok(item.bytes > 0 && item.bytes <= 10 * 1024, `${item.caseId} bytes`);
-    assert.ok(item.width <= 160 && item.height <= 160, `${item.caseId} dimensions`);
+    assert.ok(item.bytes > 0 && item.bytes <= 20 * 1024, `${item.caseId} bytes`);
+    assert.ok(item.width <= 280 && item.height <= 280, `${item.caseId} dimensions`);
     assert.match(item.thumbnail, /^thumbnails\/[0-9a-f]{40}\.webp$/);
   }
   const expectedMissing = report.thumbnailFailures.map((item) => item.caseId).sort();
@@ -468,8 +468,8 @@ test('六库缩略图覆盖、尺寸门禁、来源记录与包内条目一致',
         const bytes = archive.read(item.thumbnail);
         const dimensions = readWebpDimensions(bytes);
         assert.ok(dimensions, `${item.id} 缩略图必须是可解析 WebP`);
-        assert.ok(dimensions.width <= 160 && dimensions.height <= 160, `${item.id} 缩略图尺寸超限`);
-        assert.ok(bytes.length <= 10 * 1024, `${item.id} 缩略图体积超限`);
+        assert.ok(dimensions.width <= 280 && dimensions.height <= 280, `${item.id} 缩略图尺寸超限`);
+        assert.ok(bytes.length <= 20 * 1024, `${item.id} 缩略图体积超限`);
         available += 1;
         totalBytes += bytes.length;
         maxBytes = Math.max(maxBytes, bytes.length);
@@ -488,6 +488,7 @@ test('六库缩略图覆盖、尺寸门禁、来源记录与包内条目一致',
   assert.equal(maxDimension, report.totals.thumbnails.maxDimension);
   assert.ok(report.thumbnailTools?.pillow, '报告必须记录 Pillow 版本');
   assert.ok(report.thumbnailTools?.ffmpeg, '报告必须记录 ffmpeg 版本');
+  assert.deepEqual(report.thumbnailSettings, { version: 2, maxSide: 280, maxBytes: 20 * 1024, quality: 50 });
 });
 
 test('已提交缩略图可在离线检查中全部复用，缺失案例沿用报告且不触发下载', async () => {
@@ -523,4 +524,27 @@ test('已提交缩略图可在离线检查中全部复用，缺失案例沿用�
   assert.ok(result.items.every((item) => item.reused === true));
   assert.ok(result.items.every((item) => /^[0-9a-f]{64}$/.test(item.sourceHash)));
   assert.ok(result.tools?.pillow);
+  const staleReport = JSON.parse(await readFile(reportPath, 'utf8'));
+  staleReport.thumbnailSettings = { ...staleReport.thumbnailSettings, maxSide: 160 };
+  const tempDir = await mkdtemp(join(tmpdir(), 'mc-thumb-settings-'));
+  try {
+    const staleReportPath = join(tempDir, 'build-report.json');
+    await writeFile(staleReportPath, JSON.stringify(staleReport));
+    const stale = await attachThumbnails({
+      pluginRoot,
+      repoRoot: resolve(pluginRoot, '..'),
+      sources: registry.sources,
+      libraryData,
+      packagesRoot: resolve(pluginRoot, 'assets', 'inspiration'),
+      reportPath: staleReportPath,
+      proxyTemplate: '',
+      refresh: false,
+      dryRun: true,
+    });
+    assert.equal(stale.totals.available, 0, '生成参数变化后不得复用旧缩略图');
+    assert.equal(stale.totals.missing, 3634);
+    assert.equal(stale.totals.reused, 0);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
 });

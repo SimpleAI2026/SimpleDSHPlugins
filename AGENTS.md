@@ -4,7 +4,7 @@
 
 ## 1. 项目定位与目录边界
 
-SimpleDSHPlugins 是 **DeepSeek Harness（DSH）插件集合仓库**：按 `docs/how-to-build-a-dsh-plugin.md` 的规范，为 DSH 0.2.x 编写可安装 Bundle（`dsh.bundle` + `cordis.patch.yml`）。本仓库不 vendoring DSH 主仓，也不把第三方重型运行时（如 ComfyUI）内嵌进 Electron。
+SimpleDSHPlugins 是 **DeepSeek Harness（DSH）插件集合仓库**：按 `docs/how-to-build-a-dsh-plugin.md` 的规范，为 DSH 编写可安装 Bundle（`dsh.bundle` + `cordis.patch.yml`）。本仓库不 vendoring DSH 主仓，也不把第三方重型运行时（如 ComfyUI）内嵌进 Electron。
 
 | 路径 | 角色 |
 | --- | --- |
@@ -15,9 +15,10 @@ SimpleDSHPlugins 是 **DeepSeek Harness（DSH）插件集合仓库**：按 `docs
 | `MotionAnythingPlugin/` | motion-anything 本地服务客户端插件目录（仓库根占位；本轮不迁 `packages/`）。 |
 | `SimplePhotoPlugin/` | SimplePhoto Web + WebMCP 嵌入插件（仓库根；submodule `thirdparty/simplephoto` + L2 patches）。 |
 | `MyCreatorPlugin/` | 统一创作工作台（图片/视频/游戏/短剧/小说/解说）；包名 `dsh-mycreator-plugin`；借鉴 `thirdparty/dsh-mote-media`、`dsh-game-studio`、`oh-story-dsh`（只读留档）。 |
+| `Star500Plugin/` | 「精选插件」面板（GitHub Stars > 500 的 DSH 插件集合）；包名 `dsh-star500-plugin`；当前正式插件。 |
 | `AGENTS.md` / `README.md` | 协作约定与诚实现状说明。 |
 
-插件实现必须以本地文档 `docs/how-to-build-a-dsh-plugin.md`（基线 `dsh 0.2.2-rc.1`）与官方文档为准；**不要自造文档中没有的 DSH API**。
+插件实现必须以本地文档 `docs/how-to-build-a-dsh-plugin.md`（该文档的 API 快照基线为 `dsh 0.2.2-rc.1`）与官方文档为准；**不要自造文档中没有的 DSH API**。文档快照可能落后于仓库当前发布/验证基线；实际支持范围与依赖版本以各插件 `package.json` 和 DSH 实测为准，并必须按 4.1 在升级时同步所有受影响插件。
 
 ## 2. 本仓库硬约束
 
@@ -88,7 +89,7 @@ delta 合入 `openspec/specs/`。
 ## 4. 插件开发速查（事实来自 docs，非发明）
 
 - 最小插件：导出 `name` + `apply(ctx)`（Cordis）；工具插件另需 `inject: ['tools']` 与 `ctx.tools.register(defineTool(...))`。
-- Bundle：`package.json` → `dsh.bundle.patch` → `cordis.patch.yml`；安装：`dsh plugin --profile <name> add ./ComfyUIPlugin` 或 `./MotionAnythingPlugin` 或 `./SimplePhotoPlugin` 或 `./MyCreatorPlugin`。
+- Bundle：`package.json` → `dsh.bundle.patch` → `cordis.patch.yml`；当前正式插件的安装：`dsh plugin --profile <name> add ./MyCreatorPlugin` 或 `./Star500Plugin`（流程同样适用于后续 `ComfyUIPlugin`、`MotionAnythingPlugin`、`SimplePhotoPlugin`）。
 - 桌面 App 的 `desktop` profile 由 Electron 独占；CLI 实验请用自定义 profile；装进桌面 App 走设置 → 插件页。
 - 长耗时工具响应 `exec.signal`；后台任务用 `ctx.jobs.start()`（见设计文档第 11 节）。
 - UI：Host 侧可用纯函数 `presentCall` / `presentResult`；Web Client 专用卡片需 Client 插件注册 `tool.call.toolview`（见官方 Tool authoring / extension cookbook）。**未在文档证实的 slot/API 不要假设。**
@@ -100,6 +101,34 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 "$DSH" -V
 ```
 
+### 4.1 发版规则：版本、依赖与 `package.json`
+
+适用于仓库内所有含 `package.json` 且声明 `dsh.bundle` 的插件目录。当前正式插件为 `MyCreatorPlugin/`（`dsh-mycreator-plugin`）与 `Star500Plugin/`（`dsh-star500-plugin`）；以后新增插件同样执行。仓库根没有 `package.json`，依赖安装、lockfile 同步与 `verify` 都必须在对应插件目录内执行，不能用仓库根的 npm 命令代替。每次准备提交/发布前执行以下整体规则，不能只看当前正在改的那个插件。
+
+1. **发布内容变化必须 bump 版本。** 只要本次改动会进入插件发布物（`src/`、`lib/`、`assets/`、`locale/`、`cordis.patch.yml`、`package.json`、构建/资源脚本及其生成物），就在**同一个提交**里递增该插件包的 `version`。不要沿用旧版本号提交发布内容。只改仓库根文档、`AGENTS.md` 或 `openspec/`，且不改变任何插件包内容时，不强制 bump；不要误 bump 本次未改动的插件。
+2. **版本号按语义化规则选择。** 当前处于 0.x 预览阶段：修复、资源/缩略图等非 API 修订升 PATCH；新增用户可见能力或兼容的行为扩展升 MINOR；0.x 的破坏性变更也升 MINOR 并在 README/发布说明明确写出，1.0+ 的破坏性变更升 MAJOR。依赖升级如果只是兼容维护按 PATCH，若改变了对外能力或兼容范围则按 MINOR/MAJOR 处理。
+3. **同一版本号同步到所有落点。** `<plugin>/package.json` 的 `version`、`<plugin>/package-lock.json` 顶层 `version`、`<plugin>/package-lock.json` 的 `packages[""].version` 必须一致；`docs/dsh-market-submission.md` 等发布说明、投稿草稿中的版本号与提交引用也要同步检查，不能只改 `package.json`。不要把版本只写在 README 里。
+4. **更新每个插件的依赖与引擎。** DSH 版本升级或共享依赖调整时，逐一检查所有当前插件的 `engines.dsh`、`engines.node`、`peerDependencies`、`devDependencies`、`dsh.bundle.patch`、`main`、`exports`、`files`、`scripts`：
+   - 与宿主共享实例的 `@deepseek-ai/dsh*` 包必须同时出现在 `peerDependencies` 与 `devDependencies`；范围要覆盖目标版本的 prerelease（下界使用 `-0`，见本地文档 8.3）。
+   - peer 可用范围与 dev 实际验证版本保持对齐；不 pin 未发布版本，不要只更新 dev 或只更新其中一个插件。
+   - 若两个插件共用同一 DSH 基线，不能因为本次功能只在 MyCreator 就漏掉 Star500；逐个判断影响，受影响就分别更新 `package.json`、lockfile 和提交说明。未受影响的插件不要无故 bump。
+   - 插件间若存在依赖，依赖方的 `package.json` 版本范围、lockfile 与发布版本也必须一起更新。
+5. **依赖、lockfile 与构建产物成对。** 修改 `package.json` 后在插件目录内同步 lockfile（例如 `npm install --package-lock-only` 或等效命令）；源码、依赖、构建配置变化时运行该插件的 `npm run build` 或 `prepare` 并提交重新生成的 `lib/`。每个插件发布前运行自己的 `npm run verify`；`check:build` 报产物过期时不能跳过。
+6. **提交前扫描全部插件。** 在仓库根执行以下命令，确认每个插件的 `package.json` 与 lockfile 版本一致、没有漏 bump；再检查 `git diff -- '*/package.json' '*/package-lock.json' docs/dsh-market-submission.md README.md`：
+
+   ```bash
+   node --input-type=module -e '
+   import { readdirSync, readFileSync } from "node:fs";
+   for (const entry of readdirSync(".", { withFileTypes: true })) {
+     if (!entry.isDirectory()) continue;
+     let pkg; try { pkg = JSON.parse(readFileSync(`${entry.name}/package.json`, "utf8")); } catch { continue; }
+     if (!pkg.dsh?.bundle) continue;
+     let lock = {}; try { lock = JSON.parse(readFileSync(`${entry.name}/package-lock.json`, "utf8")); } catch {}
+     console.log(`${entry.name}\t${pkg.name}\tpackage=${pkg.version}\tlock=${lock.version}\tlockRoot=${lock.packages?.[""]?.version}\tengines.dsh=${pkg.engines?.dsh}`);
+   }
+   '
+   ```
+
 ## 5. 提交前自查
 
 1. `openspec validate <相关 change> --strict`（有活动 change 时）通过，或确认本次不含行为计划改动。
@@ -107,6 +136,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 3. **确认未改动 `docs/how-to-build-a-dsh-plugin.md`**；未对 `thirdparty/` 既有样例或留档工作树做业务修改；无密钥 / `.env`。
 4. 用户批准前：`ComfyUIPlugin/` 与 `MotionAnythingPlugin/` 不应出现业务实现源码（仅 README/占位说明可接受）。
 5. 不把「模型说通过了」当成 DSH / 上游服务联调验收；以 `dsh --dump-config`、工具实测与人工 UI 验收为准。
+6. 若本次改动触及任何插件包：已按 4.1 在同一个提交中更新所有受影响插件的 `package.json` 版本、`package-lock.json` 和发布文档版本引用；并逐一核对 `MyCreatorPlugin` 与 `Star500Plugin`（以及以后新增插件）的 `engines.dsh`、peer/dev 依赖与构建产物，防止只改一个插件导致发布漏项。
 
 ## 6. 明确不做（首期 / 进行中 change）
 

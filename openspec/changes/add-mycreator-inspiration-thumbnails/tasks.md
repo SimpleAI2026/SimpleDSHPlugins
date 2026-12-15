@@ -17,11 +17,11 @@
 ## 3. 构建期缩略图
 
 - [x] 3.1 实现图片源解析与缓存：按案例图片 URL 对应到锁定 `thirdparty` 来源文件，否则从 URL 下载；记录来源类型、URL、源文件哈希并复用已提交的匹配缩略图。验证：fixture 与完整构建报告展示本地/远程/复用分类，重复构建不重复下载未变化图片。
-- [x] 3.2 实现构建期 WebP 缩略图生成（Python 3 + Pillow）：长边 ≤160px、不放大、质量 50、method 6、文件 ≤10KiB，超限时降低质量/尺寸或明确失败；对非图片视频字节用 ffmpeg 抽首帧且不打包视频。验证：生成测试图像/视频 fixture，全部输出为 WebP 且满足尺寸与体积门禁。
+- [x] 3.2 实现构建期 WebP 缩略图生成（Python 3 + Pillow）：长边 ≤280px、不放大、质量 50、method 6、文件 ≤20KiB，超限时降低质量/尺寸或明确失败；对非图片视频字节用 ffmpeg 抽首帧且不打包视频。验证：生成测试图像/视频 fixture，全部输出为 WebP 且满足尺寸与体积门禁。
 - [x] 3.3 实现可选构建期图片代理回退（环境变量配置；不在运行时启用），记录直接/代理获取结果；针对当前 YouMind CMS 资源验证可通过代理取得。验证：无代理时明确记录失败，有代理时可覆盖 260 个唯一 CMS 资源且不改变案例原始 URL。
 - [x] 3.4 将缩略图接入 `build-inspiration-packages.mjs`：案例 JSON 写入 `thumbnail`，各库 zip 增加 `thumbnails/<稳定案例路径>.webp`（不包含原图或视频），扩展构建报告为逐库成功/缺失/字节/最大尺寸/失败 URL，并保留 50MB 资产门禁。验证：构建、ZIP 结构、schema 与预算测试通过；缩略图条目与案例引用一一对应。
-- [x] 3.5 更新资产构建命令与说明，生成完整六库缩略图并核对基线：3,624 条案例有缩略图、10 条源失效案例保持无缩略图，缩略图合计 11,016,434 字节（约 10.5MiB）、六库与索引合计 14,042,270 字节（约 13.39MiB）；逐文件检查 ≤10KiB、长边 ≤160px。验证：执行完整构建与 `assets:inspiration:check`，保存最终计数/字节报告并检查提交差异。
-- [x] 3.6 更新 README、`NOTICE` 和构建依赖说明：记录缩略图为既有来源图片的衍生文件、Python/Pillow 与 ffmpeg 的构建期要求、代理配置、10 个缺失来源和 1 个 MP4 案例，保证不新增运行时依赖。验证：`npm run verify` 的 bundle/依赖检查和文档测试通过。
+- [x] 3.5 使用修订后的 280px/20KiB 门禁重新生成完整六库缩略图并核对基线：3,624 条案例有缩略图、10 条源失效案例保持无缩略图，缩略图合计 26,606,344 字节（约 25.37MiB）、六库与索引合计 29,632,180 字节（约 28.26MiB）；逐文件检查 ≤20KiB、长边 ≤280px。验证：执行完整构建与 `assets:inspiration:check`，保存最终计数/字节报告并检查提交差异。
+- [x] 3.6 更新 README、`NOTICE` 和构建依赖说明：记录缩略图为既有来源图片的衍生文件、Python/Pillow 与 ffmpeg 的构建期要求、代理配置、10 个缺失来源、1 个 MP4 案例及修订后的 280px/20KiB 门禁，保证不新增运行时依赖。验证：`npm run verify` 的 bundle/依赖检查和文档测试通过。
 
 ## 4. 客户端预览与灯箱
 
@@ -33,7 +33,7 @@
 ## 5. 集成验证
 
 - [x] 5.1 执行完整包构建、资产检查与测试：`npm --prefix MyCreatorPlugin run assets:inspiration`、`assets:inspiration:check`、`npm --prefix MyCreatorPlugin run verify`、`openspec validate --all --strict`；验证 3,624/3,634 覆盖、10 个缺失记录、所有缩略图门禁、50MB 预算与单一 bundle 契约。
-- [x] 5.2 核对运行时边界与仓库体积：确认 `MyCreatorPlugin` 的运行时依赖仍为空、没有新 DSH 工具/服务客户端、未修改 `thirdparty/` 与 `docs/how-to-build-a-dsh-plugin.md`；记录资产与仓库增量并确认仍满足预算。验证：`git diff --stat`、bundle 检查和依赖检查通过。
+- [x] 5.2 核对运行时边界与仓库体积：确认 `MyCreatorPlugin` 的运行时依赖仍为空、没有新 DSH 工具/服务客户端、未修改 `thirdparty/` 与 `docs/how-to-build-a-dsh-plugin.md`；记录修订后的资产与仓库增量并确认仍满足预算。验证：`git diff --stat`、bundle 检查和依赖检查通过。
 - [ ] 5.3 执行人工 UI 验收：在有网与无网环境打开六个库，确认列表先显示本地缩略图、远程原图只在点击后请求、10 个缺失案例显示回退占位、搜索/收藏/灯箱/「做同款」与键盘操作正常，并记录截图或验收备注。验证：人工验收记录完成；若有失败，不归档本 change。
 
 ## Workflow follow-up

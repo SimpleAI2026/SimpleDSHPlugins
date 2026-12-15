@@ -10,9 +10,10 @@ import { sha1Hex } from './util.mjs';
 import { readZipArchive } from './zip-reader.mjs';
 import { readWebpDimensions } from './webp.mjs';
 
-export const THUMBNAIL_MAX_SIDE = 160;
-export const THUMBNAIL_MAX_BYTES = 10 * 1024;
+export const THUMBNAIL_MAX_SIDE = 280;
+export const THUMBNAIL_MAX_BYTES = 20 * 1024;
 export const THUMBNAIL_QUALITY = 50;
+export const THUMBNAIL_SETTINGS_VERSION = 2;
 export const THUMBNAIL_DIRECTORY = 'thumbnails';
 
 const execFileAsync = promisify(execFile);
@@ -295,7 +296,7 @@ async function loadPreviousThumbnails(libraryData, packagesRoot) {
 }
 
 async function loadPreviousReport(reportPath) {
-  const empty = { items: new Map(), failures: new Map(), tools: null };
+  const empty = { items: new Map(), failures: new Map(), tools: null, settings: null };
   if (!existsSync(reportPath)) return empty;
   let report;
   try {
@@ -312,6 +313,7 @@ async function loadPreviousReport(reportPath) {
     empty.failures.set(caseKey(item.libraryId, item.caseId), item);
   }
   if (report?.thumbnailTools && typeof report.thumbnailTools === 'object') empty.tools = report.thumbnailTools;
+  if (report?.thumbnailSettings && typeof report.thumbnailSettings === 'object') empty.settings = report.thumbnailSettings;
   return empty;
 }
 
@@ -401,8 +403,20 @@ export async function attachThumbnails({
   refresh = false,
   dryRun = false,
 }) {
-  const previous = dryRun || !refresh ? await loadPreviousThumbnails(libraryData, packagesRoot) : new Map();
-  const previousReport = dryRun || !refresh ? await loadPreviousReport(reportPath) : { items: new Map(), failures: new Map(), tools: null };
+  const previousReport = dryRun || !refresh
+    ? await loadPreviousReport(reportPath)
+    : { items: new Map(), failures: new Map(), tools: null, settings: null };
+  const settings = {
+    version: THUMBNAIL_SETTINGS_VERSION,
+    maxSide: THUMBNAIL_MAX_SIDE,
+    maxBytes: THUMBNAIL_MAX_BYTES,
+    quality: THUMBNAIL_QUALITY,
+  };
+  const settingsMatch = previousReport.settings?.version === settings.version
+    && previousReport.settings?.maxSide === settings.maxSide
+    && previousReport.settings?.maxBytes === settings.maxBytes
+    && previousReport.settings?.quality === settings.quality;
+  const previous = !refresh && settingsMatch ? await loadPreviousThumbnails(libraryData, packagesRoot) : new Map();
   const outcomes = new Map();
   const needs = [];
 
@@ -587,5 +601,5 @@ export async function attachThumbnails({
     totals.reused += summary.reused;
     for (const [key, count] of Object.entries(summary.sourceTypes)) totals.sourceTypes[key] += count;
   }
-  return { files, items, failures, tools, totals, libraries: librarySummaries, sources: sourceSummaries };
+  return { files, items, failures, tools, settings, totals, libraries: librarySummaries, sources: sourceSummaries };
 }

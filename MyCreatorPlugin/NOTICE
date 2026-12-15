@@ -215,7 +215,7 @@ The current inspiration zip packages contain manifest and case JSON plus
 derived WebP thumbnails. Image fields point to publicly reachable upstream
 URLs; the plugin does not bundle or proxy the original full-resolution image
 bytes at runtime. Thumbnails are resized derivatives of the source images
-(long side up to 160px, at most 10KiB) and remain subject to the source
+(long side up to 280px, at most 20KiB) and remain subject to the source
 licenses and attribution listed above. Cases with no usable image URL are
 excluded; cases whose upstream image URL is no longer reachable retain the
 original URL without a thumbnail. The build-time source registry, case schema,

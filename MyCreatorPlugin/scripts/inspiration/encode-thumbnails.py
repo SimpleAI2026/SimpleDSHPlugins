@@ -189,8 +189,8 @@ def main():
     for job in manifest.get("jobs", []):
         jobs.append({**job, "output": str(Path(args.output_dir) / job["output"])})
     settings = {
-        "maxSide": int(manifest.get("maxSide", 160)),
-        "maxBytes": int(manifest.get("maxBytes", 10 * 1024)),
+        "maxSide": int(manifest.get("maxSide", 280)),
+        "maxBytes": int(manifest.get("maxBytes", 20 * 1024)),
         "quality": int(manifest.get("quality", 50)),
     }
     results = []

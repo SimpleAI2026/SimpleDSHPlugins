@@ -1,6 +1,6 @@
 {
   "name": "dsh-mycreator-plugin",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "MyCreatorPlugin: unified DeepSeek Creator Console for DeepSeek Harness (image, video, six ZIP-backed inspiration libraries with 3,600+ cases, game, and novel modes).",
