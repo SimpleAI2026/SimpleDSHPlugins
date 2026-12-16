@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarkdownReader } from '../../ui/MarkdownReader.tsx';
+import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
-import type { AiDispatchIntent, AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
+import type { AiDispatchAdmission, AiDispatchIntent, AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
 
 interface Props {
   t: (key: string) => string;
@@ -9,6 +10,7 @@ interface Props {
   workspaceRevision: number;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
+  onOpenConversation: (sessionId: string) => void;
   say: (msg: string) => void;
   /** 向外壳登记「离开前确认」守卫：返回 true 允许切换，false 取消 */
   onRegisterGuard?: (guard: ((reason: string) => boolean | Promise<boolean>) | null) => void;
@@ -119,7 +121,7 @@ function PromptDialog({ title, description, actions, onDismiss }: {
   );
 }
 
-export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDispatch, say, onRegisterGuard, onPickWorkspace }: Props) {
+export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDispatch, onOpenConversation, say, onRegisterGuard, onPickWorkspace }: Props) {
   const [scan, setScan] = useState<any>(null);
   const [scanReason, setScanReason] = useState<'' | 'missing' | 'permission'>('');
   const [scanLoading, setScanLoading] = useState(false);
@@ -129,6 +131,7 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDisp
   const [viewMode, setViewMode] = useState<'read' | 'edit'>('read');
   const [busy, setBusy] = useState(false);
   const [aiPending, setAiPending] = useState(false);
+  const [aiSession, setAiSession] = useState<AiDispatchAdmission | null>(null);
   const [error, setError] = useState('');
   const [guardPrompt, setGuardPrompt] = useState<{ reason: string } | null>(null);
   const [draftPrompt, setDraftPrompt] = useState<{ path: string; content: string } | null>(null);
@@ -159,7 +162,7 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDisp
   dirtyRef.current = dirty;
 
   const handleAiContinue = async () => {
-    if (aiPending || !selectedPath) return;
+    if (busy || aiPending || !selectedPath) return;
     const targetWorkspace = workspace;
     const targetPath = selectedPath;
     const at = viewMode === 'edit' && editorRef.current
@@ -167,8 +170,12 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDisp
       : content.length;
     const intent: AiDispatchIntent = {
       prompt: `${t('novelAskPrefix')} ${workspace} / ${selectedPath}\n\n${content.slice(0, 1600)}`,
+      onAdmitted: (admission) => {
+        if (mounted.current) setAiSession(admission);
+      },
     };
     setAiPending(true);
+    setAiSession(null);
     try {
       const outcome = await onAiDispatch(intent);
       if (!mounted.current || outcome.status !== 'completed' || !outcome.text) return;
@@ -184,7 +191,10 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDisp
     } catch {
       /* Host/controller errors are surfaced by ConsoleShell. */
     } finally {
-      if (mounted.current) setAiPending(false);
+      if (mounted.current) {
+        setAiPending(false);
+        setAiSession(null);
+      }
     }
   };
 
@@ -588,13 +598,11 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDisp
                   <button
                     type="button"
                     className="mc-btn"
-                    aria-disabled={aiPending}
-                    aria-busy={aiPending}
+                    disabled={busy || aiPending}
+                    aria-disabled={busy || aiPending}
                     onClick={() => void handleAiContinue()}
                   >
-                    {aiPending
-                      ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
-                      : t('novelSendAi')}
+                    {t('novelSendAi')}
                   </button>
                 ) : null}
                 {selectedPath && viewMode === 'edit' ? (
@@ -605,24 +613,31 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDisp
               </div>
             </div>
 
-            <div className="mc-pane-body">
-              {viewMode === 'read' ? (
-                <MarkdownReader content={content} />
-              ) : (
-                <textarea
-                  ref={editorRef}
-                  className="mc-editor"
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-                      e.preventDefault();
-                      if (dirty) void handleSave();
-                    }
-                  }}
-                  placeholder={t('novelEditorPlaceholder')}
-                />
-              )}
+            <div className="mc-ai-host fill">
+              <div className="mc-pane-body">
+                {viewMode === 'read' ? (
+                  <MarkdownReader content={content} />
+                ) : (
+                  <textarea
+                    ref={editorRef}
+                    className="mc-editor"
+                    value={content}
+                    readOnly={aiPending}
+                    aria-busy={aiPending}
+                    onChange={(e) => setContent(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+                        e.preventDefault();
+                        if (dirty) void handleSave();
+                      }
+                    }}
+                    placeholder={t('novelEditorPlaceholder')}
+                  />
+                )}
+              </div>
+              {aiPending ? (
+                <AiWaitVeil t={t} session={aiSession} onOpenConversation={onOpenConversation} />
+              ) : null}
             </div>
           </div>
         </div>

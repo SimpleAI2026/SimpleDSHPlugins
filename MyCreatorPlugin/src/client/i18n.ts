@@ -24,6 +24,8 @@ const ZH: Record<string, string> = {
   aiDispatchOpenFallback: '已返回对话，请手动选择目标会话：',
   aiDispatchOpenUnavailable: '无法打开 DeepSeek 对话，请手动选择目标会话：',
   aiProcessing: 'AI 处理中...',
+  aiWaitingIn: '正在等待「{session}」回复...',
+  aiOpenConversation: '打开 DeepSeek 对话',
   aiDispatchBusy: '已有 AI 任务正在等待回复，请稍候再试',
   aiDispatchWaitInput: 'AI 需要你在对话中确认或回答，请查看对话',
   aiDispatchWaitTimeout: '等待 AI 回复超时（120 秒），提示词已发送，请查看对话',
@@ -318,6 +320,7 @@ const ZH: Record<string, string> = {
   savingFiles: '正在保存...',
   polishAskImage: '请帮我把以下图片提示词润色得更具画面感和镜头细节：',
   polishAskVideo: '请帮我把以下视频提示词润色得更具画面感和镜头细节：',
+  polishOutputOnly: '最后只需要给出润色提示词，不需要其他信息。',
   polishButton: 'DeepSeek 润色',
 
   /* 游戏运行期文案 */
@@ -450,6 +453,8 @@ const EN: Record<string, string> = {
   aiDispatchOpenFallback: 'Returned to chat. Select the target session manually:',
   aiDispatchOpenUnavailable: 'Could not open DeepSeek chat. Select the target session manually:',
   aiProcessing: 'AI working...',
+  aiWaitingIn: 'Waiting for {session}...',
+  aiOpenConversation: 'Open DeepSeek chat',
   aiDispatchBusy: 'An AI task is already waiting for a reply. Try again shortly.',
   aiDispatchWaitInput: 'AI needs your confirmation or answer in the conversation. Open the chat.',
   aiDispatchWaitTimeout: 'Timed out waiting for the AI reply after 120 seconds. The prompt was sent; open the chat.',
@@ -744,6 +749,7 @@ const EN: Record<string, string> = {
   savingFiles: 'Saving...',
   polishAskImage: 'Polish this image prompt with more visual and camera detail:',
   polishAskVideo: 'Polish this video prompt with more visual and camera detail:',
+  polishOutputOnly: 'In the final reply, give only the polished prompt and no other information.',
   polishButton: 'Polish with DeepSeek',
 
   /* Game runtime copy */

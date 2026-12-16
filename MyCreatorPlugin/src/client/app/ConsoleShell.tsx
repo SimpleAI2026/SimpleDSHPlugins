@@ -402,6 +402,11 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         admitted = true;
 
         label = sessionList.find((session) => session.id === sessionId)?.title || sessionId.slice(0, 12);
+        try {
+          intent.onAdmitted?.({ sessionId, requestId, label });
+        } catch {
+          /* 发起组件的遮罩更新失败不应中断已经受理的等待。 */
+        }
         setHandoffSessionId(sessionId);
         setDispatchIntent(null);
         setDispatchTarget('');
@@ -627,6 +632,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 storage={bridge.storage}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onAiDispatch={openAiDispatch}
+                onOpenConversation={handleOpenConversation}
                 say={say}
                 initialDrafts={mediaDraftsRef.current ?? undefined}
                 onDraftsChange={syncMediaDrafts}
@@ -646,6 +652,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 call={bridge.call}
                 storage={bridge.storage}
                 onAiDispatch={openAiDispatch}
+                onOpenConversation={handleOpenConversation}
                 say={say}
                 onPickWorkspace={handlePickWorkspace}
               />
@@ -656,6 +663,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 workspaceRevision={workspaceRevision}
                 call={bridge.call}
                 onAiDispatch={openAiDispatch}
+                onOpenConversation={handleOpenConversation}
                 say={say}
                 onRegisterGuard={registerGuard}
                 onPickWorkspace={handlePickWorkspace}

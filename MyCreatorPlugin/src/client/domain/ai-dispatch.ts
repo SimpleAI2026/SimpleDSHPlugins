@@ -8,6 +8,12 @@ export interface AiImageAttachment {
   url: string;
 }
 
+export interface AiDispatchAdmission {
+  sessionId: string;
+  requestId: string;
+  label: string;
+}
+
 export interface AiDispatchIntent {
   /** 无图片时直接发送的完整文本。 */
   prompt: string;
@@ -16,6 +22,10 @@ export interface AiDispatchIntent {
   images?: AiImageAttachment[];
   /** 复合动作取消时的自定义提示；缺省使用通用未发送文案。 */
   cancelMessage?: string;
+  /** 追加在完整投递文本末尾的动作专属输出约束。 */
+  finalInstruction?: string;
+  /** 提示词被受理后回传目标会话信息，供发起组件显示输入遮罩与跳转入口。 */
+  onAdmitted?: (admission: AiDispatchAdmission) => void;
 }
 
 export interface AiDispatchOutcomeCompleted {
@@ -57,9 +67,14 @@ export function collectMediaPolishImages(draft: MediaDraft): AiImageAttachment[]
 }
 
 export function composeAiDispatchPrompt(intent: AiDispatchIntent, imagePaths: string[]): string {
-  if (!intent.images || intent.images.length === 0) return intent.prompt;
-  const original = intent.imagePrompt ?? intent.prompt;
-  return `关联图片：${imagePaths.join(',')}，基于 “${original}” 提示词优化`;
+  let text: string;
+  if (!intent.images || intent.images.length === 0) {
+    text = intent.prompt;
+  } else {
+    const original = intent.imagePrompt ?? intent.prompt;
+    text = `关联图片：${imagePaths.join(',')}，基于 “${original}” 提示词优化`;
+  }
+  return intent.finalInstruction ? `${text}\n\n${intent.finalInstruction}` : text;
 }
 
 export function createDispatchRequestId(): string {

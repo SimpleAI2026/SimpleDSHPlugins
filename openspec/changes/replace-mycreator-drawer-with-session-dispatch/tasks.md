@@ -1,6 +1,6 @@
 # Tasks
 
-> 用户已明确批准本 change 及其实施中的等待/回填增量；每个任务完成时须附列出的验证证据。
+> 用户已明确批准本 change 及其实施中的等待/回填、输入 loading 遮罩、对话跳转、操作互斥与润色输出约束增量；每个任务完成时须附列出的验证证据。
 
 ## 1. Host：会话与图片准备 API
 
@@ -28,9 +28,11 @@
 
 - [x] 4.1 修订仍要求保留抽屉的进行中 change：在 `integrate-mycreator-plugin` 的 `mycreator-workbench-ui`、`polish-mycreator-workbench-runtime` 的 `mycreator-chat-handoff` / `mycreator-visual-system` / `mycreator-project-workbench`、`polish-mycreator-ui-theme-channels` 的 `mycreator-theme-appearance` 中删除或替换协作抽屉 Requirement 与对应场景，并在 `polish-mycreator-workbench-runtime/tasks.md` 标注抽屉任务/验收由本 change 取代。验证：逐个修订后的 change `openspec validate --strict` 通过，且这些 change 中不再有要求抽屉存在的条款。
 - [x] 4.2 运行 `openspec validate replace-mycreator-drawer-with-session-dispatch --strict` 与 `openspec validate --all --strict`，并在提交前执行 AGENTS 4.1 的全部插件版本/依赖扫描。验证：两个校验通过，输出记录到该 change 的校验文件（若沿用仓库既有做法）。
-- [ ] 4.3 在真实 DSH Desktop 做人工验收：分别在图片/视频模式验证无图与带图润色（上传图、作品图、无工作区）、选择已有会话、新建会话、查看对话跳转；验证原发起按钮 loading、等待超时/需要输入提示、媒体提示词回填、小说光标插入、游戏创建/修复/升级后的项目刷新；验证游戏创建取消仍保留项目、修复/升级与小说入口；验证受理失败重试和取消无成功提示。记录截图/操作结果；如涉及真实模型消耗，事先取得用户同意。
+- [ ] 4.3 在真实 DSH Desktop 做人工验收：分别在图片/视频模式验证无图与带图润色（上传图、作品图、无工作区）、选择已有会话、新建会话、查看对话跳转；验证媒体提示词、小说章节区、游戏创建玩法需求和游戏修复/升级预览区的灰色 loading 遮罩，遮罩中的「打开 DeepSeek 对话」能跳到目标会话，发起按钮本身不显示 loading；验证 AI 等待时立即生成/卡片继续提交/重试/新建/构建/导出等互斥按钮置灰不可点击，媒体生成时 DeepSeek 润色入口置灰，小说保存时 AI 入口置灰；验证润色提示词末尾出现「最后只需要给出润色提示词，不需要其他信息。」且带图路径仍存在；验证等待超时/需要输入提示、媒体提示词回填、小说光标插入、游戏创建/修复/升级后的项目刷新；验证游戏创建取消仍保留项目、修复/升级与小说入口；验证受理失败重试和取消无成功提示。记录截图/操作结果；如涉及真实模型消耗，事先取得用户同意。
 
 ## 5. 等待完成、loading 与结果回填（对 1.3 与 2.2–2.5 的增量）
+
+> 5.1–5.8 记录初始等待实现；其中 5.2–5.5、5.7 的「按钮显示 loading」细节已由用户后续要求替换为第 6 节的输入遮罩与遮罩内会话跳转。
 
 - [x] 5.1 Host：`session_prompt` 在调用 prompt 前通过 `ctx.sessionController.state` 记录 cursor 并返回 `beforeSeq`；新增 `session_wait` 动作，调用 `ctx.sessionController.wait({ sessionId, afterSeq, timeoutMs: 120000, maxMessages: 1 }, request.signal)`，从最新 `assistant/message` 的可见 text block 提取文本并返回 `{ completed, text }` 或 `{ completed: false, reason }`；超时、`input-required`、空文本、服务缺失或读取失败不视为成功、不调用 cancel、不自动重发。验证：Host 契约测试覆盖 `beforeSeq`/afterSeq、最终文本提取、`reason` 透传、120 秒参数、abort signal、服务缺失以及等待失败时不调用 cancel 或重复 prompt。
 - [x] 5.2 Client 分发：`onAiDispatch` 返回 Promise 结果；提示词受理后关闭会话选择弹窗并保持原发起按钮 loading，`session_wait` 完成后解析 `completed`/`incomplete`/`cancelled`；同一时间只允许一个 AI 等待，新发起返回 `busy`；受理前失败仍留在弹窗重试；等待未完成时显示「查看对话」提示且不显示成功；提示词受理成功更新 handoff 目标会话。验证：Client 契约测试覆盖 loading 时序、弹窗关闭时机、等待调用顺序、成功/未完成提示、单并发与取消/失败路径。
@@ -40,6 +42,22 @@
 - [x] 5.6 嵌套模态：修改 `useDialogFocus` 为打开栈，只有顶层弹窗处理 Escape/Tab，关闭后回焦；确保游戏新建/详情弹窗叠加会话选择弹窗时键盘可达且不误关背景弹窗。验证：Client 契约测试覆盖会话弹窗叠在游戏弹窗上时的 Escape、Tab 焦点循环与焦点归还。
 - [x] 5.7 词典与样式：新增 AI 处理中 loading、等待超时/需要输入/空文本/读取失败、等待忙碌、目标切换提示等中英文条目并保持键/占位符对齐；增加按钮 spinner 样式与可访问状态（`aria-busy`），不新增原生 `<select>`。验证：Client 契约测试覆盖中英文键一致与新增 loading/提示文案渲染。
 - [x] 5.8 文档与校验：更新 README 的等待、loading、回填与超时/取消语义；运行 `npm --prefix MyCreatorPlugin run build`、`verify`、`openspec validate --all --strict` 和版本扫描，重新生成校验文件。验证：构建与 210+ 测试通过、校验通过、版本扫描一致；未执行 commit/push/archive。
+
+## 6. 等待态输入遮罩与深链跳转（取代 5.x 的按钮 loading 细节）
+
+- [x] 6.1 分发接口与跳转通道：`AiDispatchIntent` 增加受理回调，在提示词受理后把目标 `sessionId`、`requestId` 与会话标题/标识交给发起组件；`ConsoleShell` 把既有的 `handleOpenConversation` 传给媒体、小说、游戏工作台。AI 发起按钮去掉 spinner、loading 文案和 `aria-busy`，保留禁用与防重复发起。验证：Client 契约测试确认等待期间按钮标签不变且不含 spinner；等待中可取得目标会话标识；受理失败取消、单并发与现有回填流程不回归。
+- [x] 6.2 共享输入遮罩：新增 `AiWaitVeil` 组件与灰色遮罩样式，覆盖目标输入/预览区并阻止编辑，显示 spinner、等待文案；会话确定并受理后显示目标会话标识与「打开 DeepSeek 对话」按钮，按钮点击调用目标 `sessionId`。遮罩过程移除时恢复输入。验证：Client 契约测试覆盖遮罩挂载/卸载、按钮调用正确会话、遮罩期间目标文本框只读、中英文词典与主题样式一致。
+- [x] 6.3 媒体与小说：媒体在提示词输入框上、小说在章节内容区上显示遮罩；等待完成后移除遮罩并继续原有媒体回填/小说光标插入；发起按钮不再 loading。验证：Client 契约测试覆盖遮罩 DOM 与目标输入关联、执行中跳转目标会话、完成/未完成时遮罩消失、回填与已有保存保护不回归。
+- [x] 6.4 游戏：新建时在玩法需求输入框显示遮罩并保留新建弹窗；修复/升级在主预览区显示遮罩，详情升级在详情预览区显示遮罩并保持详情弹窗；发起按钮不再 loading，模板单独创建仍保留其自身忙碌反馈。验证：Client 契约测试覆盖新建/修复/升级/详情遮罩位置、等待中跳转会话、结束后遮罩移除、扫描刷新和取消保留项目。
+- [x] 6.5 契约测试回归：更新既有把 loading 断言放在发起按钮上的用例，补充按钮无 loading、输入遮罩显示/移除、遮罩内跳转到目标会话的断言，覆盖已有会话与新建会话。验证：`npm --prefix MyCreatorPlugin test` 全通过。
+- [x] 6.6 文档与校验：更新 README 中等待期间输入遮罩、按钮禁用不显示 loading、遮罩内打开 DeepSeek 对话、离开工作台后的结果语义；运行 `build`、`verify`、`openspec validate --all --strict`、版本扫描并重新生成校验文件。验证：构建与全部测试通过、13 个 change 严格校验通过、MyCreator 版本与 lockfile 一致且未执行 commit/push/archive。
+
+## 7. 操作互斥与润色输出约束
+
+- [x] 7.1 媒体操作互斥：AI 润色等待时原生禁用媒体页「立即生成」、作品卡片「继续提交」与重试，以及原 AI 发起按钮；媒体生成进行时原生禁用「DeepSeek 润色」。按钮处理函数与 `Ctrl/Cmd+Enter` 等键盘入口拒绝并发。验证：Client 契约测试覆盖 AI 等待时立即生成置灰且点击不发起提交、媒体生成进行时 AI 入口置灰且点击不打开会话弹窗，生成结束后恢复。
+- [x] 7.2 游戏与小说操作互斥：游戏 AI 等待时原生禁用新建项目、构建、导出 HTML/ZIP 和详情弹窗中的构建/导出/升级/关闭与遮罩关闭，详情保持打开；游戏构建/导出时禁用 AI 入口；小说保存时禁用 AI 续写/审校。处理函数与键盘入口同样拒绝并发，导航仍遵守目标保护。验证：Client 契约测试覆盖游戏修复/升级等待时项目操作按钮禁用、详情关闭禁用、遮罩显示，以及小说 AI 等待与保存期间 AI 按钮禁用。
+- [x] 7.3 润色提示词输出约束：媒体图片/视频 AI 润色在无图、带图和获取路径后都以本地化输出约束结尾；中文追加「最后只需要给出润色提示词，不需要其他信息。」，英文使用等义英文；小说与游戏意图不追加。实现通过 `AiDispatchIntent.finalInstruction` 在 `composeAiDispatchPrompt` 统一追加。验证：Client 契约测试覆盖无图、带图（路径仍存在）的完整投递文本结尾，以及非润色动作不追加该约束。
+- [x] 7.4 文档与校验：更新 README 的互斥禁用和润色输出约束说明；运行 `npm --prefix MyCreatorPlugin run build`、`verify`、`openspec validate --all --strict`、版本扫描并重新生成校验文件。验证：构建与全部测试通过、13 个 change 严格校验通过、版本扫描一致；未执行 commit/push/archive。
 
 ## Workflow follow-up
 

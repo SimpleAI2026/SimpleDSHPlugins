@@ -2,7 +2,7 @@
 
 ## Purpose
 
-规定 MyCreator 工作台内 AI 动作的会话选择与投递、等待完成与结果回填、图片引用路径、完成后的查看对话入口，并规定页内协作抽屉及其镜像、快捷指令和样式下线的行为。
+规定 MyCreator 工作台内 AI 动作的会话选择与投递、等待期间的输入 loading 遮罩与对话跳转、等待完成与结果回填、生成动作互斥禁用、媒体润色只输出提示词的约束、图片引用路径、完成后的查看对话入口，并规定页内协作抽屉及其镜像、快捷指令和样式下线的行为。
 
 ## ADDED Requirements
 
@@ -71,12 +71,12 @@ MyCreator 工作台 MUST NOT 渲染「DeepSeek 协作」入口、页内协作抽
 
 ### Requirement: 等待会话完成并取得最终助手文本
 
-提示词被 `ctx.sessionController.prompt` 受理后，Host MUST 在受理前记录会话序列边界，并调用 `ctx.sessionController.wait({ sessionId, timeoutMs: 120000, afterSeq, maxMessages: 1 }, signal)` 等待目标会话空闲；从该边界之后读取最后一条已提交 `assistant/message` 的可见文本作为结果。等待 MUST NOT 把 `input-required`、`timeout`、空文本或读取失败当作完成，MUST NOT 调用 `ctx.sessionController.cancel` 取消 Agent 回合，MUST NOT 自动重发已受理的提示词。等待未完成时，客户端 MUST 停止 loading，显示目标会话标识和「查看对话」入口；Agent 继续运行。
+提示词被 `ctx.sessionController.prompt` 受理后，Host MUST 在受理前记录会话序列边界，并调用 `ctx.sessionController.wait({ sessionId, timeoutMs: 120000, afterSeq, maxMessages: 1 }, signal)` 等待目标会话空闲；从该边界之后读取最后一条已提交 `assistant/message` 的可见文本作为结果。等待 MUST NOT 把 `input-required`、`timeout`、空文本或读取失败当作完成，MUST NOT 调用 `ctx.sessionController.cancel` 取消 Agent 回合，MUST NOT 自动重发已受理的提示词。等待未完成时，客户端 MUST 移除目标输入 loading 遮罩，显示目标会话标识和「查看对话」入口；Agent 继续运行。
 
 #### Scenario: 会话完成后返回最终助手文本
 
 - **WHEN** 提示词受理后目标会话进入空闲，且受理边界之后存在已提交的助手消息
-- **THEN** Host 返回最后一条助手消息的可见文本，发起按钮停止 loading 并回填对应结果
+- **THEN** Host 返回最后一条助手消息的可见文本，目标输入 loading 遮罩移除并回填对应结果
 
 #### Scenario: 等待超时或需要审批/提问
 
@@ -88,24 +88,85 @@ MyCreator 工作台 MUST NOT 渲染「DeepSeek 协作」入口、页内协作抽
 - **WHEN** `sessionController.wait` 不存在或读取失败
 - **THEN** Host 返回可读错误，界面不得编造回复、不得显示成功提示
 
-### Requirement: 发起按钮 loading 与会话弹窗关闭时机
+### Requirement: 发起按钮禁用与目标输入 loading 遮罩
 
-AI 动作被触发后，原发起按钮 MUST 进入禁用并显示 loading，直到这次动作最终成功、等待未完成或用户取消；图片准备、会话创建或提示词受理失败时 MUST 保持弹窗和 loading 状态并允许重试，而不是提前恢复按钮。会话选择弹窗 MUST 在提示词受理后关闭。游戏新建流程 MUST 保持新建弹窗和原「DeepSeek 创建游戏」按钮可见并显示 loading，直到这次 AI 等待结束；从游戏详情发起的升级也 MUST 保持原按钮 loading。同一时间 MUST 只允许一个 AI 等待，等待期间发起另一个 AI 动作 MUST 被拒绝并给出正在等待的可读提示。
+AI 动作被触发后，原发起按钮 MUST 进入禁用状态，但 MUST NOT 在按钮上显示 loading 文案、spinner 或以 `aria-busy` 表示加载。发起组件 MUST 在本次动作的目标区域覆盖灰色 loading 遮罩并阻止该区域编辑，直到动作最终成功、等待未完成或用户取消：媒体 AI 润色覆盖提示词输入框，小说续写/审校覆盖当前章节内容区，游戏「DeepSeek 创建游戏」覆盖玩法需求输入框，游戏修复/升级覆盖对应游戏预览区；从游戏详情发起的升级 MUST 覆盖详情预览区。遮罩 MUST 显示加载状态并在等待结束或取消后移除。同一时间 MUST 只允许一个 AI 等待，期间另发动作 MUST 被拒绝并给出可读提示。
 
-#### Scenario: 受理后关闭弹窗并在原按钮显示 loading
+#### Scenario: 受理后目标输入显示 loading
+
+- **WHEN** 用户触发 AI 动作并进入等待
+- **THEN** 原发起按钮保持禁用但不再显示 loading 文案或 spinner，目标提示词/章节内容区/游戏输入或预览区显示灰色 loading 遮罩
+
+#### Scenario: 游戏修复或升级覆盖预览区
+
+- **WHEN** 用户在游戏主视图或详情弹窗发起修复/升级并进入等待
+- **THEN** 对应游戏预览区显示灰色 loading 遮罩，发起按钮不显示 loading，详情弹窗保持打开直到结束
+
+### Requirement: 媒体生成与 AI 润色互斥禁用
+
+媒体 AI 润色等待期间，媒体页的「立即生成」按钮、作品卡片上的继续提交与重试按钮以及原 AI 发起按钮 MUST 原生禁用、置灰且不可点击。媒体生成请求进行期间，媒体页的「DeepSeek 润色」按钮 MUST 原生禁用、置灰且不可点击。上述按钮的事件处理函数与键盘快捷入口 MUST 同样拒绝并发调用；对话跳转与模式导航 MAY 保持可用。
+
+#### Scenario: 媒体 AI 等待期间禁用生成入口
+
+- **WHEN** 媒体 AI 润色进入等待
+- **THEN** 「立即生成」、作品卡片上的继续提交/重试和「DeepSeek 润色」按钮展示为禁用状态且点击不发起新的生成请求
+
+#### Scenario: 媒体生成期间禁用 AI 润色
+
+- **WHEN** 媒体生成请求仍在进行
+- **THEN** 「DeepSeek 润色」按钮展示为禁用状态，点击不得打开会话选择弹窗
+
+### Requirement: 游戏和小说操作互斥禁用
+
+游戏 AI 创建/修复/升级等待期间，新建项目、构建试玩、导出 HTML、导出 ZIP 以及详情弹窗的构建/导出/关闭按钮 MUST 原生禁用且不可点击，详情弹窗必须保持打开；详情遮罩点击 MUST NOT 关闭弹窗。游戏构建/导出/新建或其他 AI 动作进行期间，AI 创建/修复/升级入口 MUST 原生禁用。小说保存进行期间，AI 续写/审校按钮 MUST 原生禁用。上述操作的事件处理函数与键盘快捷入口 MUST 同样拒绝并发调用；模式、项目、章节与对话跳转等导航入口 MAY 保持可用但必须遵守目标保护。
+
+#### Scenario: 游戏 AI 等待期间禁用项目操作
+
+- **WHEN** 游戏 AI 修复或升级等待进行中
+- **THEN** 新建项目、构建、导出与详情弹窗操作按钮均禁用，详情弹窗保持打开
+
+#### Scenario: 游戏构建期间禁用 AI 入口
+
+- **WHEN** 游戏构建或导出请求仍在进行
+- **THEN** AI 创建/修复/升级入口展示为禁用状态，点击不打开会话选择弹窗
+
+#### Scenario: 小说保存期间禁用 AI 入口
+
+- **WHEN** 小说保存请求仍在进行
+- **THEN** 「让 DeepSeek 续写/审校」按钮展示为禁用状态，点击不打开会话选择弹窗
+
+### Requirement: 等待中打开目标会话
+
+目标会话确定并受理后，目标输入遮罩 MUST 显示目标会话标识和「打开 DeepSeek 对话」按钮。点击 MUST 使用该动作的 `sessionId` 调用 `ctx.uiWorkspace.openSession(sessionId)` 打开并选中该会话；该服务不可用时的降级 MUST 遵循「等待完成后的成功提示与查看对话」。该跳转 MUST NOT 取消 Agent、重发提示词或伪造会话。
+
+#### Scenario: 等待中从遮罩打开目标会话
+
+- **WHEN** 等待期间用户点击目标输入遮罩上的「打开 DeepSeek 对话」
+- **THEN** 客户端以这次动作的 `sessionId` 调用 `ctx.uiWorkspace.openSession` 打开并选中该会话；Agent 继续执行，不自动重发提示词
+
+#### Scenario: 跳转能力不可用
+
+- **WHEN** 等待期间 `uiWorkspace.openSession` 不存在或不可用
+- **THEN** 界面显示可读的降级说明，不声称已定位会话，也不把等待误报为完成
+
+### Requirement: 会话弹窗关闭与受理前失败
+
+会话选择弹窗 MUST 在提示词受理后关闭。图片准备、会话创建或提示词受理失败时 MUST 保持弹窗、禁用发起按钮和目标输入遮罩并允许重试；用户取消后 MUST 移除遮罩。游戏新建流程 MUST 保持新建弹窗、玩法需求输入区和 loading 遮罩直到这次 AI 等待结束。
+
+#### Scenario: 受理后关闭会话弹窗
 
 - **WHEN** 用户确认会话选择且提示词被受理
-- **THEN** 会话选择弹窗关闭，原发起按钮保持禁用和 loading，直到目标会话完成或等待结束
+- **THEN** 会话选择弹窗关闭，目标输入遮罩继续显示直到等待结束
 
 #### Scenario: 受理前失败仍留在弹窗
 
 - **WHEN** 图片准备、会话创建或提示词受理失败
-- **THEN** 会话选择弹窗保持打开并显示原因和重试入口，原按钮保持 loading
+- **THEN** 会话选择弹窗保持打开并显示原因和重试入口，发起按钮保持禁用，目标输入遮罩保持显示
 
-#### Scenario: 游戏新建期间保持发起按钮可见
+#### Scenario: 游戏新建期间保持目标输入与弹窗
 
 - **WHEN** 游戏脚手架创建成功并确认会话后开始等待 AI
-- **THEN** 新建游戏弹窗保持打开，原「DeepSeek 创建游戏」按钮显示 loading，直到等待完成或取消
+- **THEN** 新建游戏弹窗保持打开，玩法需求输入区保持灰色 loading 遮罩，直到等待完成或取消
 
 ### Requirement: AI 结果回填与工作台刷新
 
@@ -162,7 +223,26 @@ AI 动作被触发后，原发起按钮 MUST 进入禁用并显示 loading，直
 #### Scenario: 无图片时保持原润色文本
 
 - **WHEN** 草稿没有关联图片，用户点击润色
-- **THEN** 投递文本沿用当前模式原有的润色指令与提示词，不出现空的「关联图片：」条目
+- **THEN** 投递文本沿用当前模式原有的润色指令与提示词并追加输出约束，不出现空的「关联图片：」条目
+
+### Requirement: 媒体 AI 润色要求只输出润色提示词
+
+媒体 AI 润色的完整投递文本 MUST 在末尾追加本地化的输出约束。中文 MUST 以「最后只需要给出润色提示词，不需要其他信息。」结尾，英文界面 MUST 以等义英文结尾。该约束 MUST 在无图、带图、图片和视频润色中生效；小说续写/审校与游戏 AI 动作 MUST NOT 追加这条媒体润色专属约束。
+
+#### Scenario: 无图润色追加仅输出提示词约束
+
+- **WHEN** 用户对无关联图片的图片或视频提示词发起润色
+- **THEN** 发给会话的完整文本以「最后只需要给出润色提示词，不需要其他信息。」结尾
+
+#### Scenario: 带图润色追加仅输出提示词约束
+
+- **WHEN** 用户对带参考图、首帧或末帧的提示词发起润色
+- **THEN** 投递文本仍包含图片路径和「基于 … 提示词优化」说明，并以「最后只需要给出润色提示词，不需要其他信息。」结尾
+
+#### Scenario: 非润色动作不追加媒体输出约束
+
+- **WHEN** 用户发起小说续写/审校或游戏创建/修复/升级
+- **THEN** 该动作的投递文本不包含媒体润色专属的输出约束
 
 ### Requirement: 等待完成后的成功提示与查看对话
 

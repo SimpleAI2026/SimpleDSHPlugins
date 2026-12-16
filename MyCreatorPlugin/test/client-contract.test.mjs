@@ -2219,7 +2219,10 @@ test('选择已有会话投递润色提示词，等待完成后回填并查看�
   assert.equal(waits.length, 1);
   assert.deepEqual(waits[0], { action: 'session_wait', sessionId: 'session-a', afterSeq: 12 });
   assert.equal(prompts[0].sessionId, 'session-a');
-  assert.equal(prompts[0].prompt, '请帮我把以下图片提示词润色得更具画面感和镜头细节：\n一只猫');
+  assert.equal(
+    prompts[0].prompt,
+    '请帮我把以下图片提示词润色得更具画面感和镜头细节：\n一只猫\n\n最后只需要给出润色提示词，不需要其他信息。',
+  );
   assert.equal(typeof prompts[0].requestId, 'string');
   assert.ok(prompts[0].requestId.length > 0);
   assert.equal(mounted.fetchCalls.some((body) => body.action === 'session_create'), false);
@@ -2244,6 +2247,7 @@ test('会话列表为空时仍可新建会话，并按创建、受理、等待�
   const sequence = [];
   const prompts = [];
   const waits = [];
+  let finishWait;
   const mounted = await openPolishDialog(t, {
     handlers: {
       session_create: () => {
@@ -2255,10 +2259,12 @@ test('会话列表为空时仍可新建会话，并按创建、受理、等待�
         prompts.push(body);
         return { ok: true, accepted: true, sessionId: body.sessionId, requestId: body.requestId, beforeSeq: 8 };
       },
-      session_wait: (body) => {
+      session_wait: (body, init) => {
         sequence.push('wait');
         waits.push(body);
-        return aiWaitReply('新建会话润色结果')(body);
+        const pending = pendingResponse(init);
+        finishWait = pending.resolve;
+        return pending.promise;
       },
     },
   });
@@ -2275,8 +2281,19 @@ test('会话列表为空时仍可新建会话，并按创建、受理、等待�
   assert.equal(prompts[0].sessionId, 'session-new');
   assert.deepEqual(waits[0], { action: 'session_wait', sessionId: 'session-new', afterSeq: 8 });
   assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
+  const textarea = mounted.container.querySelector('.mc-composer .mc-textarea');
+  const veil = mounted.container.querySelector('.mc-ai-input .mc-ai-veil');
+  assert.ok(veil);
+  assert.match(veil.textContent, /正在等待「session-new」回复/);
+  await click(btnByText(veil, '打开 DeepSeek 对话'));
+  assert.deepEqual(mounted.openSessionCalls, ['session-new'], '新建会话的遮罩按钮必须跳到该新会话');
+  assert.ok(finishWait);
+  await act(async () => {
+    finishWait({ ok: true, completed: true, reason: 'idle', sessionId: 'session-new', text: '新建会话润色结果' });
+  });
+  await flush();
   assert.match(mounted.container.querySelector('.mc-dispatch-success').textContent, /已发送到对话/);
-  assert.equal(mounted.container.querySelector('.mc-composer .mc-textarea').value, '新建会话润色结果');
+  assert.equal(textarea.value, '新建会话润色结果');
 });
 
 test('新建会话后投递失败保留弹窗，重试复用同一会话与 requestId', async (t) => {
@@ -2395,7 +2412,7 @@ test('媒体润色携带上传参考图与作品图，按落盘路径生成关�
   assert.equal(prompts.length, 1);
   assert.equal(
     prompts[0].prompt,
-    '关联图片：/tmp/ws/.mycreator/attachments/work.png,/tmp/ws/.mycreator/attachments/upload.png，基于 “一只猫” 提示词优化',
+    '关联图片：/tmp/ws/.mycreator/attachments/work.png,/tmp/ws/.mycreator/attachments/upload.png，基于 “一只猫” 提示词优化\n\n最后只需要给出润色提示词，不需要其他信息。',
   );
   assert.equal(prompts[0].prompt.includes('data:image'), false);
   assert.equal(textarea.value, '猫的优化提示词');
@@ -2443,7 +2460,10 @@ test('无当前工作区时带图润色仍按 Host 返回的落盘路径投递',
 
   assert.equal(Object.hasOwn(prepareRequest, 'workspace'), false);
   assert.equal(prompts.length, 1);
-  assert.equal(prompts[0].prompt, '关联图片：/tmp/state/attachments/img-0.png，基于 “一只猫” 提示词优化');
+  assert.equal(
+    prompts[0].prompt,
+    '关联图片：/tmp/state/attachments/img-0.png，基于 “一只猫” 提示词优化\n\n最后只需要给出润色提示词，不需要其他信息。',
+  );
   assert.equal(textarea.value, '无工作区润色结果');
 });
 
@@ -2549,7 +2569,7 @@ test('查看对话在 uiWorkspace 缺失时回退布局并提示手动选择，�
   assert.match(mounted.container.textContent, /已返回对话，请手动选择目标会话/);
 });
 
-test('媒体润色等待期间显示 loading，完成后回填并随后显示成功提示', async (t) => {
+test('媒体润色等待期间在提示词输入框显示遮罩，完成后回填并随后显示成功提示', async (t) => {
   let waitRequest;
   let finishWait;
   const mounted = await openPolishDialog(t, {
@@ -2572,11 +2592,26 @@ test('媒体润色等待期间显示 loading，完成后回填并随后显示成
 
   assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
   assert.equal(mounted.container.querySelector('.mc-dispatch-success'), null);
-  const loadingButton = btnByText(mounted.container, 'AI 处理中');
-  assert.ok(loadingButton, '等待期间发起按钮必须显示 loading');
-  assert.equal(loadingButton.getAttribute('aria-busy'), 'true');
-  assert.equal(loadingButton.getAttribute('aria-disabled'), 'true');
-  assert.ok(loadingButton.querySelector('.mc-spinner'));
+  const polishButton = btnByText(mounted.container, 'DeepSeek 润色');
+  assert.ok(polishButton);
+  assert.equal(polishButton.disabled, true, 'AI 等待期间发起按钮必须禁用');
+  assert.equal(polishButton.getAttribute('aria-disabled'), 'true');
+  assert.equal(polishButton.getAttribute('aria-busy'), null, '发起按钮不得显示 loading 状态');
+  assert.equal(polishButton.querySelector('.mc-spinner'), null);
+  const generateButton = mounted.container.querySelector('.mc-send-circle');
+  assert.ok(generateButton);
+  assert.equal(generateButton.disabled, true, 'AI 等待期间立即生成必须置灰不可点击');
+  assert.match(generateButton.textContent, /立即生成/);
+  const promptHost = textarea.closest('.mc-ai-input');
+  const promptVeil = promptHost?.querySelector('.mc-ai-veil');
+  assert.ok(promptVeil, '等待期间必须用遮罩覆盖提示词输入框');
+  assert.match(promptVeil.textContent, /正在等待「A 会话」回复/);
+  assert.equal(textarea.readOnly, true);
+  const css = mounted.container.querySelector('style[data-plugin]')?.textContent || '';
+  assert.match(css, /--mc-ai-veil:\s*rgba\(/, '输入遮罩必须使用灰色主题变量');
+  assert.match(css, /\.mc-ai-veil\s*\{[^}]*background:\s*var\(--mc-ai-veil\)/, '输入遮罩必须消费灰色主题变量');
+  await click(btnByText(promptVeil, '打开 DeepSeek 对话'));
+  assert.deepEqual(mounted.openSessionCalls, ['session-a'], '遮罩按钮必须跳到目标会话');
   assert.equal(textarea.value, '一只猫', '等待期间不得提前回填');
   assert.deepEqual(waitRequest, { action: 'session_wait', sessionId: 'session-a', afterSeq: 21 });
 
@@ -2589,11 +2624,56 @@ test('媒体润色等待期间显示 loading，完成后回填并随后显示成
   assert.ok(success, '等待完成后才显示成功提示');
   assert.match(success.textContent, /已发送到对话/);
   assert.equal(textarea.value, '等待完成后的提示词');
-  assert.equal(btnByText(mounted.container, 'DeepSeek 润色').getAttribute('aria-busy'), 'false');
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '等待完成后必须移除输入遮罩');
+  assert.equal(textarea.readOnly, false);
+  assert.equal(btnByText(mounted.container, 'DeepSeek 润色').getAttribute('aria-busy'), null);
   assert.equal(btnByText(mounted.container, 'AI 处理中'), undefined);
+  assert.equal(btnByText(mounted.container, 'DeepSeek 润色').disabled, false);
+  assert.equal(mounted.container.querySelector('.mc-send-circle').disabled, false);
 });
 
-test('等待超时停止 loading、显示查看对话提示且不回填', async (t) => {
+test('媒体生成进行期间禁用 DeepSeek 润色入口，生成结束后恢复', async (t) => {
+  let finishGenerate;
+  let generateRequest;
+  const mounted = await mountWorkbench(t, {
+    handlers: {
+      prepare: (body) => ({ ok: true, submission: { id: body.submissionId } }),
+      generate: (body, init) => {
+        generateRequest = body;
+        const pending = pendingResponse(init);
+        finishGenerate = pending.resolve;
+        return pending.promise;
+      },
+    },
+  });
+  await flush();
+  const textarea = mounted.container.querySelector('.mc-composer .mc-textarea');
+  await act(async () => { setInputValue(mounted.dom, textarea, '生成并发检查'); });
+  assert.equal(btnByText(mounted.container, 'DeepSeek 润色').disabled, false);
+  await click(mounted.container.querySelector('.mc-send-circle'));
+  await flush();
+
+  assert.ok(generateRequest, '应立即发起生成请求');
+  const polish = btnByText(mounted.container, 'DeepSeek 润色');
+  assert.equal(polish.disabled, true, '媒体生成期间必须禁用 DeepSeek 润色入口');
+  assert.equal(polish.getAttribute('aria-busy'), null);
+  await click(polish);
+  assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
+  await act(async () => {
+    finishGenerate({
+      ok: true,
+      submission: {
+        id: generateRequest.submissionId,
+        state: 'accepted',
+        task: { id: 'task-concurrency', status: 'queued', artifacts: [] },
+      },
+    });
+  });
+  await flush();
+  assert.equal(btnByText(mounted.container, 'DeepSeek 润色').disabled, false, '生成结束后恢复 AI 入口');
+});
+
+test('等待超时移除输入遮罩、显示查看对话提示且不回填', async (t) => {
   const mounted = await openPolishDialog(t, {
     sessionRows: [{ id: 'session-a', title: 'A 会话', cwd: '/tmp/a' }],
     handlers: {
@@ -2613,13 +2693,13 @@ test('等待超时停止 loading、显示查看对话提示且不回填', async 
   const notice = mounted.container.querySelector('.mc-dispatch-incomplete');
   assert.ok(notice, '未完成必须显示回退提示');
   assert.match(notice.textContent, /等待 AI 回复超时/);
-  assert.equal(btnByText(mounted.container, 'AI 处理中'), undefined);
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '等待结束后移除输入遮罩');
   assert.equal(mounted.openSessionCalls.length, 0);
   await click(btnByText(notice, '查看对话'));
   assert.deepEqual(mounted.openSessionCalls, ['session-a']);
 });
 
-test('等待需要审批或提问时停止 loading、提示查看对话且不回填', async (t) => {
+test('等待需要审批或提问时移除输入遮罩、提示查看对话且不回填', async (t) => {
   const mounted = await openPolishDialog(t, {
     sessionRows: [{ id: 'session-a', title: 'A 会话', cwd: '/tmp/a' }],
     handlers: {
@@ -2639,10 +2719,10 @@ test('等待需要审批或提问时停止 loading、提示查看对话且不回
   const notice = mounted.container.querySelector('.mc-dispatch-incomplete');
   assert.ok(notice);
   assert.match(notice.textContent, /确认或回答/);
-  assert.equal(btnByText(mounted.container, 'AI 处理中'), undefined);
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '等待结束后移除输入遮罩');
 });
 
-test('等待读取失败时停止 loading、提示查看对话且不显示成功', async (t) => {
+test('等待读取失败时移除输入遮罩、提示查看对话且不显示成功', async (t) => {
   const mounted = await openPolishDialog(t, {
     sessionRows: [{ id: 'session-a', title: 'A 会话', cwd: '/tmp/a' }],
     handlers: {
@@ -2662,7 +2742,7 @@ test('等待读取失败时停止 loading、提示查看对话且不显示成功
   const notice = mounted.container.querySelector('.mc-dispatch-incomplete');
   assert.ok(notice);
   assert.match(notice.textContent, /未能确认 AI 回复/);
-  assert.equal(btnByText(mounted.container, 'AI 处理中'), undefined);
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '等待结束后移除输入遮罩');
 });
 
 test('等待期间发起另一个 AI 动作会被拒绝并提示忙碌', async (t) => {
@@ -2727,6 +2807,15 @@ test('媒体润色图片收集按参考图、首帧、末帧排序并生成路�
   assert.equal(text, '关联图片：/tmp/a.png,/tmp/b.png,/tmp/c.png，基于 “一只猫” 提示词优化');
   assert.equal(text.includes('data:'), false);
   assert.equal(ai.composeAiDispatchPrompt({ prompt: '请润色：\n一只猫', images: [] }, []), '请润色：\n一只猫');
+  const outputOnly = '最后只需要给出润色提示词，不需要其他信息。';
+  assert.equal(
+    ai.composeAiDispatchPrompt({ prompt: '请润色：\n一只猫', imagePrompt: '一只猫', images, finalInstruction: outputOnly }, ['/tmp/a.png']),
+    '关联图片：/tmp/a.png，基于 “一只猫” 提示词优化\n\n最后只需要给出润色提示词，不需要其他信息。',
+  );
+  assert.equal(
+    ai.composeAiDispatchPrompt({ prompt: '请润色：\n一只猫', images: [], finalInstruction: outputOnly }, []),
+    '请润色：\n一只猫\n\n最后只需要给出润色提示词，不需要其他信息。',
+  );
 });
 
 test('参考图可直接删除，作品使用大弹窗且保存请求会打开本地目录', async (t) => {
@@ -2792,7 +2881,7 @@ test('空游戏工作区可勾选图片和视频并选择会话交给 DeepSeek �
   let importRequest;
   let agentRequest;
   let finishWait;
-  const { container, dom } = await mountWorkbench(t, {
+  const { container, dom, openSessionCalls } = await mountWorkbench(t, {
     seed: { ...GAME_SEED, 'mycreator.works.v1': JSON.stringify(works) },
     sessionRows: [{ id: 'game-session', title: 'Game Session', cwd: '/tmp/game' }],
     handlers: {
@@ -2841,7 +2930,16 @@ test('空游戏工作区可勾选图片和视频并选择会话交给 DeepSeek �
   assert.deepEqual(importRequest.assets.map((asset) => asset.artifactIndex), [0, 0]);
   assert.equal(agentRequest, undefined, '会话确认前不得自动投递');
   assert.ok(container.querySelector('.mc-create-modal'), '等待会话选择时游戏新建弹窗必须保持打开');
-  assert.equal(dialog.querySelector('.mc-modal-foot .primary').getAttribute('aria-busy'), 'true', '原发起按钮必须显示 loading');
+  const agentCreateButton = btnByText(dialog, 'DeepSeek 创建游戏');
+  assert.ok(agentCreateButton);
+  assert.equal(agentCreateButton.disabled, true, 'AI 创建等待期间发起按钮必须禁用');
+  assert.equal(agentCreateButton.getAttribute('aria-busy'), null, '发起按钮不得显示 loading 状态');
+  assert.equal(agentCreateButton.querySelector('.mc-spinner'), null);
+  const createPrompt = dialog.querySelector('.mc-game-prompt');
+  const createVeilBefore = dialog.querySelector('.mc-ai-input .mc-ai-veil');
+  assert.ok(createVeilBefore, '玩法需求输入区必须显示 loading 遮罩');
+  assert.equal(createPrompt.readOnly, true);
+  assert.equal(createVeilBefore.querySelector('.mc-ai-veil-open'), null, '会话尚未确定时不得显示跳转按钮');
   const sessionModal = container.querySelector('.mc-session-modal');
   assert.ok(sessionModal, '游戏创建后应打开会话选择弹窗');
   await click(btnByText(sessionModal, 'Game Session'));
@@ -2849,7 +2947,11 @@ test('空游戏工作区可勾选图片和视频并选择会话交给 DeepSeek �
   await flush();
   assert.equal(container.querySelector('.mc-session-modal'), null);
   assert.ok(container.querySelector('.mc-create-modal'), '会话弹窗关闭后，等待期间游戏新建弹窗仍应保持打开');
-  assert.equal(dialog.querySelector('.mc-modal-foot .primary').getAttribute('aria-busy'), 'true');
+  const createVeil = dialog.querySelector('.mc-ai-input .mc-ai-veil');
+  assert.ok(createVeil, '等待期间玩法需求输入区遮罩必须保持显示');
+  assert.match(createVeil.textContent, /正在等待「Game Session」回复/);
+  await click(btnByText(createVeil, '打开 DeepSeek 对话'));
+  assert.deepEqual(openSessionCalls, ['game-session'], '遮罩按钮必须跳到目标游戏会话');
   assert.equal(container.querySelector('.mc-dispatch-success'), null);
   assert.ok(finishWait, '等待请求应已发出');
   await act(async () => {
@@ -2857,10 +2959,12 @@ test('空游戏工作区可勾选图片和视频并选择会话交给 DeepSeek �
   });
   await flush();
   assert.equal(container.querySelector('.mc-create-modal'), null, '等待结束后应关闭游戏新建弹窗');
+  assert.equal(container.querySelector('.mc-ai-veil'), null, '等待结束后移除玩法需求遮罩');
   assert.equal(agentRequest.sessionId, 'game-session');
   assert.match(agentRequest.prompt, /my-game\/assets\/hero.png/);
   assert.match(agentRequest.prompt, /my-game\/assets\/win.mp4/);
   assert.match(agentRequest.prompt, /收集玩法/);
+  assert.equal(agentRequest.prompt.includes('最后只需要给出润色提示词'), false, '游戏动作不得附加媒体润色输出约束');
   const card = container.querySelector('.mc-project-card');
   assert.ok(card, '创建后游戏应出现在我的作品卡片列表');
   assert.equal(card.getAttribute('aria-pressed'), 'true');
@@ -2923,7 +3027,7 @@ test('游戏和小说作品卡片可切换当前项目与章节', async (t) => {
   assert.equal(novelCards[1].getAttribute('aria-pressed'), 'true');
 });
 
-test('游戏 AI 修复等待期间显示 loading，完成后重新扫描并清除运行错误', async (t) => {
+test('游戏 AI 修复等待期间在预览区显示遮罩，完成后重新扫描并清除运行错误', async (t) => {
   let created = false;
   let finishWait;
   let scans = 0;
@@ -2983,9 +3087,18 @@ test('游戏 AI 修复等待期间显示 loading，完成后重新扫描并清�
   await flush();
   assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
   assert.ok(finishWait);
-  const loading = btnByText(mounted.container, 'AI 处理中');
-  assert.ok(loading, '修复等待期间原发起按钮显示 loading');
-  assert.equal(loading.getAttribute('aria-busy'), 'true');
+  assert.equal(fixButton.getAttribute('aria-busy'), null, '修复按钮不得显示 loading 状态');
+  assert.equal(fixButton.querySelector('.mc-spinner'), null);
+  assert.equal(fixButton.disabled, true, '修复等待期间发起按钮必须禁用');
+  assert.equal(btnByText(mounted.container, '新建小游戏项目').disabled, true, 'AI 等待期间新建项目必须禁用');
+  assert.equal(btnByText(mounted.container, '构建试玩').disabled, true, 'AI 等待期间构建必须禁用');
+  assert.equal(btnByText(mounted.container, '导出 HTML').disabled, true, 'AI 等待期间导出 HTML 必须禁用');
+  assert.equal(btnByText(mounted.container, '导出 ZIP').disabled, true, 'AI 等待期间导出 ZIP 必须禁用');
+  const previewVeil = mounted.container.querySelector('.mc-ai-host.fill .mc-ai-veil');
+  assert.ok(previewVeil, '修复等待期间必须用遮罩覆盖游戏预览区');
+  assert.match(previewVeil.textContent, /正在等待「Game Session」回复/);
+  await click(btnByText(previewVeil, '打开 DeepSeek 对话'));
+  assert.deepEqual(mounted.openSessionCalls, ['game-session'], '预览遮罩按钮必须跳到目标游戏会话');
   assert.equal(mounted.container.querySelector('.mc-dispatch-success'), null);
   await act(async () => {
     finishWait({ ok: true, completed: true, reason: 'idle', sessionId: 'game-session', text: '已修复' });
@@ -2994,9 +3107,10 @@ test('游戏 AI 修复等待期间显示 loading，完成后重新扫描并清�
   assert.match(fixPrompt, /TypeError: broken/);
   assert.ok(scans > before, '修复完成后必须重新扫描项目');
   assert.equal(mounted.container.querySelector('.mc-btn.danger'), null, '修复完成后清除运行错误');
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '修复完成后移除预览遮罩');
 });
 
-test('游戏详情 AI 升级等待期间保持原按钮 loading，完成后刷新并关闭详情', async (t) => {
+test('游戏详情 AI 升级等待期间在详情预览区显示遮罩，完成后刷新并关闭详情', async (t) => {
   let finishWait;
   let scans = 0;
   const mounted = await mountWorkbench(t, {
@@ -3029,7 +3143,9 @@ test('游戏详情 AI 升级等待期间保持原按钮 loading，完成后刷�
   const details = mounted.container.querySelector('.mc-work-modal');
   assert.ok(details);
   const before = scans;
-  await click(btnByText(details, '让 DeepSeek 升级玩法与美术'));
+  const detailsUpgrade = btnByText(details, '让 DeepSeek 升级玩法与美术');
+  assert.ok(detailsUpgrade);
+  await click(detailsUpgrade);
   await flush();
   const modal = mounted.container.querySelector('.mc-session-modal');
   assert.ok(modal);
@@ -3039,9 +3155,18 @@ test('游戏详情 AI 升级等待期间保持原按钮 loading，完成后刷�
   assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
   assert.ok(finishWait);
   assert.ok(mounted.container.querySelector('.mc-work-modal'), '等待期间游戏详情必须保持打开');
-  const loading = btnByText(details, 'AI 处理中');
-  assert.ok(loading, '详情升级按钮必须显示 loading');
-  assert.equal(loading.getAttribute('aria-busy'), 'true');
+  assert.equal(detailsUpgrade.getAttribute('aria-busy'), null, '详情升级按钮不得显示 loading 状态');
+  assert.equal(detailsUpgrade.querySelector('.mc-spinner'), null);
+  assert.equal(detailsUpgrade.disabled, true, '详情升级等待期间发起按钮必须禁用');
+  assert.equal(btnByText(details, '关闭').disabled, true, 'AI 等待期间详情弹窗不得关闭');
+  assert.equal(btnByText(details, '构建试玩').disabled, true, 'AI 等待期间详情构建必须禁用');
+  assert.equal(btnByText(details, '导出 HTML').disabled, true, 'AI 等待期间详情导出 HTML 必须禁用');
+  assert.equal(btnByText(details, '导出 ZIP').disabled, true, 'AI 等待期间详情导出 ZIP 必须禁用');
+  const detailsVeil = details.querySelector('.mc-game-lightbox-media .mc-ai-veil');
+  assert.ok(detailsVeil, '详情升级等待期间必须用遮罩覆盖详情预览区');
+  assert.match(detailsVeil.textContent, /正在等待「Game Session」回复/);
+  await click(btnByText(detailsVeil, '打开 DeepSeek 对话'));
+  assert.deepEqual(mounted.openSessionCalls, ['game-session'], '详情预览遮罩按钮必须跳到目标游戏会话');
   assert.equal(mounted.container.querySelector('.mc-dispatch-success'), null);
   await act(async () => {
     finishWait({ ok: true, completed: true, reason: 'idle', sessionId: 'game-session', text: '已升级' });
@@ -3049,6 +3174,7 @@ test('游戏详情 AI 升级等待期间保持原按钮 loading，完成后刷�
   await flush();
   assert.ok(scans > before, '升级完成后必须重新扫描项目');
   assert.equal(mounted.container.querySelector('.mc-work-modal'), null, '升级完成后关闭游戏详情');
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '升级完成后移除预览遮罩');
 });
 
 test('游戏 AI 等待期间切换项目不刷新原目标并提示', async (t) => {
@@ -3082,7 +3208,9 @@ test('游戏 AI 等待期间切换项目不刷新原目标并提示', async (t) 
     },
   });
   await flush();
-  await click(btnByText(mounted.container, '让 DeepSeek 升级玩法与美术'));
+  const mainUpgrade = btnByText(mounted.container, '让 DeepSeek 升级玩法与美术');
+  assert.ok(mainUpgrade);
+  await click(mainUpgrade);
   await flush();
   const modal = mounted.container.querySelector('.mc-session-modal');
   assert.ok(modal);
@@ -3090,6 +3218,10 @@ test('游戏 AI 等待期间切换项目不刷新原目标并提示', async (t) 
   await click(modal.querySelector('.mc-session-confirm'));
   await flush();
   assert.ok(finishWait);
+  assert.equal(mainUpgrade.getAttribute('aria-busy'), null, '主视图升级按钮不得显示 loading 状态');
+  assert.equal(mainUpgrade.querySelector('.mc-spinner'), null);
+  assert.equal(mainUpgrade.disabled, true, '主视图升级等待期间发起按钮必须禁用');
+  assert.ok(mounted.container.querySelector('.mc-ai-host.fill .mc-ai-veil'), '主视图升级等待期间应覆盖游戏预览区');
 
   await click(mounted.container.querySelector('[aria-label="选择游戏项目"]'));
   const gameB = [...mounted.container.querySelectorAll('.mc-popover-item')].find((item) => item.textContent.includes('Game B'));
@@ -3355,7 +3487,10 @@ test('JSON 游戏模板优先展示并自动填充作品名、项目名和 DeepS
   assert.equal(create.disabled, false, '模板自动加载提示词后可直接创作');
   await click(create);
   await flush();
-  assert.equal(dialog.querySelector('.mc-modal-foot .primary').getAttribute('aria-busy'), 'true');
+  assert.equal(create.disabled, true, ' AI 创建等待期间发起按钮必须禁用');
+  assert.equal(create.getAttribute('aria-busy'), null, '发起按钮不得显示 loading 状态');
+  assert.equal(create.querySelector('.mc-spinner'), null);
+  assert.ok(dialog.querySelector('.mc-ai-input .mc-ai-veil'), '创建等待期间玩法需求输入区应覆盖 loading 遮罩');
 
   assert.equal(scaffoldRequest.name, 'kids-game-702');
   assert.equal(scaffoldRequest.title, '合成大西瓜');
@@ -3456,11 +3591,12 @@ test('小说 AI 续写入口先打开会话选择弹窗，确认后投递提示�
   assert.match(prompts[0].prompt, /请基于以下工作区与文件协助续写或润色/);
   assert.match(prompts[0].prompt, /\/tmp\/novel \/ 正文\/第1章\.md/);
   assert.match(prompts[0].prompt, /夜色沉沉/);
+  assert.equal(prompts[0].prompt.includes('最后只需要给出润色提示词'), false, '小说动作不得附加媒体润色输出约束');
   await click(btnByText(container, '写作编辑'));
   assert.equal(editorOf(container).value, '# 第一章\n夜色沉沉续写结果');
 });
 
-test('小说 AI 等待期间显示 loading，完成后在光标处插入并标记未保存', async (t) => {
+test('小说 AI 等待期间在章节内容区显示遮罩，完成后在光标处插入并标记未保存', async (t) => {
   let finishWait;
   const mounted = await mountWorkbench(t, {
     seed: NOVEL_SEED,
@@ -3493,9 +3629,17 @@ test('小说 AI 等待期间显示 loading，完成后在光标处插入并标�
   await flush();
 
   assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
-  const loading = btnByText(mounted.container, 'AI 处理中');
-  assert.ok(loading, '小说 AI 等待期间应显示 loading');
-  assert.equal(loading.getAttribute('aria-busy'), 'true');
+  const novelAiButton = btnByText(mounted.container, '让 DeepSeek 续写/审校');
+  assert.ok(novelAiButton);
+  assert.equal(novelAiButton.disabled, true, 'AI 等待期间小说发起按钮必须禁用');
+  assert.equal(novelAiButton.getAttribute('aria-busy'), null, '小说 AI 发起按钮不得显示 loading 状态');
+  assert.equal(novelAiButton.querySelector('.mc-spinner'), null);
+  const paneVeil = mounted.container.querySelector('.mc-ai-host.fill .mc-ai-veil');
+  assert.ok(paneVeil, '小说 AI 等待期间必须用遮罩覆盖章节内容区');
+  assert.match(paneVeil.textContent, /正在等待「Novel Session」回复/);
+  assert.equal(editorOf(mounted.container).readOnly, true);
+  await click(btnByText(paneVeil, '打开 DeepSeek 对话'));
+  assert.deepEqual(mounted.openSessionCalls, ['novel-session'], '章节遮罩按钮必须跳到目标小说会话');
   assert.equal(editorOf(mounted.container).value, '前面后面');
   await act(async () => {
     finishWait({ ok: true, completed: true, reason: 'idle', sessionId: 'novel-session', text: '【续写片段】' });
@@ -3503,7 +3647,44 @@ test('小说 AI 等待期间显示 loading，完成后在光标处插入并标�
   await flush();
 
   assert.equal(editorOf(mounted.container).value, '前面【续写片段】后面');
+  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '等待完成后移除章节遮罩');
+  assert.equal(editorOf(mounted.container).readOnly, false);
   assert.equal(btnByText(mounted.container, '保存修改').disabled, false, '插入后应标记未保存');
+});
+
+test('小说保存进行期间禁用 AI 续写/审校入口，保存完成后恢复', async (t) => {
+  let finishWrite;
+  let writeRequest;
+  const { container, dom } = await mountWorkbench(t, {
+    seed: NOVEL_SEED,
+    handlers: {
+      workspace_scan: () => novelScan([chapter(1)]),
+      workspace_read: () => ({ ok: true, content: '原始正文' }),
+      workspace_write: (body, init) => {
+        writeRequest = body;
+        const pending = pendingResponse(init);
+        finishWrite = pending.resolve;
+        return pending.promise;
+      },
+    },
+  });
+  await flush();
+  await click(btnByText(container, '写作编辑'));
+  await act(async () => { setInputValue(dom, editorOf(container), '已修改正文'); });
+  assert.equal(btnByText(container, '让 DeepSeek 续写/审校').disabled, false);
+  await click(btnByText(container, '保存修改'));
+  await flush();
+
+  assert.ok(writeRequest, '应已进入保存请求');
+  const aiButton = btnByText(container, '让 DeepSeek 续写/审校');
+  assert.equal(aiButton.disabled, true, '保存期间必须禁用 AI 入口');
+  await click(aiButton);
+  assert.equal(container.querySelector('.mc-session-modal'), null);
+  await act(async () => {
+    finishWrite({ ok: true, path: writeRequest.path, bytes: writeRequest.content.length });
+  });
+  await flush();
+  assert.equal(btnByText(container, '让 DeepSeek 续写/审校').disabled, false, '保存结束后恢复 AI 入口');
 });
 
 test('小说 AI 等待期间切换章节不写入新章节并提示未写入', async (t) => {

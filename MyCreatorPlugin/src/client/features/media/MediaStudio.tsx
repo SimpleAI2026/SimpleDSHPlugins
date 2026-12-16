@@ -10,7 +10,7 @@ import {
   resolveEnum,
   type ModelSpec,
 } from '../../domain/model-capabilities.ts';
-import { collectMediaPolishImages, type AiDispatchIntent, type AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
+import { collectMediaPolishImages, type AiDispatchAdmission, type AiDispatchIntent, type AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
 import {
   diagnosticsOf,
   downloadOutcome,
@@ -26,6 +26,7 @@ import {
   waterfallWidth,
 } from '../../domain/works.ts';
 import { RatioBoxIcon } from '../../ui/Icons.tsx';
+import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
 import { DirectoryPickerDialog } from './DirectoryPickerDialog.tsx';
@@ -41,6 +42,7 @@ interface Props {
   storage: any;
   onOpenSettings: () => void;
   onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
+  onOpenConversation: (sessionId: string) => void;
   say: (msg: string) => void;
   initialDrafts?: { image: MediaDraft; video: MediaDraft };
   onDraftsChange?: (next: { image: MediaDraft; video: MediaDraft }) => void;
@@ -67,6 +69,7 @@ export function MediaStudio({
   storage,
   onOpenSettings,
   onAiDispatch,
+  onOpenConversation,
   say,
   initialDrafts,
   onDraftsChange,
@@ -80,6 +83,7 @@ export function MediaStudio({
   const [statusFilter, setStatusFilter] = useState<'all' | 'succeeded' | 'pending' | 'failed'>('all');
   const [busy, setBusy] = useState(false);
   const [aiPending, setAiPending] = useState(false);
+  const [aiSession, setAiSession] = useState<AiDispatchAdmission | null>(null);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [confirmRetryId, setConfirmRetryId] = useState('');
@@ -117,14 +121,19 @@ export function MediaStudio({
   }, []);
 
   const handleAiPolish = async () => {
-    if (aiPending) return;
+    if (busy || aiPending) return;
     const targetKind = kind;
     const intent: AiDispatchIntent = {
       prompt: `${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${draft.prompt}`,
       imagePrompt: draft.prompt,
       images: collectMediaPolishImages(draft),
+      finalInstruction: t('polishOutputOnly'),
+      onAdmitted: (admission) => {
+        if (mounted.current) setAiSession(admission);
+      },
     };
     setAiPending(true);
+    setAiSession(null);
     try {
       const outcome = await onAiDispatch(intent);
       if (mounted.current && outcome.status === 'completed' && outcome.text) {
@@ -133,7 +142,10 @@ export function MediaStudio({
     } catch {
       /* Host/controller errors are surfaced by ConsoleShell. */
     } finally {
-      if (mounted.current) setAiPending(false);
+      if (mounted.current) {
+        setAiPending(false);
+        setAiSession(null);
+      }
     }
   };
 
@@ -349,9 +361,11 @@ export function MediaStudio({
   const activeModel = modelById(models, kind, draft.modelId);
   const blocked = Boolean(state && !state.configured);
   const draftIssue = draftIssueText(t, draftIssueOf(draft, activeModel, kind));
+  const generationLocked = busy || aiPending;
 
   const submitSnapshot = async (snapshot: any, resumeId?: string, count = 1) => {
     if (submitting.current) return;
+    if (aiPending) return;
     if (blocked) {
       onOpenSettings();
       setError(t('needKey'));
@@ -428,6 +442,7 @@ export function MediaStudio({
   };
 
   const handleRun = async () => {
+    if (busy || aiPending) return;
     const model = modelById(modelsRef.current, kind, draft.modelId);
     if (!model || !draft.prompt.trim()) return;
     if (draftIssue) {
@@ -745,19 +760,26 @@ export function MediaStudio({
             ) : null}
           </div>
 
-          <textarea
-            ref={textareaRef}
-            className="mc-textarea"
-            value={draft.prompt}
-            onChange={(e) => patchDraft(kind, { prompt: e.target.value })}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                void handleRun();
-              }
-            }}
-            placeholder={t('promptPlaceholder')}
-          />
+          <div className="mc-ai-input">
+            <textarea
+              ref={textareaRef}
+              className="mc-textarea"
+              value={draft.prompt}
+              readOnly={aiPending}
+              aria-busy={aiPending}
+              onChange={(e) => patchDraft(kind, { prompt: e.target.value })}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleRun();
+                }
+              }}
+              placeholder={t('promptPlaceholder')}
+            />
+            {aiPending ? (
+              <AiWaitVeil t={t} session={aiSession} onOpenConversation={onOpenConversation} />
+            ) : null}
+          </div>
         </div>
 
         {error ? <div className="mc-notice error">{error}</div> : null}
@@ -863,20 +885,17 @@ export function MediaStudio({
           <button
             type="button"
             className="mc-btn"
-            disabled={!draft.prompt.trim()}
-            aria-disabled={aiPending || !draft.prompt.trim()}
-            aria-busy={aiPending}
+            disabled={generationLocked || !draft.prompt.trim()}
+            aria-disabled={generationLocked || !draft.prompt.trim()}
             onClick={() => void handleAiPolish()}
           >
-            {aiPending
-              ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
-              : <>✦ {t('polishButton')}</>}
+            ✦ {t('polishButton')}
           </button>
 
           <button
             type="button"
             className="mc-send-circle"
-            disabled={busy || Boolean(draftIssue) || !draft.prompt.trim()}
+            disabled={generationLocked || Boolean(draftIssue) || !draft.prompt.trim()}
             onClick={() => void handleRun()}
           >
             {busy ? t('generating') : t('generate')}
@@ -1021,13 +1040,13 @@ export function MediaStudio({
                     </div>
                     <div className="mc-tile-actions">
                       {item.status === 'prepared' ? (
-                        <button type="button" className="mc-btn" onClick={() => void submitSnapshot(null, item.submissionId)}>{t('continueSubmission')}</button>
+                        <button type="button" className="mc-btn" disabled={generationLocked} onClick={() => void submitSnapshot(null, item.submissionId)}>{t('continueSubmission')}</button>
                       ) : null}
                       {item.status === 'submission_unknown' ? (
                         <button type="button" className="mc-btn" onClick={() => void recoverOne(item)}>{t('recover')}</button>
                       ) : null}
                       {item.status === 'failed' ? (
-                        <button type="button" className={`mc-btn${confirmRetryId === item.id ? ' primary' : ''}`} onClick={() => void retryOne(item)}>
+                        <button type="button" className={`mc-btn${confirmRetryId === item.id ? ' primary' : ''}`} disabled={generationLocked} onClick={() => void retryOne(item)}>
                           {confirmRetryId === item.id ? t('retryConfirm') : t('retry')}
                         </button>
                       ) : null}
