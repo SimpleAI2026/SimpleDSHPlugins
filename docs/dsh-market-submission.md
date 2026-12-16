@@ -2,7 +2,7 @@
 
 对象：公开仓库 [SimpleAI2026/SimpleDSHPlugins](https://github.com/SimpleAI2026/SimpleDSHPlugins) 里的两个插件。
 
-- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.3.0
+- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.4.0
 - `Star500Plugin/`，包名 `dsh-star500-plugin`，版本 0.1.1
 
 整理日期：2026-12-15（北京时间）。调研时的提交是 `de62018c516b09180e20b71652259ef61baa7394`。
@@ -215,7 +215,7 @@ MyCreator 的 Issue 草稿：
 - 插件地址：https://github.com/SimpleAI2026/SimpleDSHPlugins/tree/main/MyCreatorPlugin
 - 子目录：`MyCreatorPlugin`
 - 固定提交：调研时为 `de62018c516b09180e20b71652259ef61baa7394`，提交时改成当时的 HEAD
-- 版本：0.3.0，未发布 npm
+- 版本：0.4.0，未发布 npm
 - 简短说明：DeepSeek Harness 创作工作台，提供图片、视频、灵感、游戏和小说五种模式，可配置服务商渠道，内置 Prompt 案例库。
 - 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；许可证 MIT（`MyCreatorPlugin/LICENSE`）
 

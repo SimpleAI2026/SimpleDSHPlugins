@@ -1,0 +1,23 @@
+# 实施验证（2026-12-16，CST）
+
+用户批准：明确要求「按照 polish-mycreator-image-picker-and-error-cards 实现」。
+
+## 自动化门禁
+
+- `node --test test/image-picker.test.mjs`：4 passed / 0 failed；覆盖作品候选过滤与倒序、多产物取首图、本地图片类型与 2 MiB 校验、FileReader 成功/失败、本地候选 key。
+- `npm run build`（MyCreatorPlugin）：退出码 0，`lib/client.js` 与 `lib/index.js` 已重建。
+- `npm run verify`（MyCreatorPlugin）：退出码 0；typecheck、check:build、check:bundle 通过；`tests 234 / pass 234 / fail 0`。
+- `openspec validate polish-mycreator-image-picker-and-error-cards --strict`：通过。
+- `openspec validate --all --strict`：14 passed / 0 failed。
+- 版本扫描：MyCreatorPlugin package/lock/root 均为 `0.4.0`；Star500Plugin 保持 `0.1.1`；`docs/dsh-market-submission.md` 中 MyCreator 版本引用已同步为 `0.4.0`，DSH `verifiedAgainst` 未改动。
+
+## 真实 DSH Web UI 验收
+
+- DSH CLI：`0.3.0-rc.2`（`/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh`）。
+- 验收环境：隔离的 `DSH_HOME` 中复制 `mycreator-dev` profile，`node_modules/dsh-mycreator-plugin` 链接到当前工作区 `MyCreatorPlugin`；临时 DSH Web 服务绑定 `127.0.0.1`，真实 Chromium（Playwright 1.60，headless）访问该服务。
+- 测试数据：隔离 origin 的本地存储注入 2 张成功图片作品、1 张无产物失败作品（长中文错误 + 无空格长 URL）和 1 张进行中作品；未调用任何付费生成接口。
+- 图片模式参考图：弹窗标题为「Choose Reference Images」，列出 2 张可用图片作品；选择作品 A 确认后参考图 +1；重新打开时作品 A 显示 `Added` 且不可选；添加本地 PNG 后出现 `Local image` 候选且不自动选中，确认后参考图累计 2 张，作品本地存储仍为 3 条；本地候选未写入作品库。
+- 图片模式取消/键盘：选中候选后按 `Escape`，参考图数量仍为 0，焦点回到原触发入口；760×900 窄视口下选择器底部确认按钮完全位于视口内。
+- 视频模式首尾帧：首帧通过弹窗设置为作品 A，点击首帧缩略图打开替换并把当前作品 A 标记为不可选，替换为作品 B 成功；尾帧同样可设置并替换；首帧替换未改写尾帧。
+- 失败作品卡：实际渲染的 `.mc-tile-fallback` 计算 `line-height: 18px`（字号 12px）、`overflow-wrap: anywhere`；元素高度与 `scrollHeight` 均为 240，`scrollWidth` 与 `clientWidth` 均为 258；长错误文本 10 个行框从 y=630 排列到 y=807，状态徽标底部为 y=614，文案与徽标不重叠，页面无横向溢出。
+- 浏览器控制台与页面错误记录均为 0。

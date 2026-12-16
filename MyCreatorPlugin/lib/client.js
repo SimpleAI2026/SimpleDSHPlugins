@@ -105,7 +105,7 @@ function createHostClient({
 }
 
 // src/client/app/ConsoleShell.tsx
-var import_react10 = require("react");
+var import_react11 = require("react");
 
 // src/client/domain/model-capabilities.ts
 function modelOptionValue(m) {
@@ -500,6 +500,25 @@ var ZH = {
   removeReference: "删除参考图",
   removeFirstFrame: "删除首帧",
   removeLastFrame: "删除尾帧",
+  replaceFirstFrame: "更换首帧",
+  replaceLastFrame: "更换尾帧",
+  imagePickerTitleReference: "选择参考图",
+  imagePickerTitleFirst: "选择首帧",
+  imagePickerTitleLast: "选择尾帧",
+  imagePickerHint: "确认后才写入当前槽位，取消不会修改草稿",
+  imagePickerLocalAdd: "添加本地图片",
+  imagePickerWorksSection: "我的作品",
+  imagePickerLocalSection: "本地图片",
+  imagePickerEmptyWorks: "暂无可选图片作品，可添加本地图片",
+  imagePickerLocalBadge: "本地图片",
+  imagePickerAlreadyAdded: "已添加",
+  imagePickerLimitReached: "已达上限",
+  imagePickerSelectedCount: "已选 {count} 张",
+  imagePickerRemaining: "还可选择 {count} 张",
+  imagePickerConfirmReference: "添加到参考图",
+  imagePickerConfirmFirst: "设为首帧",
+  imagePickerConfirmLast: "设为尾帧",
+  imagePickerNoPrompt: "无提示词",
   inspirationTitle: "灵感提示词",
   inspirationLoading: "正在读取素材库…",
   inspirationLoadFailed: "素材库读取失败，请稍后重试。",
@@ -913,6 +932,25 @@ var EN = {
   removeReference: "Remove reference",
   removeFirstFrame: "Remove first frame",
   removeLastFrame: "Remove last frame",
+  replaceFirstFrame: "Replace first frame",
+  replaceLastFrame: "Replace last frame",
+  imagePickerTitleReference: "Choose Reference Images",
+  imagePickerTitleFirst: "Choose First Frame",
+  imagePickerTitleLast: "Choose Last Frame",
+  imagePickerHint: "Nothing is written to the current slot until you confirm; cancel leaves the draft unchanged.",
+  imagePickerLocalAdd: "Add Local Image",
+  imagePickerWorksSection: "My Works",
+  imagePickerLocalSection: "Local Images",
+  imagePickerEmptyWorks: "No image works available. You can add a local image.",
+  imagePickerLocalBadge: "Local image",
+  imagePickerAlreadyAdded: "Added",
+  imagePickerLimitReached: "Limit reached",
+  imagePickerSelectedCount: "{count} selected",
+  imagePickerRemaining: "{count} more can be selected",
+  imagePickerConfirmReference: "Add to References",
+  imagePickerConfirmFirst: "Use as First Frame",
+  imagePickerConfirmLast: "Use as Last Frame",
+  imagePickerNoPrompt: "No prompt",
   inspirationTitle: "Prompt Ideas",
   inspirationLoading: "Loading inspiration…",
   inspirationLoadFailed: "Could not load the inspiration library.",
@@ -4165,7 +4203,7 @@ function InspirationView({ t, call, storage, onUsePrompt }) {
 }
 
 // src/client/features/media/MediaStudio.tsx
-var import_react7 = require("react");
+var import_react8 = require("react");
 
 // src/client/ui/Icons.tsx
 var import_jsx_runtime7 = require("react/jsx-runtime");
@@ -4337,9 +4375,318 @@ function DirectoryPickerDialog({ t, call, onClose, onSelect }) {
   ] }) });
 }
 
-// src/client/features/media/MediaStudio.tsx
+// src/client/features/media/ImagePickerDialog.tsx
+var import_react7 = require("react");
+
+// src/client/domain/image-picker.ts
+var MAX_INPUT_IMAGE_BYTES = 2 * 1024 * 1024;
+var SUCCESS_STATUSES = /* @__PURE__ */ new Set(["succeeded", "success", "completed"]);
+function makeWorkCandidateKey(id) {
+  return `work:${id}`;
+}
+function makeLocalCandidateKey(ordinal, name2) {
+  return `local:${ordinal}:${name2}`;
+}
+function isSuccessfulWork(item) {
+  return SUCCESS_STATUSES.has(String(item?.status || "").trim().toLowerCase());
+}
+function isImageArtifact(artifact, item) {
+  const kind = String(artifact?.kind || "").toLowerCase();
+  const mime = String(artifact?.mimeType || artifact?.mime_type || "").toLowerCase();
+  if (kind === "video" || mime.startsWith("video/")) return false;
+  if (kind && kind !== "image") return false;
+  if (mime && !mime.startsWith("image/")) return false;
+  if (kind === "image" || mime.startsWith("image/")) return true;
+  return String(item?.type || "").toLowerCase() !== "video";
+}
+function firstAvailableImage(item) {
+  const artifacts = Array.isArray(item?.artifacts) ? item.artifacts : [];
+  for (const artifact of artifacts) {
+    if (!artifact || artifact.state !== "available") continue;
+    if (typeof artifact.url !== "string" || !artifact.url) continue;
+    if (!isImageArtifact(artifact, item)) continue;
+    return {
+      url: artifact.url,
+      name: String(artifact.filename || artifact.name || item.model || item.id || "image")
+    };
+  }
+  return null;
+}
+function pickImageWorkCandidates(items) {
+  const list = Array.isArray(items) ? items : [];
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object" || !isSuccessfulWork(item)) continue;
+    const id = item.id === null || item.id === void 0 ? "" : String(item.id);
+    if (!id || seen.has(id)) continue;
+    const image = firstAvailableImage(item);
+    if (!image) continue;
+    seen.add(id);
+    out.push({
+      key: makeWorkCandidateKey(id),
+      url: image.url,
+      name: image.name,
+      source: "work",
+      prompt: typeof item.prompt === "string" ? item.prompt : "",
+      model: typeof item.model === "string" ? item.model : "",
+      createdAt: Number(item.createdAt) || 0
+    });
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+function imageUploadIssue(file) {
+  if (!file || typeof file.type !== "string" || !file.type.toLowerCase().startsWith("image/")) {
+    return "uploadImageOnly";
+  }
+  if (Number(file.size) > MAX_INPUT_IMAGE_BYTES) return "uploadTooLarge";
+  return null;
+}
+function readImageFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const Reader = globalThis.FileReader;
+    if (typeof Reader !== "function") {
+      reject(new Error("readImageFailed"));
+      return;
+    }
+    const reader = new Reader();
+    reader.onload = () => {
+      if (typeof reader.result === "string" && reader.result) resolve(reader.result);
+      else reject(new Error("readImageFailed"));
+    };
+    reader.onerror = () => reject(new Error("readImageFailed"));
+    reader.onabort = () => reject(new Error("readImageFailed"));
+    reader.readAsDataURL(file);
+  });
+}
+function createLocalImageCandidate(file, url, ordinal) {
+  const name2 = String(file?.name || "image");
+  return {
+    key: makeLocalCandidateKey(ordinal, name2),
+    url,
+    name: name2,
+    source: "local",
+    prompt: "",
+    model: "",
+    createdAt: 0
+  };
+}
+
+// src/client/features/media/ImagePickerDialog.tsx
 var import_jsx_runtime9 = require("react/jsx-runtime");
-var MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+var TITLE_KEYS = {
+  reference: "imagePickerTitleReference",
+  first: "imagePickerTitleFirst",
+  last: "imagePickerTitleLast"
+};
+var CONFIRM_KEYS = {
+  reference: "imagePickerConfirmReference",
+  first: "imagePickerConfirmFirst",
+  last: "imagePickerConfirmLast"
+};
+function ImagePickerDialog({
+  t,
+  role,
+  works,
+  existingUrls,
+  remaining,
+  onConfirm,
+  onCancel
+}) {
+  const [selectedKeys, setSelectedKeys] = (0, import_react7.useState)([]);
+  const [localCandidates, setLocalCandidates] = (0, import_react7.useState)([]);
+  const [error, setError] = (0, import_react7.useState)("");
+  const localOrdinal = (0, import_react7.useRef)(0);
+  const submitted = (0, import_react7.useRef)(false);
+  const alive = (0, import_react7.useRef)(true);
+  const fileInputRef = (0, import_react7.useRef)(null);
+  const dialogRef = useDialogFocus(true, onCancel);
+  (0, import_react7.useEffect)(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const title = t(TITLE_KEYS[role]);
+  const confirmLabel = t(CONFIRM_KEYS[role]);
+  const workCandidates = (0, import_react7.useMemo)(() => pickImageWorkCandidates(works), [works]);
+  const candidateByKey = (0, import_react7.useMemo)(() => {
+    const map = /* @__PURE__ */ new Map();
+    for (const candidate of workCandidates) map.set(candidate.key, candidate);
+    for (const candidate of localCandidates) map.set(candidate.key, candidate);
+    return map;
+  }, [workCandidates, localCandidates]);
+  const existingSet = (0, import_react7.useMemo)(() => new Set(existingUrls), [existingUrls]);
+  const picked = selectedKeys.map((key) => candidateByKey.get(key)).filter((candidate) => Boolean(candidate));
+  const referenceLimit = Math.max(0, remaining);
+  const selectedLabel = t("imagePickerSelectedCount").replace("{count}", String(picked.length));
+  const remainingLabel = role === "reference" ? t("imagePickerRemaining").replace("{count}", String(Math.max(0, referenceLimit - picked.length))) : "";
+  const toggleCandidate = (candidate) => {
+    if (existingSet.has(candidate.url)) return;
+    setSelectedKeys((prev) => {
+      const active = prev.filter((key) => candidateByKey.has(key));
+      if (active.includes(candidate.key)) return active.filter((key) => key !== candidate.key);
+      if (role !== "reference") return [candidate.key];
+      if (active.length >= referenceLimit) return active;
+      return [...active, candidate.key];
+    });
+  };
+  const addLocalFiles = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    const accepted = [];
+    const errors = [];
+    const selectedFiles = role === "reference" ? files : files.slice(0, 1);
+    for (const file of selectedFiles) {
+      const issue = imageUploadIssue(file);
+      if (issue) {
+        errors.push(t(issue));
+        continue;
+      }
+      try {
+        const url = await readImageFileAsDataUrl(file);
+        if (!alive.current) return;
+        localOrdinal.current += 1;
+        accepted.push(createLocalImageCandidate(file, url, localOrdinal.current));
+      } catch {
+        errors.push(t("readImageFailed"));
+      }
+    }
+    if (!alive.current) return;
+    if (accepted.length > 0) {
+      setLocalCandidates((prev) => [...prev, ...accepted]);
+    }
+    setError(Array.from(new Set(errors)).join(" · "));
+  };
+  const confirm = () => {
+    if (submitted.current || picked.length === 0) return;
+    submitted.current = true;
+    onConfirm(picked.map(({ url, name: name2 }) => ({ url, name: name2 })));
+  };
+  const renderCard = (candidate) => {
+    const isSelected = selectedKeys.includes(candidate.key);
+    const order = selectedKeys.indexOf(candidate.key);
+    const alreadyAdded = existingSet.has(candidate.url);
+    const limitReached = role === "reference" && !isSelected && picked.length >= referenceLimit;
+    const disabled = alreadyAdded || limitReached;
+    const stateLabel = alreadyAdded ? t("imagePickerAlreadyAdded") : limitReached ? t("imagePickerLimitReached") : "";
+    const prompt = candidate.source === "work" ? candidate.prompt || t("imagePickerNoPrompt") : candidate.name;
+    const sourceLabel = candidate.source === "work" ? candidate.model || "-" : t("imagePickerLocalBadge");
+    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+      "button",
+      {
+        type: "button",
+        className: `mc-image-picker-card${isSelected ? " selected" : ""}`,
+        "data-candidate-key": candidate.key,
+        "data-source": candidate.source,
+        "aria-pressed": isSelected,
+        disabled,
+        title: candidate.prompt || candidate.name,
+        onClick: () => toggleCandidate(candidate),
+        children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-image-picker-thumb", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: candidate.url, alt: "", loading: "lazy" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-image-picker-card-body", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-image-picker-prompt", children: prompt }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-image-picker-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-image-picker-model", children: sourceLabel }),
+              stateLabel ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-image-picker-state", children: stateLabel }) : null
+            ] })
+          ] }),
+          isSelected ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-image-picker-order", "aria-hidden": "true", children: order + 1 }) : null
+        ]
+      },
+      candidate.key
+    );
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    "div",
+    {
+      className: "mc-modal-backdrop",
+      role: "presentation",
+      onClick: (event) => {
+        if (event.target === event.currentTarget) onCancel();
+      },
+      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        "div",
+        {
+          className: "mc-modal mc-image-picker",
+          ref: dialogRef,
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": title,
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-image-picker-head", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: title }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-image-picker-hint", children: t("imagePickerHint") })
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: onCancel, children: t("close") })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal-body", children: [
+              error ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice error", role: "alert", children: error }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-image-picker-section", "aria-label": t("imagePickerWorksSection"), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-image-picker-toolbar", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("imagePickerWorksSection") }),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+                    "button",
+                    {
+                      type: "button",
+                      className: "mc-btn mc-image-picker-local-add",
+                      onClick: () => fileInputRef.current?.click(),
+                      children: [
+                        "+ ",
+                        t("imagePickerLocalAdd")
+                      ]
+                    }
+                  ),
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                    "input",
+                    {
+                      ref: fileInputRef,
+                      type: "file",
+                      accept: "image/*",
+                      hidden: true,
+                      multiple: role === "reference",
+                      onChange: (event) => void addLocalFiles(event)
+                    }
+                  )
+                ] }),
+                workCandidates.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-image-picker-empty", children: t("imagePickerEmptyWorks") }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-image-picker-grid", children: workCandidates.map(renderCard) })
+              ] }),
+              localCandidates.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-image-picker-section", "aria-label": t("imagePickerLocalSection"), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-image-picker-toolbar", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("imagePickerLocalSection") }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-image-picker-grid", children: localCandidates.map(renderCard) })
+              ] }) : null
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal-foot", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-meta mc-image-picker-count", "aria-live": "polite", children: [
+                selectedLabel,
+                remainingLabel ? ` · ${remainingLabel}` : ""
+              ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: onCancel, children: t("cancel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                  "button",
+                  {
+                    type: "button",
+                    className: "mc-btn primary mc-image-picker-confirm",
+                    disabled: picked.length === 0,
+                    onClick: confirm,
+                    children: confirmLabel
+                  }
+                )
+              ] })
+            ] })
+          ]
+        }
+      )
+    }
+  );
+}
+
+// src/client/features/media/MediaStudio.tsx
+var import_jsx_runtime10 = require("react/jsx-runtime");
 function createAbortController() {
   const Ctor = typeof AbortController !== "undefined" ? AbortController : typeof window !== "undefined" ? window.AbortController : void 0;
   return typeof Ctor === "function" ? new Ctor() : null;
@@ -4360,40 +4707,41 @@ function MediaStudio({
   initialDrafts,
   onDraftsChange
 }) {
-  const [drafts, setDrafts] = (0, import_react7.useState)(() => ({
+  const [drafts, setDrafts] = (0, import_react8.useState)(() => ({
     image: initialDrafts?.image ?? emptyDraft(),
     video: initialDrafts?.video ?? emptyDraft()
   }));
-  const [items, setItems] = (0, import_react7.useState)(() => normalizeWorks(storage.loadItems()));
-  const [searchQuery, setSearchQuery] = (0, import_react7.useState)("");
-  const [statusFilter, setStatusFilter] = (0, import_react7.useState)("all");
-  const [busy, setBusy] = (0, import_react7.useState)(false);
-  const [aiPending, setAiPending] = (0, import_react7.useState)(false);
-  const [aiSession, setAiSession] = (0, import_react7.useState)(null);
-  const [error, setError] = (0, import_react7.useState)("");
-  const [saveWarning, setSaveWarning] = (0, import_react7.useState)("");
-  const [confirmRetryId, setConfirmRetryId] = (0, import_react7.useState)("");
-  const [preview, setPreview] = (0, import_react7.useState)(null);
-  const [browseSaveItem, setBrowseSaveItem] = (0, import_react7.useState)(null);
-  const [savingId, setSavingId] = (0, import_react7.useState)("");
-  const [waterfallColumns, setWaterfallColumns] = (0, import_react7.useState)(4);
-  (0, import_react7.useEffect)(() => {
+  const [items, setItems] = (0, import_react8.useState)(() => normalizeWorks(storage.loadItems()));
+  const [searchQuery, setSearchQuery] = (0, import_react8.useState)("");
+  const [statusFilter, setStatusFilter] = (0, import_react8.useState)("all");
+  const [busy, setBusy] = (0, import_react8.useState)(false);
+  const [aiPending, setAiPending] = (0, import_react8.useState)(false);
+  const [aiSession, setAiSession] = (0, import_react8.useState)(null);
+  const [error, setError] = (0, import_react8.useState)("");
+  const [saveWarning, setSaveWarning] = (0, import_react8.useState)("");
+  const [confirmRetryId, setConfirmRetryId] = (0, import_react8.useState)("");
+  const [preview, setPreview] = (0, import_react8.useState)(null);
+  const [browseSaveItem, setBrowseSaveItem] = (0, import_react8.useState)(null);
+  const [savingId, setSavingId] = (0, import_react8.useState)("");
+  const [waterfallColumns, setWaterfallColumns] = (0, import_react8.useState)(4);
+  const [imagePickerRole, setImagePickerRole] = (0, import_react8.useState)(null);
+  (0, import_react8.useEffect)(() => {
     onDraftsChange?.(drafts);
   }, [drafts, onDraftsChange]);
-  const itemsRef = (0, import_react7.useRef)(items);
-  const modelsRef = (0, import_react7.useRef)(models);
-  const mounted = (0, import_react7.useRef)(true);
-  const polling = (0, import_react7.useRef)(false);
-  const submitting = (0, import_react7.useRef)(false);
-  const saveTimer = (0, import_react7.useRef)(null);
-  const hiddenChat = (0, import_react7.useRef)(new Set(storage.loadHiddenChat?.() || []));
-  const chatSignature = (0, import_react7.useRef)("");
-  const textareaRef = (0, import_react7.useRef)(null);
-  const waterfallRef = (0, import_react7.useRef)(null);
+  const itemsRef = (0, import_react8.useRef)(items);
+  const modelsRef = (0, import_react8.useRef)(models);
+  const mounted = (0, import_react8.useRef)(true);
+  const polling = (0, import_react8.useRef)(false);
+  const submitting = (0, import_react8.useRef)(false);
+  const saveTimer = (0, import_react8.useRef)(null);
+  const hiddenChat = (0, import_react8.useRef)(new Set(storage.loadHiddenChat?.() || []));
+  const chatSignature = (0, import_react8.useRef)("");
+  const textareaRef = (0, import_react8.useRef)(null);
+  const waterfallRef = (0, import_react8.useRef)(null);
   itemsRef.current = items;
   modelsRef.current = models;
   const draft = drafts[kind];
-  const patchDraft = (0, import_react7.useCallback)((targetKind, updater) => {
+  const patchDraft = (0, import_react8.useCallback)((targetKind, updater) => {
     setDrafts((prev) => {
       const cur = prev[targetKind];
       const patch = typeof updater === "function" ? updater(cur) : updater;
@@ -4428,7 +4776,7 @@ ${draft.prompt}`,
       }
     }
   };
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     setDrafts((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -4450,7 +4798,7 @@ ${draft.prompt}`,
       return changed ? next : prev;
     });
   }, [models, state]);
-  const commitWorks = (0, import_react7.useCallback)((updater, durable = false) => {
+  const commitWorks = (0, import_react8.useCallback)((updater, durable = false) => {
     if (!mounted.current) return;
     const next = updater(itemsRef.current);
     if (durable && storage.saveItems(next) === false) {
@@ -4459,13 +4807,13 @@ ${draft.prompt}`,
     itemsRef.current = next;
     setItems(next);
   }, [storage]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     const updateColumns = () => {
       const element = waterfallRef.current;
       const width = element?.parentElement?.clientWidth || element?.getBoundingClientRect().width || window.innerWidth;
@@ -4481,7 +4829,7 @@ ${draft.prompt}`,
     };
   }, []);
   const lightboxRef = useDialogFocus(Boolean(preview), () => setPreview(null));
-  const persistNow = (0, import_react7.useCallback)(() => {
+  const persistNow = (0, import_react8.useCallback)(() => {
     if (saveTimer.current) {
       window.clearTimeout(saveTimer.current);
       saveTimer.current = null;
@@ -4489,14 +4837,14 @@ ${draft.prompt}`,
     const ok = storage.saveItems(itemsRef.current);
     if (mounted.current) setSaveWarning(ok === false ? t("worksNotSaved") : "");
   }, [storage, t]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
       if (storage.saveItems(itemsRef.current) === false) setSaveWarning(t("worksNotSaved"));
     }, 300);
   }, [items, storage, t]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     const onVisibility = () => {
       if (document.hidden) persistNow();
     };
@@ -4506,7 +4854,7 @@ ${draft.prompt}`,
       persistNow();
     };
   }, [persistNow]);
-  const syncChat = (0, import_react7.useCallback)(async () => {
+  const syncChat = (0, import_react8.useCallback)(async () => {
     try {
       const result = await call("chat_works");
       if (!mounted.current || !Array.isArray(result.submissions)) return;
@@ -4517,10 +4865,10 @@ ${draft.prompt}`,
     } catch {
     }
   }, [call, commitWorks]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     void syncChat();
   }, [syncChat]);
-  (0, import_react7.useEffect)(() => {
+  (0, import_react8.useEffect)(() => {
     const BASE = 3e3;
     const MAX = 3e4;
     let disposed = false;
@@ -4722,30 +5070,24 @@ ${draft.prompt}`,
       kind === "image" ? draft.imageCount : 1
     );
   };
-  const handleUpload = async (e, slot) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError(t("uploadImageOnly"));
-      return;
+  const applyImagePicker = (picked) => {
+    const role = imagePickerRole;
+    if (!role || picked.length === 0) return;
+    if (role === "reference") {
+      patchDraft(kind, (cur) => {
+        const room = Math.max(0, limits.maxRefs - cur.refs.length);
+        const additions = picked.slice(0, room).map((image) => ({ ...image, type: "image" }));
+        return additions.length > 0 ? { refs: [...cur.refs, ...additions] } : {};
+      });
+    } else {
+      const first = picked[0];
+      if (!first) return;
+      const frame = { url: first.url, name: first.name };
+      patchDraft("video", (cur) => ({
+        frames: { ...cur.frames, [role === "first" ? "first" : "last"]: frame }
+      }));
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(t("uploadTooLarge"));
-      return;
-    }
-    const targetKind = kind;
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(new Error(t("readImageFailed")));
-      reader.readAsDataURL(file);
-    });
-    patchDraft(targetKind, (cur) => {
-      if (slot === "first") return { frames: { ...cur.frames, first: { url: dataUrl, name: file.name } } };
-      if (slot === "last") return { frames: { ...cur.frames, last: { url: dataUrl, name: file.name } } };
-      return { refs: [...cur.refs, { url: dataUrl, name: file.name, type: "image" }] };
-    });
+    setImagePickerRole(null);
   };
   const recoverOne = async (item) => {
     try {
@@ -4835,7 +5177,7 @@ ${draft.prompt}`,
     say(t("refAdded"));
   };
   const matchesKind = (item) => kind === "video" ? item.type === "video" : item.type !== "video";
-  const filteredItems = (0, import_react7.useMemo)(() => {
+  const filteredItems = (0, import_react8.useMemo)(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       if (!matchesKind(item)) return false;
@@ -4846,7 +5188,7 @@ ${draft.prompt}`,
       return `${item.prompt || ""} ${item.model || ""} ${item.channelId || ""}`.toLowerCase().includes(q);
     }).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
   }, [items, searchQuery, statusFilter, kind]);
-  const waterfallItems = (0, import_react7.useMemo)(() => {
+  const waterfallItems = (0, import_react8.useMemo)(() => {
     const columns = Array.from({ length: waterfallColumns }, () => []);
     filteredItems.forEach((item, index) => {
       columns[index % waterfallColumns].push(item);
@@ -4858,11 +5200,13 @@ ${draft.prompt}`,
   const hasWorks = items.some(matchesKind);
   const noModels = (models[kind] || []).length === 0;
   const previewItem = preview ? items.find((i) => i.id === preview.id) || preview : null;
+  const pickerExistingUrls = imagePickerRole === "reference" ? draft.refs.map((ref) => ref.url) : imagePickerRole === "first" && draft.frames.first ? [draft.frames.first.url] : imagePickerRole === "last" && draft.frames.last ? [draft.frames.last.url] : [];
+  const pickerRemaining = imagePickerRole === "reference" ? Math.max(0, limits.maxRefs - draft.refs.length) : 1;
   const typeOptions = [
     { value: "image", label: t("kindImage"), description: t("typeImageDesc") },
     { value: "video", label: t("kindVideo"), description: t("typeVideoDesc") }
   ];
-  const modelOptions = (0, import_react7.useMemo)(() => {
+  const modelOptions = (0, import_react8.useMemo)(() => {
     const list = models[kind] || [];
     if (list.length === 0) return [];
     const byChannel = /* @__PURE__ */ new Map();
@@ -4891,7 +5235,7 @@ ${draft.prompt}`,
   const ratioOptions = ratios.map((r) => ({
     value: r,
     label: r.toLowerCase() === "adaptive" ? t("ratioAdaptive") : r,
-    icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(RatioBoxIcon, { ratio: r })
+    icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RatioBoxIcon, { ratio: r })
   }));
   const resolutionOptions = resolutions.map((r) => ({ value: r, label: r }));
   const countOptions = [1, 2, 4].map((n) => ({ value: String(n), label: `${n} ${t("countUnit")}` }));
@@ -4901,18 +5245,28 @@ ${draft.prompt}`,
   const selectedDuration = String(
     durations.find((d) => String(d) === String(draft.params.duration)) ?? durations[0] ?? 6
   );
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-wrap", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: `mc-hero${hasWorks ? " compact" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("h1", { children: t("greeting") }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("p", { children: t("greetingSubtitle") })
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-wrap", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: `mc-hero${hasWorks ? " compact" : ""}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h1", { children: t("greeting") }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: t("greetingSubtitle") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-composer", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-composer-top", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-strip", children: [
-          kind === "video" && limits.supportsFrames ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-            draft.frames.first ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-slot filled", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: draft.frames.first.url, alt: t("firstFrame") }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "mc-composer", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-composer-top", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-ref-strip", children: [
+          kind === "video" && limits.supportsFrames ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+            draft.frames.first ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-ref-slot filled", "data-slot-role": "first", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "mc-ref-replace",
+                  "aria-label": t("replaceFirstFrame"),
+                  title: t("replaceFirstFrame"),
+                  onClick: () => setImagePickerRole("first"),
+                  children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("img", { src: draft.frames.first.url, alt: "" })
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                 "button",
                 {
                   type: "button",
@@ -4927,16 +5281,32 @@ ${draft.prompt}`,
                   children: "×"
                 }
               )
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "mc-ref-slot", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
-                "+ ",
-                t("firstFrame")
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "first") })
-            ] }),
-            draft.frames.last ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-slot filled", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: draft.frames.last.url, alt: t("lastFrame") }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "mc-ref-slot mc-ref-add",
+                "data-slot-role": "first",
+                onClick: () => setImagePickerRole("first"),
+                children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                  "+ ",
+                  t("firstFrame")
+                ] })
+              }
+            ),
+            draft.frames.last ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-ref-slot filled", "data-slot-role": "last", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                "button",
+                {
+                  type: "button",
+                  className: "mc-ref-replace",
+                  "aria-label": t("replaceLastFrame"),
+                  title: t("replaceLastFrame"),
+                  onClick: () => setImagePickerRole("last"),
+                  children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("img", { src: draft.frames.last.url, alt: "" })
+                }
+              ),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                 "button",
                 {
                   type: "button",
@@ -4951,17 +5321,23 @@ ${draft.prompt}`,
                   children: "×"
                 }
               )
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "mc-ref-slot", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
-                "+ ",
-                t("lastFrame")
-              ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "last") })
-            ] })
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "mc-ref-slot mc-ref-add",
+                "data-slot-role": "last",
+                onClick: () => setImagePickerRole("last"),
+                children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                  "+ ",
+                  t("lastFrame")
+                ] })
+              }
+            )
           ] }) : null,
-          draft.refs.map((ref, idx) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ref-slot filled", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: ref.url, alt: ref.name }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          draft.refs.map((ref, idx) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-ref-slot filled", "data-slot-role": "reference", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("img", { src: ref.url, alt: ref.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
               "button",
               {
                 type: "button",
@@ -4977,16 +5353,22 @@ ${draft.prompt}`,
               }
             )
           ] }, `${ref.url.slice(0, 48)}-${idx}`)),
-          limits.maxRefs > 0 && draft.refs.length < limits.maxRefs ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "mc-ref-slot", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
-              "+ ",
-              t("addRef")
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { type: "file", accept: "image/*", hidden: true, onChange: (e) => void handleUpload(e, "ref") })
-          ] }) : null
+          limits.maxRefs > 0 && draft.refs.length < limits.maxRefs ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "mc-ref-slot mc-ref-add",
+              "data-slot-role": "reference",
+              onClick: () => setImagePickerRole("reference"),
+              children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
+                "+ ",
+                t("addRef")
+              ] })
+            }
+          ) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-ai-input", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-ai-input", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             "textarea",
             {
               ref: textareaRef,
@@ -5004,13 +5386,13 @@ ${draft.prompt}`,
               placeholder: t("promptPlaceholder")
             }
           ),
-          aiPending ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(AiWaitVeil, { t, session: aiSession, onOpenConversation }) : null
+          aiPending ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(AiWaitVeil, { t, session: aiSession, onOpenConversation }) : null
         ] })
       ] }),
-      error ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice error", children: error }) : null,
-      draftIssue ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice warning", children: draftIssue }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-composer-bar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      error ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-notice error", children: error }) : null,
+      draftIssue ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-notice warning", children: draftIssue }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-composer-bar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           JimengSelect,
           {
             label: t("typeLabel"),
@@ -5022,7 +5404,7 @@ ${draft.prompt}`,
             ariaLabel: t("typeLabel")
           }
         ),
-        noModels ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        noModels ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
           "button",
           {
             type: "button",
@@ -5031,11 +5413,11 @@ ${draft.prompt}`,
             onClick: onOpenSettings,
             title: t("needKey"),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-select-value", children: t("notConfigured") }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("svg", { className: "mc-select-chevron", viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", stroke: "currentColor", strokeWidth: "1.8", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M4 6l4 4 4-4", strokeLinecap: "round", strokeLinejoin: "round" }) })
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-select-value", children: t("notConfigured") }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("svg", { className: "mc-select-chevron", viewBox: "0 0 16 16", width: "12", height: "12", fill: "none", stroke: "currentColor", strokeWidth: "1.8", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("path", { d: "M4 6l4 4 4-4", strokeLinecap: "round", strokeLinejoin: "round" }) })
             ]
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           JimengSelect,
           {
             label: t("modelLabel"),
@@ -5054,7 +5436,7 @@ ${draft.prompt}`,
             ariaLabel: t("modelLabel")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           JimengSelect,
           {
             label: t("ratioLabel"),
@@ -5062,12 +5444,12 @@ ${draft.prompt}`,
             value: selectedRatio,
             options: ratioOptions,
             width: 150,
-            icon: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(RatioBoxIcon, { ratio: selectedRatio }),
+            icon: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(RatioBoxIcon, { ratio: selectedRatio }),
             onChange: (val) => patchDraft(kind, { params: { ...draft.params, aspectRatio: val } }),
             ariaLabel: t("ratioLabel")
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           JimengSelect,
           {
             label: t("qualityLabel"),
@@ -5079,7 +5461,7 @@ ${draft.prompt}`,
             ariaLabel: t("qualityLabel")
           }
         ),
-        kind === "image" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        kind === "image" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           JimengSelect,
           {
             label: t("countLabel"),
@@ -5090,8 +5472,8 @@ ${draft.prompt}`,
             onChange: (val) => patchDraft("image", { imageCount: Number(val) || 1 }),
             ariaLabel: t("countLabel")
           }
-        ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             JimengSelect,
             {
               label: t("durationLabel"),
@@ -5103,7 +5485,7 @@ ${draft.prompt}`,
               ariaLabel: t("durationLabel")
             }
           ),
-          activeModel?.parameters?.generate_audio !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+          activeModel?.parameters?.generate_audio !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
             "button",
             {
               type: "button",
@@ -5113,7 +5495,7 @@ ${draft.prompt}`,
             }
           ) : null
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
           "button",
           {
             type: "button",
@@ -5127,7 +5509,7 @@ ${draft.prompt}`,
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "button",
           {
             type: "button",
@@ -5139,54 +5521,54 @@ ${draft.prompt}`,
         )
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-ideas", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "mc-section-label", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "mc-ideas", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "mc-section-label", children: [
         t("inspirationTitle"),
         ":"
       ] }),
-      getIdeas(kind).map((idea, idx) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-idea", title: idea, onClick: () => patchDraft(kind, { prompt: idea }), children: idea }, idx))
+      getIdeas(kind).map((idea, idx) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-idea", title: idea, onClick: () => patchDraft(kind, { prompt: idea }), children: idea }, idx))
     ] }),
-    !hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-cards-grid", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+    !hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "mc-cards-grid", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("image");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardTextToImage") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToImageDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-title", children: t("cardTextToImage") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToImageDesc") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("image");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardImageToImage") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardImageToImageDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-title", children: t("cardImageToImage") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-desc", children: t("cardImageToImageDesc") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("video");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardTextToVideo") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToVideoDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-title", children: t("cardTextToVideo") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-desc", children: t("cardTextToVideoDesc") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "mc-quick-card", onClick: () => {
         onKindChange("video");
         textareaRef.current?.focus();
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-title", children: t("cardFrames") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-quick-desc", children: t("cardFramesDesc") })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-title", children: t("cardFrames") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-quick-desc", children: t("cardFramesDesc") })
       ] })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("section", { className: "mc-gallery", children: [
-      saveWarning ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice warning", children: saveWarning }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-gallery-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("h2", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("section", { className: "mc-gallery", children: [
+      saveWarning ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-notice warning", children: saveWarning }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-gallery-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("h2", { children: [
           t("galleryTitle"),
           " (",
           filteredItems.length,
           ")"
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-spacer" }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-spacer" }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "input",
           {
             className: "mc-input mc-search-input",
@@ -5195,7 +5577,7 @@ ${draft.prompt}`,
             placeholder: t("searchWorksPlaceholder")
           }
         ),
-        ["all", "succeeded", "pending", "failed"].map((f) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        ["all", "succeeded", "pending", "failed"].map((f) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "button",
           {
             type: "button",
@@ -5205,7 +5587,7 @@ ${draft.prompt}`,
           },
           f
         )),
-        hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+        hasWorks ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
           "button",
           {
             type: "button",
@@ -5215,10 +5597,10 @@ ${draft.prompt}`,
           }
         ) : null
       ] }),
-      filteredItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-empty", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { children: t("emptyWorksTitle") }),
-        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("emptyWorksDesc") })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+      filteredItems.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-empty", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: t("emptyWorksTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("emptyWorksDesc") })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
         "div",
         {
           ref: waterfallRef,
@@ -5227,11 +5609,11 @@ ${draft.prompt}`,
             gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, 1fr))`,
             width: `${waterfallWidth(waterfallColumns)}px`
           },
-          children: waterfallItems.map((column, columnIndex) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-waterfall-column", children: column.map((item) => {
+          children: waterfallItems.map((column, columnIndex) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-waterfall-column", children: column.map((item) => {
             const media = primaryMedia(item);
-            return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("article", { className: "mc-tile", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: `mc-tile-media${media ? "" : " empty"}`, onClick: () => setPreview(item), children: [
-                media ? media.video ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+            return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("article", { className: "mc-tile", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: `mc-tile-media${media ? "" : " empty"}`, onClick: () => setPreview(item), children: [
+                media ? media.video ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                   "video",
                   {
                     src: media.url,
@@ -5244,13 +5626,13 @@ ${draft.prompt}`,
                     },
                     onMouseLeave: (e) => e.currentTarget.pause()
                   }
-                ) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: media.url, alt: item.prompt || "work", loading: "lazy" }) : isPending(item) ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-loading", role: "status", "aria-live": "polite", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-loading-spinner", "aria-hidden": "true" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t(
+                ) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("img", { src: media.url, alt: item.prompt || "work", loading: "lazy" }) : isPending(item) ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-tile-loading", role: "status", "aria-live": "polite", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-loading-spinner", "aria-hidden": "true" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t(
                     item.status === "prepared" ? "prepared" : item.status === "submitting" ? "submitting" : item.status === "queued" ? "workQueued" : item.status === "reconciling" ? "workReconciling" : "workRunning"
                   ) })
-                ] }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-tile-fallback", children: item.error?.message || item.status }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-tile-badge mc-work-badge", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                ] }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-tile-fallback", children: item.error?.message || item.status }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-tile-badge mc-work-badge", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                   "span",
                   {
                     className: `mc-tile-status-dot${item.status === "failed" || item.status === "submission_unknown" || item.status === "cancelled" || item.status === "canceled" || item.recoveryRequired || item.error || item.queryError ? " failed" : ""}`,
@@ -5258,28 +5640,28 @@ ${draft.prompt}`,
                   }
                 ) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-body", children: [
-                item.queryError ? /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-notice warning", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-tile-body", children: [
+                item.queryError ? /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-notice warning", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { children: [
                     t("queryFailed"),
                     ": ",
                     item.queryError.message
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn mini", onClick: () => void recoverOne(item), children: t("retryQuery") })
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn mini", onClick: () => void recoverOne(item), children: t("retryQuery") })
                 ] }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-tile-prompt", children: item.prompt || "(no prompt)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-meta", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: item.model || "-" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: item.channelId || "" })
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-tile-prompt", children: item.prompt || "(no prompt)" }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-tile-meta", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: item.model || "-" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: item.channelId || "" })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-tile-actions", children: [
-                  item.status === "prepared" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", disabled: generationLocked, onClick: () => void submitSnapshot(null, item.submissionId), children: t("continueSubmission") }) : null,
-                  item.status === "submission_unknown" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void recoverOne(item), children: t("recover") }) : null,
-                  item.status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: `mc-btn${confirmRetryId === item.id ? " primary" : ""}`, disabled: generationLocked, onClick: () => void retryOne(item), children: confirmRetryId === item.id ? t("retryConfirm") : t("retry") }) : null,
-                  media && !media.video ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => useAsRef(item), children: t("reuse") }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void editOne(item), children: t("editAgain") }),
-                  media ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === item.id, onClick: () => void downloadOne(item), children: savingId === item.id ? t("savingFiles") : t("download") }) : null,
-                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-tile-actions", children: [
+                  item.status === "prepared" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", disabled: generationLocked, onClick: () => void submitSnapshot(null, item.submissionId), children: t("continueSubmission") }) : null,
+                  item.status === "submission_unknown" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void recoverOne(item), children: t("recover") }) : null,
+                  item.status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: `mc-btn${confirmRetryId === item.id ? " primary" : ""}`, disabled: generationLocked, onClick: () => void retryOne(item), children: confirmRetryId === item.id ? t("retryConfirm") : t("retry") }) : null,
+                  media && !media.video ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", onClick: () => useAsRef(item), children: t("reuse") }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void editOne(item), children: t("editAgain") }),
+                  media ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === item.id, onClick: () => void downloadOne(item), children: savingId === item.id ? t("savingFiles") : t("download") }) : null,
+                  /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                     "button",
                     {
                       type: "button",
@@ -5301,7 +5683,20 @@ ${draft.prompt}`,
         }
       )
     ] }),
-    browseSaveItem ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    imagePickerRole ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      ImagePickerDialog,
+      {
+        t,
+        role: imagePickerRole,
+        works: items,
+        existingUrls: pickerExistingUrls,
+        remaining: pickerRemaining,
+        onConfirm: applyImagePicker,
+        onCancel: () => setImagePickerRole(null)
+      },
+      `${kind}:${imagePickerRole}`
+    ) : null,
+    browseSaveItem ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       DirectoryPickerDialog,
       {
         t,
@@ -5313,7 +5708,7 @@ ${draft.prompt}`,
         }
       }
     ) : null,
-    previewItem ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    previewItem ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
       "div",
       {
         className: "mc-modal-backdrop",
@@ -5321,23 +5716,23 @@ ${draft.prompt}`,
         onClick: (e) => {
           if (e.target === e.currentTarget) setPreview(null);
         },
-        children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal mc-work-modal", ref: lightboxRef, role: "dialog", "aria-modal": "true", "aria-label": t("workDetails"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-modal-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: t("workDetails") }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setPreview(null), children: t("close") })
+        children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-modal mc-work-modal", ref: lightboxRef, role: "dialog", "aria-modal": "true", "aria-label": t("workDetails"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-modal-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: t("workDetails") }),
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setPreview(null), children: t("close") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-lightbox-grid", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-lightbox-media", children: (() => {
+          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-lightbox-grid", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-lightbox-media", children: (() => {
               const m = primaryMedia(previewItem);
-              if (!m) return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "mc-meta", children: previewItem.error?.message || previewItem.status });
-              return m.video ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("video", { src: m.url, controls: true, autoPlay: true }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("img", { src: m.url, alt: previewItem.prompt || t("workPreviewAlt") });
+              if (!m) return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "mc-meta", children: previewItem.error?.message || previewItem.status });
+              return m.video ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("video", { src: m.url, controls: true, autoPlay: true }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("img", { src: m.url, alt: previewItem.prompt || t("workPreviewAlt") });
             })() }),
-            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-stack mc-lightbox-meta", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("strong", { className: "mc-lightbox-label", children: t("promptLabel") }),
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-lightbox-prompt", children: previewItem.prompt })
+            /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-stack mc-lightbox-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { className: "mc-lightbox-label", children: t("promptLabel") }),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-lightbox-prompt", children: previewItem.prompt })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-meta", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-meta", children: [
                 t("lightboxModel"),
                 ": ",
                 previewItem.model || "-",
@@ -5350,11 +5745,11 @@ ${draft.prompt}`,
                 ": ",
                 previewItem.status
               ] }),
-              previewItem.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "mc-notice error", children: previewItem.error.message }) : null,
-              /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "mc-lightbox-actions", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn primary", onClick: () => void editOne(previewItem), children: t("editAgain") }),
-                primaryMedia(previewItem) ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === previewItem.id, onClick: () => void downloadOne(previewItem), children: savingId === previewItem.id ? t("savingFiles") : t("download") }) : null,
-                /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+              previewItem.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "mc-notice error", children: previewItem.error.message }) : null,
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "mc-lightbox-actions", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn primary", onClick: () => void editOne(previewItem), children: t("editAgain") }),
+                primaryMedia(previewItem) ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "mc-btn", disabled: savingId === previewItem.id, onClick: () => void downloadOne(previewItem), children: savingId === previewItem.id ? t("savingFiles") : t("download") }) : null,
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
                   "button",
                   {
                     type: "button",
@@ -5377,10 +5772,10 @@ ${draft.prompt}`,
 }
 
 // src/client/features/narrative/NovelWorkbench.tsx
-var import_react8 = require("react");
+var import_react9 = require("react");
 
 // src/client/ui/MarkdownReader.tsx
-var import_jsx_runtime10 = require("react/jsx-runtime");
+var import_jsx_runtime11 = require("react/jsx-runtime");
 function renderInline(text) {
   const parts = [];
   const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
@@ -5391,11 +5786,11 @@ function renderInline(text) {
     if (match.index > last) parts.push(text.slice(last, match.index));
     const token = match[0];
     if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("strong", { children: token.slice(2, -2) }, key++));
+      parts.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: token.slice(2, -2) }, key++));
     } else if (token.startsWith("`") && token.endsWith("`")) {
-      parts.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("code", { children: token.slice(1, -1) }, key++));
+      parts.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("code", { children: token.slice(1, -1) }, key++));
     } else if (token.startsWith("*") && token.endsWith("*")) {
-      parts.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("em", { children: token.slice(1, -1) }, key++));
+      parts.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("em", { children: token.slice(1, -1) }, key++));
     }
     last = regex.lastIndex;
   }
@@ -5412,14 +5807,14 @@ function MarkdownReader({ content }) {
   const flushList = () => {
     if (listItems.length === 0) return;
     blocks.push(
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("ul", { children: listItems.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("li", { children: renderInline(item) }, idx)) }, key++)
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { children: listItems.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("li", { children: renderInline(item) }, idx)) }, key++)
     );
     listItems = [];
   };
   const flushCode = () => {
     if (codeLines === null) return;
     blocks.push(
-      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("pre", { className: "mc-markdown-code", "data-language": codeLanguage || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("code", { children: codeLines.join("\n") }) }, key++)
+      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("pre", { className: "mc-markdown-code", "data-language": codeLanguage || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("code", { children: codeLines.join("\n") }) }, key++)
     );
     codeLines = null;
     codeLanguage = "";
@@ -5446,7 +5841,7 @@ function MarkdownReader({ content }) {
     }
     if (/^[-*_]{3,}$/.test(trimmed)) {
       flushList();
-      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("hr", {}, key++));
+      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("hr", {}, key++));
       continue;
     }
     const hMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
@@ -5454,14 +5849,14 @@ function MarkdownReader({ content }) {
       flushList();
       const level = hMatch[1].length;
       const body = renderInline(hMatch[2]);
-      if (level === 1) blocks.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h1", { children: body }, key++));
-      else if (level === 2) blocks.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h2", { children: body }, key++));
-      else blocks.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("h3", { children: body }, key++));
+      if (level === 1) blocks.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h1", { children: body }, key++));
+      else if (level === 2) blocks.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h2", { children: body }, key++));
+      else blocks.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("h3", { children: body }, key++));
       continue;
     }
     if (trimmed.startsWith("> ")) {
       flushList();
-      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("blockquote", { children: renderInline(trimmed.slice(2)) }, key++));
+      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("blockquote", { children: renderInline(trimmed.slice(2)) }, key++));
       continue;
     }
     const liMatch = /^[-*+]\s+(.+)$/.exec(trimmed) || /^\d+\.\s+(.+)$/.exec(trimmed);
@@ -5470,15 +5865,15 @@ function MarkdownReader({ content }) {
       continue;
     }
     flushList();
-    blocks.push(/* @__PURE__ */ (0, import_jsx_runtime10.jsx)("p", { children: renderInline(trimmed) }, key++));
+    blocks.push(/* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { children: renderInline(trimmed) }, key++));
   }
   if (codeLines !== null) flushCode();
   else flushList();
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("article", { className: "mc-novel-reader", children: blocks });
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("article", { className: "mc-novel-reader", children: blocks });
 }
 
 // src/client/features/narrative/NovelWorkbench.tsx
-var import_jsx_runtime11 = require("react/jsx-runtime");
+var import_jsx_runtime12 = require("react/jsx-runtime");
 var GROUP_LABELS = [
   { view: "outline", titleKey: "novelGroupOutline" },
   { view: "settings", titleKey: "novelGroupSettings" },
@@ -5520,7 +5915,7 @@ function copyPathOf(rel) {
 }
 function PromptDialog({ title, description, actions, onDismiss }) {
   const ref = useDialogFocus(true, onDismiss);
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
     "div",
     {
       className: "mc-modal-backdrop",
@@ -5528,10 +5923,10 @@ function PromptDialog({ title, description, actions, onDismiss }) {
       onClick: (e) => {
         if (e.target === e.currentTarget) onDismiss();
       },
-      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-modal", role: "dialog", "aria-modal": "true", "aria-label": title, ref, tabIndex: -1, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: title }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("p", { className: "mc-hint", children: description }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-modal-foot", children: actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+      children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-modal", role: "dialog", "aria-modal": "true", "aria-label": title, ref, tabIndex: -1, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: title }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "mc-hint", children: description }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-modal-foot", children: actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
           "button",
           {
             type: "button",
@@ -5548,41 +5943,41 @@ function PromptDialog({ title, description, actions, onDismiss }) {
   );
 }
 function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDispatch, onOpenConversation, say, onRegisterGuard, onPickWorkspace }) {
-  const [scan, setScan] = (0, import_react8.useState)(null);
-  const [scanReason, setScanReason] = (0, import_react8.useState)("");
-  const [scanLoading, setScanLoading] = (0, import_react8.useState)(false);
-  const [selectedPath, setSelectedPath] = (0, import_react8.useState)("");
-  const [content, setContent] = (0, import_react8.useState)("");
-  const [savedContent, setSavedContent] = (0, import_react8.useState)("");
-  const [viewMode, setViewMode] = (0, import_react8.useState)("read");
-  const [busy, setBusy] = (0, import_react8.useState)(false);
-  const [aiPending, setAiPending] = (0, import_react8.useState)(false);
-  const [aiSession, setAiSession] = (0, import_react8.useState)(null);
-  const [error, setError] = (0, import_react8.useState)("");
-  const [guardPrompt, setGuardPrompt] = (0, import_react8.useState)(null);
-  const [draftPrompt, setDraftPrompt] = (0, import_react8.useState)(null);
-  const [conflict, setConflict] = (0, import_react8.useState)(null);
-  const mounted = (0, import_react8.useRef)(true);
-  const scanGen = (0, import_react8.useRef)(0);
-  const readGen = (0, import_react8.useRef)(0);
-  const writeGen = (0, import_react8.useRef)(0);
-  const scanAbort = (0, import_react8.useRef)(null);
-  const readAbort = (0, import_react8.useRef)(null);
-  const writeAbort = (0, import_react8.useRef)(null);
-  const autoOpened = (0, import_react8.useRef)("");
-  const guardResolver = (0, import_react8.useRef)(null);
-  const pendingDraft = (0, import_react8.useRef)(null);
-  const editorRef = (0, import_react8.useRef)(null);
-  const workspaceRef = (0, import_react8.useRef)(workspace);
-  const pathRef = (0, import_react8.useRef)(selectedPath);
-  const contentRef = (0, import_react8.useRef)(content);
-  const savedRef = (0, import_react8.useRef)(savedContent);
+  const [scan, setScan] = (0, import_react9.useState)(null);
+  const [scanReason, setScanReason] = (0, import_react9.useState)("");
+  const [scanLoading, setScanLoading] = (0, import_react9.useState)(false);
+  const [selectedPath, setSelectedPath] = (0, import_react9.useState)("");
+  const [content, setContent] = (0, import_react9.useState)("");
+  const [savedContent, setSavedContent] = (0, import_react9.useState)("");
+  const [viewMode, setViewMode] = (0, import_react9.useState)("read");
+  const [busy, setBusy] = (0, import_react9.useState)(false);
+  const [aiPending, setAiPending] = (0, import_react9.useState)(false);
+  const [aiSession, setAiSession] = (0, import_react9.useState)(null);
+  const [error, setError] = (0, import_react9.useState)("");
+  const [guardPrompt, setGuardPrompt] = (0, import_react9.useState)(null);
+  const [draftPrompt, setDraftPrompt] = (0, import_react9.useState)(null);
+  const [conflict, setConflict] = (0, import_react9.useState)(null);
+  const mounted = (0, import_react9.useRef)(true);
+  const scanGen = (0, import_react9.useRef)(0);
+  const readGen = (0, import_react9.useRef)(0);
+  const writeGen = (0, import_react9.useRef)(0);
+  const scanAbort = (0, import_react9.useRef)(null);
+  const readAbort = (0, import_react9.useRef)(null);
+  const writeAbort = (0, import_react9.useRef)(null);
+  const autoOpened = (0, import_react9.useRef)("");
+  const guardResolver = (0, import_react9.useRef)(null);
+  const pendingDraft = (0, import_react9.useRef)(null);
+  const editorRef = (0, import_react9.useRef)(null);
+  const workspaceRef = (0, import_react9.useRef)(workspace);
+  const pathRef = (0, import_react9.useRef)(selectedPath);
+  const contentRef = (0, import_react9.useRef)(content);
+  const savedRef = (0, import_react9.useRef)(savedContent);
   workspaceRef.current = workspace;
   pathRef.current = selectedPath;
   contentRef.current = content;
   savedRef.current = savedContent;
   const dirty = content !== savedContent;
-  const dirtyRef = (0, import_react8.useRef)(dirty);
+  const dirtyRef = (0, import_react9.useRef)(dirty);
   dirtyRef.current = dirty;
   const handleAiContinue = async () => {
     if (busy || aiPending || !selectedPath) return;
@@ -5619,13 +6014,13 @@ ${content.slice(0, 1600)}`,
       }
     }
   };
-  const flushDraft = (0, import_react8.useCallback)(() => {
+  const flushDraft = (0, import_react9.useCallback)(() => {
     const pending = pendingDraft.current;
     if (!pending) return;
     writeDraftByKey(pending.key, pending.content);
     pendingDraft.current = null;
   }, []);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -5635,14 +6030,14 @@ ${content.slice(0, 1600)}`,
       flushDraft();
     };
   }, [flushDraft]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     const onVisibility = () => {
       if (typeof document !== "undefined" && document.hidden) flushDraft();
     };
     window.addEventListener("visibilitychange", onVisibility);
     return () => window.removeEventListener("visibilitychange", onVisibility);
   }, [flushDraft]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     if (!selectedPath) return void 0;
     if (content === savedContent) {
       clearDraftByKey(draftKey(workspace, selectedPath));
@@ -5657,26 +6052,26 @@ ${content.slice(0, 1600)}`,
     }, 400);
     return () => window.clearTimeout(timer);
   }, [content, savedContent, selectedPath, workspace]);
-  const requestGuard = (0, import_react8.useCallback)((reason) => new Promise((resolve) => {
+  const requestGuard = (0, import_react9.useCallback)((reason) => new Promise((resolve) => {
     guardResolver.current = resolve;
     setGuardPrompt({ reason });
   }), []);
-  const settleGuard = (0, import_react8.useCallback)((value) => {
+  const settleGuard = (0, import_react9.useCallback)((value) => {
     setGuardPrompt(null);
     const resolve = guardResolver.current;
     guardResolver.current = null;
     resolve?.(value);
   }, []);
-  const guardFn = (0, import_react8.useRef)(() => true);
+  const guardFn = (0, import_react9.useRef)(() => true);
   guardFn.current = (reason) => {
     if (!dirtyRef.current || !pathRef.current) return true;
     return requestGuard(reason);
   };
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     onRegisterGuard?.((reason) => guardFn.current(reason));
     return () => onRegisterGuard?.(null);
   }, [onRegisterGuard]);
-  const loadScan = (0, import_react8.useCallback)(async () => {
+  const loadScan = (0, import_react9.useCallback)(async () => {
     const ws = workspaceRef.current;
     if (!ws) {
       setScan(null);
@@ -5701,7 +6096,7 @@ ${content.slice(0, 1600)}`,
       if (mounted.current && gen === scanGen.current) setScanLoading(false);
     }
   }, [call, t]);
-  const openFile = (0, import_react8.useCallback)(async (relPath, opts = {}) => {
+  const openFile = (0, import_react9.useCallback)(async (relPath, opts = {}) => {
     const ws = workspaceRef.current;
     if (!ws || !relPath) return;
     if (!opts.auto && dirtyRef.current && pathRef.current && relPath !== pathRef.current) {
@@ -5729,7 +6124,7 @@ ${content.slice(0, 1600)}`,
       setError(err?.message || t("novelReadFailed"));
     }
   }, [call, t, requestGuard]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     scanGen.current += 1;
     readGen.current += 1;
     scanAbort.current?.abort();
@@ -5749,7 +6144,7 @@ ${content.slice(0, 1600)}`,
       readAbort.current?.abort();
     };
   }, [workspace, workspaceRevision, loadScan]);
-  (0, import_react8.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
     if (!workspace || !scan || scanLoading) return;
     if (autoOpened.current === workspace) return;
     autoOpened.current = workspace;
@@ -5825,69 +6220,69 @@ ${content.slice(0, 1600)}`,
       if (mounted.current) setBusy(false);
     }
   };
-  const files = (0, import_react8.useMemo)(() => Array.isArray(scan?.files) ? scan.files : [], [scan]);
-  const sortedFiles = (0, import_react8.useMemo)(
+  const files = (0, import_react9.useMemo)(() => Array.isArray(scan?.files) ? scan.files : [], [scan]);
+  const sortedFiles = (0, import_react9.useMemo)(
     () => files.slice().sort((a, b) => NATURAL.compare(String(a.path), String(b.path))),
     [files]
   );
-  const grouped = (0, import_react8.useMemo)(() => {
+  const grouped = (0, import_react9.useMemo)(() => {
     return GROUP_LABELS.map((g) => ({
       ...g,
       items: sortedFiles.filter((f) => (f.view || "other") === g.view)
     })).filter((g) => g.items.length > 0);
   }, [sortedFiles]);
-  const bodyChapters = (0, import_react8.useMemo)(() => sortedFiles.filter((f) => f.view === "body"), [sortedFiles]);
+  const bodyChapters = (0, import_react9.useMemo)(() => sortedFiles.filter((f) => f.view === "body"), [sortedFiles]);
   const chapterIndex = bodyChapters.findIndex((f) => f.path === selectedPath);
   const prevChapter = chapterIndex > 0 ? bodyChapters[chapterIndex - 1] : null;
   const nextChapter = chapterIndex >= 0 && chapterIndex < bodyChapters.length - 1 ? bodyChapters[chapterIndex + 1] : null;
-  const uncounted = (0, import_react8.useMemo)(() => files.filter((f) => typeof f.words !== "number"), [files]);
-  const currentWords = (0, import_react8.useMemo)(() => content.replace(/\s+/g, "").length, [content]);
+  const uncounted = (0, import_react9.useMemo)(() => files.filter((f) => typeof f.words !== "number"), [files]);
+  const currentWords = (0, import_react9.useMemo)(() => content.replace(/\s+/g, "").length, [content]);
   const totalWords = scan?.summary?.totalWords ?? 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-wrap", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-workbench-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-bar-title", children: t("novelBarTitle") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "mc-status-pill", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-wrap", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-workbench-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-bar-title", children: t("novelBarTitle") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "mc-status-pill", children: [
         t("novelFileCount"),
         " ",
         scan?.summary?.fileCount ?? 0
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "mc-status-pill", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "mc-status-pill", children: [
         t("novelTotalWords"),
         " ",
         totalWords
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-spacer" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn", disabled: busy || scanLoading || !workspace, onClick: () => void loadScan(), children: t("novelRefresh") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("button", { type: "button", className: "mc-btn", disabled: busy || !workspace, onClick: () => void handleScaffold(), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-spacer" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn", disabled: busy || scanLoading || !workspace, onClick: () => void loadScan(), children: t("novelRefresh") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("button", { type: "button", className: "mc-btn", disabled: busy || !workspace, onClick: () => void handleScaffold(), children: [
         "+ ",
         t("novelInit")
       ] })
     ] }),
-    uncounted.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-notice info", children: t("novelStatsCaliber").replace("{n}", String(uncounted.length)) }) : null,
-    !workspace ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: t("workspaceMissing") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: t("novelConventions") })
-    ] }) : error ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-notice error", children: error }) : null,
-    workspace && scanReason ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: scanReason === "permission" ? t("workspaceNoPermission") : t("workspaceNotFound") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: workspace }),
-      onPickWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn", onClick: onPickWorkspace, children: t("workspaceReselect") }) : null
+    uncounted.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-notice info", children: t("novelStatsCaliber").replace("{n}", String(uncounted.length)) }) : null,
+    !workspace ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: t("workspaceMissing") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: t("novelConventions") })
+    ] }) : error ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-notice error", children: error }) : null,
+    workspace && scanReason ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: scanReason === "permission" ? t("workspaceNoPermission") : t("workspaceNotFound") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: workspace }),
+      onPickWorkspace ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn", onClick: onPickWorkspace, children: t("workspaceReselect") }) : null
     ] }) : null,
-    workspace && !scanReason && !scan && scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: t("workspaceLoading") }) }) : null,
-    workspace && !scanReason && scan && files.length === 0 && !scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { children: t("novelEmptyTitle") }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: t("novelEmptyDesc") })
+    workspace && !scanReason && !scan && scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: t("workspaceLoading") }) }) : null,
+    workspace && !scanReason && scan && files.length === 0 && !scanLoading ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: t("novelEmptyTitle") }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: t("novelEmptyDesc") })
     ] }) : null,
-    bodyChapters.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("section", { className: "mc-gallery mc-project-gallery", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-gallery-head", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("h2", { children: [
+    bodyChapters.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "mc-gallery mc-project-gallery", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-gallery-head", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("h2", { children: [
         t("galleryTitle"),
         " (",
         bodyChapters.length,
         ")"
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-project-grid", children: bodyChapters.map((file, index) => {
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-project-grid", children: bodyChapters.map((file, index) => {
         const selected = file.path === selectedPath;
-        return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
           "button",
           {
             type: "button",
@@ -5895,11 +6290,11 @@ ${content.slice(0, 1600)}`,
             "aria-pressed": selected,
             onClick: () => void openFile(file.path),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-novel-card-index", children: String(index + 1).padStart(2, "0") }),
-              /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "mc-project-body", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("strong", { className: "mc-ellipsis", children: file.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("code", { className: "mc-project-path", children: file.path }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-project-status ready", children: typeof file.words === "number" ? `${file.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((file.size || 0) / 1024))} KB` })
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-novel-card-index", children: String(index + 1).padStart(2, "0") }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "mc-project-body", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { className: "mc-ellipsis", children: file.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("code", { className: "mc-project-path", children: file.path }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-project-status ready", children: typeof file.words === "number" ? `${file.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((file.size || 0) / 1024))} KB` })
               ] })
             ]
           },
@@ -5907,15 +6302,15 @@ ${content.slice(0, 1600)}`,
         );
       }) })
     ] }) : null,
-    workspace && !scanReason && files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-split files-first", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-pane", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-pane-head", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: t("novelTreeTitle") }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-pane-body tight", children: grouped.map((g) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-file-group", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-group-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: t(g.titleKey) }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { children: g.items.length })
+    workspace && !scanReason && files.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-split files-first", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-pane", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-pane-head", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: t("novelTreeTitle") }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-pane-body tight", children: grouped.map((g) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-file-group", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-group-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: t(g.titleKey) }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: g.items.length })
           ] }),
-          g.items.map((f) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(
+          g.items.map((f) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
             "button",
             {
               type: "button",
@@ -5923,22 +6318,22 @@ ${content.slice(0, 1600)}`,
               "aria-current": selectedPath === f.path ? "true" : void 0,
               onClick: () => void openFile(f.path),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-ellipsis", children: f.name }),
-                /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "mc-file-meta", children: typeof f.words === "number" ? `${f.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((f.size || 0) / 1024))}KB` })
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-ellipsis", children: f.name }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-file-meta", children: typeof f.words === "number" ? `${f.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((f.size || 0) / 1024))}KB` })
               ]
             },
             f.path
           ))
         ] }, g.view)) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-pane", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-pane-head wrap", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-pane", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-pane-head wrap", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
               selectedPath || t("novelNoFile"),
               dirty ? " *" : ""
             ] }),
-            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "mc-meta", children: [
+            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "mc-meta", children: [
               "(",
               currentWords,
               " ",
@@ -5946,10 +6341,10 @@ ${content.slice(0, 1600)}`,
               ")"
             ] }) : null
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-row gap-6", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: `mc-btn${viewMode === "read" ? " active" : ""}`, onClick: () => setViewMode("read"), children: t("novelReadView") }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: `mc-btn${viewMode === "edit" ? " active" : ""}`, onClick: () => setViewMode("edit"), children: t("novelEditView") }),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-row gap-6", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: `mc-btn${viewMode === "read" ? " active" : ""}`, onClick: () => setViewMode("read"), children: t("novelReadView") }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: `mc-btn${viewMode === "edit" ? " active" : ""}`, onClick: () => setViewMode("edit"), children: t("novelEditView") }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
               "button",
               {
                 type: "button",
@@ -5959,7 +6354,7 @@ ${content.slice(0, 1600)}`,
                 children: t("novelPrevChapter")
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
               "button",
               {
                 type: "button",
@@ -5969,7 +6364,7 @@ ${content.slice(0, 1600)}`,
                 children: t("novelNextChapter")
               }
             ),
-            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
               "button",
               {
                 type: "button",
@@ -5980,11 +6375,11 @@ ${content.slice(0, 1600)}`,
                 children: t("novelSendAi")
               }
             ) : null,
-            selectedPath && viewMode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || !dirty, onClick: () => void handleSave(), children: t("novelSave") }) : null
+            selectedPath && viewMode === "edit" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || !dirty, onClick: () => void handleSave(), children: t("novelSave") }) : null
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "mc-ai-host fill", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "mc-pane-body", children: viewMode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(MarkdownReader, { content }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-ai-host fill", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-pane-body", children: viewMode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(MarkdownReader, { content }) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
             "textarea",
             {
               ref: editorRef,
@@ -6002,11 +6397,11 @@ ${content.slice(0, 1600)}`,
               placeholder: t("novelEditorPlaceholder")
             }
           ) }),
-          aiPending ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(AiWaitVeil, { t, session: aiSession, onOpenConversation }) : null
+          aiPending ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(AiWaitVeil, { t, session: aiSession, onOpenConversation }) : null
         ] })
       ] })
     ] }) : null,
-    guardPrompt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    guardPrompt ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       PromptDialog,
       {
         title: t("novelUnsavedTitle"),
@@ -6038,7 +6433,7 @@ ${content.slice(0, 1600)}`,
         ]
       }
     ) : null,
-    draftPrompt ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    draftPrompt ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       PromptDialog,
       {
         title: t("novelDraftTitle"),
@@ -6066,7 +6461,7 @@ ${content.slice(0, 1600)}`,
         ]
       }
     ) : null,
-    conflict ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    conflict ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
       PromptDialog,
       {
         title: t("novelConflictTitle"),
@@ -6113,7 +6508,7 @@ ${content.slice(0, 1600)}`,
 }
 
 // src/client/styles/style.css
-var style_default = '\n/* ===== 1. Theme token chain: --dsw-alias-* → .mc-root brand vars → dark fallback ===== */\n.mc-root {\n  --mc-bg: var(--dsw-alias-bg-base, #0b0f17);\n  --mc-surface: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-surface-2: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-popover-bg: var(--dsw-alias-bg-layer-2, #141a26);\n  --mc-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.18));\n  --mc-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-muted: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-active: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  --mc-danger: var(--dsw-alias-state-error-primary, #f87171);\n  --mc-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.55));\n  --mc-accent: var(--dsw-alias-interactive-border-focus, #38bdf8);\n  --mc-mint: var(--dsw-alias-state-success-primary, #5ef2c0);\n  --mc-on-accent: var(--dsw-alias-label-on-accent, #ffffff);\n  --mc-action-green: var(--dsw-alias-state-success-primary, #087f5b);\n  --mc-action-blue: var(--dsw-alias-interactive-border-focus, #0369a1);\n  --mc-media-bg: var(--dsw-alias-bg-layer-3, #080b12);\n  --mc-stage-bg: var(--dsw-alias-bg-base, #060910);\n  --mc-editor-bg: var(--dsw-alias-bg-layer-1, rgba(0, 0, 0, 0.22));\n  --mc-mask: var(--dsw-alias-bg-mask-1, rgba(4, 7, 14, 0.72));\n  --mc-ai-veil: rgba(100, 116, 139, 0.42);\n  --mc-aurora-1: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.09));\n  --mc-aurora-2: var(--dsw-alias-interactive-bg-hover, rgba(56, 189, 248, 0.07));\n  --mc-badge-bg: var(--dsw-alias-bg-layer-2, rgba(8, 12, 20, 0.78));\n  --mc-badge-text: var(--dsw-alias-label-primary, #e2e8f0);\n  --mc-glass: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.05));\n  --mc-glass-strong: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-shadow-1: 0 16px 40px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));\n  --mc-shadow-2: 0 24px 64px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.52));\n  --mc-shadow-pop: 0 16px 44px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.48));\n  --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.2));\n  --mc-radius-xl: 20px;\n  --mc-radius-lg: 16px;\n  --mc-radius-md: 12px;\n  --mc-radius-sm: 9px;\n  --mc-radius-pill: 999px;\n  --mc-divider: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.14));\n  --mc-control-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-control-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-button-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-button-bg-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-button-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-text-hover: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-input-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-input-placeholder: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-input-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-nav-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  --mc-space-1: 4px;\n  --mc-space-2: 8px;\n  --mc-space-3: 12px;\n  --mc-space-4: 16px;\n  --mc-space-5: 20px;\n  --mc-space-6: 24px;\n  --mc-space-7: 32px;\n  --mc-space-8: 40px;\n  --mc-z-sticky: 20;\n  --mc-z-modal-mask: 60;\n  --mc-z-modal: 61;\n  --mc-z-popover: 90;\n  --mc-z-toast: 100;\n  color-scheme: light dark;\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-height: 0;\n  background:\n    radial-gradient(900px 340px at 50% -60px, var(--mc-aurora-1), transparent 70%),\n    radial-gradient(700px 280px at 85% 0%, var(--mc-aurora-2), transparent 65%),\n    var(--mc-bg);\n  color: var(--mc-text);\n  font-family: inherit;\n  font-size: 13px;\n  overflow: hidden;\n  box-sizing: border-box;\n}\n.mc-root *, .mc-root *::before, .mc-root *::after { box-sizing: border-box; }\n\n/* Light shell: same Jimeng hues, deeper readable foregrounds, no dark glass alphas */\nbody:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]),\n.mc-root[data-mc-scheme="light"] {\n  --mc-control-border: var(--dsw-alias-border-l2, #707e91);\n  --mc-control-focus: var(--dsw-alias-interactive-border-focus, #006b54);\n  --mc-bg: var(--dsw-alias-bg-base, #f6f7fb);\n  --mc-surface: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-surface-2: var(--dsw-alias-bg-layer-2, #eef1f6);\n  --mc-popover-bg: var(--dsw-alias-bg-layer-2, #ffffff);\n  --mc-border: var(--dsw-alias-border-l2, #dde3ec);\n  --mc-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-muted: var(--dsw-alias-label-secondary, #5a6678);\n  --mc-active: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.1));\n  --mc-hover: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));\n  --mc-focus: var(--dsw-alias-interactive-border-focus, rgba(13, 155, 118, 0.5));\n  --mc-accent: var(--dsw-alias-interactive-border-focus, #0284c7);\n  --mc-mint: var(--dsw-alias-state-success-primary, #0d9b76);\n  --mc-media-bg: var(--dsw-alias-bg-layer-3, #e8ecf3);\n  --mc-stage-bg: var(--dsw-alias-bg-base, #eef2f8);\n  --mc-editor-bg: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-mask: var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.36));\n  --mc-ai-veil: rgba(100, 116, 139, 0.26);\n  --mc-aurora-1: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.08));\n  --mc-aurora-2: var(--dsw-alias-interactive-bg-hover, rgba(2, 132, 199, 0.07));\n  --mc-badge-bg: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.86));\n  --mc-badge-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-glass: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.72));\n  --mc-glass-strong: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.86));\n  --mc-shadow-1: 0 12px 32px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.08));\n  --mc-shadow-2: 0 20px 48px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.12));\n  --mc-shadow-pop: 0 12px 36px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.14));\n  --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.05));\n  --mc-divider: var(--dsw-alias-border-l1, #e6eaf1);\n  --mc-button-bg: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-button-bg-hover: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-button-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-button-text-hover: var(--dsw-alias-label-primary, #0f172a);\n  --mc-button-border: var(--dsw-alias-border-l2, #d1d5db);\n  --mc-input-bg: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-input-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-input-placeholder: var(--dsw-alias-label-secondary, #5a6678);\n  --mc-input-border: var(--dsw-alias-border-l2, #707e91);\n  --mc-input-focus: var(--dsw-alias-interactive-border-focus, #006b54);\n  --mc-nav-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));\n  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.1));\n  color-scheme: light;\n}\n\nbody[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),\n.mc-root[data-mc-scheme="dark"] {\n  --mc-bg: var(--dsw-alias-bg-base, #0b0f17);\n  --mc-surface: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-surface-2: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-popover-bg: var(--dsw-alias-bg-layer-2, #141a26);\n  --mc-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.18));\n  --mc-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-muted: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-active: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  --mc-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.55));\n  --mc-accent: var(--dsw-alias-interactive-border-focus, #38bdf8);\n  --mc-mint: var(--dsw-alias-state-success-primary, #5ef2c0);\n  --mc-media-bg: var(--dsw-alias-bg-layer-3, #080b12);\n  --mc-stage-bg: var(--dsw-alias-bg-base, #060910);\n  --mc-editor-bg: var(--dsw-alias-bg-layer-1, rgba(0, 0, 0, 0.22));\n  --mc-mask: var(--dsw-alias-bg-mask-1, rgba(4, 7, 14, 0.72));\n  --mc-ai-veil: rgba(148, 163, 184, 0.24);\n  --mc-aurora-1: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.09));\n  --mc-aurora-2: var(--dsw-alias-interactive-bg-hover, rgba(56, 189, 248, 0.07));\n  --mc-badge-bg: var(--dsw-alias-bg-layer-2, rgba(8, 12, 20, 0.78));\n  --mc-badge-text: var(--dsw-alias-label-primary, #e2e8f0);\n  --mc-glass: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.05));\n  --mc-glass-strong: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-shadow-1: 0 16px 40px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));\n  --mc-shadow-2: 0 24px 64px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.52));\n  --mc-shadow-pop: 0 16px 44px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.48));\n  --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.2));\n  --mc-divider: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.14));\n  --mc-control-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-control-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-button-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-button-bg-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-button-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-text-hover: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-input-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-input-placeholder: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-input-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-nav-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  color-scheme: dark;\n}\n\n/* ===== 2. Components ===== */\n\n/* Top Command Header */\n.mc-header {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  row-gap: var(--mc-space-2);\n  padding: 10px 18px;\n  border-bottom: 1px solid var(--mc-divider);\n  background: var(--mc-glass);\n  backdrop-filter: blur(16px);\n  flex-shrink: 0;\n  flex-wrap: wrap;\n  position: relative;\n  z-index: var(--mc-z-sticky);\n}\n.mc-root[data-layout="compact"] .mc-header { padding: var(--mc-space-2) var(--mc-space-3); gap: 6px; }\n.mc-root[data-layout="compact"] .mc-mode-pill { padding: 5px 10px; }\n.mc-root[data-layout="compact"] .mc-status-pill { padding: 5px 8px; }\n.mc-root[data-layout="compact"] .mc-status-pill span:last-child { display: none; }\n.mc-root[data-layout="compact"] .mc-header-actions { gap: 6px; }\n.mc-brand {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  font-weight: 700;\n  font-size: 14.5px;\n  letter-spacing: -0.015em;\n}\n.mc-logo {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n  background: linear-gradient(135deg, rgba(94, 242, 192, 0.24), rgba(56, 189, 248, 0.26));\n  color: var(--mc-mint);\n  border: 1px solid rgba(94, 242, 192, 0.42);\n  box-shadow: 0 2px 10px rgba(94, 242, 192, 0.16);\n}\n\n/* Segmented Mode Switcher (Jimeng Pill Bar) */\n.mc-modes {\n  display: flex;\n  align-items: center;\n  gap: 3px;\n  padding: 4px;\n  border-radius: 999px;\n  background: var(--mc-surface-2);\n  border: 1px solid var(--mc-border);\n  overflow-x: auto;\n  scrollbar-width: none;\n  max-width: 100%;\n}\n.mc-modes::-webkit-scrollbar { display: none; }\n.mc-mode-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 13px;\n  border-radius: 999px;\n  border: none;\n  background: transparent;\n  color: var(--mc-nav-text);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: background 150ms ease, color 150ms ease;\n}\n.mc-mode-pill:hover { color: var(--mc-nav-text); background: var(--mc-nav-hover-bg); }\n.mc-mode-pill[aria-pressed="true"] {\n  background: var(--mc-nav-active-bg);\n  color: var(--mc-nav-text);\n  font-weight: 600;\n}\n\n.mc-spacer { flex: 1; min-width: 8px; }\n\n.mc-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n.mc-status-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 5px 11px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  font-size: 11.5px;\n  color: var(--mc-muted);\n}\n.mc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mc-muted); }\n.mc-dot.ok { background: var(--mc-mint); box-shadow: 0 0 8px rgba(94, 242, 192, 0.7); }\n.mc-dot.bad { background: var(--dsw-alias-state-warning-primary, #f59e0b); }\n\n.mc-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-button-border);\n  background: var(--mc-button-bg);\n  color: var(--mc-button-text);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n.mc-btn:hover:not(:disabled) {\n  background: var(--mc-button-bg-hover);\n  color: var(--mc-button-text-hover);\n  border-color: var(--mc-button-border);\n}\n.mc-btn:active:not(:disabled) { transform: scale(0.98); }\n.mc-btn:disabled { opacity: 0.45; cursor: not-allowed; }\n.mc-btn.primary {\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  border-color: var(--mc-button-border);\n  font-weight: 700;\n  box-shadow: none;\n}\n.mc-btn.primary:hover:not(:disabled) {\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  border-color: var(--mc-button-border);\n  filter: brightness(1.06);\n}\n.mc-btn.active { background: var(--mc-button-bg-hover); border-color: var(--mc-button-border); color: var(--mc-button-text); }\n.mc-btn.danger { color: var(--mc-danger); }\n\n/* Jimeng Custom Popover Select */\n.mc-select-wrap { position: relative; display: inline-flex; }\n.mc-select-trigger {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 32px;\n  padding: 0 11px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  max-width: 240px;\n  transition: border-color 140ms ease, background 140ms ease;\n}\n.mc-select-trigger:hover:not(:disabled),\n.mc-select-trigger.open {\n  border-color: var(--mc-input-focus);\n  background: var(--mc-input-bg);\n}\n.mc-select-trigger:focus-visible { outline: 2px solid var(--mc-input-focus); outline-offset: 2px; }\n.mc-select-trigger:disabled { opacity: 0.48; cursor: not-allowed; }\n.mc-select-trigger.mc-select-trigger--unknown { color: var(--mc-muted); border-style: dashed; }\n.mc-select-icon { display: inline-flex; align-items: center; color: var(--mc-mint); flex-shrink: 0; }\n.mc-select-label { color: var(--mc-muted); font-size: 11.5px; flex-shrink: 0; }\n.mc-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-select-chevron { flex-shrink: 0; color: var(--mc-muted); transition: transform 150ms ease; }\n.mc-select-trigger.open .mc-select-chevron { transform: rotate(180deg); color: var(--mc-mint); }\n\n.mc-popover {\n  z-index: var(--mc-z-popover);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--mc-radius-md);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-popover-bg);\n  backdrop-filter: blur(20px);\n  box-shadow: var(--mc-shadow-pop);\n  padding: 6px;\n  overflow: hidden;\n}\n.mc-popover-search {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 6px 9px;\n  margin-bottom: 5px;\n  border-radius: 8px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n}\n.mc-popover-search input {\n  flex: 1;\n  min-width: 0;\n  border: none;\n  outline: none;\n  background: transparent;\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 12px;\n}\n.mc-popover-search input::placeholder { color: var(--mc-input-placeholder); }\n.mc-popover-list {\n  overflow-y: auto;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.mc-popover-head {\n  padding: 6px 9px 3px;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n}\n.mc-popover-head--collapsible {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  width: 100%;\n  border: none;\n  background: transparent;\n  font: inherit;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-popover-head--collapsible:hover { color: var(--mc-text); }\n.mc-popover-head--collapsible.active { color: var(--mc-text); background: var(--mc-hover); border-radius: 6px; }\n.mc-popover-head--collapsible:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; border-radius: 6px; }\n.mc-popover-head-chevron { flex-shrink: 0; transition: transform 0.15s ease; }\n.mc-popover-head--collapsible[aria-expanded="true"] .mc-popover-head-chevron { transform: rotate(90deg); }\n.mc-popover-group { display: flex; flex-direction: column; }\n.mc-popover-group-body { display: flex; flex-direction: column; gap: 2px; }\n.mc-popover-item {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  padding: 7px 10px;\n  border-radius: 8px;\n  border: none;\n  background: transparent;\n  color: var(--mc-text);\n  font: inherit;\n  font-size: 12.5px;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-popover-item:hover, .mc-popover-item:focus-visible { background: var(--mc-hover); outline: none; }\n.mc-popover-item.active { background: var(--mc-active); color: var(--mc-mint); font-weight: 600; }\n.mc-popover-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }\n.mc-popover-item-text small { font-size: 11px; color: var(--mc-muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-popover-check { color: var(--mc-mint); flex-shrink: 0; }\n.mc-popover-empty { padding: 14px; text-align: center; font-size: 12px; color: var(--mc-muted); }\n\n/* Banner (layout level, full row, no radius) */\n.mc-banner {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: var(--mc-space-2) 18px;\n  font-size: 12px;\n  border-bottom: 1px solid var(--mc-divider);\n  border-radius: 0;\n  background: rgba(245, 158, 11, 0.12);\n  color: var(--mc-text);\n}\n.mc-banner.error { background: rgba(248, 113, 113, 0.14); color: var(--mc-danger); }\n.mc-banner.workspace { background: var(--mc-surface); }\n.mc-banner.success { background: var(--mc-surface-2); box-shadow: inset 3px 0 0 var(--mc-mint); }\n.mc-dispatch-success { flex-wrap: wrap; }\n.mc-dispatch-incomplete { flex-wrap: wrap; }\n.mc-btn[aria-busy="true"] { cursor: progress; }\n.mc-btn[aria-disabled="true"]:not(:disabled) { opacity: 0.6; cursor: progress; }\n\n/* Notice (in-card / in-panel / in-dialog, rounded, variant driven) */\n.mc-notice {\n  display: flex;\n  align-items: flex-start;\n  gap: var(--mc-space-2);\n  padding: var(--mc-space-2) var(--mc-space-3);\n  border-radius: var(--mc-radius-md);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface-2);\n  color: var(--mc-muted);\n  font-size: 12px;\n  line-height: 1.5;\n}\n.mc-notice.error { border-color: var(--mc-danger); color: var(--mc-danger); background: rgba(248, 113, 113, 0.08); }\n.mc-notice.warning { border-color: var(--dsw-alias-state-warning-primary, #f59e0b); color: var(--mc-text); background: rgba(245, 158, 11, 0.12); }\n.mc-notice.info { border-color: var(--mc-border); color: var(--mc-muted); background: var(--mc-surface-2); }\n\n/* Main Body */\n.mc-body-wrap { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }\n.mc-scroll { flex: 1; min-width: 0; overflow-y: auto; padding: 22px 26px 52px; }\n.mc-root[data-layout="medium"] .mc-scroll { padding: 18px 20px 40px; }\n.mc-root[data-layout="narrow"] .mc-scroll { padding: 14px 16px 32px; }\n.mc-root[data-layout="compact"] .mc-scroll { padding: 12px 12px 24px; }\n.mc-wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }\n\n/* Hero Greeting */\n.mc-hero { text-align: center; padding: 20px 12px 4px; transition: padding 180ms ease; }\n.mc-hero.compact { padding: 2px 4px 0; text-align: left; }\n.mc-hero h1 {\n  margin: 0;\n  font-size: 28px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n  background: linear-gradient(115deg, var(--mc-text) 25%, var(--mc-mint) 95%);\n  -webkit-background-clip: text;\n  background-clip: text;\n  -webkit-text-fill-color: transparent;\n}\n.mc-hero.compact h1 { font-size: 18px; }\n.mc-hero p { margin: 7px 0 0; color: var(--mc-muted); font-size: 13px; }\n.mc-hero.compact p { display: none; }\n\n/* Jimeng Elevated Composer Card */\n.mc-composer {\n  border-radius: var(--mc-radius-xl);\n  border: none;\n  background: linear-gradient(180deg, var(--mc-glass-strong), var(--mc-glass));\n  backdrop-filter: blur(18px);\n  padding: 16px 18px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  box-shadow: var(--mc-shadow-1);\n  transition: border-color 160ms ease, box-shadow 160ms ease;\n}\n.mc-composer:focus-within {\n  box-shadow: var(--mc-shadow-1), 0 10px 34px var(--mc-active);\n}\n.mc-composer-top {\n  display: flex;\n  gap: 14px;\n  align-items: flex-start;\n  flex-wrap: wrap;\n  padding: 8px 10px;\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-input-bg);\n}\n.mc-ref-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n.mc-ref-slot {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  border-radius: 12px;\n  border: 1px dashed var(--mc-muted);\n  background: var(--mc-surface-2);\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 3px;\n  color: var(--mc-muted);\n  font-size: 11px;\n  cursor: pointer;\n  overflow: hidden;\n  transition: border-color 140ms ease, color 140ms ease;\n}\n.mc-ref-slot:hover { border-color: var(--mc-mint); color: var(--mc-text); }\n.mc-ref-slot.filled { border-style: solid; cursor: default; }\n.mc-ref-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.mc-ref-remove {\n  position: absolute;\n  top: 4px;\n  right: 4px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border-radius: 50%;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-popover-bg);\n  color: var(--mc-text);\n  font-size: 16px;\n  cursor: pointer;\n  line-height: 1;\n  box-shadow: var(--mc-shadow-1);\n}\n.mc-ref-remove:hover { color: var(--mc-danger); border-color: var(--mc-danger); }\n.mc-ref-remove:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 1px; }\n\n.mc-textarea {\n  flex: 1;\n  min-width: 240px;\n  min-height: 74px;\n  resize: vertical;\n  border: none;\n  outline: none;\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 14.5px;\n  line-height: 1.6;\n}\n.mc-composer .mc-textarea { min-height: 111px; }\n.mc-textarea:focus, .mc-textarea:focus-visible { outline: none; border: none; }\n.mc-textarea::placeholder { color: var(--mc-input-placeholder); }\n\n.mc-ai-input { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; }\n.mc-ai-host { position: relative; }\n.mc-ai-host.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }\n.mc-ai-veil {\n  position: absolute;\n  inset: 0;\n  z-index: var(--mc-z-sticky);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 10px;\n  padding: 12px;\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-ai-veil);\n  backdrop-filter: blur(1px);\n  cursor: progress;\n}\n.mc-ai-veil-status {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n  max-width: 100%;\n  padding: 6px 11px;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-pill);\n  background: var(--mc-popover-bg);\n  color: var(--mc-text);\n  font-size: 12.5px;\n  font-weight: 600;\n  box-shadow: var(--mc-shadow-1);\n}\n.mc-ai-veil-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-ai-veil-open { flex-shrink: 0; white-space: nowrap; box-shadow: var(--mc-shadow-1); }\n\n.mc-composer-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding-top: 10px;\n  border-top: 1px solid var(--mc-border);\n}\n.mc-input {\n  height: 32px;\n  padding: 0 12px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 12px;\n  outline: none;\n}\n.mc-input:hover:not(:disabled) { background: var(--mc-input-bg); }\n.mc-input:focus, .mc-input:focus-visible { border-color: var(--mc-input-focus); outline: none; background: var(--mc-input-bg); }\n.mc-popover-search:focus-within { border-color: var(--mc-input-focus); outline: none; background: var(--mc-input-bg); }\n.mc-input::placeholder { color: var(--mc-input-placeholder); }\n.mc-send-circle {\n  margin-left: auto;\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  padding: 0 18px;\n  height: 36px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-button-border);\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 700;\n  cursor: pointer;\n  box-shadow: none;\n  transition: background 140ms ease, color 140ms ease, filter 140ms ease, transform 120ms ease;\n}\n.mc-send-circle:hover:not(:disabled) {\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  border-color: var(--mc-button-border);\n  filter: brightness(1.07);\n  transform: translateY(-1px);\n}\n.mc-send-circle:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }\n\n/* Ideas & Quick Cards */\n.mc-ideas { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }\n.mc-idea {\n  padding: 5px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  font: inherit;\n  font-size: 11.5px;\n  cursor: pointer;\n  max-width: 340px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  transition: border-color 140ms ease, color 140ms ease;\n}\n.mc-idea:hover { color: var(--mc-text); border-color: var(--mc-mint); }\n\n.mc-cards-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }\n.mc-root[data-layout="narrow"] .mc-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.mc-root[data-layout="compact"] .mc-cards-grid { grid-template-columns: 1fr; }\n\n.mc-quick-card {\n  text-align: left;\n  padding: 15px 16px;\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: linear-gradient(145deg, var(--mc-glass-strong), var(--mc-glass));\n  color: var(--mc-text);\n  font: inherit;\n  cursor: pointer;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;\n}\n.mc-quick-card:hover { transform: translateY(-2px); border-color: var(--mc-focus); background: var(--mc-active); }\n.mc-quick-title { font-weight: 600; font-size: 13.5px; }\n.mc-quick-desc { font-size: 11.5px; color: var(--mc-muted); line-height: 1.45; }\n\n.mc-project-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mc-space-3); }\n.mc-root[data-layout="medium"] .mc-project-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.mc-root[data-layout="narrow"] .mc-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.mc-root[data-layout="compact"] .mc-project-grid { grid-template-columns: 1fr; }\n.mc-project-card {\n  min-width: 0;\n  padding: 0;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  overflow: hidden;\n  transition: border-color 150ms ease, transform 150ms ease, background 150ms ease;\n}\n.mc-project-card:hover { border-color: var(--mc-focus); transform: translateY(-2px); }\n.mc-project-card.selected { border-color: var(--mc-control-focus); background: var(--mc-active); }\n.mc-project-cover { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: var(--mc-stage-bg); overflow: hidden; }\n.mc-project-cover img { width: 100%; height: 100%; object-fit: contain; }\n.mc-project-monogram { font-size: 20px; font-weight: 800; letter-spacing: 0.12em; color: var(--mc-mint); }\n.mc-project-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--mc-space-3); }\n.mc-project-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mc-muted); font-size: 10.5px; }\n.mc-project-status { color: var(--mc-muted); font-size: 11px; }\n.mc-project-status.ready { color: var(--mc-mint); }\n.mc-project-card.novel { display: flex; align-items: stretch; min-height: 116px; }\n.mc-novel-card-index { display: flex; align-items: center; justify-content: center; flex: 0 0 58px; background: var(--mc-surface-2); color: var(--mc-mint); font-size: 22px; font-weight: 750; }\n.mc-project-card.novel .mc-project-body { justify-content: center; flex: 1; }\n\n/* Works Waterfall */\n.mc-gallery-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }\n.mc-gallery-head h2 { margin: 0; font-size: 15.5px; font-weight: 600; }\n.mc-grid {\n  display: grid;\n  gap: 14px;\n  width: 100%;\n  max-width: 100%;\n  margin: 0 auto;\n}\n.mc-waterfall-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }\n\n.mc-tile {\n  width: 100%;\n  margin: 0;\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  transition: border-color 150ms ease, transform 150ms ease;\n}\n.mc-tile:hover { border-color: var(--mc-focus); transform: translateY(-1px); }\n.mc-tile-media {\n  position: relative;\n  width: 100%;\n  background: var(--mc-media-bg);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  overflow: hidden;\n  line-height: 0;\n}\n.mc-tile-media.empty { min-height: 160px; aspect-ratio: 4 / 3; }\n.mc-tile-media img, .mc-tile-media video { width: 100%; height: auto; display: block; object-fit: contain; }\n.mc-tile-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--mc-space-3); color: var(--mc-muted); font-size: 12px; }\n.mc-loading-spinner { width: 34px; height: 34px; border: 3px solid var(--mc-border); border-top-color: var(--mc-mint); border-radius: 50%; animation: mc-loading-spin 800ms linear infinite; }\n.mc-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: 0.85; animation: mc-loading-spin 700ms linear infinite; flex-shrink: 0; }\n@keyframes mc-loading-spin { to { transform: rotate(360deg); } }\n.mc-tile-badge {\n  position: absolute;\n  top: 9px;\n  left: 9px;\n  padding: 3px 9px;\n  border-radius: 999px;\n  background: var(--mc-badge-bg);\n  backdrop-filter: blur(8px);\n  color: var(--mc-badge-text);\n  font-size: 11px;\n  border: 1px solid var(--mc-border);\n}\n.mc-tile-media .mc-tile-badge { left: auto; right: 9px; }\n.mc-work-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 10px; }\n.mc-tile-status-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--mc-mint); }\n.mc-work-badge .mc-tile-status-dot { width: 6px; height: 6px; }\n.mc-tile-status-dot.failed { background: var(--mc-danger); }\n.mc-tile-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; }\n.mc-tile-prompt { font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.mc-tile-meta { font-size: 11px; color: var(--mc-muted); display: flex; justify-content: space-between; gap: 6px; }\n.mc-tile-actions { display: flex; gap: 5px; flex-wrap: wrap; }\n.mc-tile-actions .mc-btn { padding: 3px 9px; font-size: 11px; gap: 4px; font-weight: 600; }\n.mc-lightbox-media {\n  background: var(--mc-media-bg);\n  border-radius: var(--mc-radius-md);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  min-height: 260px;\n  overflow: hidden;\n}\n.mc-lightbox-media img, .mc-lightbox-media video { max-width: 100%; max-height: 65vh; width: auto; height: auto; object-fit: contain; display: block; }\n\n/* Game & Novel Workbenches */\n.mc-workbench-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding: 12px 15px;\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  backdrop-filter: blur(12px);\n}\n.mc-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(270px, 0.9fr); gap: 14px; min-height: 480px; }\n.mc-split.files-first { grid-template-columns: minmax(250px, 0.68fr) minmax(0, 1.55fr); }\n.mc-root[data-layout="medium"] .mc-split { min-height: 420px; }\n.mc-root[data-layout="compact"] .mc-split,\n.mc-root[data-layout="narrow"] .mc-split { grid-template-columns: 1fr; min-height: 0; max-height: none; }\n.mc-root[data-layout="compact"] .mc-pane,\n.mc-root[data-layout="narrow"] .mc-pane { min-height: 240px; }\n\n.mc-pane {\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  display: flex;\n  flex-direction: column;\n  min-height: 380px;\n  overflow: hidden;\n}\n.mc-pane-head {\n  padding: 10px 14px;\n  border-bottom: 1px solid var(--mc-border);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  font-weight: 600;\n  font-size: 12.5px;\n}\n.mc-pane-body { padding: 14px; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; }\n\n.mc-stage-wrap {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: var(--mc-stage-bg);\n  border-radius: 12px;\n  padding: 10px;\n  border: 1px solid var(--mc-border);\n  min-height: 420px;\n}\n.mc-iframe-stage { width: 100%; height: 420px; border: none; background: var(--mc-media-bg); border-radius: 8px; }\n.mc-iframe-stage.portrait { width: 290px; height: 500px; border: 2px solid var(--mc-muted); border-radius: 22px; }\n.mc-iframe-stage.desktop { width: 100%; aspect-ratio: 16 / 9; height: auto; max-height: 460px; }\n\n.mc-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }\n.mc-slot-card {\n  padding: 8px;\n  border-radius: 10px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface-2);\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  align-items: center;\n  text-align: center;\n}\n.mc-slot-thumb {\n  width: 64px;\n  height: 64px;\n  border-radius: 8px;\n  border: 1px solid var(--mc-border);\n  background: repeating-conic-gradient(var(--mc-hover) 0% 25%, transparent 0% 50%) 50% / 12px 12px;\n  object-fit: contain;\n}\n\n.mc-group-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 6px 8px 4px;\n  font-size: 11px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n}\n.mc-file-btn {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  width: 100%;\n  padding: 7px 10px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: var(--mc-text);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-file-btn:hover { background: var(--mc-hover); }\n.mc-file-btn[aria-current="true"] { background: var(--mc-active); color: var(--mc-mint); border-color: var(--mc-focus); font-weight: 600; }\n\n.mc-novel-reader {\n  max-width: 720px;\n  margin: 0 auto;\n  width: 100%;\n  padding: 12px 16px 32px;\n  line-height: 1.85;\n  font-size: 14.5px;\n  color: var(--mc-text);\n}\n.mc-novel-reader h1 { font-size: 22px; margin: 0 0 16px; letter-spacing: -0.015em; border-bottom: 1px solid var(--mc-border); padding-bottom: 10px; }\n.mc-novel-reader h2 { font-size: 17px; margin: 20px 0 10px; color: var(--mc-mint); }\n.mc-novel-reader h3 { font-size: 14.5px; margin: 14px 0 8px; }\n.mc-novel-reader p { margin: 0 0 12px; }\n.mc-novel-reader blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--mc-mint); background: var(--mc-surface-2); border-radius: 0 8px 8px 0; color: var(--mc-muted); }\n.mc-novel-reader ul { margin: 8px 0 12px; padding-left: 20px; }\n.mc-novel-reader hr { border: none; border-top: 1px solid var(--mc-border); margin: 18px 0; }\n.mc-novel-reader code { padding: 2px 5px; border-radius: 4px; background: var(--mc-surface-2); font-size: 12.5px; }\n\n.mc-editor {\n  width: 100%;\n  min-height: 360px;\n  flex: 1;\n  padding: 12px 14px;\n  border-radius: var(--mc-radius-md);\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 13px;\n  line-height: 1.65;\n  resize: vertical;\n  outline: none;\n}\n.mc-editor:hover { background: var(--mc-input-bg); }\n.mc-editor:focus { border-color: var(--mc-input-focus); background: var(--mc-input-bg); }\n.mc-editor::placeholder { color: var(--mc-input-placeholder); }\n\n/* Settings dialog sections */\n.mc-fieldset {\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  padding: 12px;\n  margin: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  background: var(--mc-surface);\n}\n.mc-default-models { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 8px; }\n.mc-default-models > div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--mc-radius-sm); background: var(--mc-surface-alt); }\n.mc-default-models span { color: var(--mc-muted); font-size: 12px; }\n.mc-default-models strong { font-size: 13px; overflow-wrap: anywhere; }\n.mc-default-provider-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }\n.mc-default-provider-tab {\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-pill);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  padding: 5px 12px;\n  font: inherit;\n  font-size: 12px;\n  cursor: pointer;\n}\n.mc-default-provider-tab:hover { color: var(--mc-text); background: var(--mc-hover); }\n.mc-default-provider-tab.active {\n  color: var(--mc-mint);\n  background: var(--mc-active);\n  border-color: var(--mc-control-focus);\n  font-weight: 600;\n}\n.mc-default-provider-tab:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; }\n.mc-default-models-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }\n.mc-fieldset > legend {\n  padding: 0 6px;\n  font-size: 11.5px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n}\n.mc-key-row .mc-input { flex: 1 1 240px; min-width: 0; }\n.mc-key-row .mc-probe-button { flex: 0 0 auto; }\n.mc-probe-result { margin: 0; }\n.mc-probe-result.success { color: var(--mc-mint); }\n.mc-probe-result.error { color: var(--mc-danger); }\n.mc-probe-result.unsupported { color: var(--mc-muted); }\n\n.mc-channel-card {\n  padding: 12px;\n  border-radius: 12px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.mc-channel-id {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 11.5px;\n  padding: 2px 8px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface-2);\n  color: var(--mc-muted);\n}\n.mc-tag-legacy {\n  padding: 2px 8px;\n  border-radius: 999px;\n  border: 1px dashed var(--mc-muted);\n  color: var(--mc-muted);\n  font-size: 10.5px;\n}\n\n.mc-directory-modal { width: min(680px, 96vw); }\n.mc-directory-crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n.mc-directory-crumb { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }\n.mc-directory-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mc-muted); font-size: 12px; }\n.mc-directory-list { min-height: 180px; max-height: 320px; overflow-y: auto; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-surface); }\n.mc-directory-entry { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--mc-divider); background: transparent; color: var(--mc-text); text-align: left; cursor: pointer; }\n.mc-directory-entry:hover { background: var(--mc-surface-alt); }\n.mc-directory-entry:last-child { border-bottom: 0; }\n.mc-empty-inline { padding: 24px 12px; color: var(--mc-muted); text-align: center; font-size: 12px; }\n\n/* Modals & Lightbox */\n.mc-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--mc-z-modal-mask);\n  background: var(--mc-mask);\n  backdrop-filter: blur(8px);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 18px;\n}\n.mc-modal {\n  position: relative;\n  z-index: var(--mc-z-modal);\n  width: min(880px, 100%);\n  max-height: 90vh;\n  border-radius: var(--mc-radius-xl);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-popover-bg);\n  color: var(--mc-text);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  box-shadow: var(--mc-shadow-2);\n}\n.mc-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--mc-border); display: flex; align-items: center; justify-content: space-between; font-weight: 600; }\n.mc-modal-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }\n.mc-modal-foot {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 10px;\n  flex-wrap: wrap;\n  padding: 12px 18px;\n  border-top: 1px solid var(--mc-border);\n}\n.mc-work-modal {\n  width: min(1120px, 96vw);\n  height: min(900px, 94vh);\n  max-height: 94vh;\n}\n.mc-session-modal { width: min(560px, 96vw); }\n.mc-session-list {\n  display: flex;\n  flex-direction: column;\n  gap: var(--mc-space-2);\n  min-height: 0;\n  max-height: min(50vh, 420px);\n  overflow-y: auto;\n}\n.mc-session-option {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 3px;\n  width: 100%;\n  padding: 10px 12px;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-session-option:hover:not(:disabled) { border-color: var(--mc-focus); background: var(--mc-surface-alt); }\n.mc-session-option:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 2px; }\n.mc-session-option:disabled { opacity: 0.6; cursor: default; }\n.mc-session-option.active { border-color: var(--mc-control-focus); background: var(--mc-active); }\n.mc-session-option-new { border-style: dashed; }\n.mc-session-option-title { font-size: 13px; font-weight: 600; }\n.mc-session-option-meta { font-size: 11.5px; color: var(--mc-muted); overflow-wrap: anywhere; }\n.mc-work-modal .mc-modal-body { flex: 1; min-height: 0; }\n.mc-work-modal .mc-lightbox-media { min-height: 280px; height: auto; max-height: 62vh; flex: 0 0 auto; }\n.mc-work-modal .mc-lightbox-media img,\n.mc-work-modal .mc-lightbox-media video { max-height: 60vh; }\n.mc-work-modal .mc-game-lightbox-media { height: min(56vh, 620px); min-height: 360px; max-height: none; }\n.mc-game-lightbox-frame { width: 100%; height: 100%; border: none; background: var(--mc-stage-bg); }\n.mc-create-modal { width: min(1040px, 96vw); max-height: 92vh; }\n.mc-template-controls .mc-select-wrap, .mc-template-controls .mc-select-trigger { width: 100%; max-width: none; }\n.mc-template-summary { flex-direction: column; gap: var(--mc-space-1); }\n.mc-game-prompt { width: 100%; min-height: 104px; padding: 12px; border-radius: var(--mc-radius-md); background: var(--mc-input-bg); color: var(--mc-input-text); resize: vertical; }\n.mc-asset-picker { display: flex; flex-direction: column; gap: var(--mc-space-2); }\n.mc-asset-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mc-space-3); }\n.mc-root[data-layout="medium"] .mc-asset-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.mc-root[data-layout="narrow"] .mc-asset-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.mc-root[data-layout="compact"] .mc-asset-picker-grid { grid-template-columns: 1fr; }\n.mc-asset-option {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  gap: var(--mc-space-2);\n  min-width: 0;\n  padding: var(--mc-space-2);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  cursor: pointer;\n  overflow: hidden;\n}\n.mc-asset-option:hover { border-color: var(--mc-focus); }\n.mc-asset-option.selected { border-color: var(--mc-control-focus); background: var(--mc-active); }\n.mc-asset-option input { position: absolute; top: 14px; right: 14px; width: 20px; height: 20px; margin: 0; accent-color: var(--mc-mint); cursor: pointer; }\n.mc-asset-thumb { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: var(--mc-radius-sm); background: var(--mc-media-bg); overflow: hidden; }\n.mc-asset-thumb img, .mc-asset-thumb video { width: 100%; height: 100%; object-fit: contain; display: block; }\n.mc-asset-prompt { min-height: 32px; font-size: 11.5px; line-height: 1.4; color: var(--mc-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.mc-empty.compact { padding: var(--mc-space-5); }\n.mc-lightbox-grid { display: flex; flex-direction: column; gap: 16px; height: auto; min-height: 0; }\n.mc-lightbox-grid > .mc-lightbox-media { order: 0; }\n.mc-lightbox-grid > .mc-lightbox-meta { order: 1; }\n.mc-lightbox-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }\n\n.mc-empty {\n  text-align: center;\n  padding: 46px 20px;\n  border-radius: var(--mc-radius-lg);\n  border: 1px dashed var(--mc-border);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 9px;\n}\n\n.mc-toast {\n  position: fixed;\n  bottom: 22px;\n  right: 24px;\n  z-index: var(--mc-z-toast);\n  padding: 10px 16px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-focus);\n  background: var(--mc-popover-bg);\n  backdrop-filter: blur(12px);\n  color: var(--mc-text);\n  font-size: 12.5px;\n  box-shadow: var(--mc-shadow-pop);\n}\n\n.mc-tool-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  padding: 6px 11px;\n  border-radius: 10px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.25));\n  background: var(--dsw-alias-bg-layer-1, rgba(148, 163, 184, 0.06));\n  font-size: 12px;\n}\n\n:is(body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="light"])\n:is(.mc-input, .mc-select-trigger, .mc-popover-search) {\n  border: 1px solid var(--mc-control-border);\n}\n:is(body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="light"])\nbutton:focus-visible {\n  outline: 2px solid var(--mc-control-focus);\n  outline-offset: 2px;\n}\n\n:is(.mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="dark"])\n:is(.mc-input, .mc-select-trigger, .mc-popover-search) {\n  border: 1px solid var(--mc-control-border);\n}\n:is(.mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="dark"])\nbutton:focus-visible {\n  outline: 2px solid var(--mc-control-focus);\n  outline-offset: 2px;\n}\n\n/* Semantic layout helpers (replace static inline styles) */\n.mc-row { display: flex; align-items: center; gap: var(--mc-space-2); flex-wrap: wrap; }\n.mc-row.tight { gap: 5px; }\n.mc-row.between { justify-content: space-between; }\n.mc-stack { display: flex; flex-direction: column; gap: var(--mc-space-2); }\n.mc-stack.tight { gap: 2px; }\n.mc-meta { font-size: 11.5px; color: var(--mc-muted); }\n.mc-hint { font-size: 12px; color: var(--mc-muted); line-height: 1.5; }\n.mc-bar { display: flex; align-items: center; gap: var(--mc-space-2); flex-wrap: wrap; width: 100%; }\n.mc-workspace-bar { display: flex; align-items: center; gap: var(--mc-space-2); flex-wrap: wrap; width: 100%; }\n.mc-workspace-bar .mc-input { flex: 1 1 260px; }\n.mc-workspace-label { font-size: 12px; font-weight: 600; }\n.mc-bar-title { font-weight: 600; }\n.mc-grow { flex: 1; min-width: 0; }\n.mc-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n.mc-file-meta { font-size: 11px; color: var(--mc-muted); flex-shrink: 0; }\n.mc-pane-head.wrap { flex-wrap: wrap; }\n.mc-btn.compact { padding: 4px 9px; font-size: 11px; }\n.mc-btn.block { margin-top: auto; justify-content: center; }\n.mc-empty.fill { flex: 1; }\n.mc-lightbox-meta { display: flex; flex-direction: column; gap: var(--mc-space-2); font-size: 12px; color: var(--mc-muted); }\n.mc-divider-top { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--mc-divider); }\n.mc-slot-label { font-size: 11.5px; font-weight: 600; }\n.mc-slot-state { font-size: 10.5px; color: var(--mc-danger); }\n.mc-slot-state.ok { color: var(--mc-mint); }\n.mc-slot-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mc-muted); }\n.mc-novel-title { font-weight: 600; }\n\n.mc-tool-thumb { width: 28px; height: 28px; border-radius: 5px; object-fit: cover; }\n.mc-ratio-box { display: inline-block; border-radius: 2.5px; border: 1.5px solid currentColor; opacity: 0.85; }\n.mc-btn.mini { padding: 2px 8px; font-size: 11px; }\n.mc-btn.grow { flex: 1; justify-content: center; }\n.mc-tile-fallback { padding: 24px; font-size: 12px; color: var(--mc-muted); text-align: center; }\n.mc-lightbox-label { font-size: 12px; }\n.mc-lightbox-prompt { margin-top: 4px; font-size: 12.5px; line-height: 1.5; }\n.mc-lightbox-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: var(--mc-space-2); }\n.mc-gallery { display: flex; flex-direction: column; gap: 12px; }\n.mc-section-label { font-size: 12px; color: var(--mc-muted); }\n.mc-search-input { width: 200px; }\n.mc-pane-body.tight { gap: 6px; }\n.mc-file-group { display: flex; flex-direction: column; gap: 2px; }\n.mc-preflight-row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mc-muted); }\n.mc-preflight-state { color: var(--mc-muted); }\n.mc-preflight-state.ok { color: var(--mc-mint); }\n.mc-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }\n.mc-stack.gap-6 { gap: 6px; }\n.mc-row.gap-6 { gap: 6px; }\n.mc-field-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }\n.mc-field-stack { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }\n.mc-toggle-row { position: relative; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mc-text); cursor: pointer; }\n.mc-toggle-row input[type="checkbox"] {\n  position: absolute;\n  top: 50%;\n  inset-inline-start: 0;\n  width: 16px;\n  height: 16px;\n  margin: 0;\n  opacity: 0;\n  appearance: none;\n  -webkit-appearance: none;\n  transform: translateY(-50%);\n  cursor: pointer;\n}\n.mc-toggle-check {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 16px;\n  width: 16px;\n  height: 16px;\n  border-radius: 4px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  transition: background-color 0.15s ease, border-color 0.15s ease;\n}\n.mc-toggle-row:hover .mc-toggle-check { border-color: var(--mc-control-focus); }\n.mc-toggle-row input[type="checkbox"]:checked + .mc-toggle-check {\n  background: var(--mc-control-focus);\n  border-color: var(--mc-control-focus);\n}\n.mc-toggle-check::after {\n  content: "";\n  width: 4px;\n  height: 8px;\n  border: solid var(--mc-on-accent);\n  border-width: 0 2px 2px 0;\n  transform: rotate(45deg) scale(0);\n  transition: transform 0.12s ease;\n  margin-top: -2px;\n}\n.mc-toggle-row input[type="checkbox"]:checked + .mc-toggle-check::after { transform: rotate(45deg) scale(1); }\n.mc-toggle-row input[type="checkbox"]:focus-visible + .mc-toggle-check { outline: 2px solid var(--mc-focus); outline-offset: 2px; }\n.mc-toggle-row input[type="checkbox"]:disabled + .mc-toggle-check { opacity: 0.5; cursor: not-allowed; }\n.mc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }\n.mc-input.tall { height: 36px; }\n.mc-input.wide { flex: 1 1 220px; }\n.mc-input.wide-200 { flex: 1 1 200px; }\n.mc-input.fixed-180 { width: 180px; }\n\n.mc-novel-reader .mc-markdown-code { margin: var(--mc-space-2) 0; padding: var(--mc-space-3); overflow-x: auto; border: 1px solid var(--mc-divider); border-radius: var(--mc-radius-sm); background: var(--mc-editor-bg); }\n.mc-novel-reader .mc-markdown-code code { display: block; padding: 0; background: transparent; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre; }\n\n.mc-doc-link { flex: 0 0 auto; color: var(--mc-accent); font-size: 12px; text-decoration: none; white-space: nowrap; }\n.mc-doc-link:hover { text-decoration: underline; }\n.mc-doc-link:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 3px; border-radius: var(--mc-radius-sm); }\n\n@media (prefers-reduced-motion: reduce) {\n  .mc-root * { transition: none !important; animation: none !important; }\n}\n\n/* ===== Inspiration Gallery ===== */\n.mc-insp { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 4px 2px 24px; }\n.mc-insp-sources { display: flex; flex-wrap: wrap; gap: 7px; }\n.mc-insp-source { height: 30px; padding: 0 13px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background 140ms ease; }\n.mc-insp-source:hover { border-color: var(--mc-focus); color: var(--mc-text); }\n.mc-insp-source.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }\n.mc-insp-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(150px, 200px); align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-surface); }\n.mc-insp-toolbar .mc-insp-search, .mc-insp-toolbar .mc-select-wrap { width: 100%; }\n.mc-insp-toolbar .mc-select-wrap { display: block; }\n.mc-insp-toolbar .mc-select-trigger { width: 100%; max-width: none; justify-content: space-between; }\n.mc-insp-search { display: flex; align-items: center; gap: 7px; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid var(--mc-input-border); border-radius: var(--mc-radius-pill); background: var(--mc-input-bg); color: var(--mc-muted); }\n.mc-insp-search:focus-within { border-color: var(--mc-input-focus); }\n.mc-insp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mc-input-text); font: inherit; font-size: 12px; }\n.mc-insp-search input::placeholder { color: var(--mc-input-placeholder); }\n.mc-insp-fav-filter { height: 34px; padding: 0 12px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }\n.mc-insp-fav-filter:hover { border-color: var(--mc-focus); color: var(--mc-text); }\n.mc-insp-fav-filter.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }\n.mc-insp-catnav { display: flex; flex-wrap: wrap; gap: 6px; }\n.mc-insp-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }\n.mc-insp-chip em { font-style: normal; font-size: 10px; opacity: 0.75; }\n.mc-insp-chip:hover:not(:disabled) { border-color: var(--mc-focus); color: var(--mc-text); }\n.mc-insp-chip.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }\n.mc-insp-chip:disabled { opacity: 0.4; cursor: default; }\n.mc-insp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); gap: 18px; align-items: start; }\n.mc-insp-results { min-width: 0; display: flex; flex-direction: column; gap: 12px; }\n.mc-insp-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 11.5px; }\n.mc-insp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }\n.mc-insp-group { margin: 0 0 16px; }\n.mc-insp-group:last-child { margin-bottom: 0; }\n.mc-insp-group-head { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 2px 0; color: var(--mc-text); font-size: 12px; font-weight: 700; }\n.mc-insp-group-head em { font-style: normal; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }\n.mc-insp-card { position: relative; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-lg); background: var(--mc-surface); overflow: hidden; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }\n.mc-insp-card:hover { border-color: var(--mc-focus); box-shadow: var(--mc-shadow-1); transform: translateY(-1px); }\n.mc-insp-card.selected { border-color: var(--mc-control-focus); box-shadow: 0 0 0 2px var(--mc-active); }\n.mc-insp-visual { position: relative; aspect-ratio: 1 / 1; width: 100%; overflow: hidden; background: var(--mc-stage-bg); cursor: pointer; }\n.mc-insp-visual:focus-visible, .mc-insp-inspector-image:focus-visible { outline: 2px solid var(--mc-input-focus); outline-offset: 2px; }\n.mc-insp-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.mc-insp-featured { position: absolute; top: 8px; left: 8px; z-index: var(--mc-z-sticky); padding: 2px 6px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 10px; font-weight: 600; }\n.mc-insp-card-fav { position: absolute; top: 8px; right: 8px; z-index: var(--mc-z-sticky); width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--mc-border); background: var(--mc-badge-bg); color: var(--mc-badge-text); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }\n.mc-insp-card-fav:hover { border-color: var(--mc-focus); color: var(--mc-accent); }\n.mc-insp-card-fav.active { color: var(--mc-accent); border-color: var(--mc-focus); }\n.mc-insp-card-body { display: flex; flex-direction: column; gap: 6px; padding: 10px; min-width: 0; }\n.mc-insp-card-title { width: 100%; padding: 0; border: 0; background: transparent; color: var(--mc-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-card-source { overflow: hidden; color: var(--mc-muted); font-size: 10.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--mc-muted); font-size: 10.5px; }\n.mc-insp-card-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-make { flex: 0 0 auto; padding: 3px 9px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-focus); background: var(--mc-active); color: var(--mc-text); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }\n.mc-insp-make:hover { border-color: var(--mc-accent); color: var(--mc-accent); }\n.mc-insp-image-fail { width: 100%; height: 100%; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px; background: var(--mc-surface-2); color: var(--mc-muted); font-size: 11px; line-height: 1.4; text-align: center; }\n.mc-insp-image-retry { padding: 2px 8px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-pill); background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 10.5px; cursor: pointer; }\n.mc-insp-image-retry:hover { border-color: var(--mc-focus); }\n.mc-insp-inspector { position: sticky; top: 0; min-width: 0; overflow: hidden; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-lg); background: var(--mc-surface); box-shadow: var(--mc-shadow-1); }\n.mc-insp-inspector-empty { min-height: 300px; display: grid; place-items: center; padding: 24px; color: var(--mc-muted); font-size: 12px; text-align: center; }\n.mc-insp-inspector-image { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--mc-stage-bg); cursor: zoom-in; }\n.mc-insp-inspector-image img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.mc-insp-zoom-hint { position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 10px; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }\n.mc-insp-inspector-image:hover .mc-insp-zoom-hint { opacity: 1; }\n.mc-insp-inspector-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }\n.mc-insp-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }\n.mc-insp-inspector-head h2 { flex: 1; margin: 0; font-size: 14px; line-height: 1.4; }\n.mc-insp-inspector-fav { flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }\n.mc-insp-inspector-fav:hover, .mc-insp-inspector-fav.active { border-color: var(--mc-focus); color: var(--mc-accent); }\n.mc-insp-origin { margin: 0; color: var(--mc-muted); font-size: 11px; }\n.mc-insp-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--mc-muted); font-size: 10.5px; }\n.mc-insp-source-meta a { min-width: 0; overflow: hidden; color: var(--mc-accent); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-source-meta a:hover { text-decoration: underline; }\n.mc-insp-source-meta span { flex: 0 0 auto; }\n.mc-insp-extra-sources { margin: 0; color: var(--mc-muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }\n.mc-insp-extra-sources a { color: var(--mc-accent); text-decoration: none; }\n.mc-insp-extra-sources a:hover { text-decoration: underline; }\n.mc-insp-desc { margin: 0; color: var(--mc-text); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }\n.mc-insp-tags { display: flex; flex-wrap: wrap; gap: 5px; }\n.mc-insp-tags span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-muted); font-size: 10px; }\n.mc-insp-prompt-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }\n.mc-insp-prompt { max-height: 155px; margin: 0; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-text); font-size: 11px; line-height: 1.55; }\n.mc-insp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }\n.mc-insp-actions button, .mc-insp-source-link { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer; }\n.mc-insp-actions button:hover, .mc-insp-source-link:hover { border-color: var(--mc-focus); color: var(--mc-accent); }\n.mc-insp-actions .primary { grid-column: 1 / -1; border-color: var(--mc-button-border); background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue)); color: var(--mc-on-accent); }\n.mc-insp-actions .primary:hover { border-color: var(--mc-button-border); color: var(--mc-on-accent); filter: brightness(1.06); }\n.mc-insp-more { display: flex; justify-content: center; padding: 4px 0 2px; }\n.mc-insp-end-hint { padding: 18px 0 10px; color: var(--mc-muted); font-size: 11.5px; text-align: center; }\n.mc-insp-sentinel { height: 1px; }\n.mc-insp-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 260px; padding: 30px; border: 1px dashed var(--mc-border); border-radius: var(--mc-radius-md); color: var(--mc-muted); font-size: 12px; text-align: center; }\n.mc-insp-empty.error { border-color: var(--mc-danger); }\n.mc-insp-empty p { margin: 0; }\n.mc-insp-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 12px; border-top: 1px solid var(--mc-divider); color: var(--mc-muted); font-size: 10.5px; }\n.mc-insp-footer a { color: var(--mc-accent); text-decoration: none; }\n.mc-insp-footer a:hover { text-decoration: underline; }\n.mc-insp-footer small { color: var(--mc-muted); font-size: inherit; }\n.mc-insp-lightbox { position: fixed; inset: 0; z-index: var(--mc-z-modal); display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--mc-mask); backdrop-filter: blur(8px); }\n.mc-insp-lightbox-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 90vw; max-height: 90vh; }\n.mc-insp-lightbox-close { position: absolute; top: -14px; right: -14px; z-index: var(--mc-z-sticky); width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: 50%; background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: var(--mc-shadow-1); }\n.mc-insp-lightbox-close:hover { border-color: var(--mc-focus); }\n.mc-insp-lightbox-image { display: flex; align-items: center; justify-content: center; max-width: 85vw; max-height: 82vh; overflow: hidden; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-stage-bg); box-shadow: var(--mc-shadow-2); }\n.mc-insp-lightbox-image img { display: block; width: auto; height: auto; max-width: 85vw; max-height: 82vh; object-fit: contain; }\n.mc-insp-lightbox-image .mc-insp-image-fail { min-width: 320px; min-height: 240px; }\n.mc-insp-lightbox-caption { padding: 5px 12px; border-radius: var(--mc-radius-pill); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 12px; }\n.mc-root[data-layout="narrow"] .mc-insp-layout,\n.mc-root[data-layout="compact"] .mc-insp-layout { grid-template-columns: 1fr; }\n.mc-root[data-layout="narrow"] .mc-insp-inspector,\n.mc-root[data-layout="compact"] .mc-insp-inspector { position: static; }\n.mc-root[data-layout="narrow"] .mc-insp-grid,\n.mc-root[data-layout="compact"] .mc-insp-grid { grid-template-columns: 1fr; }\n.mc-root[data-layout="compact"] .mc-insp-toolbar > * { min-width: 0; }\n';
+var style_default = '\n/* ===== 1. Theme token chain: --dsw-alias-* → .mc-root brand vars → dark fallback ===== */\n.mc-root {\n  --mc-bg: var(--dsw-alias-bg-base, #0b0f17);\n  --mc-surface: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-surface-2: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-popover-bg: var(--dsw-alias-bg-layer-2, #141a26);\n  --mc-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.18));\n  --mc-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-muted: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-active: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  --mc-danger: var(--dsw-alias-state-error-primary, #f87171);\n  --mc-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.55));\n  --mc-accent: var(--dsw-alias-interactive-border-focus, #38bdf8);\n  --mc-mint: var(--dsw-alias-state-success-primary, #5ef2c0);\n  --mc-on-accent: var(--dsw-alias-label-on-accent, #ffffff);\n  --mc-action-green: var(--dsw-alias-state-success-primary, #087f5b);\n  --mc-action-blue: var(--dsw-alias-interactive-border-focus, #0369a1);\n  --mc-media-bg: var(--dsw-alias-bg-layer-3, #080b12);\n  --mc-stage-bg: var(--dsw-alias-bg-base, #060910);\n  --mc-editor-bg: var(--dsw-alias-bg-layer-1, rgba(0, 0, 0, 0.22));\n  --mc-mask: var(--dsw-alias-bg-mask-1, rgba(4, 7, 14, 0.72));\n  --mc-ai-veil: rgba(100, 116, 139, 0.42);\n  --mc-aurora-1: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.09));\n  --mc-aurora-2: var(--dsw-alias-interactive-bg-hover, rgba(56, 189, 248, 0.07));\n  --mc-badge-bg: var(--dsw-alias-bg-layer-2, rgba(8, 12, 20, 0.78));\n  --mc-badge-text: var(--dsw-alias-label-primary, #e2e8f0);\n  --mc-glass: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.05));\n  --mc-glass-strong: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-shadow-1: 0 16px 40px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));\n  --mc-shadow-2: 0 24px 64px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.52));\n  --mc-shadow-pop: 0 16px 44px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.48));\n  --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.2));\n  --mc-radius-xl: 20px;\n  --mc-radius-lg: 16px;\n  --mc-radius-md: 12px;\n  --mc-radius-sm: 9px;\n  --mc-radius-pill: 999px;\n  --mc-divider: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.14));\n  --mc-control-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-control-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-button-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-button-bg-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-button-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-text-hover: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-input-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-input-placeholder: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-input-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-nav-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  --mc-space-1: 4px;\n  --mc-space-2: 8px;\n  --mc-space-3: 12px;\n  --mc-space-4: 16px;\n  --mc-space-5: 20px;\n  --mc-space-6: 24px;\n  --mc-space-7: 32px;\n  --mc-space-8: 40px;\n  --mc-z-sticky: 20;\n  --mc-z-modal-mask: 60;\n  --mc-z-modal: 61;\n  --mc-z-popover: 90;\n  --mc-z-toast: 100;\n  color-scheme: light dark;\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-height: 0;\n  background:\n    radial-gradient(900px 340px at 50% -60px, var(--mc-aurora-1), transparent 70%),\n    radial-gradient(700px 280px at 85% 0%, var(--mc-aurora-2), transparent 65%),\n    var(--mc-bg);\n  color: var(--mc-text);\n  font-family: inherit;\n  font-size: 13px;\n  overflow: hidden;\n  box-sizing: border-box;\n}\n.mc-root *, .mc-root *::before, .mc-root *::after { box-sizing: border-box; }\n\n/* Light shell: same Jimeng hues, deeper readable foregrounds, no dark glass alphas */\nbody:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]),\n.mc-root[data-mc-scheme="light"] {\n  --mc-control-border: var(--dsw-alias-border-l2, #707e91);\n  --mc-control-focus: var(--dsw-alias-interactive-border-focus, #006b54);\n  --mc-bg: var(--dsw-alias-bg-base, #f6f7fb);\n  --mc-surface: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-surface-2: var(--dsw-alias-bg-layer-2, #eef1f6);\n  --mc-popover-bg: var(--dsw-alias-bg-layer-2, #ffffff);\n  --mc-border: var(--dsw-alias-border-l2, #dde3ec);\n  --mc-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-muted: var(--dsw-alias-label-secondary, #5a6678);\n  --mc-active: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.1));\n  --mc-hover: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));\n  --mc-focus: var(--dsw-alias-interactive-border-focus, rgba(13, 155, 118, 0.5));\n  --mc-accent: var(--dsw-alias-interactive-border-focus, #0284c7);\n  --mc-mint: var(--dsw-alias-state-success-primary, #0d9b76);\n  --mc-media-bg: var(--dsw-alias-bg-layer-3, #e8ecf3);\n  --mc-stage-bg: var(--dsw-alias-bg-base, #eef2f8);\n  --mc-editor-bg: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-mask: var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.36));\n  --mc-ai-veil: rgba(100, 116, 139, 0.26);\n  --mc-aurora-1: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.08));\n  --mc-aurora-2: var(--dsw-alias-interactive-bg-hover, rgba(2, 132, 199, 0.07));\n  --mc-badge-bg: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.86));\n  --mc-badge-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-glass: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.72));\n  --mc-glass-strong: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.86));\n  --mc-shadow-1: 0 12px 32px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.08));\n  --mc-shadow-2: 0 20px 48px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.12));\n  --mc-shadow-pop: 0 12px 36px var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.14));\n  --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(15, 23, 42, 0.05));\n  --mc-divider: var(--dsw-alias-border-l1, #e6eaf1);\n  --mc-button-bg: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-button-bg-hover: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-button-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-button-text-hover: var(--dsw-alias-label-primary, #0f172a);\n  --mc-button-border: var(--dsw-alias-border-l2, #d1d5db);\n  --mc-input-bg: var(--dsw-alias-bg-layer-1, #ffffff);\n  --mc-input-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-input-placeholder: var(--dsw-alias-label-secondary, #5a6678);\n  --mc-input-border: var(--dsw-alias-border-l2, #707e91);\n  --mc-input-focus: var(--dsw-alias-interactive-border-focus, #006b54);\n  --mc-nav-text: var(--dsw-alias-label-primary, #0f172a);\n  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(15, 23, 42, 0.05));\n  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(13, 155, 118, 0.1));\n  color-scheme: light;\n}\n\nbody[data-ds-dark-theme] .mc-root:not([data-mc-scheme]),\n.mc-root[data-mc-scheme="dark"] {\n  --mc-bg: var(--dsw-alias-bg-base, #0b0f17);\n  --mc-surface: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-surface-2: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-popover-bg: var(--dsw-alias-bg-layer-2, #141a26);\n  --mc-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.18));\n  --mc-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-muted: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-active: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  --mc-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.55));\n  --mc-accent: var(--dsw-alias-interactive-border-focus, #38bdf8);\n  --mc-mint: var(--dsw-alias-state-success-primary, #5ef2c0);\n  --mc-media-bg: var(--dsw-alias-bg-layer-3, #080b12);\n  --mc-stage-bg: var(--dsw-alias-bg-base, #060910);\n  --mc-editor-bg: var(--dsw-alias-bg-layer-1, rgba(0, 0, 0, 0.22));\n  --mc-mask: var(--dsw-alias-bg-mask-1, rgba(4, 7, 14, 0.72));\n  --mc-ai-veil: rgba(148, 163, 184, 0.24);\n  --mc-aurora-1: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.09));\n  --mc-aurora-2: var(--dsw-alias-interactive-bg-hover, rgba(56, 189, 248, 0.07));\n  --mc-badge-bg: var(--dsw-alias-bg-layer-2, rgba(8, 12, 20, 0.78));\n  --mc-badge-text: var(--dsw-alias-label-primary, #e2e8f0);\n  --mc-glass: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.05));\n  --mc-glass-strong: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));\n  --mc-shadow-1: 0 16px 40px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.24));\n  --mc-shadow-2: 0 24px 64px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.52));\n  --mc-shadow-pop: 0 16px 44px var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.48));\n  --mc-search-bg: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.2));\n  --mc-divider: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.14));\n  --mc-control-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-control-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-button-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-button-bg-hover: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-button-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-text-hover: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-button-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-bg: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.045));\n  --mc-input-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-input-placeholder: var(--dsw-alias-label-secondary, #8d9bb0);\n  --mc-input-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  --mc-input-focus: var(--dsw-alias-interactive-border-focus, rgba(94, 242, 192, 0.65));\n  --mc-nav-text: var(--dsw-alias-label-primary, #eef3fa);\n  --mc-nav-hover-bg: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));\n  --mc-nav-active-bg: var(--dsw-alias-interactive-bg-active, rgba(94, 242, 192, 0.14));\n  color-scheme: dark;\n}\n\n/* ===== 2. Components ===== */\n\n/* Top Command Header */\n.mc-header {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  row-gap: var(--mc-space-2);\n  padding: 10px 18px;\n  border-bottom: 1px solid var(--mc-divider);\n  background: var(--mc-glass);\n  backdrop-filter: blur(16px);\n  flex-shrink: 0;\n  flex-wrap: wrap;\n  position: relative;\n  z-index: var(--mc-z-sticky);\n}\n.mc-root[data-layout="compact"] .mc-header { padding: var(--mc-space-2) var(--mc-space-3); gap: 6px; }\n.mc-root[data-layout="compact"] .mc-mode-pill { padding: 5px 10px; }\n.mc-root[data-layout="compact"] .mc-status-pill { padding: 5px 8px; }\n.mc-root[data-layout="compact"] .mc-status-pill span:last-child { display: none; }\n.mc-root[data-layout="compact"] .mc-header-actions { gap: 6px; }\n.mc-brand {\n  display: flex;\n  align-items: center;\n  gap: 9px;\n  font-weight: 700;\n  font-size: 14.5px;\n  letter-spacing: -0.015em;\n}\n.mc-logo {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 9px;\n  background: linear-gradient(135deg, rgba(94, 242, 192, 0.24), rgba(56, 189, 248, 0.26));\n  color: var(--mc-mint);\n  border: 1px solid rgba(94, 242, 192, 0.42);\n  box-shadow: 0 2px 10px rgba(94, 242, 192, 0.16);\n}\n\n/* Segmented Mode Switcher (Jimeng Pill Bar) */\n.mc-modes {\n  display: flex;\n  align-items: center;\n  gap: 3px;\n  padding: 4px;\n  border-radius: 999px;\n  background: var(--mc-surface-2);\n  border: 1px solid var(--mc-border);\n  overflow-x: auto;\n  scrollbar-width: none;\n  max-width: 100%;\n}\n.mc-modes::-webkit-scrollbar { display: none; }\n.mc-mode-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 13px;\n  border-radius: 999px;\n  border: none;\n  background: transparent;\n  color: var(--mc-nav-text);\n  font: inherit;\n  font-size: 12.5px;\n  font-weight: 500;\n  cursor: pointer;\n  white-space: nowrap;\n  transition: background 150ms ease, color 150ms ease;\n}\n.mc-mode-pill:hover { color: var(--mc-nav-text); background: var(--mc-nav-hover-bg); }\n.mc-mode-pill[aria-pressed="true"] {\n  background: var(--mc-nav-active-bg);\n  color: var(--mc-nav-text);\n  font-weight: 600;\n}\n\n.mc-spacer { flex: 1; min-width: 8px; }\n\n.mc-header-actions {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n}\n.mc-status-pill {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 5px 11px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  font-size: 11.5px;\n  color: var(--mc-muted);\n}\n.mc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mc-muted); }\n.mc-dot.ok { background: var(--mc-mint); box-shadow: 0 0 8px rgba(94, 242, 192, 0.7); }\n.mc-dot.bad { background: var(--dsw-alias-state-warning-primary, #f59e0b); }\n\n.mc-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 6px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-button-border);\n  background: var(--mc-button-bg);\n  color: var(--mc-button-text);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;\n}\n.mc-btn:hover:not(:disabled) {\n  background: var(--mc-button-bg-hover);\n  color: var(--mc-button-text-hover);\n  border-color: var(--mc-button-border);\n}\n.mc-btn:active:not(:disabled) { transform: scale(0.98); }\n.mc-btn:disabled { opacity: 0.45; cursor: not-allowed; }\n.mc-btn.primary {\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  border-color: var(--mc-button-border);\n  font-weight: 700;\n  box-shadow: none;\n}\n.mc-btn.primary:hover:not(:disabled) {\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  border-color: var(--mc-button-border);\n  filter: brightness(1.06);\n}\n.mc-btn.active { background: var(--mc-button-bg-hover); border-color: var(--mc-button-border); color: var(--mc-button-text); }\n.mc-btn.danger { color: var(--mc-danger); }\n\n/* Jimeng Custom Popover Select */\n.mc-select-wrap { position: relative; display: inline-flex; }\n.mc-select-trigger {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 32px;\n  padding: 0 11px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 12px;\n  font-weight: 500;\n  cursor: pointer;\n  max-width: 240px;\n  transition: border-color 140ms ease, background 140ms ease;\n}\n.mc-select-trigger:hover:not(:disabled),\n.mc-select-trigger.open {\n  border-color: var(--mc-input-focus);\n  background: var(--mc-input-bg);\n}\n.mc-select-trigger:focus-visible { outline: 2px solid var(--mc-input-focus); outline-offset: 2px; }\n.mc-select-trigger:disabled { opacity: 0.48; cursor: not-allowed; }\n.mc-select-trigger.mc-select-trigger--unknown { color: var(--mc-muted); border-style: dashed; }\n.mc-select-icon { display: inline-flex; align-items: center; color: var(--mc-mint); flex-shrink: 0; }\n.mc-select-label { color: var(--mc-muted); font-size: 11.5px; flex-shrink: 0; }\n.mc-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-select-chevron { flex-shrink: 0; color: var(--mc-muted); transition: transform 150ms ease; }\n.mc-select-trigger.open .mc-select-chevron { transform: rotate(180deg); color: var(--mc-mint); }\n\n.mc-popover {\n  z-index: var(--mc-z-popover);\n  display: flex;\n  flex-direction: column;\n  border-radius: var(--mc-radius-md);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-popover-bg);\n  backdrop-filter: blur(20px);\n  box-shadow: var(--mc-shadow-pop);\n  padding: 6px;\n  overflow: hidden;\n}\n.mc-popover-search {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  padding: 6px 9px;\n  margin-bottom: 5px;\n  border-radius: 8px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n}\n.mc-popover-search input {\n  flex: 1;\n  min-width: 0;\n  border: none;\n  outline: none;\n  background: transparent;\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 12px;\n}\n.mc-popover-search input::placeholder { color: var(--mc-input-placeholder); }\n.mc-popover-list {\n  overflow-y: auto;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n}\n.mc-popover-head {\n  padding: 6px 9px 3px;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n}\n.mc-popover-head--collapsible {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  width: 100%;\n  border: none;\n  background: transparent;\n  font: inherit;\n  font-size: 10.5px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-popover-head--collapsible:hover { color: var(--mc-text); }\n.mc-popover-head--collapsible.active { color: var(--mc-text); background: var(--mc-hover); border-radius: 6px; }\n.mc-popover-head--collapsible:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; border-radius: 6px; }\n.mc-popover-head-chevron { flex-shrink: 0; transition: transform 0.15s ease; }\n.mc-popover-head--collapsible[aria-expanded="true"] .mc-popover-head-chevron { transform: rotate(90deg); }\n.mc-popover-group { display: flex; flex-direction: column; }\n.mc-popover-group-body { display: flex; flex-direction: column; gap: 2px; }\n.mc-popover-item {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  padding: 7px 10px;\n  border-radius: 8px;\n  border: none;\n  background: transparent;\n  color: var(--mc-text);\n  font: inherit;\n  font-size: 12.5px;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-popover-item:hover, .mc-popover-item:focus-visible { background: var(--mc-hover); outline: none; }\n.mc-popover-item.active { background: var(--mc-active); color: var(--mc-mint); font-weight: 600; }\n.mc-popover-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }\n.mc-popover-item-text small { font-size: 11px; color: var(--mc-muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-popover-check { color: var(--mc-mint); flex-shrink: 0; }\n.mc-popover-empty { padding: 14px; text-align: center; font-size: 12px; color: var(--mc-muted); }\n\n/* Banner (layout level, full row, no radius) */\n.mc-banner {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  padding: var(--mc-space-2) 18px;\n  font-size: 12px;\n  border-bottom: 1px solid var(--mc-divider);\n  border-radius: 0;\n  background: rgba(245, 158, 11, 0.12);\n  color: var(--mc-text);\n}\n.mc-banner.error { background: rgba(248, 113, 113, 0.14); color: var(--mc-danger); }\n.mc-banner.workspace { background: var(--mc-surface); }\n.mc-banner.success { background: var(--mc-surface-2); box-shadow: inset 3px 0 0 var(--mc-mint); }\n.mc-dispatch-success { flex-wrap: wrap; }\n.mc-dispatch-incomplete { flex-wrap: wrap; }\n.mc-btn[aria-busy="true"] { cursor: progress; }\n.mc-btn[aria-disabled="true"]:not(:disabled) { opacity: 0.6; cursor: progress; }\n\n/* Notice (in-card / in-panel / in-dialog, rounded, variant driven) */\n.mc-notice {\n  display: flex;\n  align-items: flex-start;\n  gap: var(--mc-space-2);\n  padding: var(--mc-space-2) var(--mc-space-3);\n  border-radius: var(--mc-radius-md);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface-2);\n  color: var(--mc-muted);\n  font-size: 12px;\n  line-height: 1.5;\n}\n.mc-notice.error { border-color: var(--mc-danger); color: var(--mc-danger); background: rgba(248, 113, 113, 0.08); }\n.mc-notice.warning { border-color: var(--dsw-alias-state-warning-primary, #f59e0b); color: var(--mc-text); background: rgba(245, 158, 11, 0.12); }\n.mc-notice.info { border-color: var(--mc-border); color: var(--mc-muted); background: var(--mc-surface-2); }\n\n/* Main Body */\n.mc-body-wrap { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }\n.mc-scroll { flex: 1; min-width: 0; overflow-y: auto; padding: 22px 26px 52px; }\n.mc-root[data-layout="medium"] .mc-scroll { padding: 18px 20px 40px; }\n.mc-root[data-layout="narrow"] .mc-scroll { padding: 14px 16px 32px; }\n.mc-root[data-layout="compact"] .mc-scroll { padding: 12px 12px 24px; }\n.mc-wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }\n\n/* Hero Greeting */\n.mc-hero { text-align: center; padding: 20px 12px 4px; transition: padding 180ms ease; }\n.mc-hero.compact { padding: 2px 4px 0; text-align: left; }\n.mc-hero h1 {\n  margin: 0;\n  font-size: 28px;\n  font-weight: 700;\n  letter-spacing: -0.025em;\n  background: linear-gradient(115deg, var(--mc-text) 25%, var(--mc-mint) 95%);\n  -webkit-background-clip: text;\n  background-clip: text;\n  -webkit-text-fill-color: transparent;\n}\n.mc-hero.compact h1 { font-size: 18px; }\n.mc-hero p { margin: 7px 0 0; color: var(--mc-muted); font-size: 13px; }\n.mc-hero.compact p { display: none; }\n\n/* Jimeng Elevated Composer Card */\n.mc-composer {\n  border-radius: var(--mc-radius-xl);\n  border: none;\n  background: linear-gradient(180deg, var(--mc-glass-strong), var(--mc-glass));\n  backdrop-filter: blur(18px);\n  padding: 16px 18px 14px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  box-shadow: var(--mc-shadow-1);\n  transition: border-color 160ms ease, box-shadow 160ms ease;\n}\n.mc-composer:focus-within {\n  box-shadow: var(--mc-shadow-1), 0 10px 34px var(--mc-active);\n}\n.mc-composer-top {\n  display: flex;\n  gap: 14px;\n  align-items: flex-start;\n  flex-wrap: wrap;\n  padding: 8px 10px;\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-input-bg);\n}\n.mc-ref-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }\n.mc-ref-slot {\n  position: relative;\n  width: 64px;\n  height: 64px;\n  padding: 0;\n  border-radius: 12px;\n  border: 1px dashed var(--mc-muted);\n  background: var(--mc-surface-2);\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 3px;\n  color: var(--mc-muted);\n  font: inherit;\n  font-size: 11px;\n  cursor: pointer;\n  overflow: hidden;\n  transition: border-color 140ms ease, color 140ms ease;\n}\n.mc-ref-slot:hover { border-color: var(--mc-mint); color: var(--mc-text); }\n.mc-ref-slot.filled { border-style: solid; cursor: default; }\n.mc-ref-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.mc-ref-replace {\n  width: 100%;\n  height: 100%;\n  padding: 0;\n  border: 0;\n  background: transparent;\n  color: inherit;\n  display: block;\n  cursor: pointer;\n}\n.mc-ref-replace:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: -3px; border-radius: 11px; }\n.mc-ref-remove {\n  position: absolute;\n  top: 4px;\n  right: 4px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 24px;\n  height: 24px;\n  padding: 0;\n  border-radius: 50%;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-popover-bg);\n  color: var(--mc-text);\n  font-size: 16px;\n  cursor: pointer;\n  line-height: 1;\n  box-shadow: var(--mc-shadow-1);\n}\n.mc-ref-remove:hover { color: var(--mc-danger); border-color: var(--mc-danger); }\n.mc-ref-remove:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 1px; }\n\n.mc-textarea {\n  flex: 1;\n  min-width: 240px;\n  min-height: 74px;\n  resize: vertical;\n  border: none;\n  outline: none;\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 14.5px;\n  line-height: 1.6;\n}\n.mc-composer .mc-textarea { min-height: 111px; }\n.mc-textarea:focus, .mc-textarea:focus-visible { outline: none; border: none; }\n.mc-textarea::placeholder { color: var(--mc-input-placeholder); }\n\n.mc-ai-input { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; }\n.mc-ai-host { position: relative; }\n.mc-ai-host.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }\n.mc-ai-veil {\n  position: absolute;\n  inset: 0;\n  z-index: var(--mc-z-sticky);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  flex-wrap: wrap;\n  gap: 10px;\n  padding: 12px;\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-ai-veil);\n  backdrop-filter: blur(1px);\n  cursor: progress;\n}\n.mc-ai-veil-status {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n  max-width: 100%;\n  padding: 6px 11px;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-pill);\n  background: var(--mc-popover-bg);\n  color: var(--mc-text);\n  font-size: 12.5px;\n  font-weight: 600;\n  box-shadow: var(--mc-shadow-1);\n}\n.mc-ai-veil-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-ai-veil-open { flex-shrink: 0; white-space: nowrap; box-shadow: var(--mc-shadow-1); }\n\n.mc-composer-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding-top: 10px;\n  border-top: 1px solid var(--mc-border);\n}\n.mc-input {\n  height: 32px;\n  padding: 0 12px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font: inherit;\n  font-size: 12px;\n  outline: none;\n}\n.mc-input:hover:not(:disabled) { background: var(--mc-input-bg); }\n.mc-input:focus, .mc-input:focus-visible { border-color: var(--mc-input-focus); outline: none; background: var(--mc-input-bg); }\n.mc-popover-search:focus-within { border-color: var(--mc-input-focus); outline: none; background: var(--mc-input-bg); }\n.mc-input::placeholder { color: var(--mc-input-placeholder); }\n.mc-send-circle {\n  margin-left: auto;\n  display: inline-flex;\n  align-items: center;\n  gap: 7px;\n  padding: 0 18px;\n  height: 36px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-button-border);\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  font: inherit;\n  font-size: 13px;\n  font-weight: 700;\n  cursor: pointer;\n  box-shadow: none;\n  transition: background 140ms ease, color 140ms ease, filter 140ms ease, transform 120ms ease;\n}\n.mc-send-circle:hover:not(:disabled) {\n  background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue));\n  color: var(--mc-on-accent);\n  border-color: var(--mc-button-border);\n  filter: brightness(1.07);\n  transform: translateY(-1px);\n}\n.mc-send-circle:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }\n\n/* Ideas & Quick Cards */\n.mc-ideas { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }\n.mc-idea {\n  padding: 5px 12px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  font: inherit;\n  font-size: 11.5px;\n  cursor: pointer;\n  max-width: 340px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  transition: border-color 140ms ease, color 140ms ease;\n}\n.mc-idea:hover { color: var(--mc-text); border-color: var(--mc-mint); }\n\n.mc-cards-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }\n.mc-root[data-layout="narrow"] .mc-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.mc-root[data-layout="compact"] .mc-cards-grid { grid-template-columns: 1fr; }\n\n.mc-quick-card {\n  text-align: left;\n  padding: 15px 16px;\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: linear-gradient(145deg, var(--mc-glass-strong), var(--mc-glass));\n  color: var(--mc-text);\n  font: inherit;\n  cursor: pointer;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;\n}\n.mc-quick-card:hover { transform: translateY(-2px); border-color: var(--mc-focus); background: var(--mc-active); }\n.mc-quick-title { font-weight: 600; font-size: 13.5px; }\n.mc-quick-desc { font-size: 11.5px; color: var(--mc-muted); line-height: 1.45; }\n\n.mc-project-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mc-space-3); }\n.mc-root[data-layout="medium"] .mc-project-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.mc-root[data-layout="narrow"] .mc-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.mc-root[data-layout="compact"] .mc-project-grid { grid-template-columns: 1fr; }\n.mc-project-card {\n  min-width: 0;\n  padding: 0;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  overflow: hidden;\n  transition: border-color 150ms ease, transform 150ms ease, background 150ms ease;\n}\n.mc-project-card:hover { border-color: var(--mc-focus); transform: translateY(-2px); }\n.mc-project-card.selected { border-color: var(--mc-control-focus); background: var(--mc-active); }\n.mc-project-cover { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; background: var(--mc-stage-bg); overflow: hidden; }\n.mc-project-cover img { width: 100%; height: 100%; object-fit: contain; }\n.mc-project-monogram { font-size: 20px; font-weight: 800; letter-spacing: 0.12em; color: var(--mc-mint); }\n.mc-project-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--mc-space-3); }\n.mc-project-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mc-muted); font-size: 10.5px; }\n.mc-project-status { color: var(--mc-muted); font-size: 11px; }\n.mc-project-status.ready { color: var(--mc-mint); }\n.mc-project-card.novel { display: flex; align-items: stretch; min-height: 116px; }\n.mc-novel-card-index { display: flex; align-items: center; justify-content: center; flex: 0 0 58px; background: var(--mc-surface-2); color: var(--mc-mint); font-size: 22px; font-weight: 750; }\n.mc-project-card.novel .mc-project-body { justify-content: center; flex: 1; }\n\n/* Works Waterfall */\n.mc-gallery-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }\n.mc-gallery-head h2 { margin: 0; font-size: 15.5px; font-weight: 600; }\n.mc-grid {\n  display: grid;\n  gap: 14px;\n  width: 100%;\n  max-width: 100%;\n  margin: 0 auto;\n}\n.mc-waterfall-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }\n\n.mc-tile {\n  width: 100%;\n  margin: 0;\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  transition: border-color 150ms ease, transform 150ms ease;\n}\n.mc-tile:hover { border-color: var(--mc-focus); transform: translateY(-1px); }\n.mc-tile-media {\n  position: relative;\n  width: 100%;\n  background: var(--mc-media-bg);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  overflow: hidden;\n}\n.mc-tile-media.empty { min-height: 160px; }\n.mc-tile-media img, .mc-tile-media video { width: 100%; height: auto; display: block; object-fit: contain; }\n.mc-tile-loading {\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: var(--mc-space-3);\n  min-width: 0;\n  padding: 32px 20px;\n  color: var(--mc-muted);\n  font-size: 12px;\n  line-height: 1.5;\n  text-align: center;\n  overflow-wrap: anywhere;\n}\n.mc-loading-spinner { width: 34px; height: 34px; border: 3px solid var(--mc-border); border-top-color: var(--mc-mint); border-radius: 50%; animation: mc-loading-spin 800ms linear infinite; }\n.mc-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: 0.85; animation: mc-loading-spin 700ms linear infinite; flex-shrink: 0; }\n@keyframes mc-loading-spin { to { transform: rotate(360deg); } }\n.mc-tile-badge {\n  position: absolute;\n  top: 9px;\n  left: 9px;\n  padding: 3px 9px;\n  border-radius: 999px;\n  background: var(--mc-badge-bg);\n  backdrop-filter: blur(8px);\n  color: var(--mc-badge-text);\n  font-size: 11px;\n  border: 1px solid var(--mc-border);\n}\n.mc-tile-media .mc-tile-badge { left: auto; right: 9px; }\n.mc-work-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 10px; }\n.mc-tile-status-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; background: var(--mc-mint); }\n.mc-work-badge .mc-tile-status-dot { width: 6px; height: 6px; }\n.mc-tile-status-dot.failed { background: var(--mc-danger); }\n.mc-tile-body { padding: 11px 12px; display: flex; flex-direction: column; gap: 7px; }\n.mc-tile-prompt { font-size: 12px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.mc-tile-meta { font-size: 11px; color: var(--mc-muted); display: flex; justify-content: space-between; gap: 6px; }\n.mc-tile-actions { display: flex; gap: 5px; flex-wrap: wrap; }\n.mc-tile-actions .mc-btn { padding: 3px 9px; font-size: 11px; gap: 4px; font-weight: 600; }\n.mc-lightbox-media {\n  background: var(--mc-media-bg);\n  border-radius: var(--mc-radius-md);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  min-height: 260px;\n  overflow: hidden;\n}\n.mc-lightbox-media img, .mc-lightbox-media video { max-width: 100%; max-height: 65vh; width: auto; height: auto; object-fit: contain; display: block; }\n\n/* Game & Novel Workbenches */\n.mc-workbench-bar {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  flex-wrap: wrap;\n  padding: 12px 15px;\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  backdrop-filter: blur(12px);\n}\n.mc-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(270px, 0.9fr); gap: 14px; min-height: 480px; }\n.mc-split.files-first { grid-template-columns: minmax(250px, 0.68fr) minmax(0, 1.55fr); }\n.mc-root[data-layout="medium"] .mc-split { min-height: 420px; }\n.mc-root[data-layout="compact"] .mc-split,\n.mc-root[data-layout="narrow"] .mc-split { grid-template-columns: 1fr; min-height: 0; max-height: none; }\n.mc-root[data-layout="compact"] .mc-pane,\n.mc-root[data-layout="narrow"] .mc-pane { min-height: 240px; }\n\n.mc-pane {\n  border-radius: var(--mc-radius-lg);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  display: flex;\n  flex-direction: column;\n  min-height: 380px;\n  overflow: hidden;\n}\n.mc-pane-head {\n  padding: 10px 14px;\n  border-bottom: 1px solid var(--mc-border);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  font-weight: 600;\n  font-size: 12.5px;\n}\n.mc-pane-body { padding: 14px; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; }\n\n.mc-stage-wrap {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: var(--mc-stage-bg);\n  border-radius: 12px;\n  padding: 10px;\n  border: 1px solid var(--mc-border);\n  min-height: 420px;\n}\n.mc-iframe-stage { width: 100%; height: 420px; border: none; background: var(--mc-media-bg); border-radius: 8px; }\n.mc-iframe-stage.portrait { width: 290px; height: 500px; border: 2px solid var(--mc-muted); border-radius: 22px; }\n.mc-iframe-stage.desktop { width: 100%; aspect-ratio: 16 / 9; height: auto; max-height: 460px; }\n\n.mc-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }\n.mc-slot-card {\n  padding: 8px;\n  border-radius: 10px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface-2);\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  align-items: center;\n  text-align: center;\n}\n.mc-slot-thumb {\n  width: 64px;\n  height: 64px;\n  border-radius: 8px;\n  border: 1px solid var(--mc-border);\n  background: repeating-conic-gradient(var(--mc-hover) 0% 25%, transparent 0% 50%) 50% / 12px 12px;\n  object-fit: contain;\n}\n\n.mc-group-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 6px 8px 4px;\n  font-size: 11px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n}\n.mc-file-btn {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  width: 100%;\n  padding: 7px 10px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n  color: var(--mc-text);\n  font: inherit;\n  font-size: 12px;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-file-btn:hover { background: var(--mc-hover); }\n.mc-file-btn[aria-current="true"] { background: var(--mc-active); color: var(--mc-mint); border-color: var(--mc-focus); font-weight: 600; }\n\n.mc-novel-reader {\n  max-width: 720px;\n  margin: 0 auto;\n  width: 100%;\n  padding: 12px 16px 32px;\n  line-height: 1.85;\n  font-size: 14.5px;\n  color: var(--mc-text);\n}\n.mc-novel-reader h1 { font-size: 22px; margin: 0 0 16px; letter-spacing: -0.015em; border-bottom: 1px solid var(--mc-border); padding-bottom: 10px; }\n.mc-novel-reader h2 { font-size: 17px; margin: 20px 0 10px; color: var(--mc-mint); }\n.mc-novel-reader h3 { font-size: 14.5px; margin: 14px 0 8px; }\n.mc-novel-reader p { margin: 0 0 12px; }\n.mc-novel-reader blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--mc-mint); background: var(--mc-surface-2); border-radius: 0 8px 8px 0; color: var(--mc-muted); }\n.mc-novel-reader ul { margin: 8px 0 12px; padding-left: 20px; }\n.mc-novel-reader hr { border: none; border-top: 1px solid var(--mc-border); margin: 18px 0; }\n.mc-novel-reader code { padding: 2px 5px; border-radius: 4px; background: var(--mc-surface-2); font-size: 12.5px; }\n\n.mc-editor {\n  width: 100%;\n  min-height: 360px;\n  flex: 1;\n  padding: 12px 14px;\n  border-radius: var(--mc-radius-md);\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  color: var(--mc-input-text);\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 13px;\n  line-height: 1.65;\n  resize: vertical;\n  outline: none;\n}\n.mc-editor:hover { background: var(--mc-input-bg); }\n.mc-editor:focus { border-color: var(--mc-input-focus); background: var(--mc-input-bg); }\n.mc-editor::placeholder { color: var(--mc-input-placeholder); }\n\n/* Settings dialog sections */\n.mc-fieldset {\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  padding: 12px;\n  margin: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  background: var(--mc-surface);\n}\n.mc-default-models { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 8px; }\n.mc-default-models > div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--mc-radius-sm); background: var(--mc-surface-alt); }\n.mc-default-models span { color: var(--mc-muted); font-size: 12px; }\n.mc-default-models strong { font-size: 13px; overflow-wrap: anywhere; }\n.mc-default-provider-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }\n.mc-default-provider-tab {\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-pill);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  padding: 5px 12px;\n  font: inherit;\n  font-size: 12px;\n  cursor: pointer;\n}\n.mc-default-provider-tab:hover { color: var(--mc-text); background: var(--mc-hover); }\n.mc-default-provider-tab.active {\n  color: var(--mc-mint);\n  background: var(--mc-active);\n  border-color: var(--mc-control-focus);\n  font-weight: 600;\n}\n.mc-default-provider-tab:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; }\n.mc-default-models-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }\n.mc-fieldset > legend {\n  padding: 0 6px;\n  font-size: 11.5px;\n  font-weight: 700;\n  color: var(--mc-muted);\n  text-transform: uppercase;\n  letter-spacing: 0.04em;\n}\n.mc-key-row .mc-input { flex: 1 1 240px; min-width: 0; }\n.mc-key-row .mc-probe-button { flex: 0 0 auto; }\n.mc-probe-result { margin: 0; }\n.mc-probe-result.success { color: var(--mc-mint); }\n.mc-probe-result.error { color: var(--mc-danger); }\n.mc-probe-result.unsupported { color: var(--mc-muted); }\n\n.mc-channel-card {\n  padding: 12px;\n  border-radius: 12px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface);\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.mc-channel-id {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 11.5px;\n  padding: 2px 8px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-surface-2);\n  color: var(--mc-muted);\n}\n.mc-tag-legacy {\n  padding: 2px 8px;\n  border-radius: 999px;\n  border: 1px dashed var(--mc-muted);\n  color: var(--mc-muted);\n  font-size: 10.5px;\n}\n\n.mc-directory-modal { width: min(680px, 96vw); }\n.mc-directory-crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }\n.mc-directory-crumb { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }\n.mc-directory-current { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mc-muted); font-size: 12px; }\n.mc-directory-list { min-height: 180px; max-height: 320px; overflow-y: auto; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-surface); }\n.mc-directory-entry { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--mc-divider); background: transparent; color: var(--mc-text); text-align: left; cursor: pointer; }\n.mc-directory-entry:hover { background: var(--mc-surface-alt); }\n.mc-directory-entry:last-child { border-bottom: 0; }\n.mc-empty-inline { padding: 24px 12px; color: var(--mc-muted); text-align: center; font-size: 12px; }\n\n/* Modals & Lightbox */\n.mc-modal-backdrop {\n  position: fixed;\n  inset: 0;\n  z-index: var(--mc-z-modal-mask);\n  background: var(--mc-mask);\n  backdrop-filter: blur(8px);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  padding: 18px;\n}\n.mc-modal {\n  position: relative;\n  z-index: var(--mc-z-modal);\n  width: min(880px, 100%);\n  max-height: 90vh;\n  border-radius: var(--mc-radius-xl);\n  border: 1px solid var(--mc-border);\n  background: var(--mc-popover-bg);\n  color: var(--mc-text);\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  box-shadow: var(--mc-shadow-2);\n}\n.mc-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--mc-border); display: flex; align-items: center; justify-content: space-between; font-weight: 600; }\n.mc-modal-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }\n.mc-modal-foot {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 10px;\n  flex-wrap: wrap;\n  padding: 12px 18px;\n  border-top: 1px solid var(--mc-border);\n}\n.mc-work-modal {\n  width: min(1120px, 96vw);\n  height: min(900px, 94vh);\n  max-height: 94vh;\n}\n.mc-session-modal { width: min(560px, 96vw); }\n.mc-session-list {\n  display: flex;\n  flex-direction: column;\n  gap: var(--mc-space-2);\n  min-height: 0;\n  max-height: min(50vh, 420px);\n  overflow-y: auto;\n}\n.mc-session-option {\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 3px;\n  width: 100%;\n  padding: 10px 12px;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n.mc-session-option:hover:not(:disabled) { border-color: var(--mc-focus); background: var(--mc-surface-alt); }\n.mc-session-option:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 2px; }\n.mc-session-option:disabled { opacity: 0.6; cursor: default; }\n.mc-session-option.active { border-color: var(--mc-control-focus); background: var(--mc-active); }\n.mc-session-option-new { border-style: dashed; }\n.mc-session-option-title { font-size: 13px; font-weight: 600; }\n.mc-session-option-meta { font-size: 11.5px; color: var(--mc-muted); overflow-wrap: anywhere; }\n.mc-image-picker { width: min(920px, 96vw); }\n.mc-image-picker .mc-modal-head,\n.mc-image-picker .mc-modal-foot { flex-shrink: 0; }\n.mc-image-picker .mc-modal-body { flex: 1; min-height: 0; }\n.mc-image-picker-head { display: flex; flex-direction: column; gap: 3px; min-width: 0; }\n.mc-image-picker-hint { color: var(--mc-muted); font-size: 11.5px; font-weight: 400; line-height: 1.4; }\n.mc-image-picker-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }\n.mc-image-picker-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; }\n.mc-image-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }\n.mc-image-picker-card {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  padding: 0;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n  overflow: hidden;\n}\n.mc-image-picker-card:hover:not(:disabled) { border-color: var(--mc-focus); background: var(--mc-hover); }\n.mc-image-picker-card:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 2px; }\n.mc-image-picker-card.selected { border-color: var(--mc-control-focus); box-shadow: 0 0 0 2px var(--mc-active); }\n.mc-image-picker-card:disabled { opacity: 0.58; cursor: not-allowed; }\n.mc-image-picker-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; background: var(--mc-media-bg); overflow: hidden; }\n.mc-image-picker-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }\n.mc-image-picker-card-body { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 9px 10px; }\n.mc-image-picker-prompt {\n  font-size: 12px;\n  line-height: 1.4;\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n  overflow-wrap: anywhere;\n}\n.mc-image-picker-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; color: var(--mc-muted); font-size: 10.5px; }\n.mc-image-picker-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-image-picker-state { flex: 0 0 auto; color: var(--mc-muted); font-weight: 600; }\n.mc-image-picker-order {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  min-width: 22px;\n  height: 22px;\n  padding: 0 6px;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-pill);\n  background: var(--mc-badge-bg);\n  color: var(--mc-badge-text);\n  font-size: 11px;\n  font-weight: 700;\n}\n.mc-image-picker-empty {\n  padding: 26px 18px;\n  border: 1px dashed var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  color: var(--mc-muted);\n  font-size: 12px;\n  line-height: 1.5;\n  text-align: center;\n}\n.mc-root[data-layout="compact"] .mc-image-picker-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }\n.mc-work-modal .mc-modal-body { flex: 1; min-height: 0; }\n.mc-work-modal .mc-lightbox-media { min-height: 280px; height: auto; max-height: 62vh; flex: 0 0 auto; }\n.mc-work-modal .mc-lightbox-media img,\n.mc-work-modal .mc-lightbox-media video { max-height: 60vh; }\n.mc-work-modal .mc-game-lightbox-media { height: min(56vh, 620px); min-height: 360px; max-height: none; }\n.mc-game-lightbox-frame { width: 100%; height: 100%; border: none; background: var(--mc-stage-bg); }\n.mc-create-modal { width: min(1040px, 96vw); max-height: 92vh; }\n.mc-template-controls .mc-select-wrap, .mc-template-controls .mc-select-trigger { width: 100%; max-width: none; }\n.mc-template-summary { flex-direction: column; gap: var(--mc-space-1); }\n.mc-game-prompt { width: 100%; min-height: 104px; padding: 12px; border-radius: var(--mc-radius-md); background: var(--mc-input-bg); color: var(--mc-input-text); resize: vertical; }\n.mc-asset-picker { display: flex; flex-direction: column; gap: var(--mc-space-2); }\n.mc-asset-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--mc-space-3); }\n.mc-root[data-layout="medium"] .mc-asset-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.mc-root[data-layout="narrow"] .mc-asset-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.mc-root[data-layout="compact"] .mc-asset-picker-grid { grid-template-columns: 1fr; }\n.mc-asset-option {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  gap: var(--mc-space-2);\n  min-width: 0;\n  padding: var(--mc-space-2);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  cursor: pointer;\n  overflow: hidden;\n}\n.mc-asset-option:hover { border-color: var(--mc-focus); }\n.mc-asset-option.selected { border-color: var(--mc-control-focus); background: var(--mc-active); }\n.mc-asset-option input { position: absolute; top: 14px; right: 14px; width: 20px; height: 20px; margin: 0; accent-color: var(--mc-mint); cursor: pointer; }\n.mc-asset-thumb { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: var(--mc-radius-sm); background: var(--mc-media-bg); overflow: hidden; }\n.mc-asset-thumb img, .mc-asset-thumb video { width: 100%; height: 100%; object-fit: contain; display: block; }\n.mc-asset-prompt { min-height: 32px; font-size: 11.5px; line-height: 1.4; color: var(--mc-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }\n.mc-empty.compact { padding: var(--mc-space-5); }\n.mc-lightbox-grid { display: flex; flex-direction: column; gap: 16px; height: auto; min-height: 0; }\n.mc-lightbox-grid > .mc-lightbox-media { order: 0; }\n.mc-lightbox-grid > .mc-lightbox-meta { order: 1; }\n.mc-lightbox-prompt { white-space: pre-wrap; overflow-wrap: anywhere; }\n\n.mc-empty {\n  text-align: center;\n  padding: 46px 20px;\n  border-radius: var(--mc-radius-lg);\n  border: 1px dashed var(--mc-border);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 9px;\n}\n\n.mc-toast {\n  position: fixed;\n  bottom: 22px;\n  right: 24px;\n  z-index: var(--mc-z-toast);\n  padding: 10px 16px;\n  border-radius: 999px;\n  border: 1px solid var(--mc-focus);\n  background: var(--mc-popover-bg);\n  backdrop-filter: blur(12px);\n  color: var(--mc-text);\n  font-size: 12.5px;\n  box-shadow: var(--mc-shadow-pop);\n}\n\n.mc-tool-row {\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  padding: 6px 11px;\n  border-radius: 10px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.25));\n  background: var(--dsw-alias-bg-layer-1, rgba(148, 163, 184, 0.06));\n  font-size: 12px;\n}\n\n:is(body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="light"])\n:is(.mc-input, .mc-select-trigger, .mc-popover-search) {\n  border: 1px solid var(--mc-control-border);\n}\n:is(body:not([data-ds-dark-theme]) .mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="light"])\nbutton:focus-visible {\n  outline: 2px solid var(--mc-control-focus);\n  outline-offset: 2px;\n}\n\n:is(.mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="dark"])\n:is(.mc-input, .mc-select-trigger, .mc-popover-search) {\n  border: 1px solid var(--mc-control-border);\n}\n:is(.mc-root:not([data-mc-scheme]), .mc-root[data-mc-scheme="dark"])\nbutton:focus-visible {\n  outline: 2px solid var(--mc-control-focus);\n  outline-offset: 2px;\n}\n\n/* Semantic layout helpers (replace static inline styles) */\n.mc-row { display: flex; align-items: center; gap: var(--mc-space-2); flex-wrap: wrap; }\n.mc-row.tight { gap: 5px; }\n.mc-row.between { justify-content: space-between; }\n.mc-stack { display: flex; flex-direction: column; gap: var(--mc-space-2); }\n.mc-stack.tight { gap: 2px; }\n.mc-meta { font-size: 11.5px; color: var(--mc-muted); }\n.mc-hint { font-size: 12px; color: var(--mc-muted); line-height: 1.5; }\n.mc-bar { display: flex; align-items: center; gap: var(--mc-space-2); flex-wrap: wrap; width: 100%; }\n.mc-workspace-bar { display: flex; align-items: center; gap: var(--mc-space-2); flex-wrap: wrap; width: 100%; }\n.mc-workspace-bar .mc-input { flex: 1 1 260px; }\n.mc-workspace-label { font-size: 12px; font-weight: 600; }\n.mc-bar-title { font-weight: 600; }\n.mc-grow { flex: 1; min-width: 0; }\n.mc-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n.mc-file-meta { font-size: 11px; color: var(--mc-muted); flex-shrink: 0; }\n.mc-pane-head.wrap { flex-wrap: wrap; }\n.mc-btn.compact { padding: 4px 9px; font-size: 11px; }\n.mc-btn.block { margin-top: auto; justify-content: center; }\n.mc-empty.fill { flex: 1; }\n.mc-lightbox-meta { display: flex; flex-direction: column; gap: var(--mc-space-2); font-size: 12px; color: var(--mc-muted); }\n.mc-divider-top { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--mc-divider); }\n.mc-slot-label { font-size: 11.5px; font-weight: 600; }\n.mc-slot-state { font-size: 10.5px; color: var(--mc-danger); }\n.mc-slot-state.ok { color: var(--mc-mint); }\n.mc-slot-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mc-muted); }\n.mc-novel-title { font-weight: 600; }\n\n.mc-tool-thumb { width: 28px; height: 28px; border-radius: 5px; object-fit: cover; }\n.mc-ratio-box { display: inline-block; border-radius: 2.5px; border: 1.5px solid currentColor; opacity: 0.85; }\n.mc-btn.mini { padding: 2px 8px; font-size: 11px; }\n.mc-btn.grow { flex: 1; justify-content: center; }\n.mc-tile-fallback {\n  min-width: 0;\n  max-width: 100%;\n  padding: 36px 20px 24px;\n  color: var(--mc-muted);\n  font-size: 12px;\n  line-height: 1.5;\n  text-align: center;\n  overflow-wrap: anywhere;\n}\n.mc-lightbox-label { font-size: 12px; }\n.mc-lightbox-prompt { margin-top: 4px; font-size: 12.5px; line-height: 1.5; }\n.mc-lightbox-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: var(--mc-space-2); }\n.mc-gallery { display: flex; flex-direction: column; gap: 12px; }\n.mc-section-label { font-size: 12px; color: var(--mc-muted); }\n.mc-search-input { width: 200px; }\n.mc-pane-body.tight { gap: 6px; }\n.mc-file-group { display: flex; flex-direction: column; gap: 2px; }\n.mc-preflight-row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mc-muted); }\n.mc-preflight-state { color: var(--mc-muted); }\n.mc-preflight-state.ok { color: var(--mc-mint); }\n.mc-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }\n.mc-stack.gap-6 { gap: 6px; }\n.mc-row.gap-6 { gap: 6px; }\n.mc-field-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }\n.mc-field-stack { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }\n.mc-toggle-row { position: relative; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mc-text); cursor: pointer; }\n.mc-toggle-row input[type="checkbox"] {\n  position: absolute;\n  top: 50%;\n  inset-inline-start: 0;\n  width: 16px;\n  height: 16px;\n  margin: 0;\n  opacity: 0;\n  appearance: none;\n  -webkit-appearance: none;\n  transform: translateY(-50%);\n  cursor: pointer;\n}\n.mc-toggle-check {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 16px;\n  width: 16px;\n  height: 16px;\n  border-radius: 4px;\n  border: 1px solid var(--mc-input-border);\n  background: var(--mc-input-bg);\n  transition: background-color 0.15s ease, border-color 0.15s ease;\n}\n.mc-toggle-row:hover .mc-toggle-check { border-color: var(--mc-control-focus); }\n.mc-toggle-row input[type="checkbox"]:checked + .mc-toggle-check {\n  background: var(--mc-control-focus);\n  border-color: var(--mc-control-focus);\n}\n.mc-toggle-check::after {\n  content: "";\n  width: 4px;\n  height: 8px;\n  border: solid var(--mc-on-accent);\n  border-width: 0 2px 2px 0;\n  transform: rotate(45deg) scale(0);\n  transition: transform 0.12s ease;\n  margin-top: -2px;\n}\n.mc-toggle-row input[type="checkbox"]:checked + .mc-toggle-check::after { transform: rotate(45deg) scale(1); }\n.mc-toggle-row input[type="checkbox"]:focus-visible + .mc-toggle-check { outline: 2px solid var(--mc-focus); outline-offset: 2px; }\n.mc-toggle-row input[type="checkbox"]:disabled + .mc-toggle-check { opacity: 0.5; cursor: not-allowed; }\n.mc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }\n.mc-input.tall { height: 36px; }\n.mc-input.wide { flex: 1 1 220px; }\n.mc-input.wide-200 { flex: 1 1 200px; }\n.mc-input.fixed-180 { width: 180px; }\n\n.mc-novel-reader .mc-markdown-code { margin: var(--mc-space-2) 0; padding: var(--mc-space-3); overflow-x: auto; border: 1px solid var(--mc-divider); border-radius: var(--mc-radius-sm); background: var(--mc-editor-bg); }\n.mc-novel-reader .mc-markdown-code code { display: block; padding: 0; background: transparent; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre; }\n\n.mc-doc-link { flex: 0 0 auto; color: var(--mc-accent); font-size: 12px; text-decoration: none; white-space: nowrap; }\n.mc-doc-link:hover { text-decoration: underline; }\n.mc-doc-link:focus-visible { outline: 2px solid var(--mc-control-focus); outline-offset: 3px; border-radius: var(--mc-radius-sm); }\n\n@media (prefers-reduced-motion: reduce) {\n  .mc-root * { transition: none !important; animation: none !important; }\n}\n\n/* ===== Inspiration Gallery ===== */\n.mc-insp { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 4px 2px 24px; }\n.mc-insp-sources { display: flex; flex-wrap: wrap; gap: 7px; }\n.mc-insp-source { height: 30px; padding: 0 13px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background 140ms ease; }\n.mc-insp-source:hover { border-color: var(--mc-focus); color: var(--mc-text); }\n.mc-insp-source.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }\n.mc-insp-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(150px, 200px); align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-surface); }\n.mc-insp-toolbar .mc-insp-search, .mc-insp-toolbar .mc-select-wrap { width: 100%; }\n.mc-insp-toolbar .mc-select-wrap { display: block; }\n.mc-insp-toolbar .mc-select-trigger { width: 100%; max-width: none; justify-content: space-between; }\n.mc-insp-search { display: flex; align-items: center; gap: 7px; min-width: 0; height: 34px; padding: 0 11px; border: 1px solid var(--mc-input-border); border-radius: var(--mc-radius-pill); background: var(--mc-input-bg); color: var(--mc-muted); }\n.mc-insp-search:focus-within { border-color: var(--mc-input-focus); }\n.mc-insp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mc-input-text); font: inherit; font-size: 12px; }\n.mc-insp-search input::placeholder { color: var(--mc-input-placeholder); }\n.mc-insp-fav-filter { height: 34px; padding: 0 12px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }\n.mc-insp-fav-filter:hover { border-color: var(--mc-focus); color: var(--mc-text); }\n.mc-insp-fav-filter.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }\n.mc-insp-catnav { display: flex; flex-wrap: wrap; gap: 6px; }\n.mc-insp-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }\n.mc-insp-chip em { font-style: normal; font-size: 10px; opacity: 0.75; }\n.mc-insp-chip:hover:not(:disabled) { border-color: var(--mc-focus); color: var(--mc-text); }\n.mc-insp-chip.active { border-color: var(--mc-focus); background: var(--mc-active); color: var(--mc-text); }\n.mc-insp-chip:disabled { opacity: 0.4; cursor: default; }\n.mc-insp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 330px); gap: 18px; align-items: start; }\n.mc-insp-results { min-width: 0; display: flex; flex-direction: column; gap: 12px; }\n.mc-insp-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 11.5px; }\n.mc-insp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }\n.mc-insp-group { margin: 0 0 16px; }\n.mc-insp-group:last-child { margin-bottom: 0; }\n.mc-insp-group-head { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; padding: 2px 0; color: var(--mc-text); font-size: 12px; font-weight: 700; }\n.mc-insp-group-head em { font-style: normal; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }\n.mc-insp-card { position: relative; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-lg); background: var(--mc-surface); overflow: hidden; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }\n.mc-insp-card:hover { border-color: var(--mc-focus); box-shadow: var(--mc-shadow-1); transform: translateY(-1px); }\n.mc-insp-card.selected { border-color: var(--mc-control-focus); box-shadow: 0 0 0 2px var(--mc-active); }\n.mc-insp-visual { position: relative; aspect-ratio: 1 / 1; width: 100%; overflow: hidden; background: var(--mc-stage-bg); cursor: pointer; }\n.mc-insp-visual:focus-visible, .mc-insp-inspector-image:focus-visible { outline: 2px solid var(--mc-input-focus); outline-offset: 2px; }\n.mc-insp-visual img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.mc-insp-featured { position: absolute; top: 8px; left: 8px; z-index: var(--mc-z-sticky); padding: 2px 6px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-border); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 10px; font-weight: 600; }\n.mc-insp-card-fav { position: absolute; top: 8px; right: 8px; z-index: var(--mc-z-sticky); width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--mc-border); background: var(--mc-badge-bg); color: var(--mc-badge-text); font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }\n.mc-insp-card-fav:hover { border-color: var(--mc-focus); color: var(--mc-accent); }\n.mc-insp-card-fav.active { color: var(--mc-accent); border-color: var(--mc-focus); }\n.mc-insp-card-body { display: flex; flex-direction: column; gap: 6px; padding: 10px; min-width: 0; }\n.mc-insp-card-title { width: 100%; padding: 0; border: 0; background: transparent; color: var(--mc-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-card-source { overflow: hidden; color: var(--mc-muted); font-size: 10.5px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--mc-muted); font-size: 10.5px; }\n.mc-insp-card-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-make { flex: 0 0 auto; padding: 3px 9px; border-radius: var(--mc-radius-pill); border: 1px solid var(--mc-focus); background: var(--mc-active); color: var(--mc-text); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }\n.mc-insp-make:hover { border-color: var(--mc-accent); color: var(--mc-accent); }\n.mc-insp-image-fail { width: 100%; height: 100%; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px; background: var(--mc-surface-2); color: var(--mc-muted); font-size: 11px; line-height: 1.4; text-align: center; }\n.mc-insp-image-retry { padding: 2px 8px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-pill); background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 10.5px; cursor: pointer; }\n.mc-insp-image-retry:hover { border-color: var(--mc-focus); }\n.mc-insp-inspector { position: sticky; top: 0; min-width: 0; overflow: hidden; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-lg); background: var(--mc-surface); box-shadow: var(--mc-shadow-1); }\n.mc-insp-inspector-empty { min-height: 300px; display: grid; place-items: center; padding: 24px; color: var(--mc-muted); font-size: 12px; text-align: center; }\n.mc-insp-inspector-image { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--mc-stage-bg); cursor: zoom-in; }\n.mc-insp-inspector-image img { width: 100%; height: 100%; object-fit: cover; display: block; }\n.mc-insp-zoom-hint { position: absolute; right: 8px; bottom: 8px; padding: 3px 7px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 10px; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }\n.mc-insp-inspector-image:hover .mc-insp-zoom-hint { opacity: 1; }\n.mc-insp-inspector-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }\n.mc-insp-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }\n.mc-insp-inspector-head h2 { flex: 1; margin: 0; font-size: 14px; line-height: 1.4; }\n.mc-insp-inspector-fav { flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }\n.mc-insp-inspector-fav:hover, .mc-insp-inspector-fav.active { border-color: var(--mc-focus); color: var(--mc-accent); }\n.mc-insp-origin { margin: 0; color: var(--mc-muted); font-size: 11px; }\n.mc-insp-source-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--mc-muted); font-size: 10.5px; }\n.mc-insp-source-meta a { min-width: 0; overflow: hidden; color: var(--mc-accent); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }\n.mc-insp-source-meta a:hover { text-decoration: underline; }\n.mc-insp-source-meta span { flex: 0 0 auto; }\n.mc-insp-extra-sources { margin: 0; color: var(--mc-muted); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }\n.mc-insp-extra-sources a { color: var(--mc-accent); text-decoration: none; }\n.mc-insp-extra-sources a:hover { text-decoration: underline; }\n.mc-insp-desc { margin: 0; color: var(--mc-text); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }\n.mc-insp-tags { display: flex; flex-wrap: wrap; gap: 5px; }\n.mc-insp-tags span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-muted); font-size: 10px; }\n.mc-insp-prompt-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--mc-muted); font-size: 10.5px; font-weight: 600; }\n.mc-insp-prompt { max-height: 155px; margin: 0; padding: 9px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface-2); color: var(--mc-text); font-size: 11px; line-height: 1.55; }\n.mc-insp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 2px; }\n.mc-insp-actions button, .mc-insp-source-link { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 10px; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-sm); background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 11.5px; font-weight: 600; text-decoration: none; cursor: pointer; }\n.mc-insp-actions button:hover, .mc-insp-source-link:hover { border-color: var(--mc-focus); color: var(--mc-accent); }\n.mc-insp-actions .primary { grid-column: 1 / -1; border-color: var(--mc-button-border); background: linear-gradient(135deg, var(--mc-action-green), var(--mc-action-blue)); color: var(--mc-on-accent); }\n.mc-insp-actions .primary:hover { border-color: var(--mc-button-border); color: var(--mc-on-accent); filter: brightness(1.06); }\n.mc-insp-more { display: flex; justify-content: center; padding: 4px 0 2px; }\n.mc-insp-end-hint { padding: 18px 0 10px; color: var(--mc-muted); font-size: 11.5px; text-align: center; }\n.mc-insp-sentinel { height: 1px; }\n.mc-insp-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 260px; padding: 30px; border: 1px dashed var(--mc-border); border-radius: var(--mc-radius-md); color: var(--mc-muted); font-size: 12px; text-align: center; }\n.mc-insp-empty.error { border-color: var(--mc-danger); }\n.mc-insp-empty p { margin: 0; }\n.mc-insp-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 12px; border-top: 1px solid var(--mc-divider); color: var(--mc-muted); font-size: 10.5px; }\n.mc-insp-footer a { color: var(--mc-accent); text-decoration: none; }\n.mc-insp-footer a:hover { text-decoration: underline; }\n.mc-insp-footer small { color: var(--mc-muted); font-size: inherit; }\n.mc-insp-lightbox { position: fixed; inset: 0; z-index: var(--mc-z-modal); display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--mc-mask); backdrop-filter: blur(8px); }\n.mc-insp-lightbox-panel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 90vw; max-height: 90vh; }\n.mc-insp-lightbox-close { position: absolute; top: -14px; right: -14px; z-index: var(--mc-z-sticky); width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 1px solid var(--mc-border); border-radius: 50%; background: var(--mc-surface); color: var(--mc-text); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: var(--mc-shadow-1); }\n.mc-insp-lightbox-close:hover { border-color: var(--mc-focus); }\n.mc-insp-lightbox-image { display: flex; align-items: center; justify-content: center; max-width: 85vw; max-height: 82vh; overflow: hidden; border: 1px solid var(--mc-border); border-radius: var(--mc-radius-md); background: var(--mc-stage-bg); box-shadow: var(--mc-shadow-2); }\n.mc-insp-lightbox-image img { display: block; width: auto; height: auto; max-width: 85vw; max-height: 82vh; object-fit: contain; }\n.mc-insp-lightbox-image .mc-insp-image-fail { min-width: 320px; min-height: 240px; }\n.mc-insp-lightbox-caption { padding: 5px 12px; border-radius: var(--mc-radius-pill); background: var(--mc-badge-bg); color: var(--mc-badge-text); font-size: 12px; }\n.mc-root[data-layout="narrow"] .mc-insp-layout,\n.mc-root[data-layout="compact"] .mc-insp-layout { grid-template-columns: 1fr; }\n.mc-root[data-layout="narrow"] .mc-insp-inspector,\n.mc-root[data-layout="compact"] .mc-insp-inspector { position: static; }\n.mc-root[data-layout="narrow"] .mc-insp-grid,\n.mc-root[data-layout="compact"] .mc-insp-grid { grid-template-columns: 1fr; }\n.mc-root[data-layout="compact"] .mc-insp-toolbar > * { min-width: 0; }\n';
 
 // src/client/types.ts
 var CREATOR_MODES = [
@@ -6138,7 +6533,7 @@ function resolveVisibleMode(raw, visibility) {
 }
 
 // src/client/app/useConsoleTheme.ts
-var import_react9 = require("react");
+var import_react10 = require("react");
 
 // src/client/storage/works-storage.ts
 var WORKS_KEY = "mycreator.works.v1";
@@ -6324,16 +6719,16 @@ function readThemeService(getThemeService) {
   return null;
 }
 function useConsoleTheme(bridge) {
-  const [preference, setPrefState] = (0, import_react9.useState)(() => normalizeAppearance(bridge.loadAppearance()));
-  const [shellDark, setShellDark] = (0, import_react9.useState)(() => readShellDark());
-  const mounted = (0, import_react9.useRef)(true);
-  (0, import_react9.useEffect)(() => {
+  const [preference, setPrefState] = (0, import_react10.useState)(() => normalizeAppearance(bridge.loadAppearance()));
+  const [shellDark, setShellDark] = (0, import_react10.useState)(() => readShellDark());
+  const mounted = (0, import_react10.useRef)(true);
+  (0, import_react10.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
-  (0, import_react9.useEffect)(() => {
+  (0, import_react10.useEffect)(() => {
     if (preference !== "auto") return void 0;
     const disposers = [];
     const theme = bridge.getThemeService?.();
@@ -6388,9 +6783,9 @@ function useConsoleTheme(bridge) {
       }
     };
   }, [preference, bridge]);
-  const themeScheme = (0, import_react9.useMemo)(() => readThemeService(bridge.getThemeService), [bridge, shellDark]);
+  const themeScheme = (0, import_react10.useMemo)(() => readThemeService(bridge.getThemeService), [bridge, shellDark]);
   const scheme = preference === "auto" ? themeScheme ?? (shellDark ? "dark" : "light") : preference;
-  const setPreference = (0, import_react9.useCallback)((next) => {
+  const setPreference = (0, import_react10.useCallback)((next) => {
     const normalized = normalizeAppearance(next);
     bridge.saveAppearance(normalized);
     if (mounted.current) setPrefState(normalized);
@@ -6404,73 +6799,73 @@ function useConsoleTheme(bridge) {
 }
 
 // src/client/app/ConsoleShell.tsx
-var import_jsx_runtime12 = require("react/jsx-runtime");
+var import_jsx_runtime13 = require("react/jsx-runtime");
 function createConsoleShell(bridge) {
   function MyCreatorWorkbench(props) {
-    const rootRef = (0, import_react10.useRef)(null);
-    const [layoutSize, setLayoutSize] = (0, import_react10.useState)("wide");
-    const handoff = (0, import_react10.useMemo)(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
-    const [modeVisibility, setModeVisibility] = (0, import_react10.useState)(() => normalizeModeVisibility(
+    const rootRef = (0, import_react11.useRef)(null);
+    const [layoutSize, setLayoutSize] = (0, import_react11.useState)("wide");
+    const handoff = (0, import_react11.useMemo)(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
+    const [modeVisibility, setModeVisibility] = (0, import_react11.useState)(() => normalizeModeVisibility(
       bridge.storage.loadModeVisibility?.() || DEFAULT_MODE_VISIBILITY
     ));
-    const [mode, setMode] = (0, import_react10.useState)(() => resolveVisibleMode(
+    const [mode, setMode] = (0, import_react11.useState)(() => resolveVisibleMode(
       handoff?.mode || bridge.storage.loadMode?.(),
       modeVisibility
     ));
-    const [workspace, setWorkspace] = (0, import_react10.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
-    const [workspaceInput, setWorkspaceInput] = (0, import_react10.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
-    const [workspaceRevision, setWorkspaceRevision] = (0, import_react10.useState)(0);
-    const [state, setState] = (0, import_react10.useState)(null);
-    const [models, setModels] = (0, import_react10.useState)({ image: [], video: [] });
-    const mediaDraftsRef = (0, import_react10.useRef)(null);
+    const [workspace, setWorkspace] = (0, import_react11.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
+    const [workspaceInput, setWorkspaceInput] = (0, import_react11.useState)(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || "");
+    const [workspaceRevision, setWorkspaceRevision] = (0, import_react11.useState)(0);
+    const [state, setState] = (0, import_react11.useState)(null);
+    const [models, setModels] = (0, import_react11.useState)({ image: [], video: [] });
+    const mediaDraftsRef = (0, import_react11.useRef)(null);
     if (mediaDraftsRef.current === null) {
       mediaDraftsRef.current = { image: emptyDraft(), video: emptyDraft() };
     }
-    const syncMediaDrafts = (0, import_react10.useCallback)((next) => {
+    const syncMediaDrafts = (0, import_react11.useCallback)((next) => {
       mediaDraftsRef.current = next;
     }, []);
-    const [settingsOpen, setSettingsOpen] = (0, import_react10.useState)(false);
-    const [handoffSessionId, setHandoffSessionId] = (0, import_react10.useState)(() => handoff?.sessionId || "");
-    const [dispatchIntent, setDispatchIntent] = (0, import_react10.useState)(null);
-    const [dispatchTarget, setDispatchTarget] = (0, import_react10.useState)("");
-    const [dispatchBusy, setDispatchBusy] = (0, import_react10.useState)(false);
-    const [dispatchError, setDispatchError] = (0, import_react10.useState)("");
-    const [dispatchSuccess, setDispatchSuccess] = (0, import_react10.useState)(null);
-    const [dispatchIncomplete, setDispatchIncomplete] = (0, import_react10.useState)(null);
-    const [toast, setToast] = (0, import_react10.useState)("");
-    const [layoutWarning, setLayoutWarning] = (0, import_react10.useState)("");
-    const toastTimer = (0, import_react10.useRef)(null);
-    const mounted = (0, import_react10.useRef)(true);
-    const wsInputRef = (0, import_react10.useRef)(null);
-    const guardRef = (0, import_react10.useRef)(null);
-    const dispatchAbortRef = (0, import_react10.useRef)(null);
-    const dispatchAttemptRef = (0, import_react10.useRef)(0);
-    const dispatchInFlightRef = (0, import_react10.useRef)(false);
-    const dispatchResolveRef = (0, import_react10.useRef)(null);
-    const preparedImagePathsRef = (0, import_react10.useRef)(null);
-    const createdSessionRef = (0, import_react10.useRef)("");
-    const dispatchRequestIdRef = (0, import_react10.useRef)("");
-    const themeBridge = (0, import_react10.useMemo)(() => ({
+    const [settingsOpen, setSettingsOpen] = (0, import_react11.useState)(false);
+    const [handoffSessionId, setHandoffSessionId] = (0, import_react11.useState)(() => handoff?.sessionId || "");
+    const [dispatchIntent, setDispatchIntent] = (0, import_react11.useState)(null);
+    const [dispatchTarget, setDispatchTarget] = (0, import_react11.useState)("");
+    const [dispatchBusy, setDispatchBusy] = (0, import_react11.useState)(false);
+    const [dispatchError, setDispatchError] = (0, import_react11.useState)("");
+    const [dispatchSuccess, setDispatchSuccess] = (0, import_react11.useState)(null);
+    const [dispatchIncomplete, setDispatchIncomplete] = (0, import_react11.useState)(null);
+    const [toast, setToast] = (0, import_react11.useState)("");
+    const [layoutWarning, setLayoutWarning] = (0, import_react11.useState)("");
+    const toastTimer = (0, import_react11.useRef)(null);
+    const mounted = (0, import_react11.useRef)(true);
+    const wsInputRef = (0, import_react11.useRef)(null);
+    const guardRef = (0, import_react11.useRef)(null);
+    const dispatchAbortRef = (0, import_react11.useRef)(null);
+    const dispatchAttemptRef = (0, import_react11.useRef)(0);
+    const dispatchInFlightRef = (0, import_react11.useRef)(false);
+    const dispatchResolveRef = (0, import_react11.useRef)(null);
+    const preparedImagePathsRef = (0, import_react11.useRef)(null);
+    const createdSessionRef = (0, import_react11.useRef)("");
+    const dispatchRequestIdRef = (0, import_react11.useRef)("");
+    const themeBridge = (0, import_react11.useMemo)(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? "auto",
       saveAppearance: (next) => bridge.storage.saveAppearance?.(next),
       getThemeService: bridge.getThemeService
     }), [bridge]);
     const theme = useConsoleTheme(themeBridge);
-    const visibleModes = (0, import_react10.useMemo)(() => CREATOR_MODES.filter((item) => item.id === "image" || item.id === "video" || item.id === "inspiration" || modeVisibility[item.id]), [modeVisibility]);
+    const visibleModes = (0, import_react11.useMemo)(() => CREATOR_MODES.filter((item) => item.id === "image" || item.id === "video" || item.id === "inspiration" || modeVisibility[item.id]), [modeVisibility]);
     const wsSnapshot = typeof props?.useWorkspaces === "function" ? props.useWorkspaces((s) => s) : null;
     const sessSnapshot = typeof props?.useSessions === "function" ? props.useSessions((s) => s) : null;
-    const workspaceChoices = (0, import_react10.useMemo)(() => {
+    const workspaceChoices = (0, import_react11.useMemo)(() => {
       const items = Array.isArray(wsSnapshot?.items) ? wsSnapshot.items : [];
       return items.map((w) => ({
         path: w?.cwd || w?.path || w?.root || "",
         name: w?.name || (w?.cwd || w?.path || "").split(/[\\/]/).pop() || ""
       })).filter((w) => w.path);
     }, [wsSnapshot]);
-    const workspaceOptions = (0, import_react10.useMemo)(
+    const workspaceOptions = (0, import_react11.useMemo)(
       () => workspaceChoices.map((w) => ({ value: w.path, label: w.name, description: w.path })),
       [workspaceChoices]
     );
-    const sessionList = (0, import_react10.useMemo)(() => {
+    const sessionList = (0, import_react11.useMemo)(() => {
       const byId = sessSnapshot?.byId && typeof sessSnapshot.byId === "object" ? sessSnapshot.byId : {};
       return Object.values(byId).map((s) => ({
         id: String(s?.id || ""),
@@ -6478,13 +6873,13 @@ function createConsoleShell(bridge) {
         cwd: s?.cwd || s?.workingDirectory
       })).filter((s) => s.id);
     }, [sessSnapshot]);
-    const say = (0, import_react10.useCallback)((message) => {
+    const say = (0, import_react11.useCallback)((message) => {
       if (!mounted.current) return;
       setToast(message);
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
       toastTimer.current = window.setTimeout(() => setToast(""), 4200);
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       mounted.current = true;
       return () => {
         mounted.current = false;
@@ -6498,7 +6893,7 @@ function createConsoleShell(bridge) {
         if (toastTimer.current) window.clearTimeout(toastTimer.current);
       };
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       const el = rootRef.current;
       if (!el) return;
       const update = (w) => setLayoutSize(w < 500 ? "compact" : w < 780 ? "narrow" : w < 1140 ? "medium" : "wide");
@@ -6513,10 +6908,10 @@ function createConsoleShell(bridge) {
       }
       return void 0;
     }, []);
-    const catalogGen = (0, import_react10.useRef)(0);
-    const workspaceRef = (0, import_react10.useRef)(workspace);
+    const catalogGen = (0, import_react11.useRef)(0);
+    const workspaceRef = (0, import_react11.useRef)(workspace);
     workspaceRef.current = workspace;
-    const loadCatalog2 = (0, import_react10.useCallback)(async () => {
+    const loadCatalog2 = (0, import_react11.useCallback)(async () => {
       const gen = ++catalogGen.current;
       try {
         const res = await bridge.call("state");
@@ -6542,29 +6937,29 @@ function createConsoleShell(bridge) {
         say(err?.message || bridge.t("hostStateFailed"));
       }
     }, [say]);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       void loadCatalog2();
     }, [loadCatalog2]);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       if (!workspace && workspaceChoices.length > 0) {
         setWorkspace(workspaceChoices[0].path);
         setWorkspaceInput(workspaceChoices[0].path);
       }
     }, [workspace, workspaceChoices]);
-    const handleModeVisibilityChange = (0, import_react10.useCallback)((next) => {
+    const handleModeVisibilityChange = (0, import_react11.useCallback)((next) => {
       const normalized = normalizeModeVisibility(next);
       bridge.storage.saveModeVisibility?.(normalized);
       setModeVisibility(normalized);
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       setMode((current) => resolveVisibleMode(current, modeVisibility));
     }, [modeVisibility]);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       bridge.storage.saveMode?.(mode);
       bridge.storage.saveWorkspace?.(workspace);
       bridge.reportActiveState(mode, workspace, handoffSessionId);
     }, [mode, workspace, handoffSessionId]);
-    const attemptSwitch = (0, import_react10.useCallback)((reason, apply2) => {
+    const attemptSwitch = (0, import_react11.useCallback)((reason, apply2) => {
       const guard = guardRef.current;
       if (!guard) {
         apply2();
@@ -6580,7 +6975,7 @@ function createConsoleShell(bridge) {
         if (ok) apply2();
       });
     }, []);
-    const handleUsePrompt = (0, import_react10.useCallback)((prompt, mediaType) => {
+    const handleUsePrompt = (0, import_react11.useCallback)((prompt, mediaType) => {
       const current = mediaDraftsRef.current;
       mediaDraftsRef.current = {
         ...current,
@@ -6588,7 +6983,7 @@ function createConsoleShell(bridge) {
       };
       attemptSwitch("mode", () => setMode(mediaType));
     }, [attemptSwitch]);
-    const applyWorkspace = (0, import_react10.useCallback)((rawPath) => {
+    const applyWorkspace = (0, import_react11.useCallback)((rawPath) => {
       const next = rawPath.trim();
       if (!next) {
         setLayoutWarning(bridge.t("workspacePathRequired"));
@@ -6603,14 +6998,14 @@ function createConsoleShell(bridge) {
         say(`${bridge.t("workspaceSwitched")}: ${next}`);
       });
     }, [attemptSwitch, say]);
-    const registerGuard = (0, import_react10.useCallback)((guard) => {
+    const registerGuard = (0, import_react11.useCallback)((guard) => {
       guardRef.current = guard;
     }, []);
-    const handlePickWorkspace = (0, import_react10.useCallback)(() => {
+    const handlePickWorkspace = (0, import_react11.useCallback)(() => {
       setWorkspaceInput("");
       wsInputRef.current?.focus();
     }, []);
-    (0, import_react10.useEffect)(() => {
+    (0, import_react11.useEffect)(() => {
       return bridge.subscribeCommand((cmd) => {
         if (cmd.mode && CREATOR_MODES.some((m) => m.id === cmd.mode)) {
           const nextMode = resolveVisibleMode(cmd.mode, modeVisibility);
@@ -6635,7 +7030,7 @@ function createConsoleShell(bridge) {
         setLayoutWarning(bridge.t("returnSelectManual"));
       }
     });
-    const settleDispatch = (0, import_react10.useCallback)((outcome) => {
+    const settleDispatch = (0, import_react11.useCallback)((outcome) => {
       const resolve = dispatchResolveRef.current;
       dispatchResolveRef.current = null;
       dispatchAbortRef.current = null;
@@ -6645,7 +7040,7 @@ function createConsoleShell(bridge) {
       dispatchRequestIdRef.current = "";
       resolve?.(outcome);
     }, []);
-    const openAiDispatch = (0, import_react10.useCallback)((intent) => {
+    const openAiDispatch = (0, import_react11.useCallback)((intent) => {
       if (dispatchResolveRef.current) {
         say(bridge.t("aiDispatchBusy"));
         return Promise.resolve({ status: "busy" });
@@ -6668,12 +7063,12 @@ function createConsoleShell(bridge) {
       setDispatchIncomplete(null);
       return pending;
     }, [bridge, say]);
-    const selectDispatchTarget = (0, import_react10.useCallback)((value) => {
+    const selectDispatchTarget = (0, import_react11.useCallback)((value) => {
       if (dispatchInFlightRef.current) return;
       setDispatchTarget(value);
       setDispatchError("");
     }, []);
-    const cancelAiDispatch = (0, import_react10.useCallback)(() => {
+    const cancelAiDispatch = (0, import_react11.useCallback)(() => {
       if (!dispatchIntent) return;
       dispatchAttemptRef.current += 1;
       dispatchAbortRef.current?.abort();
@@ -6686,7 +7081,7 @@ function createConsoleShell(bridge) {
       say(message);
       settleDispatch({ status: "cancelled" });
     }, [bridge, dispatchIntent, say, settleDispatch]);
-    const confirmAiDispatch = (0, import_react10.useCallback)(async () => {
+    const confirmAiDispatch = (0, import_react11.useCallback)(async () => {
       if (!dispatchIntent || !dispatchTarget || dispatchInFlightRef.current) return;
       const intent = dispatchIntent;
       const target = dispatchTarget;
@@ -6788,14 +7183,14 @@ function createConsoleShell(bridge) {
         settleDispatch({ status: "incomplete", sessionId, requestId, reason: "error", message: error?.message });
       }
     }, [bridge, dispatchIntent, dispatchTarget, sessionList, settleDispatch]);
-    const handleOpenConversation = (0, import_react10.useCallback)((sessionId) => {
+    const handleOpenConversation = (0, import_react11.useCallback)((sessionId) => {
       const status = bridge.openSession(sessionId);
       if (status === "opened") return;
       const key = status === "fallback" ? "aiDispatchOpenFallback" : "aiDispatchOpenUnavailable";
       setLayoutWarning(`${bridge.t(key)} ${sessionId}`);
     }, [bridge]);
     const showWorkspaceBar = mode === "game" || mode === "novel";
-    return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
       "div",
       {
         className: "mc-root",
@@ -6804,13 +7199,13 @@ function createConsoleShell(bridge) {
         "data-mc-scheme": theme.dataScheme,
         style: { colorScheme: theme.scheme },
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("style", { "data-plugin": "dsh-mycreator-plugin", children: style_default }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("header", { className: "mc-header", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-brand", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-logo", children: "✦" }),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: bridge.t("brand") })
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("style", { "data-plugin": "dsh-mycreator-plugin", children: style_default }),
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("header", { className: "mc-header", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-brand", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "mc-logo", children: "✦" }),
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: bridge.t("brand") })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("nav", { className: "mc-modes", "aria-label": bridge.t("modesAria"), children: visibleModes.map((m) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("nav", { className: "mc-modes", "aria-label": bridge.t("modesAria"), children: visibleModes.map((m) => /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)(
               "button",
               {
                 type: "button",
@@ -6818,19 +7213,19 @@ function createConsoleShell(bridge) {
                 "aria-pressed": mode === m.id,
                 onClick: () => attemptSwitch("mode", () => setMode(m.id)),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(ModeIcon, { mode: m.id, size: 13 }),
-                  /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: bridge.t(m.labelKey) })
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(ModeIcon, { mode: m.id, size: 13 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: bridge.t(m.labelKey) })
                 ]
               },
               m.id
             )) }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-spacer" }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-header-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "mc-status-pill", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `mc-dot ${state?.configured ? "ok" : "bad"}` }),
-                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: state?.configured ? bridge.t("connected") : bridge.t("notConfigured") })
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "mc-spacer" }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-header-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { className: "mc-status-pill", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: `mc-dot ${state?.configured ? "ok" : "bad"}` }),
+                /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: state?.configured ? bridge.t("connected") : bridge.t("notConfigured") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6841,7 +7236,7 @@ function createConsoleShell(bridge) {
                   children: bridge.t("settings")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6852,20 +7247,20 @@ function createConsoleShell(bridge) {
               )
             ] })
           ] }),
-          layoutWarning ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-banner", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: layoutWarning }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLayoutWarning(""), children: bridge.t("close") })
+          layoutWarning ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-banner", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: layoutWarning }),
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLayoutWarning(""), children: bridge.t("close") })
           ] }) : null,
-          dispatchIncomplete ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-banner mc-dispatch-incomplete", role: "status", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
+          dispatchIncomplete ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-banner mc-dispatch-incomplete", role: "status", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
               bridge.t(
                 dispatchIncomplete.reason === "input-required" ? "aiDispatchWaitInput" : dispatchIncomplete.reason === "timeout" ? "aiDispatchWaitTimeout" : dispatchIncomplete.reason === "empty" ? "aiDispatchWaitEmpty" : "aiDispatchWaitFailed"
               ),
               ": ",
               dispatchIncomplete.label
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-row tight", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-row tight", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6874,7 +7269,7 @@ function createConsoleShell(bridge) {
                   children: bridge.t("aiDispatchViewConversation")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6885,14 +7280,14 @@ function createConsoleShell(bridge) {
               )
             ] })
           ] }) : null,
-          dispatchSuccess ? /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-banner success mc-dispatch-success", role: "status", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { children: [
+          dispatchSuccess ? /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-banner success mc-dispatch-success", role: "status", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("span", { children: [
               bridge.t("aiDispatchSuccess"),
               ": ",
               dispatchSuccess.label
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-row tight", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-row tight", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6901,7 +7296,7 @@ function createConsoleShell(bridge) {
                   children: bridge.t("aiDispatchViewConversation")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
                 "button",
                 {
                   type: "button",
@@ -6912,9 +7307,9 @@ function createConsoleShell(bridge) {
               )
             ] })
           ] }) : null,
-          showWorkspaceBar ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-banner workspace", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "mc-workspace-bar", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "mc-workspace-label", children: bridge.t("workspaceLabel") }),
-            workspaceOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          showWorkspaceBar ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "mc-banner workspace", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-workspace-bar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { className: "mc-workspace-label", children: bridge.t("workspaceLabel") }),
+            workspaceOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               JimengSelect,
               {
                 value: workspace,
@@ -6925,7 +7320,7 @@ function createConsoleShell(bridge) {
                 ariaLabel: bridge.t("workspaceLabel")
               }
             ) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               "input",
               {
                 ref: wsInputRef,
@@ -6941,7 +7336,7 @@ function createConsoleShell(bridge) {
                 placeholder: "/path/to/workspace"
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
               "button",
               {
                 type: "button",
@@ -6951,7 +7346,7 @@ function createConsoleShell(bridge) {
               }
             )
           ] }) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-body-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("main", { className: "mc-scroll", children: mode === "image" || mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "mc-body-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("main", { className: "mc-scroll", children: mode === "image" || mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             MediaStudio,
             {
               t: bridge.t,
@@ -6969,7 +7364,7 @@ function createConsoleShell(bridge) {
               initialDrafts: mediaDraftsRef.current ?? void 0,
               onDraftsChange: syncMediaDrafts
             }
-          ) : mode === "inspiration" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          ) : mode === "inspiration" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             InspirationView,
             {
               t: bridge.t,
@@ -6977,7 +7372,7 @@ function createConsoleShell(bridge) {
               storage: bridge.storage,
               onUsePrompt: handleUsePrompt
             }
-          ) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          ) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             GameWorkbench,
             {
               t: bridge.t,
@@ -6990,7 +7385,7 @@ function createConsoleShell(bridge) {
               say,
               onPickWorkspace: handlePickWorkspace
             }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          ) : /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             NovelWorkbench,
             {
               t: bridge.t,
@@ -7004,7 +7399,7 @@ function createConsoleShell(bridge) {
               onPickWorkspace: handlePickWorkspace
             }
           ) }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             SessionDispatchDialog,
             {
               t: bridge.t,
@@ -7018,7 +7413,7 @@ function createConsoleShell(bridge) {
               onCancel: cancelAiDispatch
             }
           ),
-          settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+          settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(
             SettingsDialog,
             {
               t: bridge.t,
@@ -7035,7 +7430,7 @@ function createConsoleShell(bridge) {
               }
             }
           ) : null,
-          toast ? /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "mc-toast", children: toast }) : null
+          toast ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("div", { className: "mc-toast", children: toast }) : null
         ]
       }
     );
@@ -7044,25 +7439,25 @@ function createConsoleShell(bridge) {
 }
 
 // src/client/features/chat/ToolViews.tsx
-var import_react11 = require("react");
-var import_jsx_runtime13 = require("react/jsx-runtime");
+var import_react12 = require("react");
+var import_jsx_runtime14 = require("react/jsx-runtime");
 function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
   function UiControlToolView(props) {
     const { phase, block, toolName } = props;
-    const firstPhase = (0, import_react11.useRef)(phase);
+    const firstPhase = (0, import_react12.useRef)(phase);
     const meta = phase === "result" ? block?.meta : void 0;
     const action = meta?.uiAction === "close" ? "close" : meta?.uiAction === "open" ? "open" : void 0;
     const mode = meta?.mode;
     const ok = meta?.ok === true;
-    (0, import_react11.useEffect)(() => {
+    (0, import_react12.useEffect)(() => {
       if (phase !== "result" || firstPhase.current === "result" || !ok || !action) return;
       onLiveUiCommand(action, mode);
     }, [phase, ok, action, mode]);
     const label = toolName === "mycreator_close" ? phase === "result" ? ok ? t("toolCloseRequested") : t("toolCloseNoClient") : t("toolClosing") : phase === "result" ? ok ? `${t("toolOpenOk")}${mode ? ` (${mode})` : ""}` : t("toolOpenNoClient") : t("toolOpening");
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "✦" }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: label }),
-      toolName === "mycreator_open" ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") }) : null
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "✦" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: label }),
+      toolName === "mycreator_open" ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") }) : null
     ] });
   }
   function MediaToolView(props) {
@@ -7072,19 +7467,19 @@ function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
     const artifacts = Array.isArray(meta?.task?.artifacts) ? meta.task.artifacts : [];
     const firstImg = artifacts.find((a) => a && a.kind !== "video" && a.url);
     const summary = meta?.summary || (failed ? t("toolGenerateFailed") : phase === "result" ? t("toolDone") : t("toolCalling"));
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: toolName === "mycreator_video" ? "▶" : "◈" }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: summary }),
-      firstImg ? /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("img", { className: "mc-tool-thumb", src: firstImg.url, alt: t("toolPreviewAlt") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolViewInConsole") })
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: toolName === "mycreator_video" ? "▶" : "◈" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: summary }),
+      firstImg ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("img", { className: "mc-tool-thumb", src: firstImg.url, alt: t("toolPreviewAlt") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolViewInConsole") })
     ] });
   }
   function ProjectToolView(props) {
     const { phase, toolName } = props;
-    return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: "⌘" }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("span", { children: phase === "result" ? t("toolProjectDone") : t("toolProjectRunning") }),
-      /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") })
+    return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "mc-tool-row", "data-tool": toolName, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: "⌘" }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: phase === "result" ? t("toolProjectDone") : t("toolProjectRunning") }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") })
     ] });
   }
   return { UiControlToolView, MediaToolView, ProjectToolView };

@@ -1266,6 +1266,14 @@ function inlineStyleBlocks(source) {
 }
 
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+const chooseImageFiles = async (dom, input, files) => {
+  Object.defineProperty(input, 'files', { value: files, configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  });
+};
+const pickerCardByPrompt = (dialog, prompt) => [...dialog.querySelectorAll('.mc-image-picker-card')]
+  .find((card) => card.querySelector('.mc-image-picker-prompt')?.textContent?.includes(prompt));
 
 test('V4 repro: 顶栏在窄宽度下可换行、分档且不被根容器裁掉', async (t) => {
   const { container } = await mountWorkbench(t);
@@ -2380,8 +2388,14 @@ test('媒体润色携带上传参考图与作品图，按落盘路径生成关�
   await flush();
   await click(btnByText(mounted.container, '设为参考'));
 
-  const fileInput = mounted.container.querySelector('.mc-ref-strip input[type="file"]');
-  assert.ok(fileInput, '应存在上传参考图的文件输入');
+  assert.equal(mounted.container.querySelector('.mc-ref-strip input[type="file"]'), null, '槽位不得再直接放置文件输入');
+  const openPicker = mounted.container.querySelector('.mc-ref-add[data-slot-role="reference"]');
+  assert.ok(openPicker, '应存在打开参考图选择器的入口');
+  await click(openPicker);
+  const picker = mounted.container.querySelector('.mc-image-picker');
+  assert.ok(picker, '应打开图片选择弹窗');
+  const fileInput = picker.querySelector('input[type="file"]');
+  assert.ok(fileInput, '弹窗内应提供本地图片输入');
   const file = new mounted.dom.window.File(
     [new mounted.dom.window.Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
     'upload.png',
@@ -2389,9 +2403,15 @@ test('媒体润色携带上传参考图与作品图，按落盘路径生成关�
   );
   Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
   await act(async () => { fileInput.dispatchEvent(new mounted.dom.window.Event('change', { bubbles: true })); });
-  for (let waited = 0; waited < 20 && mounted.container.querySelectorAll('.mc-ref-slot.filled').length < 2; waited += 1) {
+  for (let waited = 0; waited < 20 && !picker.querySelector('.mc-image-picker-card[data-source="local"]'); waited += 1) {
     await flush();
   }
+  const localCard = picker.querySelector('.mc-image-picker-card[data-source="local"]');
+  assert.ok(localCard, '本地图片应成为候选卡片');
+  assert.equal(mounted.container.querySelectorAll('.mc-ref-slot.filled').length, 1, '确认前不得写入草稿');
+  await click(localCard);
+  await click(picker.querySelector('.mc-image-picker-confirm'));
+  await flush();
   assert.equal(mounted.container.querySelectorAll('.mc-ref-slot.filled').length, 2, '作品图与上传图都应成为参考图');
 
   const textarea = mounted.container.querySelector('.mc-composer .mc-textarea');
@@ -2842,14 +2862,13 @@ test('参考图可直接删除，作品使用大弹窗且保存请求会打开�
   await flush();
 
   await click(btnByText(container, '设为参考'));
+  await click(container.querySelector('.mc-ref-slot.filled[data-slot-role="reference"] img'));
+  assert.equal(container.querySelector('.mc-image-picker'), null, '点击参考图缩略图本体不得打开选择器');
   const remove = container.querySelector('.mc-ref-remove[aria-label^="删除参考图"]');
   assert.ok(remove, '参考图应有独立且具名的删除按钮');
-  const fileInput = container.querySelector('.mc-ref-strip input[type="file"]');
-  let filePicks = 0;
-  fileInput.addEventListener('click', () => { filePicks += 1; });
   await click(remove);
   assert.equal(container.querySelector('.mc-ref-slot.filled'), null, '点击后参考图立即移除');
-  assert.equal(filePicks, 0, '删除参考图不得触发文件选择');
+  assert.equal(container.querySelector('.mc-image-picker'), null, '删除参考图不得打开图片选择弹窗');
 
   await click(container.querySelector('.mc-tile-media'));
   const modal = container.querySelector('.mc-work-modal');
@@ -2864,6 +2883,331 @@ test('参考图可直接删除，作品使用大弹窗且保存请求会打开�
   const download = fetchCalls.find((body) => body.action === 'download');
   assert.equal(download.outputDir, '/tmp/mycreator-output', '下载必须写入用户选择的目录');
   assert.equal(download.reveal, true, '保存到本地必须请求 Host 打开输出目录');
+});
+
+test('图片选择器只列可用图片作品，参考图按上限多选并标记已添加', async (t) => {
+  const works = [
+    { id: 'work-a', type: 'image', status: 'succeeded', prompt: '作品 A', model: 'model-a', createdAt: 40, artifacts: [{ url: 'https://example.com/a.png', state: 'available', kind: 'image' }] },
+    { id: 'work-b', type: 'image', status: 'succeeded', prompt: '作品 B', model: 'model-b', createdAt: 30, artifacts: [{ url: 'https://example.com/b.png', state: 'available', kind: 'image' }] },
+    { id: 'work-c', type: 'image', status: 'succeeded', prompt: '作品 C', model: 'model-c', createdAt: 20, artifacts: [{ url: 'https://example.com/c.png', state: 'available', kind: 'image' }] },
+    { id: 'work-d', type: 'image', status: 'succeeded', prompt: '作品 D', model: 'model-d', createdAt: 10, artifacts: [{ url: 'https://example.com/d.png', state: 'available', kind: 'image' }] },
+    { id: 'failed-work', type: 'image', status: 'failed', prompt: '失败作品', createdAt: 50, artifacts: [{ url: 'https://example.com/failed.png', state: 'available', kind: 'image' }] },
+    { id: 'pending-work', type: 'image', status: 'running', prompt: '生成中作品', createdAt: 60, artifacts: [{ url: 'https://example.com/pending.png', state: 'available', kind: 'image' }] },
+    { id: 'video-work', type: 'video', status: 'succeeded', prompt: '纯视频作品', createdAt: 70, artifacts: [{ url: 'https://example.com/video.mp4', state: 'available', kind: 'video' }] },
+  ];
+  const { container } = await mountWorkbench(t, {
+    seed: {
+      'mycreator.active_mode.v1': 'video',
+      'mycreator.works.v1': JSON.stringify(works),
+    },
+    handlers: {
+      chat_works: () => ({ ok: true, submissions: [] }),
+      submissions: () => ({ ok: true, submissions: [] }),
+    },
+  });
+  await flush();
+
+  assert.equal(container.querySelector('.mc-ref-strip input[type="file"]'), null, '槽位不得直接放置文件输入');
+  const openReference = container.querySelector('.mc-ref-add[data-slot-role="reference"]');
+  assert.ok(openReference, '视频模式应提供添加参考图入口');
+  await click(openReference);
+  const dialog = container.querySelector('.mc-image-picker');
+  assert.ok(dialog, '点击添加参考图应打开选择器');
+  assert.equal(dialog.getAttribute('role'), 'dialog');
+  assert.equal(dialog.getAttribute('aria-modal'), 'true');
+  assert.equal(dialog.getAttribute('aria-label'), '选择参考图');
+  assert.equal(dialog.querySelector('input[type="file"]').multiple, true, '参考图应允许一次选择多个本地图片');
+  const pickerCss = container.querySelector('style[data-plugin]').textContent;
+  assert.match(pickerCss, /\.mc-image-picker\s*\{[^}]*width:\s*min\(920px, 96vw\)/);
+  assert.match(pickerCss, /\.mc-image-picker \.mc-modal-body\s*\{[^}]*flex:\s*1/, '候选区在弹窗主体内滚动');
+  assert.match(pickerCss, /\.mc-image-picker-grid\s*\{[^}]*display:\s*grid/);
+  assert.match(pickerCss, /\.mc-image-picker-card\s*\{[^}]*cursor:\s*pointer/);
+
+  const workCards = [...dialog.querySelectorAll('.mc-image-picker-card[data-source="work"]')];
+  assert.deepEqual(
+    workCards.map((card) => card.querySelector('.mc-image-picker-prompt').textContent.trim()),
+    ['作品 A', '作品 B', '作品 C', '作品 D'],
+    '只列出可用图片作品并按时间倒序，跨当前视频模式取图',
+  );
+  assert.match(dialog.textContent, /还可选择 3 张/, '视频模型默认参考图上限为 3');
+  const confirm = dialog.querySelector('.mc-image-picker-confirm');
+  assert.equal(confirm.disabled, true, '未选择候选时不得确认');
+  const cardA = pickerCardByPrompt(dialog, '作品 A');
+  await click(cardA);
+  assert.equal(cardA.getAttribute('aria-pressed'), 'true');
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"]').length, 0, '确认前不得写入草稿');
+  await click(confirm);
+  await flush();
+  assert.equal(container.querySelector('.mc-image-picker'), null, '确认后关闭弹窗');
+  assert.deepEqual(
+    [...container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"] img')].map((img) => img.getAttribute('src')),
+    ['https://example.com/a.png'],
+  );
+
+  await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
+  const second = container.querySelector('.mc-image-picker');
+  assert.match(second.textContent, /还可选择 2 张/);
+  const alreadyAdded = pickerCardByPrompt(second, '作品 A');
+  assert.equal(alreadyAdded.disabled, true, '草稿已有参考图不得重复选择');
+  assert.match(alreadyAdded.textContent, /已添加/);
+  await click(pickerCardByPrompt(second, '作品 B'));
+  await click(pickerCardByPrompt(second, '作品 C'));
+  const overLimit = pickerCardByPrompt(second, '作品 D');
+  assert.equal(overLimit.disabled, true, '达到剩余上限后其余候选禁用');
+  assert.match(overLimit.textContent, /已达上限/);
+  await click(overLimit);
+  await click(second.querySelector('.mc-image-picker-confirm'));
+  await flush();
+  assert.deepEqual(
+    [...container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"] img')].map((img) => img.getAttribute('src')),
+    ['https://example.com/a.png', 'https://example.com/b.png', 'https://example.com/c.png'],
+    '参考图按选择顺序追加',
+  );
+  assert.equal(container.querySelector('.mc-ref-add[data-slot-role="reference"]'), null, '达到上限后不再提供添加入口');
+});
+
+test('图片选择器空作品时仍可添加本地图片，候选不自动选中且不进入作品库', async (t) => {
+  const { container, dom } = await mountWorkbench(t, {
+    handlers: {
+      chat_works: () => ({ ok: true, submissions: [] }),
+      submissions: () => ({ ok: true, submissions: [] }),
+    },
+  });
+  await flush();
+  await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
+  const dialog = container.querySelector('.mc-image-picker');
+  assert.ok(dialog);
+  assert.match(dialog.querySelector('.mc-image-picker-empty').textContent, /暂无可选图片作品/);
+  const localAdd = dialog.querySelector('.mc-image-picker-local-add');
+  assert.equal(localAdd.disabled, false, '无作品时不得禁用本地图片添加');
+  const input = dialog.querySelector('input[type="file"]');
+  const confirm = dialog.querySelector('.mc-image-picker-confirm');
+  assert.equal(confirm.disabled, true);
+
+  const invalid = new dom.window.File(['not image'], 'notes.txt', { type: 'text/plain' });
+  await chooseImageFiles(dom, input, [invalid]);
+  await flush();
+  assert.match(dialog.querySelector('.mc-notice.error').textContent, /仅支持上传图片格式/);
+  assert.equal(dialog.querySelector('.mc-image-picker-card[data-source="local"]'), null);
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '非法图片不得修改草稿');
+
+  const oversized = { name: 'huge.png', type: 'image/png', size: 2 * 1024 * 1024 + 1 };
+  const valid = new dom.window.File(
+    [new dom.window.Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+    'upload.png',
+    { type: 'image/png' },
+  );
+  await chooseImageFiles(dom, input, [oversized, valid]);
+  for (let waited = 0; waited < 20 && !dialog.querySelector('.mc-image-picker-card[data-source="local"]'); waited += 1) {
+    await flush();
+  }
+  const localCard = dialog.querySelector('.mc-image-picker-card[data-source="local"]');
+  assert.ok(localCard, '合法本地图片应成为候选');
+  assert.match(localCard.querySelector('.mc-image-picker-prompt').textContent, /upload\.png/);
+  assert.match(dialog.querySelector('.mc-notice.error').textContent, /单张参考图请小于 2 MiB/);
+  assert.equal(dialog.querySelectorAll('.mc-image-picker-card[data-source="local"]').length, 1, '超限文件不得新增候选');
+  assert.equal(localCard.getAttribute('aria-pressed'), 'false', '本地候选不得自动选中');
+  assert.equal(confirm.disabled, true);
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '确认前不得写入草稿');
+  await click(localCard);
+  await click(confirm);
+  await flush();
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"]').length, 1);
+  assert.equal(JSON.parse(dom.window.localStorage.getItem('mycreator.works.v1') || '[]').length, 0, '本地图片不得写入作品库');
+
+  await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
+  const reopened = container.querySelector('.mc-image-picker');
+  assert.equal(reopened.querySelector('.mc-image-picker-card[data-source="local"]'), null, '重新打开不保留上次本地候选');
+  assert.match(reopened.querySelector('.mc-image-picker-empty').textContent, /暂无可选图片作品/);
+});
+
+test('首帧与尾帧选择器单张选择、可替换且互不改写', async (t) => {
+  const works = [
+    { id: 'frame-a', type: 'image', status: 'succeeded', prompt: '首帧候选 A', model: 'model-a', createdAt: 30, artifacts: [{ url: 'https://example.com/a.png', state: 'available', kind: 'image' }] },
+    { id: 'frame-b', type: 'image', status: 'succeeded', prompt: '首帧候选 B', model: 'model-b', createdAt: 20, artifacts: [{ url: 'https://example.com/b.png', state: 'available', kind: 'image' }] },
+    { id: 'frame-c', type: 'image', status: 'succeeded', prompt: '尾帧候选 C', model: 'model-c', createdAt: 10, artifacts: [{ url: 'https://example.com/c.png', state: 'available', kind: 'image' }] },
+  ];
+  const { container } = await mountWorkbench(t, {
+    seed: {
+      'mycreator.active_mode.v1': 'video',
+      'mycreator.works.v1': JSON.stringify(works),
+    },
+    handlers: {
+      chat_works: () => ({ ok: true, submissions: [] }),
+      submissions: () => ({ ok: true, submissions: [] }),
+    },
+  });
+  await flush();
+
+  await click(container.querySelector('.mc-ref-add[data-slot-role="first"]'));
+  const firstDialog = container.querySelector('.mc-image-picker');
+  assert.equal(firstDialog.getAttribute('aria-label'), '选择首帧');
+  assert.equal(firstDialog.querySelector('input[type="file"]').multiple, false, '首帧一次只能添加一个本地文件');
+  await click(pickerCardByPrompt(firstDialog, '首帧候选 A'));
+  await click(pickerCardByPrompt(firstDialog, '首帧候选 B'));
+  assert.equal(pickerCardByPrompt(firstDialog, '首帧候选 A').getAttribute('aria-pressed'), 'false');
+  assert.equal(pickerCardByPrompt(firstDialog, '首帧候选 B').getAttribute('aria-pressed'), 'true');
+  assert.match(firstDialog.querySelector('.mc-image-picker-confirm').textContent, /设为首帧/);
+  await click(firstDialog.querySelector('.mc-image-picker-confirm'));
+  await flush();
+  assert.equal(
+    container.querySelector('.mc-ref-slot.filled[data-slot-role="first"] img').getAttribute('src'),
+    'https://example.com/b.png',
+  );
+  assert.ok(container.querySelector('.mc-ref-add[data-slot-role="last"]'), '设置首帧不得改写尾帧槽位');
+
+  await click(container.querySelector('.mc-ref-add[data-slot-role="last"]'));
+  const lastDialog = container.querySelector('.mc-image-picker');
+  assert.equal(lastDialog.getAttribute('aria-label'), '选择尾帧');
+  await click(pickerCardByPrompt(lastDialog, '尾帧候选 C'));
+  await click(lastDialog.querySelector('.mc-image-picker-confirm'));
+  await flush();
+  assert.equal(
+    container.querySelector('.mc-ref-slot.filled[data-slot-role="last"] img').getAttribute('src'),
+    'https://example.com/c.png',
+  );
+
+  await click(container.querySelector('.mc-ref-slot.filled[data-slot-role="first"] .mc-ref-replace'));
+  const replaceDialog = container.querySelector('.mc-image-picker');
+  assert.equal(replaceDialog.getAttribute('aria-label'), '选择首帧');
+  assert.equal(pickerCardByPrompt(replaceDialog, '首帧候选 B').disabled, true, '当前槽位图片不可重复选择');
+  await click(pickerCardByPrompt(replaceDialog, '首帧候选 A'));
+  await click(replaceDialog.querySelector('.mc-image-picker-confirm'));
+  await flush();
+  assert.equal(
+    container.querySelector('.mc-ref-slot.filled[data-slot-role="first"] img').getAttribute('src'),
+    'https://example.com/a.png',
+    '点击首帧缩略图可替换首帧',
+  );
+  assert.equal(
+    container.querySelector('.mc-ref-slot.filled[data-slot-role="last"] img').getAttribute('src'),
+    'https://example.com/c.png',
+    '替换首帧不得修改尾帧',
+  );
+});
+
+test('图片选择器关闭与取消不改草稿，Escape 关闭后回焦到触发按钮', async (t) => {
+  const works = [
+    { id: 'cancel-work', type: 'image', status: 'succeeded', prompt: '取消候选', model: 'model-a', createdAt: 1, artifacts: [{ url: 'https://example.com/cancel.png', state: 'available', kind: 'image' }] },
+  ];
+  const { container, dom } = await mountWorkbench(t, {
+    seed: { 'mycreator.works.v1': JSON.stringify(works) },
+    handlers: {
+      chat_works: () => ({ ok: true, submissions: [] }),
+      submissions: () => ({ ok: true, submissions: [] }),
+    },
+  });
+  await flush();
+  const trigger = container.querySelector('.mc-ref-add[data-slot-role="reference"]');
+  await act(async () => trigger.focus());
+  await click(trigger);
+  let dialog = container.querySelector('.mc-image-picker');
+  assert.ok(dialog.contains(dom.window.document.activeElement), '打开后焦点应进入弹窗');
+  const closeButton = dialog.querySelector('.mc-modal-head .mc-btn');
+  assert.equal(dom.window.document.activeElement, closeButton, '焦点应落在弹窗首个可操作控件');
+  await act(async () => {
+    closeButton.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }));
+  });
+  assert.ok(dialog.contains(dom.window.document.activeElement), 'Tab 不得离开弹窗');
+  assert.notEqual(dom.window.document.activeElement, closeButton, 'Shift+Tab 应在弹窗内循环');
+  await act(async () => {
+    dom.window.document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  assert.equal(container.querySelector('.mc-image-picker'), null);
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, 'Escape 不得修改草稿');
+  assert.equal(dom.window.document.activeElement, trigger, '关闭后应回焦到触发按钮');
+
+  const reopen = async () => {
+    await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
+    const next = container.querySelector('.mc-image-picker');
+    await click(pickerCardByPrompt(next, '取消候选'));
+    return next;
+  };
+
+  dialog = await reopen();
+  await click(dialog.querySelector('.mc-modal-head .mc-btn'));
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '关闭按钮不得修改草稿');
+
+  dialog = await reopen();
+  await click(btnByText(dialog, '取消'));
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '取消不得修改草稿');
+
+  dialog = await reopen();
+  await click(dialog.parentElement);
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '点击遮罩不得修改草稿');
+
+  dialog = await reopen();
+  await click(dialog.querySelector('.mc-image-picker-confirm'));
+  await flush();
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"]').length, 1);
+  assert.equal(
+    container.querySelector('.mc-ref-slot.filled[data-slot-role="reference"] img').getAttribute('src'),
+    'https://example.com/cancel.png',
+  );
+});
+
+test('失败与加载作品卡使用正常行高并完整换行，成功媒体卡保持铺满', async (t) => {
+  const longChinese = '生成失败：上游返回了很长的错误说明，请检查提示词、参考图与渠道配置后重试。'.repeat(3);
+  const longToken = 'https://provider.example.com/generation/errors/code=CONTENT_POLICY_WITHOUT_ANY_SPACES_0123456789';
+  const works = [
+    {
+      id: 'layout-failed',
+      submissionId: 'layout-failed',
+      type: 'image',
+      status: 'failed',
+      prompt: '失败作品',
+      model: 'image-01',
+      createdAt: 3,
+      artifacts: [],
+      error: { code: 'generation_failed', message: `${longChinese}\n${longToken}` },
+    },
+    {
+      id: 'layout-pending',
+      submissionId: 'layout-pending',
+      type: 'image',
+      status: 'queued',
+      prompt: '正在排队',
+      model: 'image-01',
+      createdAt: 2,
+      artifacts: [],
+      recoveryRequired: false,
+    },
+    {
+      id: 'layout-ok',
+      submissionId: 'layout-ok',
+      type: 'image',
+      status: 'succeeded',
+      prompt: '成功作品',
+      model: 'image-01',
+      createdAt: 1,
+      artifacts: [{ url: 'https://example.com/layout-ok.png', state: 'available', kind: 'image' }],
+    },
+  ];
+  const { container } = await mountWorkbench(t, {
+    seed: { 'mycreator.works.v1': JSON.stringify(works) },
+    handlers: {
+      chat_works: () => ({ ok: true, submissions: [] }),
+      submissions: () => ({ ok: true, submissions: [] }),
+    },
+  });
+  await flush();
+  const fallback = container.querySelector('.mc-tile-fallback');
+  assert.ok(fallback);
+  assert.match(fallback.textContent, /生成失败/);
+  assert.match(fallback.textContent, /CONTENT_POLICY_WITHOUT_ANY_SPACES/);
+  assert.ok(container.querySelector('.mc-tile-loading'), '进行中作品仍显示加载态');
+  assert.equal(container.querySelectorAll('.mc-tile-media img').length, 1, '成功媒体仍由图片铺满');
+  assert.equal(container.querySelectorAll('.mc-tile-media.empty .mc-tile-badge').length, 2, '失败与加载卡保留状态徽标');
+
+  const css = container.querySelector('style[data-plugin]').textContent;
+  assert.equal(/\.mc-tile-media\s*\{[^}]*line-height:\s*0/.test(css), false, '媒体容器不得再用零行高影响占位文本');
+  assert.match(css, /\.mc-tile-fallback\s*\{[^}]*line-height:\s*1\.5/);
+  assert.match(css, /\.mc-tile-fallback\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.mc-tile-fallback\s*\{[^}]*padding:\s*36px 20px 24px/, '失败文案为右上角徽标预留空间');
+  assert.match(css, /\.mc-tile-loading\s*\{[^}]*line-height:\s*1\.5/);
+  assert.match(css, /\.mc-tile-loading\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.equal(/\.mc-tile-media\.empty\s*\{[^}]*aspect-ratio:/.test(css), false, '空态不得用固定比例裁切长错误');
+  assert.match(css, /\.mc-tile-media img, \.mc-tile-media video\s*\{[^}]*display:\s*block/, '成功媒体继续由块级元素撑开');
 });
 
 test('空游戏工作区可勾选图片和视频并选择会话交给 DeepSeek 创建，项目进入我的作品卡片', async (t) => {
@@ -3753,7 +4097,8 @@ test('媒体作品按当前模式过滤，紧凑卡片只显示状态粗点且�
   const css = container.querySelector('style[data-plugin]').textContent;
   assert.match(css, /\.mc-tile-media img, \.mc-tile-media video\s*\{[^}]*height:\s*auto/, '实际媒体必须由自然宽高比撑开');
   assert.equal(/\.mc-tile-media\s*\{[^}]*aspect-ratio:/.test(css), false, '实际媒体容器不得使用统一比例造成留边');
-  assert.match(css, /\.mc-tile-media\.empty\s*\{[^}]*aspect-ratio:\s*4 \/ 3/, '仅无媒体占位可使用固定比例');
+  assert.equal(/\.mc-tile-media\.empty\s*\{[^}]*aspect-ratio:/.test(css), false, '无媒体占位不得用固定比例裁切错误与状态文案');
+  assert.match(css, /\.mc-tile-media\.empty\s*\{[^}]*min-height:\s*160px/, '无媒体占位保留最小高度');
   assert.match(css, /\.mc-tile-media \.mc-tile-badge\s*\{[^}]*right:\s*9px/);
 
   await click(container.querySelectorAll('.mc-mode-pill')[1]);

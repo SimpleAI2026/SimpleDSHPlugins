@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { draftIssueOf, draftIssueText, emptyDraft, type MediaDraft } from '../../domain/drafts.ts';
+import type { ImagePickerRole, PickedImage } from '../../domain/image-picker.ts';
 import {
   capabilityOptions,
   defaultParams,
@@ -30,6 +31,7 @@ import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
 import { DirectoryPickerDialog } from './DirectoryPickerDialog.tsx';
+import { ImagePickerDialog } from './ImagePickerDialog.tsx';
 
 interface Props {
   t: (key: string) => string;
@@ -47,8 +49,6 @@ interface Props {
   initialDrafts?: { image: MediaDraft; video: MediaDraft };
   onDraftsChange?: (next: { image: MediaDraft; video: MediaDraft }) => void;
 }
-
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
 /** 运行环境可能缺少全局 AbortController（例如受限沙箱），缺失时退化为不可中止 */
 function createAbortController(): AbortController | null {
@@ -91,6 +91,7 @@ export function MediaStudio({
   const [browseSaveItem, setBrowseSaveItem] = useState<any>(null);
   const [savingId, setSavingId] = useState('');
   const [waterfallColumns, setWaterfallColumns] = useState(4);
+  const [imagePickerRole, setImagePickerRole] = useState<ImagePickerRole | null>(null);
 
   useEffect(() => {
     onDraftsChange?.(drafts);
@@ -477,30 +478,24 @@ export function MediaStudio({
     );
   };
 
-  const handleUpload = async (e: ChangeEvent<HTMLInputElement>, slot: 'ref' | 'first' | 'last') => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setError(t('uploadImageOnly'));
-      return;
+  const applyImagePicker = (picked: PickedImage[]) => {
+    const role = imagePickerRole;
+    if (!role || picked.length === 0) return;
+    if (role === 'reference') {
+      patchDraft(kind, (cur) => {
+        const room = Math.max(0, limits.maxRefs - cur.refs.length);
+        const additions = picked.slice(0, room).map((image) => ({ ...image, type: 'image' }));
+        return additions.length > 0 ? { refs: [...cur.refs, ...additions] } : {};
+      });
+    } else {
+      const first = picked[0];
+      if (!first) return;
+      const frame = { url: first.url, name: first.name };
+      patchDraft('video', (cur) => ({
+        frames: { ...cur.frames, [role === 'first' ? 'first' : 'last']: frame },
+      }));
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(t('uploadTooLarge'));
-      return;
-    }
-    const targetKind = kind;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error(t('readImageFailed')));
-      reader.readAsDataURL(file);
-    });
-    patchDraft(targetKind, (cur) => {
-      if (slot === 'first') return { frames: { ...cur.frames, first: { url: dataUrl, name: file.name } } };
-      if (slot === 'last') return { frames: { ...cur.frames, last: { url: dataUrl, name: file.name } } };
-      return { refs: [...cur.refs, { url: dataUrl, name: file.name, type: 'image' }] };
-    });
+    setImagePickerRole(null);
   };
 
   const recoverOne = async (item: any) => {
@@ -628,6 +623,16 @@ export function MediaStudio({
   const hasWorks = items.some(matchesKind);
   const noModels = (models[kind] || []).length === 0;
   const previewItem = preview ? items.find((i) => i.id === preview.id) || preview : null;
+  const pickerExistingUrls = imagePickerRole === 'reference'
+    ? draft.refs.map((ref) => ref.url)
+    : imagePickerRole === 'first' && draft.frames.first
+      ? [draft.frames.first.url]
+      : imagePickerRole === 'last' && draft.frames.last
+        ? [draft.frames.last.url]
+        : [];
+  const pickerRemaining = imagePickerRole === 'reference'
+    ? Math.max(0, limits.maxRefs - draft.refs.length)
+    : 1;
 
   // Build grouped options for JimengSelect
   const typeOptions: SelectOption[] = [
@@ -691,8 +696,16 @@ export function MediaStudio({
             {kind === 'video' && limits.supportsFrames ? (
               <>
                 {draft.frames.first ? (
-                  <div className="mc-ref-slot filled">
-                    <img src={draft.frames.first.url} alt={t('firstFrame')} />
+                  <div className="mc-ref-slot filled" data-slot-role="first">
+                    <button
+                      type="button"
+                      className="mc-ref-replace"
+                      aria-label={t('replaceFirstFrame')}
+                      title={t('replaceFirstFrame')}
+                      onClick={() => setImagePickerRole('first')}
+                    >
+                      <img src={draft.frames.first.url} alt="" />
+                    </button>
                     <button
                       type="button"
                       className="mc-ref-remove"
@@ -706,14 +719,26 @@ export function MediaStudio({
                     >×</button>
                   </div>
                 ) : (
-                  <label className="mc-ref-slot">
+                  <button
+                    type="button"
+                    className="mc-ref-slot mc-ref-add"
+                    data-slot-role="first"
+                    onClick={() => setImagePickerRole('first')}
+                  >
                     <span>+ {t('firstFrame')}</span>
-                    <input type="file" accept="image/*" hidden onChange={(e) => void handleUpload(e, 'first')} />
-                  </label>
+                  </button>
                 )}
                 {draft.frames.last ? (
-                  <div className="mc-ref-slot filled">
-                    <img src={draft.frames.last.url} alt={t('lastFrame')} />
+                  <div className="mc-ref-slot filled" data-slot-role="last">
+                    <button
+                      type="button"
+                      className="mc-ref-replace"
+                      aria-label={t('replaceLastFrame')}
+                      title={t('replaceLastFrame')}
+                      onClick={() => setImagePickerRole('last')}
+                    >
+                      <img src={draft.frames.last.url} alt="" />
+                    </button>
                     <button
                       type="button"
                       className="mc-ref-remove"
@@ -727,16 +752,20 @@ export function MediaStudio({
                     >×</button>
                   </div>
                 ) : (
-                  <label className="mc-ref-slot">
+                  <button
+                    type="button"
+                    className="mc-ref-slot mc-ref-add"
+                    data-slot-role="last"
+                    onClick={() => setImagePickerRole('last')}
+                  >
                     <span>+ {t('lastFrame')}</span>
-                    <input type="file" accept="image/*" hidden onChange={(e) => void handleUpload(e, 'last')} />
-                  </label>
+                  </button>
                 )}
               </>
             ) : null}
 
             {draft.refs.map((ref, idx) => (
-              <div key={`${ref.url.slice(0, 48)}-${idx}`} className="mc-ref-slot filled">
+              <div key={`${ref.url.slice(0, 48)}-${idx}`} className="mc-ref-slot filled" data-slot-role="reference">
                 <img src={ref.url} alt={ref.name} />
                 <button
                   type="button"
@@ -753,10 +782,14 @@ export function MediaStudio({
             ))}
 
             {limits.maxRefs > 0 && draft.refs.length < limits.maxRefs ? (
-              <label className="mc-ref-slot">
+              <button
+                type="button"
+                className="mc-ref-slot mc-ref-add"
+                data-slot-role="reference"
+                onClick={() => setImagePickerRole('reference')}
+              >
                 <span>+ {t('addRef')}</span>
-                <input type="file" accept="image/*" hidden onChange={(e) => void handleUpload(e, 'ref')} />
-              </label>
+              </button>
             ) : null}
           </div>
 
@@ -1082,6 +1115,19 @@ export function MediaStudio({
           </div>
         )}
       </section>
+
+      {imagePickerRole ? (
+        <ImagePickerDialog
+          key={`${kind}:${imagePickerRole}`}
+          t={t}
+          role={imagePickerRole}
+          works={items}
+          existingUrls={pickerExistingUrls}
+          remaining={pickerRemaining}
+          onConfirm={applyImagePicker}
+          onCancel={() => setImagePickerRole(null)}
+        />
+      ) : null}
 
       {browseSaveItem ? (
         <DirectoryPickerDialog
