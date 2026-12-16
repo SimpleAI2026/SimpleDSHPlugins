@@ -10,6 +10,7 @@ import {
   resolveEnum,
   type ModelSpec,
 } from '../../domain/model-capabilities.ts';
+import { collectMediaPolishImages, type AiDispatchIntent, type AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
 import {
   diagnosticsOf,
   downloadOutcome,
@@ -39,7 +40,7 @@ interface Props {
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   storage: any;
   onOpenSettings: () => void;
-  onAskAgent: (prompt: string) => void;
+  onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
   say: (msg: string) => void;
   initialDrafts?: { image: MediaDraft; video: MediaDraft };
   onDraftsChange?: (next: { image: MediaDraft; video: MediaDraft }) => void;
@@ -65,7 +66,7 @@ export function MediaStudio({
   call,
   storage,
   onOpenSettings,
-  onAskAgent,
+  onAiDispatch,
   say,
   initialDrafts,
   onDraftsChange,
@@ -78,6 +79,7 @@ export function MediaStudio({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'succeeded' | 'pending' | 'failed'>('all');
   const [busy, setBusy] = useState(false);
+  const [aiPending, setAiPending] = useState(false);
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [confirmRetryId, setConfirmRetryId] = useState('');
@@ -113,6 +115,27 @@ export function MediaStudio({
       return { ...prev, [targetKind]: { ...cur, ...patch } };
     });
   }, []);
+
+  const handleAiPolish = async () => {
+    if (aiPending) return;
+    const targetKind = kind;
+    const intent: AiDispatchIntent = {
+      prompt: `${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${draft.prompt}`,
+      imagePrompt: draft.prompt,
+      images: collectMediaPolishImages(draft),
+    };
+    setAiPending(true);
+    try {
+      const outcome = await onAiDispatch(intent);
+      if (mounted.current && outcome.status === 'completed' && outcome.text) {
+        patchDraft(targetKind, { prompt: outcome.text });
+      }
+    } catch {
+      /* Host/controller errors are surfaced by ConsoleShell. */
+    } finally {
+      if (mounted.current) setAiPending(false);
+    }
+  };
 
   useEffect(() => {
     setDrafts((prev) => {
@@ -600,32 +623,39 @@ export function MediaStudio({
   const modelOptions = useMemo<SelectOption[]>(() => {
     const list = models[kind] || [];
     if (list.length === 0) return [];
-    const byChannel = new Map<string, ModelSpec[]>();
+    const byChannel = new Map<string, { label: string; rows: ModelSpec[] }>();
     for (const m of list) {
-      const groupName = m.channelName || m.channelId || 'Default';
-      const arr = byChannel.get(groupName) || [];
-      arr.push(m);
-      byChannel.set(groupName, arr);
+      const channelId = String(m.channelId || 'unknown');
+      const entry = byChannel.get(channelId);
+      if (entry) {
+        entry.rows.push(m);
+      } else {
+        byChannel.set(channelId, {
+          label: m.channelName || t('unnamedProvider'),
+          rows: [m],
+        });
+      }
     }
     const out: SelectOption[] = [];
-    for (const [groupLabel, rows] of byChannel.entries()) {
-      out.push({ value: `hdr:${groupLabel}`, label: groupLabel, header: true });
-      for (const m of rows) {
-        out.push({ value: modelOptionValue(m), label: m.id, description: `${m.driver || 'api'} · ${m.type}` });
+    for (const [channelId, group] of byChannel.entries()) {
+      out.push({ value: `hdr:${channelId}`, label: group.label, header: true });
+      for (const m of group.rows) {
+        const typeLabel = m.type === 'video' ? t('kindVideo') : t('kindImage');
+        out.push({ value: modelOptionValue(m), label: m.id, description: `${m.driver || 'api'} · ${typeLabel}` });
       }
     }
     return out;
-  }, [models, kind]);
+  }, [models, kind, t]);
 
   const ratioOptions: SelectOption[] = ratios.map((r) => ({
     value: r,
-    label: r,
+    label: r.toLowerCase() === 'adaptive' ? t('ratioAdaptive') : r,
     icon: <RatioBoxIcon ratio={r} />,
   }));
 
   const resolutionOptions: SelectOption[] = resolutions.map((r) => ({ value: r, label: r }));
   const countOptions: SelectOption[] = [1, 2, 4].map((n) => ({ value: String(n), label: `${n} ${t('countUnit')}` }));
-  const durationOptions: SelectOption[] = durations.map((sec) => ({ value: String(sec), label: `${sec}s` }));
+  const durationOptions: SelectOption[] = durations.map((sec) => ({ value: String(sec), label: `${sec}${t('durationUnit')}` }));
 
   const selectedRatio = resolveEnum(ratios, draft.params.aspectRatio) || ratios[0] || '16:9';
   const selectedResolution = resolveEnum(resolutions, draft.params.resolution) || resolutions[0] || (kind === 'video' ? '768P' : '2K');
@@ -764,6 +794,7 @@ export function MediaStudio({
               value={draft.modelId || ''}
               options={modelOptions}
               searchable
+              collapsibleGroups
               searchPlaceholder={t('searchModels')}
               emptyText={t('noMatchingModels')}
               width={260}
@@ -833,9 +864,13 @@ export function MediaStudio({
             type="button"
             className="mc-btn"
             disabled={!draft.prompt.trim()}
-            onClick={() => onAskAgent(`${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${draft.prompt}`)}
+            aria-disabled={aiPending || !draft.prompt.trim()}
+            aria-busy={aiPending}
+            onClick={() => void handleAiPolish()}
           >
-            ✦ {t('polishButton')}
+            {aiPending
+              ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
+              : <>✦ {t('polishButton')}</>}
           </button>
 
           <button

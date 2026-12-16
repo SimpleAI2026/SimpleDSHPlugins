@@ -26,6 +26,7 @@ interface Props {
   disabled?: boolean;
   ariaLabel?: string;
   id?: string;
+  collapsibleGroups?: boolean;
 }
 
 interface Placement {
@@ -38,12 +39,63 @@ interface Placement {
 
 const warnedDuplicates = new Set<string>();
 
+function optionKey(item: SelectOption): string {
+  return item.header ? (item.value || `hdr:${item.label}`) : item.value;
+}
+
+function filterSelectOptions(options: SelectOption[], query: string): SelectOption[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const out: SelectOption[] = [];
+  let currentGroup: SelectOption | null = null;
+  let groupPushed = false;
+  for (const item of options) {
+    if (item.header) {
+      currentGroup = item;
+      groupPushed = false;
+      continue;
+    }
+    const haystack = `${item.label} ${item.description || ''} ${currentGroup?.label || ''}`.toLowerCase();
+    if (!terms.every((term) => haystack.includes(term))) continue;
+    if (currentGroup && !groupPushed) {
+      out.push(currentGroup);
+      groupPushed = true;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+function applyCollapsedGroups(options: SelectOption[], collapsed: Set<string>): SelectOption[] {
+  const out: SelectOption[] = [];
+  let groupCollapsed = false;
+  for (const item of options) {
+    if (item.header) {
+      groupCollapsed = collapsed.has(optionKey(item));
+      out.push(item);
+      continue;
+    }
+    if (!groupCollapsed) out.push(item);
+  }
+  return out;
+}
+
+function buildNavigable(
+  options: SelectOption[],
+  query: string,
+  collapsible: boolean,
+  collapsed: Set<string>,
+): SelectOption[] {
+  const filtered = filterSelectOptions(options, query);
+  const visible = collapsible ? applyCollapsedGroups(filtered, collapsed) : filtered;
+  return visible.filter((item) => (item.header ? collapsible : !item.disabled));
+}
+
 /** 确定性去重：同 value 只保留首个，开发/测试环境告警一次 */
 export function dedupeOptions(options: SelectOption[]): SelectOption[] {
   const seen = new Set<string>();
   const out: SelectOption[] = [];
   for (const item of options) {
-    const key = item.header ? `hdr:${item.label}` : item.value;
+    const key = optionKey(item);
     if (item.header) {
       if (seen.has(key)) continue;
     } else if (seen.has(key)) {
@@ -88,12 +140,14 @@ export function JimengSelect({
   disabled = false,
   ariaLabel,
   id,
+  collapsibleGroups = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [placement, setPlacement] = useState<Placement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
 
   const boxRef = useRef<HTMLDivElement>(null);
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -110,32 +164,39 @@ export function JimengSelect({
   );
   const isUnknown = value !== '' && !activeOption;
 
-  const visibleOptions = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const out: SelectOption[] = [];
-    let currentGroup: SelectOption | null = null;
-    let groupPushed = false;
-    for (const item of safeOptions) {
+  const filteredOptions = useMemo(() => filterSelectOptions(safeOptions, query), [safeOptions, query]);
+  const visibleOptions = useMemo(
+    () => (collapsibleGroups ? applyCollapsedGroups(filteredOptions, collapsedGroups) : filteredOptions),
+    [filteredOptions, collapsibleGroups, collapsedGroups],
+  );
+  const navigableItems = useMemo(
+    () => visibleOptions.filter((item) => (item.header ? collapsibleGroups : !item.disabled)),
+    [visibleOptions, collapsibleGroups],
+  );
+  const navIndexByValue = useMemo(() => {
+    const map = new Map<string, number>();
+    navigableItems.forEach((item, index) => {
+      const key = optionKey(item);
+      if (!map.has(key)) map.set(key, index);
+    });
+    return map;
+  }, [navigableItems]);
+  const activeNavIndex = activeIndex >= 0 && activeIndex < navigableItems.length ? activeIndex : 0;
+  const activeNavItem = navigableItems[activeNavIndex] || null;
+  const optionGroups = useMemo(() => {
+    if (!collapsibleGroups) return null;
+    const groups: Array<{ header: SelectOption | null; items: SelectOption[] }> = [];
+    for (const item of visibleOptions) {
       if (item.header) {
-        currentGroup = item;
-        groupPushed = false;
+        groups.push({ header: item, items: [] });
         continue;
       }
-      const haystack = `${item.label} ${item.description || ''} ${currentGroup?.label || ''}`.toLowerCase();
-      if (!terms.every((t) => haystack.includes(t))) continue;
-      if (currentGroup && !groupPushed) {
-        out.push(currentGroup);
-        groupPushed = true;
-      }
-      out.push(item);
+      const last = groups[groups.length - 1];
+      if (last) last.items.push(item);
+      else groups.push({ header: null, items: [item] });
     }
-    return out;
-  }, [safeOptions, query]);
-
-  const selectable = useMemo(
-    () => visibleOptions.filter((o) => !o.header && !o.disabled),
-    [visibleOptions],
-  );
+    return groups;
+  }, [visibleOptions, collapsibleGroups]);
 
   const baseId = useMemo(() => id || `mc-sel-${Math.random().toString(36).slice(2, 9)}`, [id]);
   const listId = `${baseId}-listbox`;
@@ -173,8 +234,11 @@ export function JimengSelect({
     setPortalEl((anchorRef.current?.closest('.mc-root') as HTMLElement | null) ?? null);
     setPlacement(next);
     setQuery('');
-    const currentIdx = selectable.findIndex((o) => o.value === value);
-    setActiveIndex(currentIdx >= 0 ? currentIdx : 0);
+    if (collapsibleGroups) setCollapsedGroups(new Set());
+    const initialNav = buildNavigable(safeOptions, '', collapsibleGroups, new Set());
+    const currentIdx = initialNav.findIndex((item) => !item.header && item.value === value);
+    const firstSelectableIdx = initialNav.findIndex((item) => !item.header && !item.disabled);
+    setActiveIndex(currentIdx >= 0 ? currentIdx : firstSelectableIdx >= 0 ? firstSelectableIdx : 0);
     setOpen(true);
   };
 
@@ -195,6 +259,26 @@ export function JimengSelect({
     onChange(option.value);
     anchorRef.current?.focus({ preventScroll: true });
   };
+
+  const toggleGroup = (header: SelectOption) => {
+    const key = optionKey(header);
+    const headerIndex = navIndexByValue.get(key);
+    if (headerIndex !== undefined) setActiveIndex(headerIndex);
+    setCollapsedGroups((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (navigableItems.length === 0) {
+      if (activeIndex !== 0) setActiveIndex(0);
+      return;
+    }
+    if (activeIndex < 0 || activeIndex >= navigableItems.length) setActiveIndex(0);
+  }, [navigableItems.length, activeIndex]);
 
   // 打开时：焦点、外部点击、滚动重算、窗口变化、键盘
   useEffect(() => {
@@ -235,26 +319,28 @@ export function JimengSelect({
       }
       if (e.key === 'Enter') {
         const focused = document.activeElement;
-        if (focused === anchorRef.current || focused === searchRef.current) {
+        const inPopoverList = focused instanceof Node && Boolean(listRef.current?.contains(focused));
+        if (focused === anchorRef.current || focused === searchRef.current || inPopoverList) {
           e.preventDefault();
-          const option = selectable[activeIndex];
-          if (option) choose(option);
+          const item = navigableItems[activeNavIndex];
+          if (item?.header) toggleGroup(item);
+          else if (item) choose(item);
         }
         return;
       }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) return;
       e.preventDefault();
-      if (selectable.length === 0) return;
-      const currentIdx = activeIndex >= 0 && activeIndex < selectable.length ? activeIndex : -1;
+      if (navigableItems.length === 0) return;
+      const currentIdx = activeIndex >= 0 && activeIndex < navigableItems.length ? activeIndex : -1;
       let nextIdx = currentIdx;
-      if (e.key === 'ArrowDown') nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % selectable.length;
-      else if (e.key === 'ArrowUp') nextIdx = currentIdx < 0 ? selectable.length - 1 : (currentIdx - 1 + selectable.length) % selectable.length;
+      if (e.key === 'ArrowDown') nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % navigableItems.length;
+      else if (e.key === 'ArrowUp') nextIdx = currentIdx < 0 ? navigableItems.length - 1 : (currentIdx - 1 + navigableItems.length) % navigableItems.length;
       else if (e.key === 'Home') nextIdx = 0;
-      else if (e.key === 'End') nextIdx = selectable.length - 1;
-      else if (e.key === 'PageDown') nextIdx = Math.min(selectable.length - 1, currentIdx + 5);
+      else if (e.key === 'End') nextIdx = navigableItems.length - 1;
+      else if (e.key === 'PageDown') nextIdx = Math.min(navigableItems.length - 1, currentIdx + 5);
       else if (e.key === 'PageUp') nextIdx = Math.max(0, currentIdx - 5);
       setActiveIndex(nextIdx);
-      const itemEl = document.getElementById(`${baseId}-opt-${nextIdx}`);
+      const itemEl = document.getElementById(`${baseId}-item-${nextIdx}`);
       itemEl?.scrollIntoView?.({ block: 'nearest' });
     };
 
@@ -270,15 +356,15 @@ export function JimengSelect({
       if (rafRef.current !== null) window.cancelAnimationFrame?.(rafRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, selectable, activeIndex, baseId]);
+  }, [open, navigableItems, activeIndex, baseId]);
 
   useEffect(() => {
     if (!open || !placement) return;
     (searchable ? searchRef.current : anchorRef.current)?.focus({ preventScroll: true });
-    const itemEl = document.getElementById(`${baseId}-opt-${activeIndex}`);
+    const itemEl = document.getElementById(`${baseId}-item-${activeNavIndex}`);
     itemEl?.scrollIntoView?.({ block: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, placement, searchable]);
+  }, [open, placement, searchable, activeNavIndex]);
 
   const toggleMenu = () => {
     if (disabled) return;
@@ -287,6 +373,37 @@ export function JimengSelect({
       return;
     }
     openMenu();
+  };
+
+  const renderOption = (item: SelectOption) => {
+    const optionIndex = navIndexByValue.get(optionKey(item));
+    return (
+      <button
+        key={item.value}
+        id={optionIndex !== undefined ? `${baseId}-item-${optionIndex}` : undefined}
+        type="button"
+        role="option"
+        aria-selected={item.value === value}
+        aria-checked={item.value === value}
+        disabled={item.disabled}
+        className={`mc-popover-item${item.value === value ? ' active' : ''}`}
+        onMouseEnter={() => {
+          if (optionIndex !== undefined) setActiveIndex(optionIndex);
+        }}
+        onClick={() => choose(item)}
+      >
+        {item.icon ? <span className="mc-select-icon">{item.icon}</span> : null}
+        <span className="mc-popover-item-text">
+          <span>{item.label}</span>
+          {item.description ? <small>{item.description}</small> : null}
+        </span>
+        {item.value === value ? (
+          <svg className="mc-popover-check" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3.5 8.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : null}
+      </button>
+    );
   };
 
   const popover = open && placement ? (
@@ -315,8 +432,12 @@ export function JimengSelect({
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
             onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIndex(0);
+              const nextQuery = e.target.value;
+              setQuery(nextQuery);
+              if (collapsibleGroups) setCollapsedGroups(new Set());
+              const nextNav = buildNavigable(safeOptions, nextQuery, collapsibleGroups, new Set());
+              const firstSelectableIdx = nextNav.findIndex((item) => !item.header && !item.disabled);
+              setActiveIndex(firstSelectableIdx >= 0 ? firstSelectableIdx : 0);
             }}
           />
         </div>
@@ -328,47 +449,59 @@ export function JimengSelect({
         ref={listRef}
         role="listbox"
         aria-label={ariaLabel || label || placeholder}
-        aria-activedescendant={selectable[activeIndex] ? `${baseId}-opt-${activeIndex}` : undefined}
+        aria-activedescendant={activeNavItem ? `${baseId}-item-${activeNavIndex}` : undefined}
       >
         {visibleOptions.length === 0 ? (
           <div className="mc-popover-empty">{emptyText}</div>
+        ) : collapsibleGroups && optionGroups ? (
+          optionGroups.map((group, groupIndex) => {
+            const header = group.header;
+            if (!header) return group.items.map(renderOption);
+            const headerKey = optionKey(header);
+            const collapsed = collapsedGroups.has(headerKey);
+            const headerIndex = navIndexByValue.get(headerKey);
+            const headerId = headerIndex !== undefined
+              ? `${baseId}-item-${headerIndex}`
+              : `${baseId}-group-${groupIndex}-head`;
+            const bodyId = `${baseId}-group-${groupIndex}-body`;
+            return (
+              <div className="mc-popover-group" key={headerKey}>
+                <button
+                  type="button"
+                  id={headerId}
+                  className={`mc-popover-head mc-popover-head--collapsible${headerIndex !== undefined && headerIndex === activeNavIndex ? ' active' : ''}`}
+                  aria-expanded={!collapsed}
+                  aria-controls={bodyId}
+                  onMouseEnter={() => {
+                    if (headerIndex !== undefined) setActiveIndex(headerIndex);
+                  }}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    toggleGroup(header);
+                  }}
+                >
+                  <svg className="mc-popover-head-chevron" viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                    <path d="M6 3l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span>{header.label}</span>
+                </button>
+                <div id={bodyId} role="group" aria-labelledby={headerId} className="mc-popover-group-body">
+                  {group.items.map(renderOption)}
+                </div>
+              </div>
+            );
+          })
         ) : (
           visibleOptions.map((item) => {
             if (item.header) {
               return (
-                <div key={`hdr:${item.label}`} className="mc-popover-head" role="presentation">
+                <div key={optionKey(item)} className="mc-popover-head" role="presentation">
                   {item.label}
                 </div>
               );
             }
-            const optionIndex = selectable.findIndex((o) => o.value === item.value);
-            return (
-              <button
-                key={item.value}
-                id={optionIndex >= 0 ? `${baseId}-opt-${optionIndex}` : undefined}
-                type="button"
-                role="option"
-                aria-selected={item.value === value}
-                aria-checked={item.value === value}
-                disabled={item.disabled}
-                className={`mc-popover-item${item.value === value ? ' active' : ''}`}
-                onMouseEnter={() => {
-                  if (optionIndex >= 0) setActiveIndex(optionIndex);
-                }}
-                onClick={() => choose(item)}
-              >
-                {item.icon ? <span className="mc-select-icon">{item.icon}</span> : null}
-                <span className="mc-popover-item-text">
-                  <span>{item.label}</span>
-                  {item.description ? <small>{item.description}</small> : null}
-                </span>
-                {item.value === value ? (
-                  <svg className="mc-popover-check" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M3.5 8.5l3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                ) : null}
-              </button>
-            );
+            return renderOption(item);
           })
         )}
       </div>

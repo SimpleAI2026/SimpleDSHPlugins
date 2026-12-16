@@ -24,7 +24,7 @@
 
 ## 2. 默认厂商与渠道预设
 
-插件预设以下官方服务商（密钥默认留空，只有 MiniMax Global 默认启用）。默认图片/视频模型均可通过设置页下拉修改；端点、驱动和模型目录由 `creator_api_sdk` 统一提供。
+插件预设以下官方服务商（密钥默认留空，初始只有 MiniMax Global 启用）。保存任一服务商密钥后，所有仍持有 API Key 的预置服务商都保持可用，不再只启用最后一次保存的服务商。默认图片/视频模型通过设置页「默认模型」卡片选择；端点、驱动和模型目录由 `creator_api_sdk` 统一提供。
 
 | 服务商 | 默认图片模型 | 默认视频模型 | 默认端点 / 官方文档 | 环境变量 |
 | --- | --- | --- | --- | --- |
@@ -42,9 +42,11 @@
 | OpenAI Images | `gpt-image-2.6-flare` | 不支持 | `https://api.openai.com` · [文档](https://developers.openai.com/api/docs/guides/image-generation) | `OPENAI_API_KEY` |
 | SiliconFlow | `Kwai-Kolors/Kolors` | 不支持 | `https://api.siliconflow.cn/v1` · [文档](https://docs.siliconflow.cn/) | `SILICONFLOW_API_KEY` |
 
-设置页只需选择服务商并填写 API Key，旁边提供对应官方文档链接。已配置密钥在输入框中显示固定 `********`，真实值不会下发到 Client；留空保存仍按原渠道 `id` 沿用旧密钥，掩码不会作为新密钥提交。也可通过 DSH `ctx.credentials` 或表中环境变量注入。旧 `api.minimaxi.com`、自定义渠道和 `mote` 配置保持兼容，但不提供新增 `mote` 入口。
+设置页只需选择服务商并填写 API Key，旁边提供对应官方文档链接。已配置密钥在输入框中显示固定 `********`，真实值不会下发到 Client；留空保存仍按原渠道 `id` 沿用旧密钥，掩码不会作为新密钥提交。也可通过 DSH `ctx.credentials` 或表中环境变量注入。旧 `api.minimaxi.com`、自定义渠道和 `mote` 配置保持兼容，但不提供新增 `mote` 入口。保存设置只会启用当前预置及所有已保存密钥的预置渠道，不会把其他已配置渠道写成禁用；历史配置中被旧逻辑写为禁用的已配置预置服务商会自动恢复模型目录可用，遗留自定义与 `mote` 渠道仍按自身 `enabled` 标记处理。
 
-密钥行提供「测试连接」：MiniMax Global/中国、OpenAI、SiliconFlow 和 Metaso 使用已核实的非付费轻量接口；其他尚未核实探测接口的预设返回 `probe_unsupported`，不会用静态模型目录伪报成功，遗留 `mote` 沿用 `/media/v1/models`。输入新密钥时只用于本次探测，留空时使用 Host 已保存密钥；探测不会自动保存配置、修改默认模型或写入生成 Client 缓存。
+「默认模型」卡片以连接测试成功的服务商 Tab 展示（顺序跟随预置目录），仅配置密钥但从未测试成功的服务商不出现；切换 Tab 后从对应服务商目录选择图片/视频默认模型，无视频能力时禁用并清空视频绑定。尚无已验证服务商时显示配置引导；保存默认模型时绑定当前默认模型 Tab 的服务商，尚无已验证 Tab 时绑定本次在配置区保存密钥的服务商。
+
+密钥行提供「测试连接」：MiniMax Global/中国、OpenAI、SiliconFlow 和 Metaso 使用已核实的非付费轻量接口；其他尚未核实探测接口的预设返回 `probe_unsupported`，不会用静态模型目录伪报成功，遗留 `mote` 沿用 `/media/v1/models`。输入新密钥时只用于本次探测，留空时使用 Host 已保存密钥。使用已保存密钥探测成功时，Host 在独立的 `stateDir/verified.json` 中记录已验证渠道（只保存渠道 id，不写入渠道配置 schema，不保存新密钥输入、默认模型或生成 Client 缓存）；使用新密钥探测成功时只在当前设置会话内临时入选，保存该密钥时一并持久化验证状态。后续探测失败不撤销既有验证记录。
 
 能力边界：
 
@@ -128,10 +130,11 @@ console.log(result.provider, result.models.length > 0);
 ### 视觉体系
 
 - `src/client/styles/style.css` 是唯一主题源码，通过 esbuild `text` loader 嵌入 `lib/client.js`，颜色、背景、边框、阴影与状态色统一使用 `--mc-*` 语义令牌；构建一致性检查会检测未重新生成的样式产物，toast 高于其他浮层。
-- 顶栏支持换行和横向滚动，游戏/小说分栏在窄宽度退化为单列；作品按创建时间倒序排列，缩略图完整保留比例，灯箱展示原图。
-- 「渠道与控制台设置 → 外观」提供独立的「显示游戏」「显示小说」开关，默认均关闭并本地持久化，无需保存渠道即可生效。关闭时隐藏对应 Tab；保存模式、交接快照或外部打开命令指向隐藏模式时回退图片，既有项目与作品数据不受影响。
-- 图片和视频主提示词输入框的默认最小高度为 `111px`，较原 `74px` 增加 50%，仍可垂直调整；游戏新建提示词、小说编辑器与 Agent 输入框保持各自原高度。
-- 通栏警告与卡内提示分离；抽屉和灯箱支持 `Escape`、焦点陷阱及关闭回焦，可见文案提供中英文词典。
+- 顶栏支持换行和横向滚动，右上角设置入口为文字按钮（中文「设置」、英文 `Settings`），不再是齿轮图标；游戏/小说分栏在窄宽度退化为单列；作品按创建时间倒序排列，缩略图完整保留比例，灯箱展示原图。
+- 「渠道与控制台设置 → 外观」提供独立的「显示游戏」「显示小说」开关，默认均关闭并本地持久化，无需保存渠道即可生效。两个开关使用 `--mc-*` 语义令牌自绘为 16px 复选框，选中态跟随主题强调色，浅色/深色下都不使用浏览器默认黑色绘制。关闭时隐藏对应 Tab；保存模式、交接快照或外部打开命令指向隐藏模式时回退图片，既有项目与作品数据不受影响。
+- 图片/视频 tab 的模型选择器按已配置服务商分组，只显示当前类型有模型的服务商；组标题使用服务商显示名，缺失时显示本地化的未命名服务商标识。组默认展开，标题的 `>` chevron 可点击或键盘折叠；搜索匹配服务商名与模型并自动展开匹配组，折叠/搜索不改变当前选中值、提交参数或复合键。跨渠道同名模型继续使用 `channelId::modelId`。
+- 图片和视频主提示词输入框的默认最小高度为 `111px`，较原 `74px` 增加 50%，仍可垂直调整；游戏新建提示词与小说编辑器保持各自原高度。
+- 通栏警告与卡内提示分离；模态弹窗与灯箱支持 `Escape`、焦点陷阱及关闭回焦，可见文案提供中英文词典且 `ZH` / `EN` 键与占位符对齐，英文缺失键不回退中文。比例枚举 `adaptive` 在中文显示「自适应」、英文显示 `Adaptive`，提交值仍为 `adaptive`；时长、数量与未命名服务商等动态标签使用对应语言单位。
 - 图片与视频分别提供 6 条独立灵感提示词，图片侧重画面与材质，视频侧重动作、运镜与时序。浅色下普通按钮正常与悬停均为白底、全局主文本色和灰色边框；「立即生成」「返回对话」等主按钮使用主题色渐变与高对比前景。输入、密码、搜索与多行编辑区统一白底，键盘焦点使用全局焦点色。顶部当前可见创作模式的文字、图标和交互背景继承 DSH 全局令牌。参考图与首尾帧提供独立删除按钮。
 - 点击「保存到本地」先通过 DSH `directoryPicker` 选择目录：桌面端弹系统选择框，浏览后端使用应用内目录浏览框；确认后才写入该目录，再尝试打开系统文件管理器，失败会单独提示。已有缓存产物也会复制到本次选择的目录。
 - 生成中的媒体卡片在中央显示旋转 Loading 与状态文本，`pending`、`processing`、`accepted` 等状态先统一归一化；图片、视频和游戏作品详情采用大尺寸上下结构 Modal，依次展示媒体/沙箱预览、提示词或项目信息、编辑与保存/导出操作。
@@ -149,7 +152,7 @@ console.log(result.provider, result.models.length > 0);
   - `image` 为 HTTP(S) URL 或当前 zip 内的 `.webp` 相对路径；没有可用图片的案例在构建时剔除，不进入索引、搜索、收藏或 API。
   - 案例 `id` 为 `<sourceId>::<nativeId>`，与旧收藏键兼容；例如 `awesome-gpt-image-2::544`、`handraw-style::s-001` 在升级后继续匹配。
 - 图片分为两层：卡片与详情只加载随包 WebP 缩略图，点击打开灯箱时才加载原始 `image` URL。卡片与详情布局尺寸保持不变，构建期把来源图片压缩为长边 ≤280px、单张 ≤20KiB 的 WebP 缩略图；当前固定快照中 3,624/3,634 条案例有缩略图，缩略图合计 26,606,344 字节（约 25.4MiB），六个库与索引合计 29,632,180 字节（约 28.3MiB），10 条源 URL 已失效的案例保留原始 URL 回退。缩略图读取走 `/api/mycreator/inspiration-image?libraryId=…&caseId=…&variant=thumbnail` 同源路由；Host 不抓取或代理远程原图，拒绝任意 URL、未知库/案例、路径穿越与跨源请求。灯箱原图 URL 只在打开灯箱后请求，加载失败仍显示占位与重试。
-- 案例卡片显示来源；详情显示 `description`、来源、作者、原始来源链接、仓库许可与完整 Prompt。搜索匹配名称、完整 Prompt、描述、分类、标签、来源与作者；来源筛选不进入工具栏。复制 Prompt、收藏（`mycreator.inspiration_favorites.v1`，存案例 ID）、灯箱与「做同款」均保留。
+- 案例卡片显示来源，底部一行左侧为 `媒体类型·分类`、右侧为「做同款」，不单独占用一行按钮高度以压缩卡片；详情显示 `description`、来源、作者、原始来源链接、仓库许可与完整 Prompt。搜索匹配名称、完整 Prompt、描述、分类、标签、来源与作者；来源筛选不进入工具栏。复制 Prompt、收藏（`mycreator.inspiration_favorites.v1`，存案例 ID）、灯箱与「做同款」均保留。
 - 「做同款」按案例 `type` 分流：图片案例进图片模式、视频案例进视频模式，填入完整 Prompt，不自动生成、不改模型/比例/时长等其他草稿参数、不强制切换模型。
 - 本期纳入 15 个来源：`awesome-gpt-image-2`、`awesome-gpt-image-2-API-Prompts`、`GPT-Image2-Skill`、`awesome-gpt-image`、`YouMind-OpenLab-awesome-gpt-image-2`、`Awesome-Nano-Banana-images`、`awesome-nano-banana-pro-prompts`、`awesome-nanobanana-pro`、`banana-prompt-quicker`、`handraw-style`，以及视频库的 `awesome-ai-video-prompts`（按模型拆分为 Seedance 与其他视频）、`awesome-seedance-2-prompts`、`awesome-seedance-2-5-prompts`、`awesome-ad-video-prompts`、`awesome-grok-imagine-prompts`。视频库打包封面缩略图，不打包任何视频文件；视频库另按露骨内容关键词过滤明显不安全案例。许可、提交与排除原因写入 `NOTICE` 和 `scripts/inspiration/sources.json`；`GokuScraper-seedance-2-prompts-datasets` 因案例量过大不纳入本次精选，另暂不纳入 `gpt4o-image-prompts`（无 LICENSE）、`awesome-image-video-prompts`（GPL/转载内容、混合媒体）与 `ai-image-prompts-skill`（CMS 全量副本、缺少逐案例署名与图片）。刷新来源时先把 `thirdparty/<sourceId>` 留档更新到目标提交，再修改登记表中的 `commit`，最后运行 `npm run assets:inspiration` 并检查 `build-report.json` 与契约测试。
 - 维护者在 `MyCreatorPlugin` 目录运行 `npm run assets:inspiration`，即可从锁定提交的 `thirdparty/` 留档重建六个案例库包、索引、缩略图和 `scripts/inspiration/build-report.json`；未变化的缩略图默认复用，`npm run assets:inspiration:refresh` 强制刷新缩略图，`npm run assets:inspiration:check` 是不写资产的检查。完整构建需要 Python 3 + Pillow，并需要 ffmpeg 处理个别非图片视频源；具有远程图片的构建需要网络。当前网络直连 YouMind CMS 会 TLS 失败，可配置构建期代理：`INSPIRATION_IMAGE_PROXY='https://wsrv.nl/?url={url}' npm run assets:inspiration`。构建报告包含 34 个候选来源的准入结论、15 个纳入来源的原始/保留/去重/无图/无 Prompt/安全计数、缩略图覆盖/缺失/字节数/最大尺寸、失败 URL 和来源哈希。
@@ -234,14 +237,15 @@ console.log(result.provider, result.models.length > 0);
 - 游戏新建弹窗将难度与游戏模板置于最前，内置从 `docs/儿童卡通经典小游戏提示词样例.csv` 确定性转换的 1000 条 JSON 模板（简单 400、中等 301、复杂 200、困难 99）；选择模板自动填充可编辑的作品名、英文项目名和完整提示词，再沿用图片/视频导入与 DeepSeek 创建流程。运行 `npm run templates:games` 可重新生成 JSON。
 - 游戏项目与小说正文章节均提供「我的作品」卡片列表，可直接切换项目预览或打开章节；小说卡片切换继续遵守未保存保护。
 
-### 返回对话与 Agent 智能体控制台
+### 返回对话与 AI 会话投递
 
 - 「返回对话」先把 `mode` / `workspace` / `sessionId` 保存到 `mycreator.handoff.v1`，再切回原生对话；侧栏入口和无参 `mycreator_open` 都复用该快照恢复上次状态。
-- 工作台按会话 `cwd` 匹配当前工作区。当前文档化的 `ClientSessions` 不公开全局会话选中接口，因此找到匹配会话时仍提示用户手动选择，不伪造导航成功；无匹配或布局服务不可用时显示具体原因。
-- DeepSeek 智能体控制台只提供 Agent 模式，没有模式 Tab、快速生成模型选择或结果区，也不会调用 `llm_models` / `llm_generate`。Host 的两个可选 LLM 路由仅为既有 API 兼容保留，不属于控制台交互。
-- 控制台保留目标会话事件窗口的**只读镜像 + 发送框**，不是原生 `ChatView`。它渲染用户/助手/工具事件、Markdown、等待与流式状态，仅显示最近 200 条；向上滚动后暂停锚定并提供「回到最新」。
-- `chat_send` 优先通过 `ctx.sessionController.prompt` 解析或恢复目标 Session，客户端已列出但尚未激活的冷 Session 也可受理提示词；只有控制器不可用时才回退到已激活 Agent 的 `followup`。返回成功表示提示词已受理，不表示 Agent 已执行完成；控制器调用失败后不会回退重发。
-- Agent 发送绑定显式会话，支持 `Enter` 发送、`Shift+Enter` 换行；发送期间禁止重复操作，失败保留草稿并可重试，不做乐观消息插入。镜像通过会话事件订阅随后更新；无绑定或事件窗口不可读时显示原因及「在 DeepSeek 对话中查看」入口，不伪造历史。
+- 工作台不再提供页内「DeepSeek 协作」抽屉、只读对话镜像或抽屉快捷指令。媒体提示词润色、游戏 AI 创建/修复/升级和小说 AI 续写/审校都先打开同一个会话选择弹窗，列出当前 DSH 会话和「新建会话」；确认前不创建会话、不投递。取消会保留已完成的本地成果（例如游戏项目）并提示 AI 指令未发送。
+- 会话选择弹窗确认后，Host 按需执行 `session_prepare_images` → `session_create` → `session_prompt`；受理后弹窗关闭，并以受理前记录的游标调用 `session_wait`，最多等待 120 秒。`session_prompt` 只通过 `ctx.sessionController.prompt({ requestId, sessionId, mode: 'queue', content: [{ type: 'text', text }] }, signal)` 投递，`session_wait` 通过 `ctx.sessionController.wait` 读取最后一条已提交 `assistant/message` 的可见文本；两者都不回退 `agents.followup`。
+- 等待期间原发起按钮保持 loading。完成后媒体 AI 润色用最终助手文本覆盖当前草稿提示词（保留图片/模型等其它字段），小说文本插入当前章节编辑器光标处并标记未保存，游戏动作重新扫描项目与预览；章节、工作区或项目已切换时不会写入错误目标；若等待期间离开原模式或关闭工作台，结果保留在会话中，不再自动回填。等待超时、需要审批/提问、空文本或读取失败时停止 loading，不取消 Agent、不自动重发，并显示「查看对话」提示。
+- 新建会话通过 `ctx.sessionController.create` 创建；当前工作区能解析到 DSH 工作区时绑定该工作区，否则使用工作区路径或 Host 默认位置。新会话出现在 DSH 对话空间，可在其中继续对话。
+- 媒体 AI 润色在发送前把参考图、首帧和末帧落盘到 `<工作区>/.mycreator/attachments/`；没有当前工作区时回退到插件 state 目录。提示词包含所有图片的绝对路径，例如 `关联图片：<路径1>,<路径2>，基于 “<原提示词>” 提示词优化`，不使用 data URL。任一图片无法落盘时不会创建会话或投递。
+- 图片准备、会话创建或提示词受理失败时保留弹窗、目标选择、已创建会话、已落盘图片路径和文本供重试；同一意图的重试复用 `requestId` 和已创建会话。等待完成后留在工作台并显示成功提示，点击「查看对话」通过 `ctx.uiWorkspace.openSession(sessionId)` 打开并选中目标会话；该服务不可用时回退 `ctx.layout.selectPanel(null)` 并提示手动选择。`llm_models` / `llm_generate` Host 路由仅为既有 API 兼容保留，当前控制台不调用。
 
 ---
 

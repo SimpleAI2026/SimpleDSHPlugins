@@ -5,12 +5,14 @@ import type { ChannelConfig, ChannelDriver, MyCreatorPluginConfig, NormalizedCha
 import { assertHttpUrl, DEFAULT_CHANNELS } from './schema.ts';
 import { getProviderPreset, listProviderPresets } from '../creator_api_sdk/presets.ts';
 import type { createMediaService } from '../media/service.ts';
+import { createConnectionVerificationStore } from './verification.ts';
 
 export const PACKAGE_NAME = 'dsh-mycreator-plugin';
 export const DEFAULT_MINIMAX_BASE_URL = 'https://api.minimax.io';
 export const DEFAULT_IMAGE_MODEL = 'image-01';
 export const DEFAULT_VIDEO_MODEL = 'MiniMax-Hailuo-2.3';
 const CHANNEL_DRIVERS = new Set<ChannelDriver>(['minimax', 'minimax-cn', 'metaso', 'volcengine', 'aliyun', 'kling', 'zhipu', 'vidu', 'tencent', 'baidu', 'google', 'openai-images', 'mote']);
+const PROVIDER_PRESET_IDS = new Set<string>(listProviderPresets().map((preset) => String(preset.id)));
 
 export function trimBase(url: string): string {
   return String(url || '').trim().replace(/\/+$/, '');
@@ -66,6 +68,13 @@ export function normalizeConfig(
   } else if (typeof src.apiKey === 'string' && src.apiKey.trim() !== '' && channels[0] && !channels[0].apiKey) {
     channels[0] = { ...channels[0], apiKey: src.apiKey.trim() };
   }
+  // Provider presets are usable as soon as they hold a complete credential;
+  // the legacy `enabled` flag must not keep a configured provider hidden.
+  channels = channels.map((ch) => (
+    PROVIDER_PRESET_IDS.has(ch.id) && ch.apiKey !== '' && ch.baseUrl !== ''
+      ? { ...ch, enabled: true }
+      : ch
+  ));
 
   const stateDir = typeof src.stateDir === 'string' && src.stateDir.trim()
     ? resolve(src.stateDir.trim())
@@ -102,6 +111,8 @@ export interface ConfigStore {
   readonly submissionsDir: string;
   resolveConfig(raw: MyCreatorPluginConfig | undefined, ctx?: any): Promise<NormalizedConfig>;
   canEditConfig(ctx: any): boolean;
+  isChannelVerified(channelId: string): boolean;
+  markChannelVerified(channelId: string): boolean;
   saveConfig(ctx: any, media: any, patch: Record<string, unknown>): Promise<{ status: number; data: Record<string, unknown> }>;
 }
 
@@ -118,6 +129,7 @@ export function createConfigStore(
     : resolveDefaultStateDir(environment);
   const overlayPath = join(stateDir, 'state.json');
   const submissionsDir = join(stateDir, 'submissions');
+  const verification = createConnectionVerificationStore(stateDir);
 
   function readOverlay(): Record<string, unknown> {
     try {
@@ -299,6 +311,21 @@ export function createConfigStore(
         };
       }
     }
+    const verifiedHints = Array.isArray(patch.verifiedChannels)
+      ? (patch.verifiedChannels as unknown[])
+        .filter((id): id is string => typeof id === 'string')
+        .map((id) => id.trim())
+        .filter(Boolean)
+      : [];
+    const keyedChannelIds = new Set(
+      media.getConfig().channels
+        .filter((channel: NormalizedChannel) => channel.apiKey !== '')
+        .map((channel: NormalizedChannel) => channel.id),
+    );
+    for (const id of verifiedHints) {
+      if (keyedChannelIds.has(id)) verification.markVerified(id);
+    }
+    verification.prune(keyedChannelIds);
     return {
       status: 200,
       data: {
@@ -316,6 +343,8 @@ export function createConfigStore(
     submissionsDir,
     resolveConfig,
     canEditConfig,
+    isChannelVerified: (channelId: string) => verification.isVerified(channelId),
+    markChannelVerified: (channelId: string) => verification.markVerified(channelId),
     saveConfig,
   };
 }

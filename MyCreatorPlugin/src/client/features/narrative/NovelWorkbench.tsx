@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarkdownReader } from '../../ui/MarkdownReader.tsx';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
+import type { AiDispatchIntent, AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
 
 interface Props {
   t: (key: string) => string;
   workspace: string;
   workspaceRevision: number;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
-  onAskAgent: (prompt: string) => void;
+  onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
   say: (msg: string) => void;
   /** 向外壳登记「离开前确认」守卫：返回 true 允许切换，false 取消 */
   onRegisterGuard?: (guard: ((reason: string) => boolean | Promise<boolean>) | null) => void;
@@ -118,7 +119,7 @@ function PromptDialog({ title, description, actions, onDismiss }: {
   );
 }
 
-export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAgent, say, onRegisterGuard, onPickWorkspace }: Props) {
+export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAiDispatch, say, onRegisterGuard, onPickWorkspace }: Props) {
   const [scan, setScan] = useState<any>(null);
   const [scanReason, setScanReason] = useState<'' | 'missing' | 'permission'>('');
   const [scanLoading, setScanLoading] = useState(false);
@@ -127,6 +128,7 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAge
   const [savedContent, setSavedContent] = useState<string>('');
   const [viewMode, setViewMode] = useState<'read' | 'edit'>('read');
   const [busy, setBusy] = useState(false);
+  const [aiPending, setAiPending] = useState(false);
   const [error, setError] = useState('');
   const [guardPrompt, setGuardPrompt] = useState<{ reason: string } | null>(null);
   const [draftPrompt, setDraftPrompt] = useState<{ path: string; content: string } | null>(null);
@@ -142,6 +144,7 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAge
   const autoOpened = useRef('');
   const guardResolver = useRef<((value: boolean) => void) | null>(null);
   const pendingDraft = useRef<{ key: string; content: string } | null>(null);
+  const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
   const workspaceRef = useRef(workspace);
   const pathRef = useRef(selectedPath);
@@ -154,6 +157,36 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAge
   const dirty = content !== savedContent;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+
+  const handleAiContinue = async () => {
+    if (aiPending || !selectedPath) return;
+    const targetWorkspace = workspace;
+    const targetPath = selectedPath;
+    const at = viewMode === 'edit' && editorRef.current
+      ? editorRef.current.selectionStart
+      : content.length;
+    const intent: AiDispatchIntent = {
+      prompt: `${t('novelAskPrefix')} ${workspace} / ${selectedPath}\n\n${content.slice(0, 1600)}`,
+    };
+    setAiPending(true);
+    try {
+      const outcome = await onAiDispatch(intent);
+      if (!mounted.current || outcome.status !== 'completed' || !outcome.text) return;
+      if (workspaceRef.current !== targetWorkspace || pathRef.current !== targetPath) {
+        say(t('novelAiTargetChanged'));
+        return;
+      }
+      const text = outcome.text;
+      setContent((current) => {
+        const offset = Math.max(0, Math.min(at, current.length));
+        return `${current.slice(0, offset)}${text}${current.slice(offset)}`;
+      });
+    } catch {
+      /* Host/controller errors are surfaced by ConsoleShell. */
+    } finally {
+      if (mounted.current) setAiPending(false);
+    }
+  };
 
   const flushDraft = useCallback(() => {
     const pending = pendingDraft.current;
@@ -555,9 +588,13 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAge
                   <button
                     type="button"
                     className="mc-btn"
-                    onClick={() => onAskAgent(`${t('novelAskPrefix')} ${workspace} / ${selectedPath}\n\n${content.slice(0, 1600)}`)}
+                    aria-disabled={aiPending}
+                    aria-busy={aiPending}
+                    onClick={() => void handleAiContinue()}
                   >
-                    {t('novelSendAi')}
+                    {aiPending
+                      ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
+                      : t('novelSendAi')}
                   </button>
                 ) : null}
                 {selectedPath && viewMode === 'edit' ? (
@@ -573,6 +610,7 @@ export function NovelWorkbench({ t, workspace, workspaceRevision, call, onAskAge
                 <MarkdownReader content={content} />
               ) : (
                 <textarea
+                  ref={editorRef}
                   className="mc-editor"
                   value={content}
                   onChange={(e) => setContent(e.target.value)}

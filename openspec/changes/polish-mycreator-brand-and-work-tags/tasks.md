@@ -7,6 +7,8 @@
 - [x] 1.1 在 `MyCreatorPlugin/src/client/app/ConsoleShell.tsx` 移除 `.mc-brand-sub` 节点，使品牌区只渲染 Logo 与 `brand` 文本；验证组件中不再引用 `brandSubtitle`。
 - [x] 1.2 在 `MyCreatorPlugin/src/client/i18n.ts` 删除中英文 `brandSubtitle` 键，并在 `src/client/styles/style.css` 删除 `.mc-brand-sub` 与 compact 隐藏规则；验证源码中不再出现 `brandSubtitle` / `mc-brand-sub`。
 
+- [x] 1.3 将顶栏设置入口从齿轮图标按钮改为文字按钮，中文显示「设置」、英文显示 `Settings`，保留 `title`/`aria-label` 与打开设置弹窗的交互，移除 `.mc-icon-btn`；同步 README、OpenSpec 场景与客户端合同测试，并运行 `npm run build` 重新生成 `lib/client.js`。
+
 ## 2. 我的作品卡片标签缩小
 
 - [x] 2.1 在 `.mc-work-badge` 规则中覆盖字号 10px、内边距 2px 6px、gap 4px，并新增 `.mc-work-badge .mc-tile-status-dot` 的 6px 圆点规则；验证通用 `.mc-tile-badge` 仍保持 11px、内边距 3px 9px、圆点 10px，游戏工作台徽标不受影响。
@@ -33,6 +35,8 @@
 - [x] 4.2 将 `MediaStudio` 的图片/视频草稿状态提升到 `ConsoleShell` 共享，并在模式分支中接入 `inspiration` 页面；实现 `onUsePrompt(prompt, mediaType)` 按案例媒体类型切到图片或视频模式，只更新对应草稿的 `prompt` 字段，不触发生成、不改模型/比例/时长等参数。同步为 `CreatorMode`/`CREATOR_MODES`/`visibleModes`/`resolveVisibleMode`、Host 类型、`mycreator_open` 枚举与描述、直连文本模式校验、协作抽屉 `MODE_PROMPTS.inspiration = []`、`modeInspiration` 中英标签与模式图标加入 `inspiration`；把现有按模式下标断言改为按标签/模式 key 查找并更新为五模式顺序（图片/视频/灵感/游戏/小说），同时更新 Host 合同测试中的 `mycreator_open` 枚举断言；验证隐藏游戏/小说不影响灵感、模式持久化与返回对话恢复、图片与视频夹具点击「做同款」后分别切到对应模式和提示词且生成调用数为 0，并执行 `npm run build` 与合同测试。
 
 - [x] 4.4 按用户反馈移除灵感页顶部「Prompt inspiration」「灵感素材」及副标题说明区，删除相关词典与样式；将搜索框、仅看收藏与分类筛选放在同一行并共同占满整行，搜索框最宽，并验证客户端合同测试覆盖无页头与单行布局。
+
+- [x] 4.5 按用户反馈压缩灵感卡片高度：将卡片 `{分类} {图片或者视频}` 标签行与「做同款」按钮合并为同一行，左侧展示 `{图片或者视频}·{分类}`，右侧展示「做同款」，删除独立按钮行样式；同步 README、OpenSpec 场景与客户端合同测试，并运行 `npm run build` 重新生成 `lib/client.js`。
 
 ## 5. 构建与整体验证
 

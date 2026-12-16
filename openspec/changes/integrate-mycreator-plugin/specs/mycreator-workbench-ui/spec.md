@@ -20,19 +20,14 @@
 - **WHEN** 用户在工作台顶栏点击「返回对话」
 - **THEN** 插件通过 `ctx.layout.selectPanel(null)` 切回 `'conversation'`，主内容区恢复默认会话对话布局
 
-### Requirement: 主区全部为工作台与对话抽屉诚实边界
+### Requirement: 主区全部为工作台且不内嵌页内对话
 
-创作模式下，主内容区 MUST 全部用于工作台 UI，不得默认并排占用半屏原生聊天。可选「DeepSeek 协作」抽屉 MUST 默认收起，且基于 `ctx.sessions` / Host `chat_send` 转发显式绑定目标会话，不得虚构「原生 `ChatView` 在非 `conversation` 面板内直接滑出」。
+创作模式下，主内容区 MUST 全部用于工作台 UI，不得默认或按需并排占用原生聊天，也不得在工作台内渲染页内协作抽屉、只读对话镜像或替代聊天面板。AI 动作的会话选择与投递由独立的能力约定，主区不得内嵌聊天视图冒充原生对话。
 
-#### Scenario: 创作模式默认无常驻半屏聊天
+#### Scenario: 创作模式不内嵌页内对话
 
-- **WHEN** 用户刚进入创作模式且未主动打开协作抽屉
-- **THEN** 主区可视区域由工作台填满，抽屉默认处于关闭状态
-
-#### Scenario: 对话抽屉显式绑定目标会话
-
-- **WHEN** 用户展开 DeepSeek 协作抽屉并发送协作指令
-- **THEN** 工作台向选定的目标会话发送消息或给出明确的「暂无可用会话」引导
+- **WHEN** 用户进入任一创作模式
+- **THEN** 主区可视区域由工作台填满，页面不存在页内协作抽屉、只读对话镜像或替代聊天面板
 
 ### Requirement: root 作用域的工作区与会话上下文绑定
 
@@ -49,7 +44,7 @@
 
 #### Scenario: 控制台不使用原生 select 且 JimengSelect 交互可用
 
-- **WHEN** 渲染图片/视频、游戏、小说、设置弹窗或协作抽屉的选择控件
+- **WHEN** 渲染图片/视频、游戏、小说、设置弹窗或会话选择弹窗的选择控件
 - **THEN** 页面不存在任何 `<select>` 元素，所有下拉选择器均由 `JimengSelect` Popover 渲染并支持点击展开、搜索与键盘操作
 
 ### Requirement: 四模式交互与渠道设置完整可用
@@ -220,27 +215,3 @@ Client `package.json` 的 `dsh.client.inject` MUST 声明布局与基础依赖�
 
 - **WHEN** 运行中的 DSH Web Client 无法注入 `main` 槽位或缺少 `ctx.layout` 切页接口
 - **THEN** 用户能看到明确失败或降级提示，Host 心跳记录 `mainSlotReady: false`
-
-### Requirement: Agent 单模式智能体控制台与冷 Session 发送
-
-智能体控制台 MUST 只呈现 Agent 协作，不得渲染模式 Tab、快速生成模型选择或结果区，也不得发起单次文本模型请求。它 MUST 保留目标 Session、只读镜像、创作快捷指令、发送/重试与完整对话入口；Host MUST 能解析或恢复已列出的冷 Session 后受理提示词，并保留已激活 Agent 的兼容路径。
-
-#### Scenario: 打开控制台即为 Agent 模式
-
-- **WHEN** 用户打开 DeepSeek 智能体控制台
-- **THEN** 直接显示目标 Session 与 Agent 对话区，不出现模式 Tab 或快速生成控件，也不请求文本模型目录或单次生成动作
-
-#### Scenario: 冷 Session 可直接接收提示词
-
-- **WHEN** 用户选择客户端已列出但未在 Agent 注册表激活的 Session 并发送提示词，且 Session Controller 可恢复该 Session
-- **THEN** Host 通过 Session Controller 恢复并受理提示词，返回已受理结果，不显示「当前会话尚未在 Host 激活」，也不等待 Agent 执行完成
-
-#### Scenario: 已激活 Agent 保持兼容
-
-- **WHEN** Session Controller 不可用但目标 Agent 已在 Host 激活并支持接收消息
-- **THEN** Host 通过既有 Agent 路径受理提示词并返回成功
-
-#### Scenario: 真实发送失败保留草稿
-
-- **WHEN** Session 无法恢复、目标不存在或两条发送路径均不可用
-- **THEN** 控制台显示真实失败原因与重试入口并保留草稿，不伪造已发送结果

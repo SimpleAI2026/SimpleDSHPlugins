@@ -111,7 +111,7 @@
 
 ### Requirement: 预览消息校验与运行错误聚合
 
-游戏预览 `iframe` MUST 以沙箱方式加载，消息监听 MUST 校验来源窗口，MUST 只接受本插件预览发出的消息；运行错误 MUST 去重并保留最近若干条，可一键连同错误摘要交给 DeepSeek 协作。
+游戏预览 `iframe` MUST 以沙箱方式加载，消息监听 MUST 校验来源窗口，MUST 只接受本插件预览发出的消息；运行错误 MUST 去重并保留最近若干条，可一键连同错误摘要交给 DeepSeek 对话。
 
 #### Scenario: 外部消息被忽略
 

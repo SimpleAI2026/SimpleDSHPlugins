@@ -14,11 +14,17 @@ import { artifactUrlFor, downloadTaskArtifacts, extensionFor, sniffMime } from '
 export function createMediaService(
   initialConfig: NormalizedConfig,
   getDefaultWorkspaceDir?: () => string | undefined,
+  isChannelVerified?: (channelId: string) => boolean,
 ) {
   const modelCache = new Map<string, { at: number; rows: any[] }>();
   const clientCache = new Map<string, CreatorClient>();
   const localTasks = new Map<string, { task: any; channelId: string; at: number }>();
-  const registry = createChannelRegistry(initialConfig, () => { modelCache.clear(); clientCache.clear(); }, getDefaultWorkspaceDir);
+  const registry = createChannelRegistry(
+    initialConfig,
+    () => { modelCache.clear(); clientCache.clear(); },
+    getDefaultWorkspaceDir,
+    isChannelVerified,
+  );
   const { configure, status, channels, channelById, requireChannel, channelForModel, resolveOutputDir, getConfig } = registry;
 
   function createSdkClient(channel: NormalizedChannel): CreatorClient {

@@ -1,0 +1,14 @@
+✓ change/add-curated-plugin-market
+✓ change/add-mycreator-inspiration-thumbnails
+✓ change/add-mycreator-video-inspiration-libraries
+✓ change/expand-mycreator-inspiration-libraries
+✓ change/integrate-comfyui-plugin
+✓ change/integrate-motion-anything-plugin
+✓ change/integrate-mycreator-plugin
+✓ change/integrate-simplephoto-webmcp-plugin
+✓ change/polish-mycreator-brand-and-work-tags
+✓ change/polish-mycreator-settings-model-picker
+✓ change/polish-mycreator-ui-theme-channels
+✓ change/polish-mycreator-workbench-runtime
+✓ change/replace-mycreator-drawer-with-session-dispatch
+Totals: 13 passed, 0 failed (13 items)

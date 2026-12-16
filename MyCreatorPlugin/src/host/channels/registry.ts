@@ -8,6 +8,7 @@ export function createChannelRegistry(
   initialConfig: NormalizedConfig,
   onClearCache: () => void,
   getDefaultWorkspaceDir?: () => string | undefined,
+  isChannelVerified?: (channelId: string) => boolean,
 ) {
   let config: NormalizedConfig = initialConfig;
 
@@ -62,6 +63,7 @@ export function createChannelRegistry(
         models: ch.models,
         enabled: ch.enabled,
         configured: ch.apiKey !== '',
+        verified: ch.apiKey !== '' && Boolean(isChannelVerified?.(ch.id)),
       };
       return includeSecrets ? { ...base, apiKey: ch.apiKey } : base;
     });

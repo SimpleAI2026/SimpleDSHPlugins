@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
+const openDialogs: HTMLElement[] = [];
 
 /**
  * 对话框焦点契约：打开时把焦点移入、Tab 在内部循环、Escape 关闭、关闭后把焦点还给触发元素。
- * 抽屉与灯箱共用；选择器浮层展开时 Escape 交给浮层处理。
+ * 会话选择弹窗、设置弹窗与灯箱共用；选择器浮层展开时 Escape 交给浮层处理。
  */
 export function useDialogFocus(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -13,15 +14,20 @@ export function useDialogFocus(open: boolean, onClose: () => void) {
 
   useEffect(() => {
     if (!open) return undefined;
+    const node = ref.current;
     const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusables = () => Array.from(ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
       .filter((el) => el.tabIndex >= 0 && !el.hidden);
+    if (node) {
+      const current = openDialogs.indexOf(node);
+      if (current >= 0) openDialogs.splice(current, 1);
+      openDialogs.push(node);
+    }
 
     focusables()[0]?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const node = ref.current;
-      if (!node || e.defaultPrevented) return;
+      if (!node || e.defaultPrevented || openDialogs[openDialogs.length - 1] !== node) return;
       if (e.key === 'Escape') {
         if (node.querySelector('.mc-select-trigger[aria-expanded="true"]')) return;
         e.preventDefault();
@@ -42,6 +48,10 @@ export function useDialogFocus(open: boolean, onClose: () => void) {
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
+      if (node) {
+        const index = openDialogs.lastIndexOf(node);
+        if (index >= 0) openDialogs.splice(index, 1);
+      }
       restore?.focus?.();
     };
   }, [open]);

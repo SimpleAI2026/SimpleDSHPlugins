@@ -54,7 +54,11 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
   };
 
   const diag = { registered: false, error: null as string | null, connection: false };
-  const media = createMediaService(resolvedConfig, getDefaultWorkspace);
+  const media = createMediaService(
+    resolvedConfig,
+    getDefaultWorkspace,
+    (channelId: string) => configStore.isChannelVerified(channelId),
+  );
   const submissions = createSubmissionStore(configStore.submissionsDir, media);
   const uiBridge = createUiBridge();
 

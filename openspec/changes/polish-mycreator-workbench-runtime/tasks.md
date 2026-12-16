@@ -50,6 +50,8 @@
 
 ## 5. 返回 DeepSeek 对话（`mycreator-chat-handoff`）
 
+> 抽屉相关任务与验收（5.6–5.8，以及 6.4 中的「协作抽屉/抽屉降级」部分）已由 `replace-mycreator-drawer-with-session-dispatch` 取代；本 change 只保留返回对话、侧栏入口恢复与交接信息。
+
 - [x] 5.1 新增 `mycreator.handoff.v1` 持久化（mode/workspace/sessionId）与读取；工作台挂载优先用它恢复
 - [x] 5.2 `returnToChat` 按 D13 执行：持久化 → `selectPanel(null)` → 按工作区 `cwd` 匹配会话 → 能力探测式选中；失败返回可读原因
 - [x] 5.3 核对 `@deepseek-ai/dsh-client-ui-session` 实际导出与 `ctx.sessions` 可用方法，确认「选中会话」路径；不可用时改为明确提示，禁止自造 API

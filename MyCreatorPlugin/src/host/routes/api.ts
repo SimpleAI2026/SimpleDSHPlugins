@@ -6,8 +6,19 @@ import { revealDirectory } from '../media/artifacts.ts';
 import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, scanWorkspace, scaffoldProject, writeWorkspaceText } from '../workspace/projects.ts';
 import { generateDirectText, listDirectTextModels } from '../llm/direct-text.ts';
 import type { InspirationStore } from '../inspiration/store.ts';
+import { materializeSessionImages } from '../session/attachments.ts';
+
 
 export const ROUTE_PATH = '/api/mycreator';
+const SESSION_WAIT_TIMEOUT_MS = 120_000;
+
+function requireSessionController(ctx: any, method: 'create' | 'prompt' | 'state' | 'wait'): any {
+  const controller = ctx.get?.('sessionController');
+  if (!controller || typeof controller[method] !== 'function') {
+    throw Object.assign(new Error('当前 DSH 环境未提供会话控制器'), { code: 'session_controller_unavailable' });
+  }
+  return controller;
+}
 
 const ACTION_FAILURE = (error: unknown) => ({
   ok: false,
@@ -22,6 +33,20 @@ function json(value: unknown, status = 200): Response {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
+}
+
+function assistantTextFromWaitOutput(output: unknown): string {
+  const records = (output as any)?.records;
+  if (!Array.isArray(records) || records.length === 0) return '';
+  const record = records[0];
+  if (record?.type !== 'event' || record?.event?.type !== 'assistant/message') return '';
+  const content = record.event.data?.message?.content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .filter((block: any) => block?.type === 'text' && typeof block.text === 'string')
+    .map((block: any) => block.text)
+    .join('')
+    .trim();
 }
 
 function directoryPickerCapability(ctx: any): any {
@@ -234,7 +259,19 @@ export function createRouteHandler({
             channelId: typeof body.channelId === 'string' ? body.channelId : undefined,
             signal: request.signal,
           });
-          return json({ ok: true, ...result });
+          const channelId = typeof body.channelId === 'string' ? body.channelId.trim() : '';
+          const suppliedKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+          const stored = channelId ? media.channelById(channelId) : undefined;
+          const usesStoredKey = Boolean(stored?.apiKey)
+            && (suppliedKey === '' || suppliedKey === stored?.apiKey);
+          const verifiedPersisted = Boolean(stored && usesStoredKey)
+            && configStore.markChannelVerified(stored!.id);
+          return json({
+            ok: true,
+            ...result,
+            verifiedPersisted,
+            ...(verifiedPersisted ? { channels: media.channels() } : {}),
+          });
         }
         case 'config': {
           const result = await configStore.saveConfig(ctx, media, body.patch);
@@ -308,41 +345,84 @@ export function createRouteHandler({
           const exported = exportGameZip(rootDir, project);
           return json({ ok: true, ...exported });
         }
-        case 'chat_send': {
-          const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-          const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
-          if (!prompt) return json({ ok: false, error: { message: 'prompt is required' } }, 400);
-          if (!sessionId) return json({ ok: false, error: { message: 'sessionId is required' } }, 400);
-          const sessionController = ctx.get?.('sessionController');
-          if (typeof sessionController?.prompt === 'function') {
-            const requestId = randomUUID();
-            await sessionController.prompt({
-              requestId,
-              sessionId,
-              mode: 'queue',
-              content: [{ type: 'text', text: prompt }],
-            }, request.signal);
-            return json({ ok: true, dispatched: true, via: 'host.sessionController', sessionId, requestId });
-          }
-          const agents = ctx.get?.('agents');
-          if (agents && typeof agents.get === 'function') {
-            const agent = agents.get(sessionId);
-            if (agent && typeof agent.followup === 'function') {
-              await agent.followup({
-                role: 'user',
-                content: [{ type: 'text', text: prompt }],
-                source: { kind: 'user' },
-              });
-              return json({ ok: true, dispatched: true, via: 'host.agents', sessionId });
-            }
-          }
-          return json({
-            ok: false,
-            error: {
-              code: 'agent_unavailable',
-              message: '目标会话当前不可用，请重新选择已有会话或返回 DeepSeek 对话后重试',
-            },
+        case 'session_prepare_images': {
+          const images = await materializeSessionImages({
+            images: body.images,
+            workspace: typeof body.workspace === 'string' ? body.workspace : undefined,
+            stateDir: configStore.stateDir,
+            outputDir: media.resolveOutputDir(),
+            signal: request.signal,
           });
+          return json({ ok: true, images });
+        }
+        case 'session_create': {
+          const controller = requireSessionController(ctx, 'create');
+          const workspace = typeof body.workspace === 'string' ? body.workspace.trim() : '';
+          let requestArgs: Record<string, unknown> = {};
+          if (workspace) {
+            let resolvedWorkspace: any;
+            try {
+              const registry = ctx.get?.('workspaceRegistry');
+              if (typeof registry?.resolveByPath === 'function') {
+                resolvedWorkspace = await registry.resolveByPath(workspace);
+              }
+            } catch {
+              resolvedWorkspace = undefined;
+            }
+            requestArgs = resolvedWorkspace?.id
+              ? { workspaceId: resolvedWorkspace.id }
+              : { cwd: workspace };
+          }
+          const created = await controller.create(requestArgs);
+          const sessionId = typeof created?.sessionId === 'string' ? created.sessionId.trim() : '';
+          if (!sessionId) {
+            throw Object.assign(new Error('会话创建未返回 sessionId'), { code: 'session_create_failed' });
+          }
+          return json({ ok: true, sessionId });
+        }
+        case 'session_prompt': {
+          const prompt = typeof body.prompt === 'string' ? body.prompt : '';
+          const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+          if (!prompt.trim()) return json({ ok: false, error: { message: 'prompt is required' } }, 400);
+          if (!sessionId) return json({ ok: false, error: { message: 'sessionId is required' } }, 400);
+          const controller = requireSessionController(ctx, 'prompt');
+          const state = await requireSessionController(ctx, 'state').state({ sessionId }, request.signal);
+          const beforeSeq = state?.cursor;
+          if (!Number.isSafeInteger(beforeSeq)) {
+            throw Object.assign(new Error('会话状态未返回有效 cursor'), { code: 'session_state_invalid' });
+          }
+          const requestId = typeof body.requestId === 'string' && body.requestId.trim()
+            ? body.requestId.trim()
+            : randomUUID();
+          await controller.prompt({
+            requestId,
+            sessionId,
+            mode: 'queue',
+            content: [{ type: 'text', text: prompt }],
+          }, request.signal);
+          return json({ ok: true, accepted: true, sessionId, requestId, beforeSeq });
+        }
+        case 'session_wait': {
+          const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+          if (!sessionId) return json({ ok: false, error: { message: 'sessionId is required' } }, 400);
+          const afterSeq = body.afterSeq;
+          if (!Number.isSafeInteger(afterSeq) || afterSeq < -1) {
+            return json({ ok: false, error: { message: 'afterSeq must be an integer greater than or equal to -1' } }, 400);
+          }
+          const controller = requireSessionController(ctx, 'wait');
+          const result = await controller.wait({
+            sessionId,
+            afterSeq,
+            timeoutMs: SESSION_WAIT_TIMEOUT_MS,
+            maxMessages: 1,
+          }, request.signal);
+          const reason = typeof result?.reason === 'string' ? result.reason : 'incomplete';
+          if (reason === 'idle') {
+            const text = assistantTextFromWaitOutput(result?.output);
+            if (text) return json({ ok: true, completed: true, reason: 'idle', sessionId, text });
+            return json({ ok: true, completed: false, reason: 'empty', sessionId });
+          }
+          return json({ ok: true, completed: false, reason, sessionId });
         }
         default:
           return json({ ok: false, error: { message: `unknown action: ${action}` } }, 400);

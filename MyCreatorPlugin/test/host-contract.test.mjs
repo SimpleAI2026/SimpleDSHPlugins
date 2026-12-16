@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
@@ -139,7 +139,7 @@ test('Default config uses MiniMax Global and exposes all provider presets withou
   assert.equal(data.channels.length, 13);
   assert.deepEqual(data.channels[0], {
     id: 'minimax', name: 'MiniMax Global', driver: 'minimax', baseUrl: 'https://api.minimax.io',
-    models: data.channels[0].models, enabled: true, configured: false,
+    models: data.channels[0].models, enabled: true, configured: false, verified: false,
   });
   for (const id of ['metaso', 'volcengine', 'aliyun', 'kling', 'zhipu', 'vidu', 'tencent', 'baidu', 'google', 'openai', 'siliconflow']) {
     assert.ok(data.channels.some((channel) => channel.id === id), id);
@@ -1004,9 +1004,10 @@ test('快速生成把 HTTP 取消信号传到模型流并返回中止错误', as
 });
 
 
-test('T37 Host probe 使用存储或临时密钥且不改变配置与生成缓存', async (t) => {
-  const { callApi, tools } = await setupHost(t);
+test('T37 Host probe 使用存储或临时密钥且只记录已保存密钥的连接验证', async (t) => {
+  const { callApi, tools, stateDir } = await setupHost(t);
   const before = (await callApi('state')).data;
+  assert.equal(before.channels[0].verified, false);
   const stub = stubMiniMax((call) => {
     if (call.url.includes('/v1/files/list')) {
       return new Response(JSON.stringify({ base_resp: { status_code: 0 }, files: [] }), { status: 200 });
@@ -1018,22 +1019,136 @@ test('T37 Host probe 使用存储或临时密钥且不改变配置与生成缓�
   });
   t.after(stub.restore);
 
+  const temporary = await callApi('probe', {
+    channelId: 'minimax', driver: 'minimax', baseUrl: 'https://api.minimax.io', apiKey: 'temporary-probe-secret',
+  });
+  assert.equal(temporary.data.ok, true);
+  assert.equal(temporary.data.verifiedPersisted, false);
+  assert.equal(Object.hasOwn(temporary.data, 'channels'), false);
+  assert.equal(stub.calls[0].headers.Authorization, 'Bearer temporary-probe-secret');
+  assert.deepEqual((await callApi('state')).data, before);
+
   const stored = await callApi('probe', { channelId: 'minimax' });
   assert.equal(stored.data.ok, true);
   assert.equal(stored.data.provider, 'minimax');
+  assert.equal(stored.data.verifiedPersisted, true);
+  assert.equal(stored.data.channels[0].verified, true);
   assert.equal(Object.hasOwn(stored.data, 'url'), false);
   assert.equal(JSON.stringify(stored.data).includes('secret-test-key'), false);
-  assert.equal(stub.calls[0].url, 'https://api.minimaxi.com/v1/files/list?purpose=video_generation');
-  assert.equal(stub.calls[0].headers.Authorization, 'Bearer secret-test-key');
+  assert.equal(stub.calls[1].url, 'https://api.minimaxi.com/v1/files/list?purpose=video_generation');
+  assert.equal(stub.calls[1].headers.Authorization, 'Bearer secret-test-key');
+  const verification = JSON.parse(await readFile(join(stateDir, 'verified.json'), 'utf8'));
+  assert.deepEqual(verification.channels, { minimax: true });
+  assert.equal(await readFile(join(stateDir, 'state.json'), 'utf8').catch(() => ''), '', 'probe must not write channel config');
 
-  await callApi('probe', { channelId: 'minimax', driver: 'minimax', baseUrl: 'https://api.minimax.io', apiKey: 'temporary-probe-secret' });
-  assert.equal(stub.calls[1].headers.Authorization, 'Bearer temporary-probe-secret');
-  assert.deepEqual((await callApi('state')).data, before);
+  const afterStored = (await callApi('state')).data;
+  assert.equal(afterStored.channels[0].verified, true);
+  const stripVerified = (state) => ({
+    ...state,
+    channels: state.channels.map(({ verified, ...rest }) => rest),
+  });
+  assert.deepEqual(stripVerified(afterStored), stripVerified(before));
 
   await tools.get('mycreator_image').execute({ prompt: 'stored key remains active', save: false, wait_seconds: 0 }, {});
   const generated = stub.calls.find((call) => call.url.endsWith('/v1/image_generation'));
   assert.equal(generated.headers.Authorization, 'Bearer secret-test-key');
-  assert.deepEqual((await callApi('state')).data, before);
+  assert.deepEqual((await callApi('state')).data, afterStored);
+});
+
+test('Host 连接验证独立持久化，设置保存保留、渠道删除清理', async (t) => {
+  const { callApi, stateDir } = await setupHost(t, {
+    channels: [
+      { id: 'minimax', name: 'MiniMax', driver: 'minimax', baseUrl: 'https://api.minimaxi.com', apiKey: 'secret-test-key', enabled: true },
+      { id: 'metaso', name: 'Metaso', driver: 'metaso', baseUrl: 'https://metaso.cn', apiKey: 'metaso-secret', enabled: true },
+    ],
+  });
+  const stub = stubMiniMax((call) => {
+    if (call.url.includes('/v1/files/list')) {
+      return new Response(JSON.stringify({ base_resp: { status_code: 0 }, files: [] }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+
+  const probe = await callApi('probe', { channelId: 'minimax' });
+  assert.equal(probe.data.verifiedPersisted, true);
+  assert.equal((await callApi('state')).data.channels.find((channel) => channel.id === 'metaso').verified, false);
+
+  const saved = await callApi('config', {
+    patch: {
+      channels: [
+        { id: 'minimax', name: 'MiniMax', driver: 'minimax', baseUrl: 'https://api.minimaxi.com', apiKey: '', enabled: true },
+        { id: 'metaso', name: 'Metaso', driver: 'metaso', baseUrl: 'https://metaso.cn', apiKey: '', enabled: true },
+      ],
+    },
+  });
+  assert.equal(saved.data.ok, true);
+  let state = (await callApi('state')).data;
+  assert.equal(state.channels.find((channel) => channel.id === 'minimax').verified, true);
+  assert.equal(state.channels.find((channel) => channel.id === 'metaso').verified, false);
+  const overlay = JSON.parse(await readFile(join(stateDir, 'state.json'), 'utf8'));
+  assert.equal(overlay.channels.every((channel) => !Object.hasOwn(channel, 'verified')), true, 'channel config schema must not gain verified');
+  const verification = JSON.parse(await readFile(join(stateDir, 'verified.json'), 'utf8'));
+  assert.deepEqual(verification.channels, { minimax: true });
+
+  const removed = await callApi('config', {
+    patch: {
+      channels: [
+        { id: 'metaso', name: 'Metaso', driver: 'metaso', baseUrl: 'https://metaso.cn', apiKey: '', enabled: true },
+      ],
+    },
+  });
+  assert.equal(removed.data.ok, true);
+  state = (await callApi('state')).data;
+  assert.equal(state.channels.some((channel) => channel.id === 'minimax'), false);
+  const verificationAfter = JSON.parse(await readFile(join(stateDir, 'verified.json'), 'utf8'));
+  assert.deepEqual(verificationAfter.channels, {});
+});
+
+test('Host 保存新密钥时可携带已验证状态持久化', async (t) => {
+  const { callApi, stateDir } = await setupHost(t, {
+    channels: [
+      { id: 'custom-test', name: 'Custom', driver: 'kling', baseUrl: 'https://api-beijing.klingai.com', apiKey: '', enabled: true },
+    ],
+  });
+  const saved = await callApi('config', {
+    patch: {
+      channels: [
+        { id: 'custom-test', name: 'Custom', driver: 'kling', baseUrl: 'https://api-beijing.klingai.com', apiKey: 'fresh-key', enabled: true },
+      ],
+      verifiedChannels: ['custom-test'],
+    },
+  });
+  assert.equal(saved.data.ok, true);
+  assert.equal(saved.data.channels[0].configured, true);
+  assert.equal(saved.data.channels[0].verified, true);
+  const state = (await callApi('state')).data;
+  assert.equal(state.channels.find((channel) => channel.id === 'custom-test').verified, true);
+  const verification = JSON.parse(await readFile(join(stateDir, 'verified.json'), 'utf8'));
+  assert.deepEqual(verification.channels, { 'custom-test': true });
+});
+
+test('Host 已验证渠道后续探测失败不撤销验证', async (t) => {
+  const { callApi } = await setupHost(t);
+  let mode = 'ok';
+  const stub = stubMiniMax((call) => {
+    if (mode === 'fail') {
+      return new Response(JSON.stringify({ base_resp: { status_code: 1004, status_msg: 'auth failed' } }), { status: 401 });
+    }
+    if (call.url.includes('/v1/files/list')) {
+      return new Response(JSON.stringify({ base_resp: { status_code: 0 }, files: [] }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+
+  const first = await callApi('probe', { channelId: 'minimax' });
+  assert.equal(first.data.verifiedPersisted, true);
+  mode = 'fail';
+  const failed = await callApi('probe', { channelId: 'minimax' });
+  assert.equal(failed.data.ok, false);
+  const state = (await callApi('state')).data;
+  assert.equal(state.channels[0].verified, true);
 });
 
 test('T37 Host probe 将 Request.signal 传到上游', async (t) => {
@@ -1052,46 +1167,249 @@ test('T37 Host probe 将 Request.signal 传到上游', async (t) => {
   assert.equal(stub.calls[0].signal.aborted, true);
 });
 
+test('Host 已配置预置服务商全部可用并进入模型目录', async (t) => {
+  const { callApi, tools } = await setupHost(t, {
+    channels: [
+      { id: 'minimax', name: 'MiniMax', driver: 'minimax', baseUrl: 'https://api.minimaxi.com', apiKey: 'mini-key', enabled: false },
+      { id: 'google', name: 'Google Gemini', driver: 'google', baseUrl: 'https://generativelanguage.googleapis.com', apiKey: 'google-key', enabled: false },
+      { id: 'legacy-mote', name: 'Legacy Mote', driver: 'mote', baseUrl: 'http://127.0.0.1:8188', apiKey: 'legacy-key', models: ['legacy-image'], enabled: false },
+    ],
+  });
+  const state = (await callApi('state')).data;
+  const byId = Object.fromEntries(state.channels.map((channel) => [channel.id, channel]));
+  assert.equal(byId.minimax.enabled, true, 'configured provider preset must stay available');
+  assert.equal(byId.minimax.configured, true);
+  assert.equal(byId.google.enabled, true, 'configured provider preset must stay available');
+  assert.equal(byId['legacy-mote'].enabled, false, 'legacy custom channel keeps its own enabled flag');
+  assert.equal(byId['legacy-mote'].configured, true);
 
-test('chat_send 通过 Session Controller 恢复冷 Session 并返回受理结果', async (t) => {
-  const prompts = [];
-  let agentLookups = 0;
+  const models = (await callApi('models', { category: 'image' })).data.models;
+  const channelIds = new Set(models.map((model) => model.channelId));
+  assert.ok(channelIds.has('minimax'));
+  assert.ok(channelIds.has('google'));
+  assert.equal(channelIds.has('legacy-mote'), false);
+  const toolResult = await tools.get('mycreator_models').execute({ category: 'image' }, {});
+  assert.ok(toolResult.models.some((model) => model.channelId === 'google'));
+  assert.equal(toolResult.channels.find((channel) => channel.id === 'legacy-mote').enabled, false);
+});
+
+
+const SESSION_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const sessionDataUrl = (bytes = SESSION_PNG, mime = 'image/png') => `data:${mime};base64,${bytes.toString('base64')}`;
+
+test('session_prepare_images 将上传图与作品图按角色落盘到工作区 attachments', async (t) => {
+  const host = await setupHost(t);
+  const workspace = await mkdtemp(join(tmpdir(), 'mc-session-ws-'));
+  t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  await mkdir(host.outputDir, { recursive: true });
+  const assetName = 'generated-work.png';
+  await writeFile(join(host.outputDir, assetName), SESSION_PNG);
+  const assetUrl = `/api/mycreator/asset?path=${encodeURIComponent(assetName)}`;
+
+  const { data } = await host.callApi('session_prepare_images', {
+    workspace,
+    images: [
+      { role: 'reference', name: 'upload.png', url: sessionDataUrl() },
+      { role: 'reference', name: 'generated.png', url: assetUrl },
+      { role: 'first_frame', name: 'first.png', url: sessionDataUrl() },
+      { role: 'last_frame', name: 'last.png', url: sessionDataUrl() },
+    ],
+  });
+
+  assert.equal(data.ok, true);
+  assert.equal(data.images.length, 4);
+  const expected = [
+    { role: 'reference', name: 'upload.png', prefix: 'reference-' },
+    { role: 'reference', name: 'generated.png', prefix: 'reference-' },
+    { role: 'first_frame', name: 'first.png', prefix: 'first-frame-' },
+    { role: 'last_frame', name: 'last.png', prefix: 'last-frame-' },
+  ];
+  const expectedDir = join(workspace, '.mycreator', 'attachments');
+  for (const [index, item] of expected.entries()) {
+    const image = data.images[index];
+    assert.equal(image.role, item.role);
+    assert.equal(image.name, item.name);
+    assert.equal(isAbsolute(image.path), true);
+    assert.equal(dirname(image.path), expectedDir);
+    assert.ok(basename(image.path).startsWith(item.prefix));
+    assert.match(basename(image.path), /^[a-z-]+-[0-9a-f-]+\.png$/);
+    assert.deepEqual(await readFile(image.path), SESSION_PNG);
+  }
+});
+
+test('session_prepare_images 无工作区时回退到插件 state 目录', async (t) => {
+  const host = await setupHost(t);
+  const { data } = await host.callApi('session_prepare_images', {
+    images: [{ role: 'reference', name: 'upload.png', url: sessionDataUrl() }],
+  });
+  assert.equal(data.ok, true);
+  assert.equal(data.images.length, 1);
+  assert.equal(dirname(data.images[0].path), join(host.stateDir, 'attachments'));
+  assert.deepEqual(await readFile(data.images[0].path), SESSION_PNG);
+});
+
+test('session_prepare_images 拒绝越界资产、外部地址、非图片与超限上传', async (t) => {
+  const host = await setupHost(t);
+  const workspace = await mkdtemp(join(tmpdir(), 'mc-session-reject-'));
+  t.after(() => rm(workspace, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  await mkdir(host.outputDir, { recursive: true });
+  await writeFile(join(host.outputDir, 'ok.png'), SESSION_PNG);
+  await writeFile(join(host.stateDir, 'secret.png'), SESSION_PNG);
+
+  const cases = [
+    {
+      name: 'traversal',
+      image: { role: 'reference', url: `/api/mycreator/asset?path=${encodeURIComponent('../secret.png')}` },
+      code: 'attachment_invalid_path',
+    },
+    {
+      name: 'external',
+      image: { role: 'reference', url: 'https://example.invalid/secret.png' },
+      code: 'attachment_unsupported_source',
+    },
+    {
+      name: 'not-image',
+      image: { role: 'reference', url: 'data:image/png;base64,aGVsbG8=' },
+      code: 'attachment_not_image',
+    },
+    {
+      name: 'bad-role',
+      image: { role: 'poster', url: sessionDataUrl() },
+      code: 'attachment_invalid',
+    },
+  ];
+  for (const item of cases) {
+    const { data } = await host.callApi('session_prepare_images', { workspace, images: [item.image] });
+    assert.equal(data.ok, false, item.name);
+    assert.equal(data.error.code, item.code, item.name);
+  }
+
+  const huge = Buffer.concat([SESSION_PNG, Buffer.alloc(2 * 1024 * 1024)]);
+  const tooLarge = await host.callApi('session_prepare_images', {
+    workspace,
+    images: [{ role: 'reference', url: sessionDataUrl(huge) }],
+  });
+  assert.equal(tooLarge.data.ok, false);
+  assert.equal(tooLarge.data.error.code, 'attachment_too_large');
+});
+
+test('session_create 优先绑定已注册工作区并回退 cwd 或默认位置', async (t) => {
+  const requests = [];
   const host = await setupHost(t, {}, {
     services: {
       sessionController: {
-        prompt: async (request, signal) => {
-          prompts.push({ request, signal });
-          return { messageId: 'message-cold-1' };
+        create: async (request) => {
+          requests.push(request);
+          return { sessionId: `session-${requests.length}` };
         },
       },
-      agents: {
-        get: () => {
-          agentLookups += 1;
-          return null;
+      workspaceRegistry: {
+        resolveByPath: async (path) => {
+          if (path === '/tmp/broken-workspace') throw new Error('directory missing');
+          if (path === '/tmp/registered') return { id: 'workspace-1', path };
+          return undefined;
         },
       },
     },
   });
-  const { data } = await host.callApi('chat_send', { sessionId: ' cold-session ', prompt: '  请继续创作  ' });
-  assert.equal(data.ok, true);
-  assert.equal(data.dispatched, true);
-  assert.equal(data.via, 'host.sessionController');
-  assert.equal(data.sessionId, 'cold-session');
-  assert.equal(typeof data.requestId, 'string');
-  assert.equal(agentLookups, 0, 'Session Controller 可用时不应查询内存 Agent');
-  assert.equal(prompts.length, 1);
-  assert.deepEqual(prompts[0].request, {
-    requestId: data.requestId,
-    sessionId: 'cold-session',
-    mode: 'queue',
-    content: [{ type: 'text', text: '请继续创作' }],
-  });
-  assert.equal(Object.hasOwn(prompts[0].request, 'source'), false);
-  assert.equal(prompts[0].signal.aborted, false);
-  assert.equal(JSON.stringify(data).includes('当前会话尚未在 Host 激活'), false);
+
+  const registered = await host.callApi('session_create', { workspace: '/tmp/registered' });
+  assert.equal(registered.data.ok, true);
+  assert.equal(registered.data.sessionId, 'session-1');
+  assert.deepEqual(requests[0], { workspaceId: 'workspace-1' });
+  assert.equal(Object.hasOwn(requests[0], 'cwd'), false);
+
+  const broken = await host.callApi('session_create', { workspace: '/tmp/broken-workspace' });
+  assert.equal(broken.data.ok, true);
+  assert.deepEqual(requests[1], { cwd: '/tmp/broken-workspace' });
+
+  const unowned = await host.callApi('session_create', { workspace: '/tmp/unowned' });
+  assert.deepEqual(requests[2], { cwd: '/tmp/unowned' });
+
+  const defaulted = await host.callApi('session_create', {});
+  assert.deepEqual(requests[3], {});
+  assert.equal(defaulted.data.sessionId, 'session-4');
+
+  for (const request of requests) {
+    assert.equal(Object.hasOwn(request, 'sessionId'), false);
+    assert.equal(Object.hasOwn(request, 'agentPreset'), false);
+  }
 });
 
-test('chat_send 将 Request.signal 传到 Session Controller 取消受理', async (t) => {
+test('session_create 透传创建失败并在控制器缺失或未返回标识时给出明确错误', async (t) => {
+  const failing = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        create: async () => {
+          throw Object.assign(new Error('会话冲突'), { code: 'session/conflict' });
+        },
+      },
+    },
+  });
+  const failed = await failing.callApi('session_create', {});
+  assert.equal(failed.data.ok, false);
+  assert.equal(failed.data.error.code, 'session/conflict');
+  assert.match(failed.data.error.message, /会话冲突/);
+
+  const empty = await setupHost(t, {}, { services: { sessionController: { create: async () => ({}) } } });
+  const missingId = await empty.callApi('session_create', {});
+  assert.equal(missingId.data.ok, false);
+  assert.equal(missingId.data.error.code, 'session_create_failed');
+
+  const unavailable = await setupHost(t);
+  const missing = await unavailable.callApi('session_create', {});
+  assert.equal(missing.data.ok, false);
+  assert.equal(missing.data.error.code, 'session_controller_unavailable');
+});
+
+test('session_prompt 使用客户端 requestId 投递完整文本并返回受理结果', async (t) => {
+  const calls = [];
+  const stateCalls = [];
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        state: async (request, signal) => {
+          stateCalls.push({ request, signal });
+          return { cursor: 41, active: true, running: false, queue: null, pendingInput: [] };
+        },
+        prompt: async (request, signal) => {
+          calls.push({ request, signal });
+          return { accepted: true };
+        },
+      },
+    },
+  });
+
+  const { data } = await host.callApi('session_prompt', {
+    sessionId: ' session-1 ',
+    prompt: '  请继续创作  ',
+    requestId: 'client-request-1',
+  });
+  assert.equal(data.ok, true);
+  assert.equal(data.accepted, true);
+  assert.equal(data.beforeSeq, 41);
+  assert.equal(stateCalls.length, 1);
+  assert.deepEqual(stateCalls[0].request, { sessionId: 'session-1' });
+  assert.equal(stateCalls[0].signal.aborted, false);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].request, {
+    requestId: 'client-request-1',
+    sessionId: 'session-1',
+    mode: 'queue',
+    content: [{ type: 'text', text: '  请继续创作  ' }],
+  });
+  assert.equal(Object.hasOwn(calls[0].request, 'source'), false);
+  assert.equal(calls[0].signal.aborted, false);
+
+  const generated = await host.callApi('session_prompt', { sessionId: 'session-2', prompt: 'hello' });
+  assert.equal(generated.data.ok, true);
+  assert.equal(generated.data.beforeSeq, 41);
+  assert.equal(typeof generated.data.requestId, 'string');
+  assert.ok(generated.data.requestId.length > 0);
+  assert.equal(calls[1].request.requestId, generated.data.requestId);
+});
+
+test('session_prompt 将 Request.signal 传到 Session Controller 取消受理', async (t) => {
   let receivedSignal;
   let started;
   const waiting = new Promise((resolve) => { started = resolve; });
@@ -1099,6 +1417,7 @@ test('chat_send 将 Request.signal 传到 Session Controller 取消受理', asyn
   const host = await setupHost(t, {}, {
     services: {
       sessionController: {
+        state: async () => ({ cursor: 5, active: true, running: false, queue: null, pendingInput: [] }),
         prompt: (_request, signal) => {
           receivedSignal = signal;
           started();
@@ -1111,7 +1430,7 @@ test('chat_send 将 Request.signal 传到 Session Controller 取消受理', asyn
     },
   });
   const controller = new AbortController();
-  const pending = host.callApi('chat_send', { sessionId: 'cold-abort', prompt: '等待取消' }, { signal: controller.signal });
+  const pending = host.callApi('session_prompt', { sessionId: 'session-abort', prompt: '等待取消' }, { signal: controller.signal });
   await waiting;
   controller.abort();
   const { data } = await pending;
@@ -1121,36 +1440,12 @@ test('chat_send 将 Request.signal 传到 Session Controller 取消受理', asyn
   assert.equal(followups, 0, '取消后不得回退重发');
 });
 
-test('chat_send 在 Session Controller 缺失时兼容已激活 Agent', async (t) => {
-  const messages = [];
-  const host = await setupHost(t, {}, {
-    services: {
-      agents: {
-        get: (sessionId) => ({
-          followup: (message) => messages.push({ sessionId, message }),
-        }),
-      },
-    },
-  });
-  const { data } = await host.callApi('chat_send', { sessionId: 'active-session', prompt: '直接发送' });
-  assert.equal(data.ok, true);
-  assert.equal(data.via, 'host.agents');
-  assert.equal(messages.length, 1);
-  assert.deepEqual(messages[0], {
-    sessionId: 'active-session',
-    message: {
-      role: 'user',
-      content: [{ type: 'text', text: '直接发送' }],
-      source: { kind: 'user' },
-    },
-  });
-});
-
-test('chat_send 的 Session Controller 失败不得回退重发', async (t) => {
+test('session_prompt 拒绝空参数，并在控制器失败或缺失时不得回退 Agent', async (t) => {
   let followups = 0;
-  const host = await setupHost(t, {}, {
+  const failing = await setupHost(t, {}, {
     services: {
       sessionController: {
+        state: async () => ({ cursor: 0, active: true, running: false, queue: null, pendingInput: [] }),
         prompt: async () => {
           throw Object.assign(new Error('目标 Session 不存在'), { code: 'session/not-found' });
         },
@@ -1158,26 +1453,182 @@ test('chat_send 的 Session Controller 失败不得回退重发', async (t) => {
       agents: { get: () => ({ followup: () => { followups += 1; } }) },
     },
   });
-  const { data } = await host.callApi('chat_send', { sessionId: 'missing-session', prompt: '不要重复发送' });
-  assert.equal(data.ok, false);
-  assert.equal(data.error.code, 'session/not-found');
-  assert.match(data.error.message, /目标 Session 不存在/);
+
+  const emptyPrompt = await failing.callApi('session_prompt', { sessionId: 'session-1', prompt: '   ' });
+  assert.equal(emptyPrompt.res.status, 400);
+  assert.equal(emptyPrompt.data.error.message, 'prompt is required');
+  const emptySession = await failing.callApi('session_prompt', { sessionId: ' ', prompt: '有效提示词' });
+  assert.equal(emptySession.res.status, 400);
+  assert.equal(emptySession.data.error.message, 'sessionId is required');
+
+  const failed = await failing.callApi('session_prompt', { sessionId: 'missing-session', prompt: '不要重复发送' });
+  assert.equal(failed.data.ok, false);
+  assert.equal(failed.data.error.code, 'session/not-found');
+  assert.match(failed.data.error.message, /目标 Session 不存在/);
+  assert.equal(followups, 0);
+
+  const unavailable = await setupHost(t, {}, {
+    services: { agents: { get: () => ({ followup: () => { followups += 1; } }) } },
+  });
+  const missing = await unavailable.callApi('session_prompt', { sessionId: 'session-1', prompt: '有效提示词' });
+  assert.equal(missing.data.ok, false);
+  assert.equal(missing.data.error.code, 'session_controller_unavailable');
   assert.equal(followups, 0);
 });
 
-test('chat_send 拒绝空参数并在双路径不可用时给出可操作错误', async (t) => {
-  const host = await setupHost(t);
-  const emptyPrompt = await host.callApi('chat_send', { sessionId: 'session-1', prompt: '   ' });
-  assert.equal(emptyPrompt.res.status, 400);
-  assert.equal(emptyPrompt.data.error.message, 'prompt is required');
-  const emptySession = await host.callApi('chat_send', { sessionId: ' ', prompt: '有效提示词' });
-  assert.equal(emptySession.res.status, 400);
-  assert.equal(emptySession.data.error.message, 'sessionId is required');
-  const unavailable = await host.callApi('chat_send', { sessionId: 'cold-session', prompt: '有效提示词' });
-  assert.equal(unavailable.data.ok, false);
-  assert.equal(unavailable.data.error.code, 'agent_unavailable');
-  assert.match(unavailable.data.error.message, /重新选择已有会话或返回 DeepSeek 对话后重试/);
-  assert.equal(unavailable.data.error.message.includes('当前会话尚未在 Host 激活'), false);
+test('session_wait 等待空闲并提取最新助手消息的可见文本', async (t) => {
+  const waits = [];
+  let cancelCalls = 0;
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        cancel: () => {
+          cancelCalls += 1;
+          return { accepted: true };
+        },
+        wait: async (request, signal) => {
+          waits.push({ request, signal });
+          return {
+            reason: 'idle',
+            state: { cursor: 12, active: true, running: false, queue: null, pendingInput: [] },
+            output: {
+              truncated: false,
+              records: [{
+                type: 'event',
+                event: {
+                  type: 'assistant/message',
+                  seq: 12,
+                  time: 1,
+                  data: {
+                    turn: 1,
+                    step: 1,
+                    message: {
+                      role: 'assistant',
+                      content: [
+                        { type: 'reasoning', text: '不应返回的推理' },
+                        { type: 'text', text: '  优化后的提示词 ' },
+                        { type: 'tool-call', id: 'call-1', name: 'read', arguments: '{}' },
+                        { type: 'text', text: '补充  ' },
+                      ],
+                    },
+                  },
+                },
+              }],
+            },
+          };
+        },
+      },
+    },
+  });
+
+  const { data } = await host.callApi('session_wait', { sessionId: ' session-1 ', afterSeq: 3 });
+  assert.equal(data.ok, true);
+  assert.equal(data.completed, true);
+  assert.equal(data.reason, 'idle');
+  assert.equal(data.text, '优化后的提示词 补充');
+  assert.equal(waits.length, 1);
+  assert.deepEqual(waits[0].request, {
+    sessionId: 'session-1',
+    afterSeq: 3,
+    timeoutMs: 120000,
+    maxMessages: 1,
+  });
+  assert.equal(waits[0].signal.aborted, false);
+  assert.equal(cancelCalls, 0, '等待不得取消 Agent');
+});
+
+test('session_wait 不将需要输入、超时或空文本当作完成', async (t) => {
+  const results = [
+    { reason: 'input-required', state: { cursor: 1, active: true, running: false, queue: null, pendingInput: ['approval'] }, output: { truncated: false, records: [] } },
+    { reason: 'timeout', state: { cursor: 2, active: true, running: true, queue: null, pendingInput: [] }, output: { truncated: false, records: [] } },
+    {
+      reason: 'idle',
+      state: { cursor: 3, active: true, running: false, queue: null, pendingInput: [] },
+      output: {
+        truncated: false,
+        records: [{
+          type: 'event',
+          event: {
+            type: 'assistant/message',
+            seq: 3,
+            time: 1,
+            data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'reasoning', text: '只有推理' }] } },
+          },
+        }],
+      },
+    },
+  ];
+  let calls = 0;
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        wait: async () => results[calls++],
+        cancel: () => {
+          throw new Error('等待未完成时不得取消 Agent');
+        },
+      },
+    },
+  });
+
+  const inputRequired = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
+  assert.equal(inputRequired.data.ok, true);
+  assert.equal(inputRequired.data.completed, false);
+  assert.equal(inputRequired.data.reason, 'input-required');
+  const timedOut = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
+  assert.equal(timedOut.data.completed, false);
+  assert.equal(timedOut.data.reason, 'timeout');
+  const empty = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
+  assert.equal(empty.data.completed, false);
+  assert.equal(empty.data.reason, 'empty');
+  assert.equal(calls, 3);
+
+  const missingSession = await host.callApi('session_wait', { afterSeq: 0 });
+  assert.equal(missingSession.res.status, 400);
+  assert.equal(missingSession.data.error.message, 'sessionId is required');
+  const invalidAfter = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 1.5 });
+  assert.equal(invalidAfter.res.status, 400);
+  assert.match(invalidAfter.data.error.message, /afterSeq/);
+  assert.equal(calls, 3, '参数校验失败时不得开始等待');
+
+  const missing = await (await setupHost(t)).callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
+  assert.equal(missing.data.ok, false);
+  assert.equal(missing.data.error.code, 'session_controller_unavailable');
+  const noWait = await (await setupHost(t, {}, { services: { sessionController: {} } })).callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
+  assert.equal(noWait.data.ok, false);
+  assert.equal(noWait.data.error.code, 'session_controller_unavailable');
+});
+
+test('session_wait 将 Request.signal 传到等待读取且不取消 Agent', async (t) => {
+  let receivedSignal;
+  let started;
+  let cancelCalls = 0;
+  const waiting = new Promise((resolve) => { started = resolve; });
+  const host = await setupHost(t, {}, {
+    services: {
+      sessionController: {
+        wait: (_request, signal) => {
+          receivedSignal = signal;
+          started();
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(Object.assign(new Error('等待已取消'), { code: 'ABORTED' })), { once: true });
+          });
+        },
+        cancel: () => {
+          cancelCalls += 1;
+          return { accepted: true };
+        },
+      },
+    },
+  });
+  const controller = new AbortController();
+  const pending = host.callApi('session_wait', { sessionId: 'session-abort', afterSeq: 10 }, { signal: controller.signal });
+  await waiting;
+  controller.abort();
+  const { data } = await pending;
+  assert.equal(data.ok, false);
+  assert.equal(data.error.code, 'ABORTED');
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(cancelCalls, 0, '中止等待不得取消 Agent');
 });
 
 test('灵感目录返回六库索引，案例按库从 zip 加载且不泄漏未纳入来源', async (t) => {

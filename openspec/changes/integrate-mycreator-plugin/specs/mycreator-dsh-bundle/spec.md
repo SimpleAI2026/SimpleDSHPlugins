@@ -40,7 +40,7 @@
 
 ### Requirement: Host↔Client 通信路由、状态隔离与安全边界
 
-Plugin 业务通信 MUST 优先经 `connection.fetch.register` 挂载 `/api/mycreator`（覆盖媒体、配置、工作区读写、游戏构建/ZIP 导出与心跳/`chat_send` 动作）与 `/api/mycreator/asset`（经 `ctx.inject(['connection'], ...)` 兼容延迟加载与 `ctx.effect` 清理）；可选 `ctx.webServer.register` 仅限 `/mycreator/status` 回环探针，MUST 校验证书级回环 Host 与拒绝 `Sec-Fetch-Site: cross-site`；可写状态与提交记录 MUST 隔离至 `$DSH_HOME/plugins/dsh-mycreator-plugin/`（或显式 `stateDir`），绝不写包根目录；资产读取 MUST 校验 `realpathSync` 防穿越并默认禁止开放公网代理（SSRF）。
+Plugin 业务通信 MUST 优先经 `connection.fetch.register` 挂载 `/api/mycreator`（覆盖媒体、配置、工作区读写、游戏构建/ZIP 导出与心跳/会话图片准备、创建和投递动作）与 `/api/mycreator/asset`（经 `ctx.inject(['connection'], ...)` 兼容延迟加载与 `ctx.effect` 清理）；可选 `ctx.webServer.register` 仅限 `/mycreator/status` 回环探针，MUST 校验证书级回环 Host 与拒绝 `Sec-Fetch-Site: cross-site`；可写状态与提交记录 MUST 隔离至 `$DSH_HOME/plugins/dsh-mycreator-plugin/`（或显式 `stateDir`），绝不写包根目录；资产读取 MUST 校验 `realpathSync` 防穿越并默认禁止开放公网代理（SSRF）。
 
 #### Scenario: 路由卸载无残留且越界路径被拒绝
 

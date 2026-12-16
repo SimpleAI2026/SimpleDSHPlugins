@@ -352,7 +352,7 @@ idle ──点击──→ probing ──成功──→ success
 - `busy` 只表示保存，`probeStatus` 只表示探测；保存时禁止开始探测，探测时禁止保存，避免配置在两次操作之间变化。未配置且无新密钥时探测禁用。
 - `handleProbe` 每次递增 `probeGeneration` 并创建 `AbortController`；`selectPreset`、密钥 `onChange`、弹窗卸载与关闭统一取消旧请求并使代次失效。只有最新代次且组件仍挂载时可写结果。
 - 新密钥只在 `apiKey.trim()` 非空时放入探测 payload，成功不调用 `setConfigured(true)`；留空时省略 `apiKey`，由 Host 按 `channelId` 沿用。保存路径仍提交真实编辑值或空字符串，绝不提交 `KEY_MASK`。
-- 成功只更新本行状态与可选模型数量；不调用 `onUpdated`、不刷新默认绑定、不写入 storage。失败保留当前密钥草稿，方便用户修正后重试。
+- 成功更新本行状态与可选模型数量；默认不调用 `onUpdated`、不刷新默认绑定、不写入 storage。`polish-mycreator-settings-model-picker` 允许使用已保存密钥探测成功后仅刷新连接验证状态。失败保留当前密钥草稿，方便用户修正后重试。
 
 ### D17. SDK 与 Host 的真实非付费探测链路
 
@@ -379,7 +379,7 @@ interface CreatorAdapter {
 | 其他 SDK 预设 | 仅在有已核实的官方轻量接口后登记适配器 | 未登记时返回 `probe_unsupported` |
 | 遗留 `mote` | 沿用 `GET /media/v1/models` | 保留 Host 兼容路径 |
 
-Host 保留 `action: 'probe'` 与现有 `channelId/driver/baseUrl/apiKey` 请求字段，内部改为 `media.probeConnection`：`channelId` 找到已存渠道且 Client 未输入新密钥时使用存储值，否则以当前预设构造临时渠道；`openai-images`、`minimax-cn` 等沿用既有 provider 映射。每次创建独立临时 SDK Client，不写 `clientCache`、`modelCache`、配置文件或任务存储。
+Host 保留 `action: 'probe'` 与现有 `channelId/driver/baseUrl/apiKey` 请求字段，内部改为 `media.probeConnection`：`channelId` 找到已存渠道且 Client 未输入新密钥时使用存储值，否则以当前预设构造临时渠道；`openai-images`、`minimax-cn` 等沿用既有 provider 映射。每次创建独立临时 SDK Client，不写 `clientCache`、`modelCache`、配置文件或任务存储；连接验证状态按 `polish-mycreator-settings-model-picker` 写入独立验证记录。
 
 `routes/api.ts` 将标准 `Request.signal` 传入 Host 与 SDK，Client 关闭或切换时中止 fetch 可继续取消上游请求；全局 `ACTION_FAILURE` 已透传 `error.code`，界面据此识别 `probe_unsupported`。成功响应只返回 `{ ok: true, provider, models }`，不返回密钥、鉴权头或带敏感查询参数的 URL。
 
@@ -423,7 +423,7 @@ Host 保留 `action: 'probe'` 与现有 `channelId/driver/baseUrl/apiKey` 请求
 | T34 密钥行探测与密钥来源 | Client JSDOM | 按钮同行且 `type="button"`；空密钥禁用；新密钥只在本次 probe 使用且不保存，留空省略 apiKey；loading/success/error/unsupported 与防重复点击正确 |
 | T35 探测取消与竞态 | Client JSDOM | 输入、切换服务商、关闭和卸载会 abort 并增加代次；延迟成功/失败不覆盖新状态，保存与探测不并发 |
 | T36 SDK 真实探测 | SDK 测试桩 | MiniMax/OpenAI/SiliconFlow/Metaso 路径与鉴权正确；静态目录和未支持服务商不成功；一次一个非付费请求，超时/AbortSignal/脱敏符合规格 |
-| T37 Host 探测边界 | Host 契约 | 既有 `action:'probe'` 可用并传递 `Request.signal`；留空读取存储密钥，新密钥使用临时 client，配置、默认绑定、client/model 缓存和任务存储均不变化 |
+| T37 Host 探测边界 | Host 契约 | 既有 `action:'probe'` 可用并传递 `Request.signal`；留空读取存储密钥，新密钥使用临时 client，默认绑定、client/model 缓存和任务存储不变化；连接验证状态例外见 `polish-mycreator-settings-model-picker` |
 
 **分阶段验收**
 

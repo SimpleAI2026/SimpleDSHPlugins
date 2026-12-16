@@ -676,6 +676,8 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
                         const key = item.id;
                         const selected = key === selectedKey;
                         const favorited = favorites.has(key);
+                        const kindLabel = item.type === 'video' ? t('kindVideo') : t('kindImage');
+                        const categoryLabel = translateTag(item.category, language);
                         return (
                           <article key={key} className={`mc-insp-card${selected ? ' selected' : ''}`} data-inspiration-id={key}>
                             <div
@@ -722,10 +724,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
                               </button>
                               <div className="mc-insp-card-source" title={item.source}>{item.source}</div>
                               <div className="mc-insp-card-meta">
-                                <span>{translateTag(item.category, language)}</span>
-                                <span>{item.type === 'video' ? t('kindVideo') : t('kindImage')}</span>
-                              </div>
-                              <div className="mc-insp-card-foot">
+                                <span title={`${kindLabel}·${categoryLabel}`}>{kindLabel}·{categoryLabel}</span>
                                 <button
                                   type="button"
                                   className="mc-insp-make"

@@ -2,7 +2,6 @@ import type { Context } from '@deepseek-ai/cordis';
 import { createHostClient } from './api/host-client.ts';
 import { createConsoleShell } from './app/ConsoleShell.tsx';
 import { createToolViewComponents } from './features/chat/ToolViews.tsx';
-import { buildSnapshot, subscribeSession, type MirrorSource } from './features/agent/mirror.ts';
 import { LOCALE_NS, sharedConsoleLocale } from './i18n.ts';
 import { createWorksStorage } from './storage/works-storage.ts';
 import { CREATOR_MODES, resolveVisibleMode, type CreatorMode } from './types.ts';
@@ -66,55 +65,6 @@ export function apply(ctx: Context) {
     switchMainPanel(PANEL_KEY);
   };
 
-  const getSessions = () => (ctx as any).get?.('sessions');
-
-  const resolveBinding = (sessionId: string): any => {
-    const sessions = getSessions();
-    if (!sessions || !sessionId || typeof sessions.binding !== 'function') return null;
-    try {
-      return sessions.binding(sessionId) || null;
-    } catch {
-      return null;
-    }
-  };
-
-  /** 只读对话镜像：只投影会话事件窗口，不另建消息存储（D14） */
-  const mirror: MirrorSource = {
-    read: (sessionId: string) => {
-      const binding = resolveBinding(sessionId);
-      return buildSnapshot(binding?.session ?? binding);
-    },
-    subscribe: (sessionId: string, listener: () => void) => {
-      const sessions = getSessions();
-      if (sessions && typeof sessions.retain === 'function') {
-        let reference: any = null;
-        try {
-          reference = sessions.retain(sessionId, { source: 'mycreator-agent-drawer' });
-        } catch {
-          reference = null;
-        }
-        if (reference) {
-          let active = true;
-          let off = () => {};
-          const attach = () => {
-            if (!active) return;
-            const binding = resolveBinding(sessionId);
-            off = subscribeSession(binding?.session ?? binding, listener);
-            listener();
-          };
-          void Promise.resolve(reference.ready).then(attach, attach);
-          return () => {
-            active = false;
-            off();
-            reference.release?.();
-          };
-        }
-      }
-      const binding = resolveBinding(sessionId);
-      return subscribeSession(binding?.session ?? binding, listener);
-    },
-  };
-
   const sendHeartbeat = async () => {
     const layout = getLayout();
     const activePanelId = layout?.panelInfo?.getSnapshot?.()?.activePanelId ?? null;
@@ -138,8 +88,17 @@ export function apply(ctx: Context) {
     }
   };
 
-  const sendToSession = async (sessionId: string, prompt: string) => {
-    await call('chat_send', { sessionId, prompt });
+  const openSession = (sessionId: string): 'opened' | 'fallback' | 'unavailable' => {
+    const uiWorkspace = (ctx as any).get?.('uiWorkspace');
+    if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
+      try {
+        uiWorkspace.openSession(sessionId);
+        return 'opened';
+      } catch {
+        /* fall through to the layout-only fallback */
+      }
+    }
+    return switchMainPanel(null) ? 'fallback' : 'unavailable';
   };
 
   const Workbench = createConsoleShell({
@@ -149,8 +108,7 @@ export function apply(ctx: Context) {
     storage,
     isLayoutAvailable: () => Boolean(getLayout() && typeof getLayout().selectPanel === 'function'),
     returnToChat: () => switchMainPanel(null),
-    mirror,
-    sendToSession,
+    openSession,
     getThemeService: () => (ctx as any).get?.('theme'),
     subscribeCommand: (fn) => {
       listeners.add(fn);

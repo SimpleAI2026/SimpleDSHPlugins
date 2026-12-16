@@ -2,7 +2,7 @@
 
 // src/host/index.ts
 import { existsSync as existsSync7 } from "node:fs";
-import { dirname as dirname2, join as join10 } from "node:path";
+import { dirname as dirname2, join as join12 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/host/config/schema.ts
@@ -2082,19 +2082,82 @@ function assertHttpUrl(value, field) {
 }
 
 // src/host/config/store.ts
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync as mkdirSync2, readFileSync as readFileSync2, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join as join2, resolve } from "node:path";
+
+// src/host/config/verification.ts
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+function readVerifiedIds(path) {
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    const channels = parsed && typeof parsed === "object" && parsed.channels && typeof parsed.channels === "object" ? parsed.channels : {};
+    return new Set(
+      Object.entries(channels).filter(([id, value]) => id.trim() !== "" && value === true).map(([id]) => id.trim())
+    );
+  } catch {
+    return /* @__PURE__ */ new Set();
+  }
+}
+function createConnectionVerificationStore(stateDir) {
+  const path = join(stateDir, "verified.json");
+  let ids = readVerifiedIds(path);
+  function write() {
+    try {
+      mkdirSync(stateDir, { recursive: true, mode: 448 });
+      const channels = Object.fromEntries([...ids].sort().map((id) => [id, true]));
+      writeFileSync(path, `${JSON.stringify({ version: 1, channels }, null, 2)}
+`, { mode: 384 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return {
+    path,
+    isVerified(channelId) {
+      const id = String(channelId || "").trim();
+      return id !== "" && ids.has(id);
+    },
+    markVerified(channelId) {
+      const id = String(channelId || "").trim();
+      if (id === "") return false;
+      if (!ids.has(id)) {
+        ids.add(id);
+        if (!write()) {
+          ids.delete(id);
+          return false;
+        }
+        return true;
+      }
+      return true;
+    },
+    prune(eligibleChannelIds) {
+      const eligible = new Set([...eligibleChannelIds].map((id) => String(id || "").trim()).filter(Boolean));
+      const kept = new Set([...ids].filter((id) => eligible.has(id)));
+      if (kept.size === ids.size) return;
+      ids = kept;
+      write();
+    },
+    listVerified() {
+      return [...ids].sort();
+    }
+  };
+}
+
+// src/host/config/store.ts
 var PACKAGE_NAME = "dsh-mycreator-plugin";
 var DEFAULT_MINIMAX_BASE_URL = "https://api.minimax.io";
 var DEFAULT_IMAGE_MODEL = "image-01";
 var DEFAULT_VIDEO_MODEL = "MiniMax-Hailuo-2.3";
 var CHANNEL_DRIVERS = /* @__PURE__ */ new Set(["minimax", "minimax-cn", "metaso", "volcengine", "aliyun", "kling", "zhipu", "vidu", "tencent", "baidu", "google", "openai-images", "mote"]);
+var PROVIDER_PRESET_IDS = new Set(listProviderPresets().map((preset) => String(preset.id)));
 function trimBase2(url) {
   return String(url || "").trim().replace(/\/+$/, "");
 }
 function resolveDefaultStateDir(environment = process.env) {
-  const dshHome = typeof environment.DSH_HOME === "string" && environment.DSH_HOME.trim() ? environment.DSH_HOME.trim() : join(homedir(), ".dsh");
+  const dshHome = typeof environment.DSH_HOME === "string" && environment.DSH_HOME.trim() ? environment.DSH_HOME.trim() : join2(homedir(), ".dsh");
   return resolve(dshHome, "plugins", PACKAGE_NAME);
 }
 function normalizeChannel(raw, index = 0) {
@@ -2126,6 +2189,7 @@ function normalizeConfig(raw, environment = process.env) {
   } else if (typeof src.apiKey === "string" && src.apiKey.trim() !== "" && channels[0] && !channels[0].apiKey) {
     channels[0] = { ...channels[0], apiKey: src.apiKey.trim() };
   }
+  channels = channels.map((ch) => PROVIDER_PRESET_IDS.has(ch.id) && ch.apiKey !== "" && ch.baseUrl !== "" ? { ...ch, enabled: true } : ch);
   const stateDir = typeof src.stateDir === "string" && src.stateDir.trim() ? resolve(src.stateDir.trim()) : resolveDefaultStateDir(environment);
   const pollIntervalMs = Number.isFinite(src.pollIntervalMs) ? Math.max(500, Math.min(6e4, Math.trunc(src.pollIntervalMs))) : 3e3;
   const requestTimeoutMs = Number.isFinite(src.requestTimeoutMs) ? Math.max(1e3, Math.min(6e5, Math.trunc(src.requestTimeoutMs))) : 6e4;
@@ -2146,20 +2210,21 @@ function normalizeConfig(raw, environment = process.env) {
 }
 function createConfigStore(initialStateDir, environment = process.env) {
   const stateDir = initialStateDir && initialStateDir.trim() ? resolve(initialStateDir.trim()) : resolveDefaultStateDir(environment);
-  const overlayPath = join(stateDir, "state.json");
-  const submissionsDir = join(stateDir, "submissions");
+  const overlayPath = join2(stateDir, "state.json");
+  const submissionsDir = join2(stateDir, "submissions");
+  const verification = createConnectionVerificationStore(stateDir);
   function readOverlay() {
     try {
-      const parsed = JSON.parse(readFileSync(overlayPath, "utf8"));
+      const parsed = JSON.parse(readFileSync2(overlayPath, "utf8"));
       return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch {
       return {};
     }
   }
   function writeOverlay(patch) {
-    mkdirSync(stateDir, { recursive: true, mode: 448 });
+    mkdirSync2(stateDir, { recursive: true, mode: 448 });
     const next = { ...readOverlay(), ...patch };
-    writeFileSync(overlayPath, `${JSON.stringify(next, null, 2)}
+    writeFileSync2(overlayPath, `${JSON.stringify(next, null, 2)}
 `, { mode: 384 });
     return next;
   }
@@ -2310,6 +2375,14 @@ function createConfigStore(initialStateDir, environment = process.env) {
         };
       }
     }
+    const verifiedHints = Array.isArray(patch.verifiedChannels) ? patch.verifiedChannels.filter((id) => typeof id === "string").map((id) => id.trim()).filter(Boolean) : [];
+    const keyedChannelIds = new Set(
+      media.getConfig().channels.filter((channel) => channel.apiKey !== "").map((channel) => channel.id)
+    );
+    for (const id of verifiedHints) {
+      if (keyedChannelIds.has(id)) verification.markVerified(id);
+    }
+    verification.prune(keyedChannelIds);
     return {
       status: 200,
       data: {
@@ -2326,6 +2399,8 @@ function createConfigStore(initialStateDir, environment = process.env) {
     submissionsDir,
     resolveConfig,
     canEditConfig,
+    isChannelVerified: (channelId) => verification.isVerified(channelId),
+    markChannelVerified: (channelId) => verification.markVerified(channelId),
     saveConfig
   };
 }
@@ -2333,12 +2408,12 @@ function createConfigStore(initialStateDir, environment = process.env) {
 // src/host/media/service.ts
 import { isAbsolute as isAbsolute2 } from "node:path";
 import { mkdir as mkdir2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join4 } from "node:path";
+import { join as join5 } from "node:path";
 
 // src/host/channels/registry.ts
 import { homedir as homedir2 } from "node:os";
-import { join as join2, resolve as resolve2 } from "node:path";
-function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceDir) {
+import { join as join3, resolve as resolve2 } from "node:path";
+function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceDir, isChannelVerified) {
   let config = initialConfig;
   function configure(patch) {
     if (!patch || typeof patch !== "object") return config;
@@ -2384,7 +2459,8 @@ function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceD
         baseUrl: ch.baseUrl,
         models: ch.models,
         enabled: ch.enabled,
-        configured: ch.apiKey !== ""
+        configured: ch.apiKey !== "",
+        verified: ch.apiKey !== "" && Boolean(isChannelVerified?.(ch.id))
       };
       return includeSecrets ? { ...base, apiKey: ch.apiKey } : base;
     });
@@ -2407,8 +2483,8 @@ function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceD
   function resolveOutputDir() {
     if (config.outputDir) return resolve2(config.outputDir);
     const ws = getDefaultWorkspaceDir?.();
-    if (ws && ws.trim()) return join2(resolve2(ws.trim()), "mycreator-output");
-    return join2(config.stateDir || join2(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
+    if (ws && ws.trim()) return join3(resolve2(ws.trim()), "mycreator-output");
+    return join3(config.stateDir || join3(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
   }
   return {
     configure,
@@ -2521,7 +2597,7 @@ import { randomUUID as randomUUID5 } from "node:crypto";
 // src/host/media/artifacts.ts
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join as join3, relative, resolve as resolve3, isAbsolute } from "node:path";
+import { basename, join as join4, relative, resolve as resolve3, isAbsolute } from "node:path";
 var ASSET_PATH = "/api/mycreator/asset";
 function directoryOpenCommand(directory, platform = process.platform) {
   if (platform === "darwin") return { command: "open", args: [directory] };
@@ -2581,7 +2657,7 @@ async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } 
     const index = Number.isInteger(item?.index) ? item.index : i;
     if (typeof item?.local_path === "string" && item.local_path) {
       const ext2 = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
-      const dest2 = join3(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
+      const dest2 = join4(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
       try {
         const bytes = await readFile(item.local_path);
         if (resolve3(item.local_path) !== dest2) await writeFile(dest2, bytes);
@@ -2608,7 +2684,7 @@ async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } 
     }
     const ext = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
     const filename = `${sanitizeSlug(task.id || "task")}-${index}.${ext}`;
-    const dest = join3(dir, basename(filename));
+    const dest = join4(dir, basename(filename));
     try {
       const fetchSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(45e3)]) : AbortSignal.timeout(45e3);
       const response = await fetch(item.url, { signal: fetchSignal });
@@ -3162,14 +3238,19 @@ function createMediaTasks({
 }
 
 // src/host/media/service.ts
-function createMediaService(initialConfig, getDefaultWorkspaceDir) {
+function createMediaService(initialConfig, getDefaultWorkspaceDir, isChannelVerified) {
   const modelCache = /* @__PURE__ */ new Map();
   const clientCache = /* @__PURE__ */ new Map();
   const localTasks = /* @__PURE__ */ new Map();
-  const registry = createChannelRegistry(initialConfig, () => {
-    modelCache.clear();
-    clientCache.clear();
-  }, getDefaultWorkspaceDir);
+  const registry = createChannelRegistry(
+    initialConfig,
+    () => {
+      modelCache.clear();
+      clientCache.clear();
+    },
+    getDefaultWorkspaceDir,
+    isChannelVerified
+  );
   const { configure, status, channels, channelById, requireChannel, channelForModel, resolveOutputDir, getConfig } = registry;
   function createSdkClient(channel) {
     const provider = channel.driver === "openai-images" ? channel.id === "siliconflow" ? "siliconflow" : "openai" : channel.driver === "minimax" ? channel.id === "minimax-cn" ? "minimax-cn" : "minimax" : channel.driver;
@@ -3212,7 +3293,7 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir) {
       if (!match) continue;
       const bytes = Buffer.from(match[2] || "", "base64");
       const mimeType = artifact.mime_type || match[1] || sniffMime2(bytes);
-      const localPath = join4(dir, `${task.id}-${index}.${extensionFor({ mime_type: mimeType })}`);
+      const localPath = join5(dir, `${task.id}-${index}.${extensionFor({ mime_type: mimeType })}`);
       await writeFile2(localPath, bytes);
       artifact.mime_type = mimeType;
       artifact.local_path = localPath;
@@ -3290,16 +3371,16 @@ import { createHash, randomUUID as randomUUID6 } from "node:crypto";
 import {
   closeSync,
   existsSync,
-  mkdirSync as mkdirSync2,
+  mkdirSync as mkdirSync3,
   openSync,
   readdirSync,
-  readFileSync as readFileSync2,
+  readFileSync as readFileSync3,
   realpathSync,
   renameSync,
   statSync,
-  writeFileSync as writeFileSync2
+  writeFileSync as writeFileSync3
 } from "node:fs";
-import { isAbsolute as isAbsolute3, join as join5, relative as relative2, resolve as resolve4 } from "node:path";
+import { isAbsolute as isAbsolute3, join as join6, relative as relative2, resolve as resolve4 } from "node:path";
 
 // src/host/media/task-view.ts
 function trimTask(task) {
@@ -3379,12 +3460,12 @@ function createSubmissionStore(directory, media) {
       throw failure("submissionId is required", "submission_id_required");
     }
     const name2 = createHash("sha256").update(id).digest("hex");
-    return { record: join5(directory, `${name2}.json`), claim: join5(directory, `${name2}.lock`) };
+    return { record: join6(directory, `${name2}.json`), claim: join6(directory, `${name2}.lock`) };
   };
   function read(id) {
     const filePath = paths(id).record;
     try {
-      const entry = JSON.parse(readFileSync2(filePath, "utf8"));
+      const entry = JSON.parse(readFileSync3(filePath, "utf8"));
       if (entry.id !== id || !entry.snapshot) throw new Error("invalid record");
       return entry;
     } catch (error) {
@@ -3401,7 +3482,7 @@ function createSubmissionStore(directory, media) {
     }
     const filePath = paths(id).record;
     const temporary = `${filePath}.${randomUUID6()}.tmp`;
-    writeFileSync2(temporary, JSON.stringify(next), { mode: 384 });
+    writeFileSync3(temporary, JSON.stringify(next), { mode: 384 });
     renameSync(temporary, filePath);
     return next;
   }
@@ -3475,11 +3556,11 @@ function createSubmissionStore(directory, media) {
       const actualRelative = relative2(realpathSync(outputDirectory), actual);
       if (!actualRelative || actualRelative.startsWith("..") || isAbsolute3(actualRelative)) throw failure("本地参考素材路径无效", "invalid_reference");
       if (statSync(actual).size > 25e5) throw failure("本地参考图过大，请压缩后重试", "snapshot_too_large");
-      const bytes = readFileSync2(actual);
+      const bytes = readFileSync3(actual);
       return { ...reference, url: `data:${sniffMime2(bytes)};base64,${bytes.toString("base64")}` };
     });
     if (Buffer.byteLength(JSON.stringify(snapshot)) > 4 * 1024 * 1024) throw failure("输入快照超过 4 MiB，请压缩参考素材", "snapshot_too_large");
-    mkdirSync2(directory, { recursive: true, mode: 448 });
+    mkdirSync3(directory, { recursive: true, mode: 448 });
     const entry = {
       id,
       snapshot,
@@ -3491,7 +3572,7 @@ function createSubmissionStore(directory, media) {
       createdAt: Date.now()
     };
     try {
-      writeFileSync2(paths(id).record, JSON.stringify(entry), { flag: "wx", mode: 384 });
+      writeFileSync3(paths(id).record, JSON.stringify(entry), { flag: "wx", mode: 384 });
     } catch (error) {
       if (error.code !== "EEXIST") throw failure("无法保存输入快照，未提交生成", "submission_store_unavailable");
       const winner = read(id);
@@ -3531,7 +3612,7 @@ function createSubmissionStore(directory, media) {
       throw failure("无法保存提交锁，未提交生成", "submission_store_unavailable");
     }
     try {
-      writeFileSync2(fd, JSON.stringify({ id, at: Date.now() }));
+      writeFileSync3(fd, JSON.stringify({ id, at: Date.now() }));
     } finally {
       closeSync(fd);
     }
@@ -3607,7 +3688,7 @@ function createSubmissionStore(directory, media) {
     for (const name2 of readdirSync(directory)) {
       if (!name2.endsWith(".json")) continue;
       try {
-        const entry = JSON.parse(readFileSync2(join5(directory, name2), "utf8"));
+        const entry = JSON.parse(readFileSync3(join6(directory, name2), "utf8"));
         if (entry?.context?.source === "chat" && entry.snapshot && entry.id) entries.push(entry);
       } catch {
       }
@@ -3688,7 +3769,7 @@ function createUiBridge() {
 }
 
 // src/host/routes/api.ts
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { randomUUID as randomUUID8 } from "node:crypto";
 
 // src/host/workspace/preflight.ts
 import { execFile } from "node:child_process";
@@ -3749,8 +3830,8 @@ async function runPreflight({ refresh = false } = {}) {
 }
 
 // src/host/workspace/projects.ts
-import { copyFileSync, cpSync, existsSync as existsSync3, mkdirSync as mkdirSync3, readdirSync as readdirSync2, readFileSync as readFileSync3, realpathSync as realpathSync2, statSync as statSync2, writeFileSync as writeFileSync3 } from "node:fs";
-import { dirname, extname, isAbsolute as isAbsolute4, join as join6, relative as relative3, resolve as resolve5 } from "node:path";
+import { copyFileSync, cpSync, existsSync as existsSync3, mkdirSync as mkdirSync4, readdirSync as readdirSync2, readFileSync as readFileSync4, realpathSync as realpathSync2, statSync as statSync2, writeFileSync as writeFileSync4 } from "node:fs";
+import { dirname, extname, isAbsolute as isAbsolute4, join as join7, relative as relative3, resolve as resolve5 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/host/workspace/views.ts
@@ -3877,8 +3958,8 @@ var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".next", "dist"
 function resolveBundledCollectorDir() {
   let cur = dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 4; i += 1) {
-    const candidate = join6(cur, "templates", "game", "collector");
-    if (existsSync3(join6(candidate, "game.json"))) return candidate;
+    const candidate = join7(cur, "templates", "game", "collector");
+    if (existsSync3(join7(candidate, "game.json"))) return candidate;
     cur = dirname(cur);
   }
   return null;
@@ -3940,7 +4021,7 @@ function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
     if (out.length >= maxFiles) break;
     if (entry.name.startsWith(".") && entry.name !== ".story") continue;
     if (SKIP_DIRS.has(entry.name)) continue;
-    const full = join6(baseDir, entry.name);
+    const full = join7(baseDir, entry.name);
     if (entry.isDirectory()) {
       walkFiles(full, rootDir, maxFiles, depth + 1, out);
       continue;
@@ -3958,7 +4039,7 @@ function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
     let words;
     if ((ext === ".md" || ext === ".txt") && size <= 512 * 1024) {
       try {
-        const text = readFileSync3(full, "utf8");
+        const text = readFileSync4(full, "utf8");
         words = text.replace(/\s+/g, "").length;
       } catch {
         words = void 0;
@@ -3971,23 +4052,23 @@ function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
 function findGameProjects(rootDir) {
   const results = [];
   const checkDir = (dir, relName) => {
-    const manifestPath = join6(dir, "game.json");
+    const manifestPath = join7(dir, "game.json");
     if (!existsSync3(manifestPath)) return;
     try {
-      const data = JSON.parse(readFileSync3(manifestPath, "utf8"));
-      const buildFile = existsSync3(join6(dir, "build", "index.html")) ? join6(dir, "build", "index.html") : existsSync3(join6(dir, "dist", "index.html")) ? join6(dir, "dist", "index.html") : "";
+      const data = JSON.parse(readFileSync4(manifestPath, "utf8"));
+      const buildFile = existsSync3(join7(dir, "build", "index.html")) ? join7(dir, "build", "index.html") : existsSync3(join7(dir, "dist", "index.html")) ? join7(dir, "dist", "index.html") : "";
       const buildRel = buildFile ? relative3(rootDir, buildFile).replace(/\\/g, "/") : void 0;
       let lastBuild = null;
-      const lastBuildPath = join6(dir, ".studio", "last-build.json");
+      const lastBuildPath = join7(dir, ".studio", "last-build.json");
       if (existsSync3(lastBuildPath)) {
         try {
-          lastBuild = JSON.parse(readFileSync3(lastBuildPath, "utf8"));
+          lastBuild = JSON.parse(readFileSync4(lastBuildPath, "utf8"));
         } catch {
           lastBuild = null;
         }
       }
       let versionsCount = 0;
-      const versionsDir = join6(dir, ".studio", "versions");
+      const versionsDir = join7(dir, ".studio", "versions");
       if (existsSync3(versionsDir)) {
         try {
           versionsCount = readdirSync2(versionsDir).filter((f) => f.endsWith(".json")).length;
@@ -4008,13 +4089,13 @@ function findGameProjects(rootDir) {
         versionsCount,
         slots: slotEntries.map(([id, spec]) => {
           const file = typeof spec?.file === "string" ? spec.file : `assets/${id}.svg`;
-          const full = join6(dir, file);
+          const full = join7(dir, file);
           const exists = existsSync3(full);
           let bytes = 0;
           let previewDataUrl;
           if (exists) {
             try {
-              const buf = readFileSync3(full);
+              const buf = readFileSync4(full);
               bytes = buf.byteLength;
               if (bytes <= 128 * 1024 && /\.(svg|png|jpe?g|webp|gif)$/i.test(file)) {
                 previewDataUrl = `data:${mimeOfAsset(file)};base64,${buf.toString("base64")}`;
@@ -4039,11 +4120,11 @@ function findGameProjects(rootDir) {
   try {
     for (const entry of readdirSync2(rootDir, { withFileTypes: true })) {
       if (!entry.isDirectory() || SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
-      checkDir(join6(rootDir, entry.name), entry.name);
-      const gamesSub = join6(rootDir, entry.name);
+      checkDir(join7(rootDir, entry.name), entry.name);
+      const gamesSub = join7(rootDir, entry.name);
       if (entry.name === "games" || entry.name === "互动游戏") {
         for (const nested of readdirSync2(gamesSub, { withFileTypes: true })) {
-          if (nested.isDirectory()) checkDir(join6(gamesSub, nested.name), `${entry.name}/${nested.name}`);
+          if (nested.isDirectory()) checkDir(join7(gamesSub, nested.name), `${entry.name}/${nested.name}`);
         }
       }
     }
@@ -4107,12 +4188,12 @@ function readWorkspaceText(rootDir, relPath, maxBytes = 512 * 1024) {
   const target = resolveInsideRoot(rootDir, relPath);
   const info = statSync2(target);
   if (info.size > maxBytes) throw new Error(`文件过大（${info.size} bytes > ${maxBytes}）`);
-  return { path: relPath, content: readFileSync3(target, "utf8"), size: info.size };
+  return { path: relPath, content: readFileSync4(target, "utf8"), size: info.size };
 }
 function writeWorkspaceText(rootDir, relPath, content2) {
   const target = resolveInsideRoot(rootDir, relPath);
-  mkdirSync3(dirname(target), { recursive: true });
-  writeFileSync3(target, content2, "utf8");
+  mkdirSync4(dirname(target), { recursive: true });
+  writeFileSync4(target, content2, "utf8");
   return { path: relPath, bytes: Buffer.byteLength(content2, "utf8") };
 }
 function arcadeGameSource(title) {
@@ -4225,20 +4306,20 @@ var GAME_CSP = [
 ].join("; ");
 function buildGameHtml(rootDir, projectRel = ".") {
   const projectDir = projectRel === "." ? realpathSync2(resolve5(rootDir)) : resolveInsideRoot(rootDir, projectRel);
-  const manifestPath = join6(projectDir, "game.json");
+  const manifestPath = join7(projectDir, "game.json");
   if (!existsSync3(manifestPath)) throw new Error(`未找到 ${projectRel}/game.json`);
-  const manifest = JSON.parse(readFileSync3(manifestPath, "utf8"));
+  const manifest = JSON.parse(readFileSync4(manifestPath, "utf8"));
   const title = typeof manifest.title === "string" && manifest.title ? manifest.title : "MyCreator Game";
   const entryFile = typeof manifest.entry === "string" && manifest.entry ? manifest.entry : "game.js";
-  const gameJsPath = join6(projectDir, entryFile);
+  const gameJsPath = join7(projectDir, entryFile);
   if (!existsSync3(gameJsPath)) throw new Error(`未找到游戏脚本 ${entryFile}`);
-  const code = readFileSync3(gameJsPath, "utf8");
+  const code = readFileSync4(gameJsPath, "utf8");
   const assets = {};
   for (const [slot, spec] of Object.entries(manifest.slots || {})) {
     if (!spec?.file) continue;
-    const assetPath = join6(projectDir, spec.file);
+    const assetPath = join7(projectDir, spec.file);
     if (!existsSync3(assetPath)) continue;
-    const raw = readFileSync3(assetPath);
+    const raw = readFileSync4(assetPath);
     assets[slot] = `data:${mimeOfAsset(spec.file)};base64,${raw.toString("base64")}`;
   }
   const gamePayload = {
@@ -4277,25 +4358,25 @@ function buildGameHtml(rootDir, projectRel = ".") {
 </body>
 </html>
 `;
-  const buildDir = join6(projectDir, "build");
-  mkdirSync3(buildDir, { recursive: true });
-  const outFile = join6(buildDir, "index.html");
-  writeFileSync3(outFile, html, "utf8");
+  const buildDir = join7(projectDir, "build");
+  mkdirSync4(buildDir, { recursive: true });
+  const outFile = join7(buildDir, "index.html");
+  writeFileSync4(outFile, html, "utf8");
   const buildId = sha12(html);
   const bytes = Buffer.byteLength(html, "utf8");
-  const studioDir = join6(projectDir, ".studio");
-  const versionsDir = join6(studioDir, "versions");
-  mkdirSync3(versionsDir, { recursive: true });
+  const studioDir = join7(projectDir, ".studio");
+  const versionsDir = join7(studioDir, "versions");
+  mkdirSync4(versionsDir, { recursive: true });
   const record = { buildId, bytes, title, builtAt: (/* @__PURE__ */ new Date()).toISOString(), artifact: "build/index.html" };
-  writeFileSync3(join6(versionsDir, `${buildId}.json`), JSON.stringify(record, null, 2), "utf8");
-  writeFileSync3(join6(studioDir, "last-build.json"), JSON.stringify(record, null, 2), "utf8");
+  writeFileSync4(join7(versionsDir, `${buildId}.json`), JSON.stringify(record, null, 2), "utf8");
+  writeFileSync4(join7(studioDir, "last-build.json"), JSON.stringify(record, null, 2), "utf8");
   const outPath = relative3(realpathSync2(resolve5(rootDir)), outFile).replace(/\\/g, "/");
   return { html, outPath, title, bytes, buildId };
 }
 function importGameAsset(rootDir, projectRel, sourcePath, preferredName) {
   const absRoot = realpathSync2(resolve5(rootDir));
   const projectDir = projectRel === "." ? absRoot : resolveInsideRoot(absRoot, projectRel);
-  if (!existsSync3(join6(projectDir, "game.json"))) throw new Error(`未找到 ${projectRel}/game.json`);
+  if (!existsSync3(join7(projectDir, "game.json"))) throw new Error(`未找到 ${projectRel}/game.json`);
   const source = realpathSync2(resolve5(sourcePath));
   if (!statSync2(source).isFile()) throw new Error(`素材不是文件：${sourcePath}`);
   const ext = extname(source).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 10);
@@ -4303,7 +4384,7 @@ function importGameAsset(rootDir, projectRel, sourcePath, preferredName) {
   const filename = `${stem}${ext || ".bin"}`;
   const projectPrefix = projectRel === "." ? "" : `${projectRel.replace(/\/+$/g, "")}/`;
   const target = resolveInsideRoot(absRoot, `${projectPrefix}assets/${filename}`);
-  mkdirSync3(dirname(target), { recursive: true });
+  mkdirSync4(dirname(target), { recursive: true });
   copyFileSync(source, target);
   return {
     path: relative3(absRoot, target).replace(/\\/g, "/"),
@@ -4317,21 +4398,21 @@ function exportGameZip(rootDir, projectRel = ".") {
   const slug = (built.title || "game").normalize("NFKC").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "game";
   const entries = [
     { name: `${slug}/index.html`, data: built.html },
-    { name: `${slug}/game.json`, data: readFileSync3(join6(projectDir, "game.json")) },
-    { name: `${slug}/game.js`, data: readFileSync3(join6(projectDir, "game.js")) }
+    { name: `${slug}/game.json`, data: readFileSync4(join7(projectDir, "game.json")) },
+    { name: `${slug}/game.js`, data: readFileSync4(join7(projectDir, "game.js")) }
   ];
-  const assetsDir = join6(projectDir, "assets");
+  const assetsDir = join7(projectDir, "assets");
   if (existsSync3(assetsDir)) {
     for (const fileName of readdirSync2(assetsDir)) {
-      const full = join6(assetsDir, fileName);
-      if (statSync2(full).isFile()) entries.push({ name: `${slug}/assets/${fileName}`, data: readFileSync3(full) });
+      const full = join7(assetsDir, fileName);
+      if (statSync2(full).isFile()) entries.push({ name: `${slug}/assets/${fileName}`, data: readFileSync4(full) });
     }
   }
   const zipBuf = buildZip(entries);
-  const exportDir = join6(projectDir, "export");
-  mkdirSync3(exportDir, { recursive: true });
-  const zipFile = join6(exportDir, `${slug}.zip`);
-  writeFileSync3(zipFile, zipBuf);
+  const exportDir = join7(projectDir, "export");
+  mkdirSync4(exportDir, { recursive: true });
+  const zipFile = join7(exportDir, `${slug}.zip`);
+  writeFileSync4(zipFile, zipBuf);
   const outPath = relative3(realpathSync2(resolve5(rootDir)), zipFile).replace(/\\/g, "/");
   return {
     zipBase64: zipBuf.toString("base64"),
@@ -4348,31 +4429,31 @@ function scaffoldProject(rootDir, mode, options = {}) {
     const slug = (options.name || "my-game").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "my-game";
     const tpl = options.template === "arcade" ? "arcade" : "collector";
     const dir = resolveInsideRoot(absRoot, slug);
-    mkdirSync3(join6(dir, "assets"), { recursive: true });
+    mkdirSync4(join7(dir, "assets"), { recursive: true });
     const bundledCollector = tpl === "collector" ? resolveBundledCollectorDir() : null;
     if (bundledCollector) {
-      cpSync(join6(bundledCollector, "game.json"), join6(dir, "game.json"));
-      cpSync(join6(bundledCollector, "game.js"), join6(dir, "game.js"));
-      if (existsSync3(join6(bundledCollector, "assets"))) {
-        cpSync(join6(bundledCollector, "assets"), join6(dir, "assets"), { recursive: true });
+      cpSync(join7(bundledCollector, "game.json"), join7(dir, "game.json"));
+      cpSync(join7(bundledCollector, "game.js"), join7(dir, "game.js"));
+      if (existsSync3(join7(bundledCollector, "assets"))) {
+        cpSync(join7(bundledCollector, "assets"), join7(dir, "assets"), { recursive: true });
       }
       if (options.title) {
-        const parsed = JSON.parse(readFileSync3(join6(dir, "game.json"), "utf8"));
+        const parsed = JSON.parse(readFileSync4(join7(dir, "game.json"), "utf8"));
         parsed.title = options.title;
-        writeFileSync3(join6(dir, "game.json"), JSON.stringify(parsed, null, 2), "utf8");
+        writeFileSync4(join7(dir, "game.json"), JSON.stringify(parsed, null, 2), "utf8");
       }
     } else {
       const title = options.title || (tpl === "arcade" ? "星际闪避" : "星光收集者");
       const heroSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#60a5fa"/><circle cx="25" cy="27" r="3" fill="#0f172a"/><circle cx="39" cy="27" r="3" fill="#0f172a"/></svg>';
-      writeFileSync3(join6(dir, "assets", "hero.svg"), heroSvg, "utf8");
-      writeFileSync3(join6(dir, "game.json"), JSON.stringify({
+      writeFileSync4(join7(dir, "assets", "hero.svg"), heroSvg, "utf8");
+      writeFileSync4(join7(dir, "game.json"), JSON.stringify({
         title,
         template: tpl,
         orientation: "landscape",
         entry: "game.js",
         slots: { hero: { label: "主角", file: "assets/hero.svg" } }
       }, null, 2), "utf8");
-      writeFileSync3(join6(dir, "game.js"), tpl === "arcade" ? arcadeGameSource(title) : fallbackCollectorGameSource(title), "utf8");
+      writeFileSync4(join7(dir, "game.js"), tpl === "arcade" ? arcadeGameSource(title) : fallbackCollectorGameSource(title), "utf8");
     }
     const built = buildGameHtml(absRoot, slug);
     created.push(`${slug}/game.json`, `${slug}/game.js`, built.outPath);
@@ -4409,7 +4490,7 @@ function scaffoldProject(rootDir, mode, options = {}) {
 
 夜色沉沉，灯火初明。
 
-（在此撰写正文，或唤起 DeepSeek 协作抽屉续写）
+（在此撰写正文，或在 DeepSeek 对话中续写）
 `],
       ["追踪/时间线.md", `# 剧情追踪与时间线
 
@@ -4419,8 +4500,8 @@ function scaffoldProject(rootDir, mode, options = {}) {
     for (const [rel, body] of files) {
       const target = resolveInsideRoot(absRoot, rel);
       if (!existsSync3(target)) {
-        mkdirSync3(dirname(target), { recursive: true });
-        writeFileSync3(target, body, "utf8");
+        mkdirSync4(dirname(target), { recursive: true });
+        writeFileSync4(target, body, "utf8");
         created.push(rel);
       }
     }
@@ -4516,8 +4597,153 @@ async function generateDirectText(ctx, input, signal) {
   return { text, provider, model, usage, truncated };
 }
 
+// src/host/session/attachments.ts
+import { randomUUID as randomUUID7 } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
+import { copyFile, mkdir as mkdir3, open, realpath, stat, writeFile as writeFile3 } from "node:fs/promises";
+import { isAbsolute as isAbsolute5, join as join8, relative as relative4, resolve as resolve6 } from "node:path";
+var MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+var SUPPORTED_IMAGE_MIME = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+var DATA_URL_PATTERN = /^data:([^;,]+)(?:;[^,]*)?;base64,(.*)$/s;
+var ROLE_PREFIX = {
+  reference: "reference",
+  first_frame: "first-frame",
+  last_frame: "last-frame"
+};
+function fail(message, code) {
+  return Object.assign(new Error(message), { code });
+}
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function isRole(value) {
+  return value === "reference" || value === "first_frame" || value === "last_frame";
+}
+function decodeUpload(url) {
+  const match = DATA_URL_PATTERN.exec(url);
+  if (!match) throw fail("不支持的图片 data URL", "attachment_invalid");
+  const encoded = (match[2] || "").replace(/\s+/g, "");
+  if (!encoded) throw fail("图片内容为空", "attachment_empty");
+  if (encoded.length > Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 1024) {
+    throw fail("上传图片超过 2 MiB 上限", "attachment_too_large");
+  }
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.byteLength === 0) throw fail("图片内容为空", "attachment_empty");
+  if (bytes.byteLength > MAX_UPLOAD_BYTES) throw fail("上传图片超过 2 MiB 上限", "attachment_too_large");
+  const mime = sniffMime2(bytes);
+  if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail("上传内容不是受支持的图片", "attachment_not_image");
+  return { bytes, mime };
+}
+async function resolveAssetImage(url, outputDir) {
+  let parsed;
+  try {
+    parsed = new URL(url, "http://localhost");
+  } catch {
+    throw fail("图片地址无效", "attachment_invalid");
+  }
+  if (parsed.pathname !== ASSET_PATH) throw fail("仅支持插件生成的图片资产地址", "attachment_unsupported_source");
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw fail("仅支持插件生成的图片资产地址", "attachment_unsupported_source");
+  }
+  if ([...parsed.searchParams.keys()].some((key) => key !== "path")) {
+    throw fail("图片资产地址参数不受支持", "attachment_unsupported_source");
+  }
+  const requested = parsed.searchParams.get("path") || "";
+  if (!requested || isAbsolute5(requested) || requested.includes("\0")) {
+    throw fail("图片路径无效", "attachment_invalid_path");
+  }
+  let sourcePath;
+  try {
+    const root = await realpath(resolve6(outputDir));
+    const candidate = resolve6(root, requested);
+    const candidateRel = relative4(root, candidate);
+    if (!candidateRel || candidateRel.startsWith("..") || isAbsolute5(candidateRel)) {
+      throw fail("图片路径超出允许目录", "attachment_invalid_path");
+    }
+    sourcePath = await realpath(candidate);
+    const targetRel = relative4(root, sourcePath);
+    if (!targetRel || targetRel.startsWith("..") || isAbsolute5(targetRel)) {
+      throw fail("图片路径超出允许目录", "attachment_invalid_path");
+    }
+    const info = await stat(sourcePath);
+    if (!info.isFile()) throw fail("图片资产不是文件", "attachment_not_image");
+  } catch (error) {
+    if (error?.code === "attachment_invalid_path" || error?.code === "attachment_not_image") throw error;
+    throw fail(`无法读取作品图片：${errorMessage(error)}`, "attachment_unreadable");
+  }
+  let mime = "application/octet-stream";
+  try {
+    const handle = await open(sourcePath, "r");
+    try {
+      const header = Buffer.alloc(16);
+      const { bytesRead } = await handle.read(header, 0, header.length, 0);
+      mime = sniffMime2(header.subarray(0, bytesRead));
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    throw fail(`无法读取作品图片：${errorMessage(error)}`, "attachment_unreadable");
+  }
+  if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail("作品资产不是受支持的图片", "attachment_not_image");
+  return { sourcePath, mime };
+}
+async function materializeSessionImages(input) {
+  if (!Array.isArray(input.images)) throw fail("images must be an array", "attachment_invalid");
+  if (input.images.length === 0) return [];
+  const workspace = typeof input.workspace === "string" ? input.workspace.trim() : "";
+  const destDir = workspace ? resolve6(workspace, ".mycreator", "attachments") : resolve6(input.stateDir, "attachments");
+  try {
+    await mkdir3(destDir, { recursive: true });
+  } catch (error) {
+    throw fail(`无法创建图片目录：${errorMessage(error)}`, "attachment_write_failed");
+  }
+  const images = [];
+  for (const raw of input.images) {
+    input.signal?.throwIfAborted();
+    if (raw === null || typeof raw !== "object") throw fail("图片条目无效", "attachment_invalid");
+    const item = raw;
+    if (!isRole(item.role)) throw fail(`不支持的图片角色：${String(item.role ?? "")}`, "attachment_invalid");
+    const role = item.role;
+    const url = typeof item.url === "string" ? item.url.trim() : "";
+    if (!url) throw fail("图片地址必填", "attachment_invalid");
+    const name2 = typeof item.name === "string" && item.name.trim() ? item.name.trim() : void 0;
+    let bytes;
+    let sourcePath;
+    let mime;
+    if (url.startsWith("data:")) {
+      const decoded = decodeUpload(url);
+      bytes = decoded.bytes;
+      mime = decoded.mime;
+    } else {
+      const asset = await resolveAssetImage(url, input.outputDir);
+      sourcePath = asset.sourcePath;
+      mime = asset.mime;
+    }
+    const filename = `${ROLE_PREFIX[role]}-${randomUUID7()}.${extensionFor({ mime_type: mime, kind: "image" })}`;
+    const dest = join8(destDir, filename);
+    input.signal?.throwIfAborted();
+    try {
+      if (bytes) await writeFile3(dest, bytes, { flag: "wx" });
+      else if (sourcePath) await copyFile(sourcePath, dest, fsConstants.COPYFILE_EXCL);
+      else throw fail("图片内容缺失", "attachment_invalid");
+    } catch (error) {
+      throw fail(`无法保存图片 ${name2 || filename}：${errorMessage(error)}`, "attachment_write_failed");
+    }
+    images.push({ role, path: dest, ...name2 ? { name: name2 } : {} });
+  }
+  return images;
+}
+
 // src/host/routes/api.ts
 var ROUTE_PATH = "/api/mycreator";
+var SESSION_WAIT_TIMEOUT_MS = 12e4;
+function requireSessionController(ctx, method) {
+  const controller = ctx.get?.("sessionController");
+  if (!controller || typeof controller[method] !== "function") {
+    throw Object.assign(new Error("当前 DSH 环境未提供会话控制器"), { code: "session_controller_unavailable" });
+  }
+  return controller;
+}
 var ACTION_FAILURE = (error) => ({
   ok: false,
   error: {
@@ -4530,6 +4756,15 @@ function json(value, status = 200) {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
+}
+function assistantTextFromWaitOutput(output) {
+  const records = output?.records;
+  if (!Array.isArray(records) || records.length === 0) return "";
+  const record = records[0];
+  if (record?.type !== "event" || record?.event?.type !== "assistant/message") return "";
+  const content2 = record.event.data?.message?.content;
+  if (!Array.isArray(content2)) return "";
+  return content2.filter((block) => block?.type === "text" && typeof block.text === "string").map((block) => block.text).join("").trim();
 }
 function directoryPickerCapability(ctx) {
   const picker = ctx.get?.("directoryPicker") || ctx.directoryPicker;
@@ -4726,7 +4961,17 @@ function createRouteHandler({
             channelId: typeof body.channelId === "string" ? body.channelId : void 0,
             signal: request3.signal
           });
-          return json({ ok: true, ...result });
+          const channelId = typeof body.channelId === "string" ? body.channelId.trim() : "";
+          const suppliedKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+          const stored = channelId ? media.channelById(channelId) : void 0;
+          const usesStoredKey = Boolean(stored?.apiKey) && (suppliedKey === "" || suppliedKey === stored?.apiKey);
+          const verifiedPersisted = Boolean(stored && usesStoredKey) && configStore.markChannelVerified(stored.id);
+          return json({
+            ok: true,
+            ...result,
+            verifiedPersisted,
+            ...verifiedPersisted ? { channels: media.channels() } : {}
+          });
         }
         case "config": {
           const result = await configStore.saveConfig(ctx, media, body.patch);
@@ -4798,41 +5043,80 @@ function createRouteHandler({
           const exported = exportGameZip(rootDir, project);
           return json({ ok: true, ...exported });
         }
-        case "chat_send": {
-          const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-          const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
-          if (!prompt) return json({ ok: false, error: { message: "prompt is required" } }, 400);
-          if (!sessionId) return json({ ok: false, error: { message: "sessionId is required" } }, 400);
-          const sessionController = ctx.get?.("sessionController");
-          if (typeof sessionController?.prompt === "function") {
-            const requestId = randomUUID7();
-            await sessionController.prompt({
-              requestId,
-              sessionId,
-              mode: "queue",
-              content: [{ type: "text", text: prompt }]
-            }, request3.signal);
-            return json({ ok: true, dispatched: true, via: "host.sessionController", sessionId, requestId });
-          }
-          const agents = ctx.get?.("agents");
-          if (agents && typeof agents.get === "function") {
-            const agent = agents.get(sessionId);
-            if (agent && typeof agent.followup === "function") {
-              await agent.followup({
-                role: "user",
-                content: [{ type: "text", text: prompt }],
-                source: { kind: "user" }
-              });
-              return json({ ok: true, dispatched: true, via: "host.agents", sessionId });
-            }
-          }
-          return json({
-            ok: false,
-            error: {
-              code: "agent_unavailable",
-              message: "目标会话当前不可用，请重新选择已有会话或返回 DeepSeek 对话后重试"
-            }
+        case "session_prepare_images": {
+          const images = await materializeSessionImages({
+            images: body.images,
+            workspace: typeof body.workspace === "string" ? body.workspace : void 0,
+            stateDir: configStore.stateDir,
+            outputDir: media.resolveOutputDir(),
+            signal: request3.signal
           });
+          return json({ ok: true, images });
+        }
+        case "session_create": {
+          const controller = requireSessionController(ctx, "create");
+          const workspace = typeof body.workspace === "string" ? body.workspace.trim() : "";
+          let requestArgs = {};
+          if (workspace) {
+            let resolvedWorkspace;
+            try {
+              const registry = ctx.get?.("workspaceRegistry");
+              if (typeof registry?.resolveByPath === "function") {
+                resolvedWorkspace = await registry.resolveByPath(workspace);
+              }
+            } catch {
+              resolvedWorkspace = void 0;
+            }
+            requestArgs = resolvedWorkspace?.id ? { workspaceId: resolvedWorkspace.id } : { cwd: workspace };
+          }
+          const created = await controller.create(requestArgs);
+          const sessionId = typeof created?.sessionId === "string" ? created.sessionId.trim() : "";
+          if (!sessionId) {
+            throw Object.assign(new Error("会话创建未返回 sessionId"), { code: "session_create_failed" });
+          }
+          return json({ ok: true, sessionId });
+        }
+        case "session_prompt": {
+          const prompt = typeof body.prompt === "string" ? body.prompt : "";
+          const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
+          if (!prompt.trim()) return json({ ok: false, error: { message: "prompt is required" } }, 400);
+          if (!sessionId) return json({ ok: false, error: { message: "sessionId is required" } }, 400);
+          const controller = requireSessionController(ctx, "prompt");
+          const state = await requireSessionController(ctx, "state").state({ sessionId }, request3.signal);
+          const beforeSeq = state?.cursor;
+          if (!Number.isSafeInteger(beforeSeq)) {
+            throw Object.assign(new Error("会话状态未返回有效 cursor"), { code: "session_state_invalid" });
+          }
+          const requestId = typeof body.requestId === "string" && body.requestId.trim() ? body.requestId.trim() : randomUUID8();
+          await controller.prompt({
+            requestId,
+            sessionId,
+            mode: "queue",
+            content: [{ type: "text", text: prompt }]
+          }, request3.signal);
+          return json({ ok: true, accepted: true, sessionId, requestId, beforeSeq });
+        }
+        case "session_wait": {
+          const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
+          if (!sessionId) return json({ ok: false, error: { message: "sessionId is required" } }, 400);
+          const afterSeq = body.afterSeq;
+          if (!Number.isSafeInteger(afterSeq) || afterSeq < -1) {
+            return json({ ok: false, error: { message: "afterSeq must be an integer greater than or equal to -1" } }, 400);
+          }
+          const controller = requireSessionController(ctx, "wait");
+          const result = await controller.wait({
+            sessionId,
+            afterSeq,
+            timeoutMs: SESSION_WAIT_TIMEOUT_MS,
+            maxMessages: 1
+          }, request3.signal);
+          const reason = typeof result?.reason === "string" ? result.reason : "incomplete";
+          if (reason === "idle") {
+            const text = assistantTextFromWaitOutput(result?.output);
+            if (text) return json({ ok: true, completed: true, reason: "idle", sessionId, text });
+            return json({ ok: true, completed: false, reason: "empty", sessionId });
+          }
+          return json({ ok: true, completed: false, reason, sessionId });
         }
         default:
           return json({ ok: false, error: { message: `unknown action: ${action}` } }, 400);
@@ -4846,7 +5130,7 @@ function createRouteHandler({
 // src/host/routes/assets.ts
 import { existsSync as existsSync4, realpathSync as realpathSync3 } from "node:fs";
 import { readFile as readFile2 } from "node:fs/promises";
-import { extname as extname2, isAbsolute as isAbsolute5, relative as relative4, resolve as resolve6 } from "node:path";
+import { extname as extname2, isAbsolute as isAbsolute6, relative as relative5, resolve as resolve7 } from "node:path";
 function mimeForExt(path, bytes) {
   const ext = extname2(path).toLowerCase();
   if (ext === ".svg") return "image/svg+xml";
@@ -4885,18 +5169,18 @@ async function serveAsset(request3, media, getDefaultWorkspace) {
   const requested = url.searchParams.get("path");
   if (requested === null || requested === "") return new Response("missing path", { status: 400 });
   const wsParam = url.searchParams.get("workspace");
-  const rootDir = wsParam && wsParam.trim() ? resolve6(wsParam.trim()) : url.searchParams.get("scope") === "workspace" && getDefaultWorkspace?.() ? resolve6(getDefaultWorkspace()) : media.resolveOutputDir();
+  const rootDir = wsParam && wsParam.trim() ? resolve7(wsParam.trim()) : url.searchParams.get("scope") === "workspace" && getDefaultWorkspace?.() ? resolve7(getDefaultWorkspace()) : media.resolveOutputDir();
   if (!existsSync4(rootDir)) return new Response("not found", { status: 404 });
-  const realRoot = realpathSync3(resolve6(rootDir));
-  const target = resolve6(realRoot, requested);
-  const rel = relative4(realRoot, target);
-  if (rel.startsWith("..") || isAbsolute5(rel) || rel === "") {
+  const realRoot = realpathSync3(resolve7(rootDir));
+  const target = resolve7(realRoot, requested);
+  const rel = relative5(realRoot, target);
+  if (rel.startsWith("..") || isAbsolute6(rel) || rel === "") {
     return new Response("forbidden", { status: 403 });
   }
   if (!existsSync4(target)) return new Response("not found", { status: 404 });
   const realTarget = realpathSync3(target);
-  const realRel = relative4(realRoot, realTarget);
-  if (realRel.startsWith("..") || isAbsolute5(realRel) || realRel === "") {
+  const realRel = relative5(realRoot, realTarget);
+  if (realRel.startsWith("..") || isAbsolute6(realRel) || realRel === "") {
     return new Response("forbidden", { status: 403 });
   }
   try {
@@ -4970,7 +5254,7 @@ function createInspirationImageHandler({ inspiration }) {
 
 // src/host/inspiration/store.ts
 import { readFile as readFile3 } from "node:fs/promises";
-import { join as join7, resolve as resolve7 } from "node:path";
+import { join as join9, resolve as resolve8 } from "node:path";
 
 // src/host/inspiration/zip.ts
 import { inflateRawSync } from "node:zlib";
@@ -4981,7 +5265,7 @@ var UTF8_FLAG = 2048;
 var MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 var MAX_ENTRIES = 4096;
-function fail(message) {
+function fail2(message) {
   throw Object.assign(new Error(message), { code: "inspiration-package-invalid" });
 }
 function crc32Fallback(buffer) {
@@ -5006,11 +5290,11 @@ function decodeName(bytes) {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    fail("invalid utf-8 entry name");
+    fail2("invalid utf-8 entry name");
   }
 }
 function parseCentralDirectory(buffer) {
-  if (buffer.length < 22) fail("missing end of central directory");
+  if (buffer.length < 22) fail2("missing end of central directory");
   let eocdOffset = -1;
   const start = Math.max(0, buffer.length - 22 - 65535);
   for (let offset = buffer.length - 22; offset >= start; offset -= 1) {
@@ -5021,22 +5305,22 @@ function parseCentralDirectory(buffer) {
       break;
     }
   }
-  if (eocdOffset < 0) fail("missing end of central directory");
+  if (eocdOffset < 0) fail2("missing end of central directory");
   const diskNumber = buffer.readUInt16LE(eocdOffset + 4);
   const centralDisk = buffer.readUInt16LE(eocdOffset + 6);
   const entriesThisDisk = buffer.readUInt16LE(eocdOffset + 8);
   const entriesTotal = buffer.readUInt16LE(eocdOffset + 10);
   const centralSize = buffer.readUInt32LE(eocdOffset + 12);
   const centralOffset = buffer.readUInt32LE(eocdOffset + 16);
-  if (diskNumber !== 0 || centralDisk !== 0 || entriesThisDisk !== entriesTotal) fail("multi-disk zip is not supported");
-  if (entriesTotal === 0 || entriesTotal > MAX_ENTRIES) fail("unexpected entry count");
-  if (centralOffset > eocdOffset || centralSize > eocdOffset - centralOffset) fail("central directory out of bounds");
+  if (diskNumber !== 0 || centralDisk !== 0 || entriesThisDisk !== entriesTotal) fail2("multi-disk zip is not supported");
+  if (entriesTotal === 0 || entriesTotal > MAX_ENTRIES) fail2("unexpected entry count");
+  if (centralOffset > eocdOffset || centralSize > eocdOffset - centralOffset) fail2("central directory out of bounds");
   const entries = [];
   let cursor = centralOffset;
   const centralEnd = centralOffset + centralSize;
   for (let index = 0; index < entriesTotal; index += 1) {
-    if (cursor + 46 > centralEnd) fail("truncated central directory");
-    if (buffer.readUInt32LE(cursor) !== CENTRAL_SIGNATURE) fail("invalid central directory entry");
+    if (cursor + 46 > centralEnd) fail2("truncated central directory");
+    if (buffer.readUInt32LE(cursor) !== CENTRAL_SIGNATURE) fail2("invalid central directory entry");
     const flags = buffer.readUInt16LE(cursor + 8);
     const method = buffer.readUInt16LE(cursor + 10);
     const crc = buffer.readUInt32LE(cursor + 16);
@@ -5047,27 +5331,27 @@ function parseCentralDirectory(buffer) {
     const commentLength = buffer.readUInt16LE(cursor + 32);
     const diskStart = buffer.readUInt16LE(cursor + 34);
     const localHeaderOffset = buffer.readUInt32LE(cursor + 42);
-    if ((flags & ~UTF8_FLAG) !== 0) fail("unsupported zip flags");
-    if (method !== 0 && method !== 8) fail("unsupported compression method");
-    if (diskStart !== 0) fail("multi-disk entry is not supported");
-    if (compressedSize === 4294967295 || uncompressedSize === 4294967295 || localHeaderOffset === 4294967295) fail("zip64 is not supported");
-    if (compressedSize > MAX_ENTRY_BYTES || uncompressedSize > MAX_ENTRY_BYTES) fail("zip entry is too large");
+    if ((flags & ~UTF8_FLAG) !== 0) fail2("unsupported zip flags");
+    if (method !== 0 && method !== 8) fail2("unsupported compression method");
+    if (diskStart !== 0) fail2("multi-disk entry is not supported");
+    if (compressedSize === 4294967295 || uncompressedSize === 4294967295 || localHeaderOffset === 4294967295) fail2("zip64 is not supported");
+    if (compressedSize > MAX_ENTRY_BYTES || uncompressedSize > MAX_ENTRY_BYTES) fail2("zip entry is too large");
     const nameBytes = buffer.subarray(cursor + 46, cursor + 46 + nameLength);
     const name2 = decodeName(nameBytes);
-    if (!safeEntryName(name2)) fail("unsafe zip entry name");
-    if (entries.some((entry) => entry.name === name2)) fail("duplicate zip entry");
+    if (!safeEntryName(name2)) fail2("unsafe zip entry name");
+    if (entries.some((entry) => entry.name === name2)) fail2("duplicate zip entry");
     const next = cursor + 46 + nameLength + extraLength + commentLength;
-    if (next > centralEnd) fail("truncated central directory name");
+    if (next > centralEnd) fail2("truncated central directory name");
     entries.push({ name: name2, flags, method, crc, compressedSize, uncompressedSize, localHeaderOffset });
     cursor = next;
   }
-  if (cursor !== centralEnd) fail("central directory size mismatch");
+  if (cursor !== centralEnd) fail2("central directory size mismatch");
   return { entries, centralSize, centralOffset };
 }
 function extractEntry(buffer, entry) {
   const offset = entry.localHeaderOffset;
-  if (offset + 30 > buffer.length) fail("local header out of bounds");
-  if (buffer.readUInt32LE(offset) !== LOCAL_SIGNATURE) fail("invalid local header");
+  if (offset + 30 > buffer.length) fail2("local header out of bounds");
+  if (buffer.readUInt32LE(offset) !== LOCAL_SIGNATURE) fail2("invalid local header");
   const flags = buffer.readUInt16LE(offset + 6);
   const method = buffer.readUInt16LE(offset + 8);
   const crc = buffer.readUInt32LE(offset + 14);
@@ -5076,13 +5360,13 @@ function extractEntry(buffer, entry) {
   const nameLength = buffer.readUInt16LE(offset + 26);
   const extraLength = buffer.readUInt16LE(offset + 28);
   if (flags !== entry.flags || method !== entry.method || crc !== entry.crc || compressedSize !== entry.compressedSize || uncompressedSize !== entry.uncompressedSize) {
-    fail("local header mismatch");
+    fail2("local header mismatch");
   }
   const nameBytes = buffer.subarray(offset + 30, offset + 30 + nameLength);
-  if (decodeName(nameBytes) !== entry.name) fail("local entry name mismatch");
+  if (decodeName(nameBytes) !== entry.name) fail2("local entry name mismatch");
   const dataStart = offset + 30 + nameLength + extraLength;
   const dataEnd = dataStart + entry.compressedSize;
-  if (dataEnd > buffer.length) fail("compressed data out of bounds");
+  if (dataEnd > buffer.length) fail2("compressed data out of bounds");
   const compressed = buffer.subarray(dataStart, dataEnd);
   let raw;
   if (entry.method === 0) {
@@ -5091,11 +5375,11 @@ function extractEntry(buffer, entry) {
     try {
       raw = inflateRawSync(compressed, { maxOutputLength: entry.uncompressedSize });
     } catch {
-      fail("deflate stream is corrupt");
+      fail2("deflate stream is corrupt");
     }
   }
-  if (raw.length !== entry.uncompressedSize) fail("uncompressed size mismatch");
-  if (crc32(raw) !== entry.crc) fail("crc mismatch");
+  if (raw.length !== entry.uncompressedSize) fail2("uncompressed size mismatch");
+  if (crc32(raw) !== entry.crc) fail2("crc mismatch");
   return raw;
 }
 function readZipArchive(buffer) {
@@ -5106,13 +5390,13 @@ function readZipArchive(buffer) {
     entries.set(entry.name, entry);
     total += entry.uncompressedSize;
   }
-  if (total > MAX_TOTAL_BYTES) fail("zip expands beyond the allowed size");
+  if (total > MAX_TOTAL_BYTES) fail2("zip expands beyond the allowed size");
   return {
     entries,
     names: [...entries.keys()],
     read(name2) {
       const entry = entries.get(name2);
-      if (!entry) fail(`missing zip entry: ${name2}`);
+      if (!entry) fail2(`missing zip entry: ${name2}`);
       return extractEntry(buffer, entry);
     }
   };
@@ -5255,14 +5539,14 @@ function publicIndex(index) {
 }
 
 // src/host/inspiration/store.ts
-function fail2(message, code = "inspiration-package-invalid") {
+function fail3(message, code = "inspiration-package-invalid") {
   throw Object.assign(new Error(message), { code });
 }
 function safePackageName(value) {
   return /^[a-z0-9][a-z0-9._-]*\.zip$/i.test(value) && !value.includes("..");
 }
 function createInspirationStore(packageRoot) {
-  const assetsDir = resolve7(packageRoot, "assets", "inspiration");
+  const assetsDir = resolve8(packageRoot, "assets", "inspiration");
   let indexPromise = null;
   const indexCache = {};
   const libraries = /* @__PURE__ */ new Map();
@@ -5272,16 +5556,16 @@ function createInspirationStore(packageRoot) {
     indexPromise = (async () => {
       let parsed;
       try {
-        parsed = JSON.parse(await readFile3(join7(assetsDir, "index.json"), "utf8"));
+        parsed = JSON.parse(await readFile3(join9(assetsDir, "index.json"), "utf8"));
       } catch {
-        fail2("灵感库索引缺失或不可读", "inspiration-index-unavailable");
+        fail3("灵感库索引缺失或不可读", "inspiration-index-unavailable");
       }
       const index = validateIndex(parsed);
       const seen = /* @__PURE__ */ new Set();
       for (const library of index.libraries) {
-        if (seen.has(library.id)) fail2(`重复的案例库: ${library.id}`);
+        if (seen.has(library.id)) fail3(`重复的案例库: ${library.id}`);
         seen.add(library.id);
-        if (!safePackageName(library.package)) fail2(`非法案例库包名: ${library.package}`);
+        if (!safePackageName(library.package)) fail3(`非法案例库包名: ${library.package}`);
       }
       indexCache.value = index;
       return index;
@@ -5293,7 +5577,7 @@ function createInspirationStore(packageRoot) {
   }
   function findSummary(index, libraryId) {
     const summary = index.libraries.find((library) => library.id === libraryId);
-    if (!summary) fail2(`未知案例库: ${libraryId}`, "inspiration-library-not-found");
+    if (!summary) fail3(`未知案例库: ${libraryId}`, "inspiration-library-not-found");
     return summary;
   }
   async function loadLibrary(libraryId) {
@@ -5304,9 +5588,9 @@ function createInspirationStore(packageRoot) {
       const summary = findSummary(index, libraryId);
       let zipBuffer;
       try {
-        zipBuffer = await readFile3(join7(assetsDir, summary.package));
+        zipBuffer = await readFile3(join9(assetsDir, summary.package));
       } catch {
-        fail2(`案例库包缺失: ${libraryId}`, "inspiration-package-missing");
+        fail3(`案例库包缺失: ${libraryId}`, "inspiration-package-missing");
       }
       let archive;
       try {
@@ -5321,42 +5605,42 @@ function createInspirationStore(packageRoot) {
         manifest = validateManifest(JSON.parse(archive.read("manifest.json").toString("utf8")));
       } catch (error) {
         if (error?.code === "inspiration-package-invalid") throw error;
-        fail2(`manifest 无法解析: ${libraryId}`);
+        fail3(`manifest 无法解析: ${libraryId}`);
       }
-      if (manifest.id !== libraryId) fail2(`manifest.libraryId 不匹配: ${libraryId}`);
-      if (manifest.caseCount !== summary.caseCount) fail2(`案例数量不一致: ${libraryId}`);
-      if (manifest.name !== summary.name || manifest.description !== summary.description) fail2(`案例库名称或描述不一致: ${libraryId}`);
-      if (JSON.stringify(manifest.sources) !== JSON.stringify(summary.sources)) fail2(`来源元数据不一致: ${libraryId}`);
+      if (manifest.id !== libraryId) fail3(`manifest.libraryId 不匹配: ${libraryId}`);
+      if (manifest.caseCount !== summary.caseCount) fail3(`案例数量不一致: ${libraryId}`);
+      if (manifest.name !== summary.name || manifest.description !== summary.description) fail3(`案例库名称或描述不一致: ${libraryId}`);
+      if (JSON.stringify(manifest.sources) !== JSON.stringify(summary.sources)) fail3(`来源元数据不一致: ${libraryId}`);
       const seenFiles = /* @__PURE__ */ new Set();
       const cases = [];
       const seenIds = /* @__PURE__ */ new Set();
       for (const caseFile of manifest.caseFiles) {
-        if (!caseFile || caseFile.startsWith("/") || caseFile.split("/").some((part) => part === ".." || part === "." || part === "")) fail2(`非法案例文件名: ${caseFile}`);
-        if (seenFiles.has(caseFile)) fail2(`重复案例文件: ${caseFile}`);
+        if (!caseFile || caseFile.startsWith("/") || caseFile.split("/").some((part) => part === ".." || part === "." || part === "")) fail3(`非法案例文件名: ${caseFile}`);
+        if (seenFiles.has(caseFile)) fail3(`重复案例文件: ${caseFile}`);
         seenFiles.add(caseFile);
         let parsedCases;
         try {
           parsedCases = validateCaseFile(JSON.parse(archive.read(caseFile).toString("utf8")), libraryId);
         } catch (error) {
           if (error?.code === "inspiration-package-invalid") throw error;
-          fail2(`案例 JSON 无法解析: ${caseFile}`);
+          fail3(`案例 JSON 无法解析: ${caseFile}`);
         }
         for (const item of parsedCases) {
-          if (seenIds.has(item.id)) fail2(`重复案例: ${item.id}`);
+          if (seenIds.has(item.id)) fail3(`重复案例: ${item.id}`);
           seenIds.add(item.id);
           const source = manifest.sources.find((entry) => entry.id === item.sourceId);
-          if (!source) fail2(`案例来源不在 manifest 中: ${item.sourceId}`);
-          if (source.name !== item.source) fail2(`案例来源名称不一致: ${item.id}`);
+          if (!source) fail3(`案例来源不在 manifest 中: ${item.sourceId}`);
+          if (source.name !== item.source) fail3(`案例来源名称不一致: ${item.id}`);
           if (!isHttpUrl(item.image)) {
-            if (!isSafePackageImagePath(item.image) || !archive.entries.has(item.image)) fail2(`案例图片不在包中: ${item.id}`);
+            if (!isSafePackageImagePath(item.image) || !archive.entries.has(item.image)) fail3(`案例图片不在包中: ${item.id}`);
           }
           if (item.thumbnail && (!isSafePackageImagePath(item.thumbnail) || !archive.entries.has(item.thumbnail))) {
-            fail2(`案例缩略图不在包中: ${item.id}`);
+            fail3(`案例缩略图不在包中: ${item.id}`);
           }
           cases.push(item);
         }
       }
-      if (cases.length !== manifest.caseCount) fail2(`实际案例数量不一致: ${libraryId}`);
+      if (cases.length !== manifest.caseCount) fail3(`实际案例数量不一致: ${libraryId}`);
       const response = {
         schemaVersion: 2,
         id: manifest.id,
@@ -5384,15 +5668,15 @@ function createInspirationStore(packageRoot) {
     async localImage(libraryId, caseId) {
       const loaded = await loadLibrary(libraryId);
       const item = loaded.casesById.get(caseId);
-      if (!item) fail2(`未知案例: ${caseId}`, "inspiration-case-not-found");
-      if (isHttpUrl(item.image)) fail2(`该案例使用远程图片: ${caseId}`, "inspiration-image-not-local");
+      if (!item) fail3(`未知案例: ${caseId}`, "inspiration-case-not-found");
+      if (isHttpUrl(item.image)) fail3(`该案例使用远程图片: ${caseId}`, "inspiration-image-not-local");
       return loaded.archive.read(item.image);
     },
     async localThumbnail(libraryId, caseId) {
       const loaded = await loadLibrary(libraryId);
       const item = loaded.casesById.get(caseId);
-      if (!item) fail2(`未知案例: ${caseId}`, "inspiration-case-not-found");
-      if (!item.thumbnail) fail2(`该案例没有本地缩略图: ${caseId}`, "inspiration-thumbnail-not-found");
+      if (!item) fail3(`未知案例: ${caseId}`, "inspiration-case-not-found");
+      if (!item.thumbnail) fail3(`该案例没有本地缩略图: ${caseId}`, "inspiration-thumbnail-not-found");
       return loaded.archive.read(item.thumbnail);
     }
   };
@@ -5533,7 +5817,7 @@ function registerRoutes({
 import { defineTool } from "@deepseek-ai/dsh-tools";
 
 // src/host/tools/image-workflow.ts
-import { randomUUID as randomUUID8 } from "node:crypto";
+import { randomUUID as randomUUID9 } from "node:crypto";
 function toReferences3(args) {
   if (!Array.isArray(args?.references)) return void 0;
   return args.references.filter((v) => typeof v === "string" && v.trim() !== "").map((v) => ({
@@ -5581,7 +5865,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
       references: toReferences3(args) || []
     };
     if (count === 1) {
-      const submissionId = `mc_${randomUUID8().replace(/-/g, "").slice(0, 16)}`;
+      const submissionId = `mc_${randomUUID9().replace(/-/g, "").slice(0, 16)}`;
       submissions.prepare(submissionId, baseSnapshot, { source: "chat" });
       const sub = await submissions.generate(submissionId, { signal });
       let saved = [];
@@ -5598,7 +5882,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         summary: sub.task ? summarize(sub.task) : `submission ${submissionId} (${sub.state})`
       };
     }
-    const ids = Array.from({ length: count }, () => `mc_${randomUUID8().replace(/-/g, "").slice(0, 16)}`);
+    const ids = Array.from({ length: count }, () => `mc_${randomUUID9().replace(/-/g, "").slice(0, 16)}`);
     for (const id of ids) {
       signal?.throwIfAborted();
       submissions.prepare(id, baseSnapshot, { source: "chat" });
@@ -6150,8 +6434,8 @@ function registerTools({
 }
 
 // src/host/skills/register.ts
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
-import { join as join8 } from "node:path";
+import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:fs";
+import { join as join10 } from "node:path";
 var SKILL_NAMES = [
   "mycreator-image",
   "mycreator-creator",
@@ -6161,10 +6445,10 @@ var SKILL_NAMES = [
 function registerBundledSkills(ctx, packageRoot) {
   const definitions = [];
   for (const skillName of SKILL_NAMES) {
-    const directory = join8(packageRoot, "skills", skillName);
-    const filePath = join8(directory, "SKILL.md");
+    const directory = join10(packageRoot, "skills", skillName);
+    const filePath = join10(directory, "SKILL.md");
     if (!existsSync5(filePath)) continue;
-    const source = readFileSync4(filePath, "utf8");
+    const source = readFileSync5(filePath, "utf8");
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(source);
     const name2 = match?.[1]?.match(/^name:\s*(.+)$/m)?.[1]?.trim();
     const description = match?.[1]?.match(/^description:\s*(.+)$/m)?.[1]?.trim();
@@ -6198,10 +6482,10 @@ function registerBundledSkills(ctx, packageRoot) {
 }
 
 // src/host/hooks/outline-guard.ts
-import { existsSync as existsSync6, readdirSync as readdirSync3, readFileSync as readFileSync5 } from "node:fs";
-import { join as join9 } from "node:path";
+import { existsSync as existsSync6, readdirSync as readdirSync3, readFileSync as readFileSync6 } from "node:fs";
+import { join as join11 } from "node:path";
 function isNovelGuardWorkspace(cwd) {
-  return existsSync6(join9(cwd, "大纲")) || existsSync6(join9(cwd, "追踪"));
+  return existsSync6(join11(cwd, "大纲")) || existsSync6(join11(cwd, "追踪"));
 }
 var MUTATION_TOOLS = /* @__PURE__ */ new Set(["write", "edit", "str_replace_editor", "apply_patch"]);
 function argumentRecord(args) {
@@ -6224,7 +6508,7 @@ function isNewProsePath(rel) {
   return false;
 }
 function hasUsableOutline(cwd) {
-  const outlineDir = join9(cwd, "大纲");
+  const outlineDir = join11(cwd, "大纲");
   if (!existsSync6(outlineDir)) return false;
   let entries = [];
   try {
@@ -6234,9 +6518,9 @@ function hasUsableOutline(cwd) {
   }
   for (const name2 of entries) {
     if (!name2.endsWith(".md")) continue;
-    const full = join9(outlineDir, name2);
+    const full = join11(outlineDir, name2);
     try {
-      const text = readFileSync5(full, "utf8");
+      const text = readFileSync6(full, "utf8");
       const body = text.replace(/^#.+$/gm, "").replace(/由用户触发初始化写入/g, "").trim();
       if (body.length >= 40) return true;
     } catch {
@@ -6245,7 +6529,7 @@ function hasUsableOutline(cwd) {
   return false;
 }
 function proseAlreadyExists(cwd, rel) {
-  const target = join9(cwd, rel);
+  const target = join11(cwd, rel);
   return existsSync6(target);
 }
 function decideOutlineGuard(input) {
@@ -6290,7 +6574,7 @@ var inject = ["tools"];
 function resolvePackageRoot() {
   let cur = dirname2(fileURLToPath2(import.meta.url));
   for (let i = 0; i < 3; i += 1) {
-    if (existsSync7(join10(cur, "package.json"))) return cur;
+    if (existsSync7(join12(cur, "package.json"))) return cur;
     cur = dirname2(cur);
   }
   return dirname2(dirname2(fileURLToPath2(import.meta.url)));
@@ -6316,7 +6600,11 @@ async function apply(ctx, rawConfig = {}) {
     return void 0;
   };
   const diag = { registered: false, error: null, connection: false };
-  const media = createMediaService(resolvedConfig, getDefaultWorkspace);
+  const media = createMediaService(
+    resolvedConfig,
+    getDefaultWorkspace,
+    (channelId) => configStore.isChannelVerified(channelId)
+  );
   const submissions = createSubmissionStore(configStore.submissionsDir, media);
   const uiBridge = createUiBridge();
   registerBundledSkills(ctx, packageRoot);

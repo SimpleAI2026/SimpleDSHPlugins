@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeWorks, primaryMedia } from '../../domain/works.ts';
+import type { AiDispatchIntent, AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
 import templateCatalog from './game-templates.json';
 import { JimengSelect } from '../../ui/JimengSelect.tsx';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
@@ -10,8 +11,7 @@ interface Props {
   workspaceRevision: number;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   storage: any;
-  onAskAgent: (prompt: string) => void;
-  onDispatchAgent: (prompt: string) => Promise<void>;
+  onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
   say: (msg: string) => void;
   onPickWorkspace?: () => void;
 }
@@ -43,7 +43,7 @@ function uniqueProjectSlug(base: string, games: any[]): string {
   return `${base}-${Date.now().toString(36)}`;
 }
 
-export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, onAskAgent, onDispatchAgent, say, onPickWorkspace }: Props) {
+export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, onAiDispatch, say, onPickWorkspace }: Props) {
   const [scan, setScan] = useState<any>(null);
   const [scanReason, setScanReason] = useState<'' | 'missing' | 'permission'>('');
   const [scanLoading, setScanLoading] = useState(false);
@@ -55,6 +55,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   const [preflight, setPreflight] = useState<any>(null);
   const [buildInfo, setBuildInfo] = useState<{ buildId: string; bytes: number; outPath: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [aiAction, setAiAction] = useState<'fix' | 'upgrade' | null>(null);
   const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [createDifficulty, setCreateDifficulty] = useState<GameDifficulty>('simple');
@@ -266,7 +267,6 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
         imported = importedRes.assets || [];
       }
       await loadScan({ keepSelection: true, preferred: res.project });
-      setCreateOpen(false);
 
       if (options.dispatch) {
         const assetLines = imported.length > 0
@@ -281,15 +281,19 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
           `${t('gameAgentAssets')}:\n${assetLines}`,
           t('gameAgentCreateTail'),
         ].join('\n');
-        try {
-          await onDispatchAgent(agentPrompt);
-          say(`${t('gameAgentDispatched')}: ${res.project}`);
-        } catch (dispatchError: any) {
-          if (mounted.current && gen === opGen.current) {
-            setError(`${t('gameAgentDispatchFailed')} · ${t('gameProjectReadyAt')} ${res.project}: ${dispatchError?.message || t('agentSendFailed')}`);
+        const outcome = await onAiDispatch({ prompt: agentPrompt, cancelMessage: t('gameAgentCancelled') });
+        if (!mounted.current) return;
+        setCreateOpen(false);
+        if (outcome.status === 'completed') {
+          if (workspaceRef.current === ws && selectedRef.current === res.project) {
+            setTelemetry(null);
+            await loadScan({ keepSelection: true, preferred: res.project });
+          } else {
+            say(t('gameAiTargetChanged'));
           }
         }
       } else {
+        setCreateOpen(false);
         say(`${t('gameCreated')}: ${res.project}`);
       }
     } catch (err: any) {
@@ -299,6 +303,32 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       }
     } finally {
       if (mounted.current && gen === opGen.current) setBusy(false);
+    }
+  };
+
+  const askGameAi = async (kind: 'fix' | 'upgrade', prompt: string, options: { closeDetails?: boolean } = {}) => {
+    if (aiAction) return;
+    const targetWorkspace = workspaceRef.current;
+    const targetDir = selectedRef.current;
+    if (!targetWorkspace || !targetDir) return;
+    setAiAction(kind);
+    try {
+      const outcome = await onAiDispatch({ prompt });
+      if (!mounted.current || outcome.status !== 'completed') return;
+      if (workspaceRef.current !== targetWorkspace || selectedRef.current !== targetDir) {
+        say(t('gameAiTargetChanged'));
+        return;
+      }
+      setRuntimeErrors([]);
+      setTelemetry(null);
+      await loadScan({ keepSelection: true, preferred: targetDir });
+    } catch {
+      /* Host/controller errors are surfaced by ConsoleShell. */
+    } finally {
+      if (mounted.current) {
+        setAiAction(null);
+        if (options.closeDetails) setDetailsOpen(false);
+      }
     }
   };
 
@@ -427,6 +457,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
 
   const selectedAssets = createWorks.filter((item) => selectedAssetIds.has(item.id));
   const createProject = (dispatch: boolean) => {
+    if (busy) return;
     const name = createName.trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-game';
     const baseTemplate = ARCADE_CATEGORIES.has(selectedGameTemplate.category) ? 'arcade' : 'collector';
     void handleScaffold(baseTemplate, {
@@ -608,9 +639,14 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                   <button
                     type="button"
                     className="mc-btn danger"
-                    onClick={() => onAskAgent(`${t('gameFixAsk')} ${activeGame.dir}:\n${errorSummary}\n${t('gameFixAskTail')}`)}
+                    disabled={busy}
+                    aria-disabled={busy || Boolean(aiAction)}
+                    aria-busy={aiAction === 'fix'}
+                    onClick={() => void askGameAi('fix', `${t('gameFixAsk')} ${activeGame.dir}:\n${errorSummary}\n${t('gameFixAskTail')}`)}
                   >
-                    {t('gameFixWithAi')}
+                    {aiAction === 'fix'
+                      ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
+                      : t('gameFixWithAi')}
                   </button>
                 ) : null}
               </div>
@@ -700,9 +736,14 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
               <button
                 type="button"
                 className="mc-btn block"
-                onClick={() => onAskAgent(`${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`)}
+                disabled={busy}
+                aria-disabled={busy || Boolean(aiAction)}
+                aria-busy={aiAction === 'upgrade'}
+                onClick={() => void askGameAi('upgrade', `${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`)}
               >
-                ✦ {t('gameAskUpgrade')}
+                {aiAction === 'upgrade'
+                  ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
+                  : <>✦ {t('gameAskUpgrade')}</>}
               </button>
             </div>
           </div>
@@ -748,12 +789,13 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                     <button
                       type="button"
                       className="mc-btn primary"
-                      onClick={() => {
-                        setDetailsOpen(false);
-                        onAskAgent(`${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`);
-                      }}
+                      aria-disabled={Boolean(aiAction)}
+                      aria-busy={aiAction === 'upgrade'}
+                      onClick={() => void askGameAi('upgrade', `${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`, { closeDetails: true })}
                     >
-                      ✦ {t('gameAskUpgrade')}
+                      {aiAction === 'upgrade'
+                        ? <><span className="mc-spinner" aria-hidden="true" />{t('aiProcessing')}</>
+                        : <>✦ {t('gameAskUpgrade')}</>}
                     </button>
                     <button type="button" className="mc-btn" disabled={busy || !activeGame} onClick={() => void handleBuild()}>
                       {t('gameBuild')}
@@ -878,11 +920,11 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
             <div className="mc-modal-foot">
               <button type="button" className="mc-btn" disabled={busy} onClick={() => setCreateOpen(false)}>{t('cancel')}</button>
               <span className="mc-spacer" />
-              <button type="button" className="mc-btn" disabled={busy || !workspace} onClick={() => createProject(false)}>
-                {busy ? t('gameCreating') : t('gameCreateTemplate')}
+              <button type="button" className="mc-btn" disabled={busy || !workspace} aria-busy={busy} onClick={() => createProject(false)}>
+                {busy ? <><span className="mc-spinner" aria-hidden="true" />{t('gameCreating')}</> : t('gameCreateTemplate')}
               </button>
-              <button type="button" className="mc-btn primary" disabled={busy || !workspace || !createPrompt.trim()} onClick={() => createProject(true)}>
-                {busy ? t('gameCreating') : `✦ ${t('gameCreateWithAgent')}`}
+              <button type="button" className="mc-btn primary" disabled={!workspace || !createPrompt.trim()} aria-disabled={busy || !workspace || !createPrompt.trim()} aria-busy={busy} onClick={() => createProject(true)}>
+                {busy ? <><span className="mc-spinner" aria-hidden="true" />{t('gameCreating')}</> : `✦ ${t('gameCreateWithAgent')}`}
               </button>
             </div>
           </div>

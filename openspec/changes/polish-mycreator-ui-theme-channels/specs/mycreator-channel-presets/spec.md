@@ -145,7 +145,7 @@ MiniMax 渠道 MUST 支持 `https://api.minimax.io`（Global，默认）与 `htt
 
 ### Requirement: 探测密钥来源与请求生命周期
 
-探测 MUST 支持未保存的新密钥和 Host 已保存密钥：输入非空时使用新值且不自动保存，留空时仅依赖渠道 `id` 使用已存值。切换服务商、修改密钥或关闭弹窗 MUST 使旧探测失效并取消请求，迟到结果 MUST NOT 覆盖当前状态，探测 MUST NOT 修改配置或默认模型。
+探测 MUST 支持未保存的新密钥和 Host 已保存密钥：输入非空时使用新值且不自动保存，留空时仅依赖渠道 `id` 使用已存值。切换服务商、修改密钥或关闭弹窗 MUST 使旧探测失效并取消请求，迟到结果 MUST NOT 覆盖当前状态。探测 MUST NOT 保存本次新密钥输入、修改渠道配置或默认模型，MUST NOT 写入生成 Client 缓存；使用已保存密钥探测成功时，连接验证状态按 `polish-mycreator-settings-model-picker` 独立记录。
 
 #### Scenario: 留空探测使用已保存密钥
 
@@ -156,6 +156,11 @@ MiniMax 渠道 MUST 支持 `https://api.minimax.io`（Global，默认）与 `htt
 
 - **WHEN** 用户在未配置渠道输入新密钥并探测成功，但尚未点击保存
 - **THEN** 界面只显示本次连接可用，渠道仍保持未保存状态，配置、默认绑定与后续生成使用的密钥均未改变
+
+#### Scenario: 已保存密钥探测成功记录连接验证
+
+- **WHEN** 已配置渠道使用 Host 已保存密钥探测成功
+- **THEN** Host 在独立验证记录中标记该渠道的 `verified` 连接验证状态；该变化不保存新密钥输入、不修改渠道配置、默认绑定或生成缓存
 
 #### Scenario: 切换服务商后旧结果被忽略
 

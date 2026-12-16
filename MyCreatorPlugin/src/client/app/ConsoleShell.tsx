@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSpec } from '../domain/model-capabilities.ts';
 import { emptyDraft, type MediaDraft } from '../domain/drafts.ts';
+import { composeAiDispatchPrompt, createDispatchRequestId, NEW_SESSION_TARGET, type AiDispatchIntent, type AiDispatchOutcome } from '../domain/ai-dispatch.ts';
 import type { Appearance } from '../storage/works-storage.ts';
-import { AgentDrawer } from '../features/agent/AgentDrawer.tsx';
-import type { MirrorSource } from '../features/agent/mirror.ts';
+import { SessionDispatchDialog } from '../features/ai/SessionDispatchDialog.tsx';
 import { SettingsDialog } from '../features/channels/SettingsDialog.tsx';
 import { GameWorkbench } from '../features/game/GameWorkbench.tsx';
 import { InspirationView, type InspirationMediaType } from '../features/inspiration/InspirationView.tsx';
@@ -22,9 +22,7 @@ export interface ConsoleBridge {
   storage: any;
   isLayoutAvailable: () => boolean;
   returnToChat: () => boolean;
-  /** 只读对话镜像来源 */
-  mirror?: MirrorSource;
-  sendToSession: (sessionId: string, prompt: string) => Promise<void>;
+  openSession: (sessionId: string) => 'opened' | 'fallback' | 'unavailable';
   subscribeCommand: (listener: (cmd: { mode?: CreatorMode; workspace?: string }) => void) => () => void;
   reportActiveState: (mode: CreatorMode, workspace: string, sessionId: string) => void;
   getThemeService?: () => any;
@@ -56,15 +54,26 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       mediaDraftsRef.current = next;
     }, []);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    const [drawerPrompt, setDrawerPrompt] = useState('');
-    const [selectedSessionId, setSelectedSessionId] = useState<string>(() => handoff?.sessionId || '');
+    const [handoffSessionId, setHandoffSessionId] = useState<string>(() => handoff?.sessionId || '');
+    const [dispatchIntent, setDispatchIntent] = useState<AiDispatchIntent | null>(null);
+    const [dispatchTarget, setDispatchTarget] = useState('');
+    const [dispatchBusy, setDispatchBusy] = useState(false);
+    const [dispatchError, setDispatchError] = useState('');
+    const [dispatchSuccess, setDispatchSuccess] = useState<{ sessionId: string; label: string } | null>(null);
+    const [dispatchIncomplete, setDispatchIncomplete] = useState<{ sessionId: string; label: string; reason: string } | null>(null);
     const [toast, setToast] = useState('');
     const [layoutWarning, setLayoutWarning] = useState('');
     const toastTimer = useRef<number | null>(null);
     const mounted = useRef(true);
     const wsInputRef = useRef<HTMLInputElement>(null);
     const guardRef = useRef<((reason: string) => boolean | Promise<boolean>) | null>(null);
+    const dispatchAbortRef = useRef<AbortController | null>(null);
+    const dispatchAttemptRef = useRef(0);
+    const dispatchInFlightRef = useRef(false);
+    const dispatchResolveRef = useRef<((outcome: AiDispatchOutcome) => void) | null>(null);
+    const preparedImagePathsRef = useRef<string[] | null>(null);
+    const createdSessionRef = useRef('');
+    const dispatchRequestIdRef = useRef('');
 
     const themeBridge = useMemo(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? 'auto',
@@ -103,12 +112,6 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       })).filter((s) => s.id);
     }, [sessSnapshot]);
 
-    useEffect(() => {
-      if (!selectedSessionId && sessionList.length > 0) {
-        setSelectedSessionId(sessionList[0]!.id);
-      }
-    }, [sessionList, selectedSessionId]);
-
     const say = useCallback((message: string) => {
       if (!mounted.current) return;
       setToast(message);
@@ -120,6 +123,13 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       mounted.current = true;
       return () => {
         mounted.current = false;
+        dispatchAttemptRef.current += 1;
+        const resolve = dispatchResolveRef.current;
+        dispatchResolveRef.current = null;
+        resolve?.({ status: 'cancelled' });
+        dispatchAbortRef.current?.abort();
+        dispatchAbortRef.current = null;
+        dispatchInFlightRef.current = false;
         if (toastTimer.current) window.clearTimeout(toastTimer.current);
       };
     }, []);
@@ -194,8 +204,8 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     useEffect(() => {
       bridge.storage.saveMode?.(mode);
       bridge.storage.saveWorkspace?.(workspace);
-      bridge.reportActiveState(mode, workspace, selectedSessionId);
-    }, [mode, workspace, selectedSessionId]);
+      bridge.reportActiveState(mode, workspace, handoffSessionId);
+    }, [mode, workspace, handoffSessionId]);
 
     /** 离开前确认：工作台登记守卫后，切模式/切工作区/关闭工作台都要先放行（P2） */
     const attemptSwitch = useCallback((reason: string, apply: () => void) => {
@@ -258,7 +268,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     }, [applyWorkspace, attemptSwitch, modeVisibility]);
 
     const handleReturnToChat = () => attemptSwitch('close', () => {
-      const persisted = bridge.storage.saveHandoff?.({ mode, workspace, sessionId: selectedSessionId }) !== false;
+      const persisted = bridge.storage.saveHandoff?.({ mode, workspace, sessionId: handoffSessionId }) !== false;
       const left = bridge.returnToChat();
       if (!left) {
         setLayoutWarning(bridge.t('layoutUnavailable'));
@@ -274,17 +284,174 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       }
     });
 
-    const handleAskAgent = (promptText: string) => {
-      setDrawerPrompt(promptText);
-      setDrawerOpen(true);
-    };
+    const settleDispatch = useCallback((outcome: AiDispatchOutcome) => {
+      const resolve = dispatchResolveRef.current;
+      dispatchResolveRef.current = null;
+      dispatchAbortRef.current = null;
+      dispatchInFlightRef.current = false;
+      preparedImagePathsRef.current = null;
+      createdSessionRef.current = '';
+      dispatchRequestIdRef.current = '';
+      resolve?.(outcome);
+    }, []);
 
-    const handleDispatchAgent = useCallback(async (promptText: string) => {
-      setDrawerPrompt(promptText);
-      setDrawerOpen(true);
-      if (!selectedSessionId) throw new Error(bridge.t('agentNoSession'));
-      await bridge.sendToSession(selectedSessionId, promptText);
-    }, [selectedSessionId]);
+    const openAiDispatch = useCallback((intent: AiDispatchIntent) => {
+      if (dispatchResolveRef.current) {
+        say(bridge.t('aiDispatchBusy'));
+        return Promise.resolve({ status: 'busy' } as AiDispatchOutcome);
+      }
+      dispatchAttemptRef.current += 1;
+      dispatchAbortRef.current?.abort();
+      dispatchAbortRef.current = null;
+      dispatchInFlightRef.current = false;
+      preparedImagePathsRef.current = null;
+      createdSessionRef.current = '';
+      dispatchRequestIdRef.current = '';
+      const pending = new Promise<AiDispatchOutcome>((resolve) => {
+        dispatchResolveRef.current = resolve;
+      });
+      setDispatchIntent(intent);
+      setDispatchTarget('');
+      setDispatchBusy(false);
+      setDispatchError('');
+      setDispatchSuccess(null);
+      setDispatchIncomplete(null);
+      return pending;
+    }, [bridge, say]);
+
+    const selectDispatchTarget = useCallback((value: string) => {
+      if (dispatchInFlightRef.current) return;
+      setDispatchTarget(value);
+      setDispatchError('');
+    }, []);
+
+    const cancelAiDispatch = useCallback(() => {
+      if (!dispatchIntent) return;
+      dispatchAttemptRef.current += 1;
+      dispatchAbortRef.current?.abort();
+      const message = dispatchIntent?.cancelMessage || bridge.t('aiDispatchCancelled');
+      setDispatchIntent(null);
+      setDispatchTarget('');
+      setDispatchBusy(false);
+      setDispatchError('');
+      setDispatchIncomplete(null);
+      say(message);
+      settleDispatch({ status: 'cancelled' });
+    }, [bridge, dispatchIntent, say, settleDispatch]);
+
+    const confirmAiDispatch = useCallback(async () => {
+      if (!dispatchIntent || !dispatchTarget || dispatchInFlightRef.current) return;
+      const intent = dispatchIntent;
+      const target = dispatchTarget;
+      const controller = new AbortController();
+      const attempt = ++dispatchAttemptRef.current;
+      dispatchAbortRef.current = controller;
+      dispatchInFlightRef.current = true;
+      setDispatchBusy(true);
+      setDispatchError('');
+      let admitted = false;
+      let sessionId = '';
+      let requestId = '';
+      let beforeSeq: number | null = null;
+      let label = '';
+      try {
+        let paths = preparedImagePathsRef.current;
+        if (intent.images && intent.images.length > 0 && paths === null) {
+          const prepared = await bridge.call(
+            'session_prepare_images',
+            { workspace: workspaceRef.current || undefined, images: intent.images },
+            controller.signal,
+          );
+          if (attempt !== dispatchAttemptRef.current) return;
+          const nextPaths = Array.isArray(prepared?.images)
+            ? prepared.images
+              .map((image: any) => (typeof image?.path === 'string' ? image.path : ''))
+              .filter(Boolean)
+            : [];
+          if (nextPaths.length !== intent.images.length) throw new Error(bridge.t('aiDispatchFailed'));
+          preparedImagePathsRef.current = nextPaths;
+          paths = nextPaths;
+        }
+
+        sessionId = target === NEW_SESSION_TARGET ? createdSessionRef.current : target;
+        if (target === NEW_SESSION_TARGET && !sessionId) {
+          const created = await bridge.call(
+            'session_create',
+            { workspace: workspaceRef.current || undefined },
+            controller.signal,
+          );
+          if (attempt !== dispatchAttemptRef.current) return;
+          sessionId = typeof created?.sessionId === 'string' ? created.sessionId.trim() : '';
+          if (!sessionId) throw new Error(bridge.t('aiDispatchFailed'));
+          createdSessionRef.current = sessionId;
+        }
+
+        if (!dispatchRequestIdRef.current) dispatchRequestIdRef.current = createDispatchRequestId();
+        requestId = dispatchRequestIdRef.current;
+        const prompt = composeAiDispatchPrompt(intent, paths ?? []);
+        const result = await bridge.call(
+          'session_prompt',
+          { sessionId, prompt, requestId },
+          controller.signal,
+        );
+        if (attempt !== dispatchAttemptRef.current) return;
+        if (result?.accepted !== true) throw new Error(bridge.t('aiDispatchFailed'));
+        const seq = result?.beforeSeq;
+        if (!Number.isSafeInteger(seq)) throw new Error(bridge.t('aiDispatchFailed'));
+        beforeSeq = seq;
+        admitted = true;
+
+        label = sessionList.find((session) => session.id === sessionId)?.title || sessionId.slice(0, 12);
+        setHandoffSessionId(sessionId);
+        setDispatchIntent(null);
+        setDispatchTarget('');
+        setDispatchBusy(false);
+        setDispatchError('');
+        setDispatchSuccess(null);
+        setDispatchIncomplete(null);
+
+        const waited = await bridge.call(
+          'session_wait',
+          { sessionId, afterSeq: beforeSeq },
+          controller.signal,
+        );
+        if (attempt !== dispatchAttemptRef.current) return;
+        if (waited?.completed === true) {
+          const text = typeof waited?.text === 'string' ? waited.text.trim() : '';
+          if (text) {
+            setDispatchSuccess({ sessionId, label });
+            settleDispatch({ status: 'completed', sessionId, requestId, text });
+            return;
+          }
+          setDispatchIncomplete({ sessionId, label, reason: 'empty' });
+          settleDispatch({ status: 'incomplete', sessionId, requestId, reason: 'empty' });
+          return;
+        }
+        const reason = typeof waited?.reason === 'string' && waited.reason ? waited.reason : 'incomplete';
+        setDispatchIncomplete({ sessionId, label, reason });
+        settleDispatch({ status: 'incomplete', sessionId, requestId, reason });
+      } catch (error: any) {
+        if (attempt !== dispatchAttemptRef.current) return;
+        if (!admitted) {
+          dispatchAbortRef.current = null;
+          dispatchInFlightRef.current = false;
+          setDispatchBusy(false);
+          if (!controller.signal.aborted) {
+            setDispatchError(error?.message || bridge.t('aiDispatchFailed'));
+          }
+          return;
+        }
+        setDispatchIncomplete({ sessionId, label, reason: 'error' });
+        settleDispatch({ status: 'incomplete', sessionId, requestId, reason: 'error', message: error?.message });
+      }
+    }, [bridge, dispatchIntent, dispatchTarget, sessionList, settleDispatch]);
+
+    const handleOpenConversation = useCallback((sessionId: string) => {
+      const status = bridge.openSession(sessionId);
+      if (status === 'opened') return;
+      const key = status === 'fallback' ? 'aiDispatchOpenFallback' : 'aiDispatchOpenUnavailable';
+      setLayoutWarning(`${bridge.t(key)} ${sessionId}`);
+    }, [bridge]);
 
     const showWorkspaceBar = mode === 'game' || mode === 'novel';
 
@@ -329,20 +496,12 @@ export function createConsoleShell(bridge: ConsoleBridge) {
 
             <button
               type="button"
-              className={`mc-btn${drawerOpen ? ' active' : ''}`}
-              onClick={() => setDrawerOpen((v) => !v)}
-            >
-              {bridge.t('agentDrawer')}
-            </button>
-
-            <button
-              type="button"
-              className="mc-btn mc-icon-btn"
+              className="mc-btn"
               title={bridge.t('settingsTitle')}
               aria-label={bridge.t('settingsTitle')}
               onClick={() => setSettingsOpen(true)}
             >
-              ⚙
+              {bridge.t('settings')}
             </button>
 
             <button
@@ -359,6 +518,60 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           <div className="mc-banner">
             <span>{layoutWarning}</span>
             <button type="button" className="mc-btn" onClick={() => setLayoutWarning('')}>{bridge.t('close')}</button>
+          </div>
+        ) : null}
+
+        {dispatchIncomplete ? (
+          <div className="mc-banner mc-dispatch-incomplete" role="status">
+            <span>
+              {bridge.t(
+                dispatchIncomplete.reason === 'input-required'
+                  ? 'aiDispatchWaitInput'
+                  : dispatchIncomplete.reason === 'timeout'
+                    ? 'aiDispatchWaitTimeout'
+                    : dispatchIncomplete.reason === 'empty'
+                      ? 'aiDispatchWaitEmpty'
+                      : 'aiDispatchWaitFailed',
+              )}: {dispatchIncomplete.label}
+            </span>
+            <div className="mc-row tight">
+              <button
+                type="button"
+                className="mc-btn compact"
+                onClick={() => handleOpenConversation(dispatchIncomplete.sessionId)}
+              >
+                {bridge.t('aiDispatchViewConversation')}
+              </button>
+              <button
+                type="button"
+                className="mc-btn compact"
+                onClick={() => setDispatchIncomplete(null)}
+              >
+                {bridge.t('close')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {dispatchSuccess ? (
+          <div className="mc-banner success mc-dispatch-success" role="status">
+            <span>{bridge.t('aiDispatchSuccess')}: {dispatchSuccess.label}</span>
+            <div className="mc-row tight">
+              <button
+                type="button"
+                className="mc-btn compact"
+                onClick={() => handleOpenConversation(dispatchSuccess.sessionId)}
+              >
+                {bridge.t('aiDispatchViewConversation')}
+              </button>
+              <button
+                type="button"
+                className="mc-btn compact"
+                onClick={() => setDispatchSuccess(null)}
+              >
+                {bridge.t('close')}
+              </button>
+            </div>
           </div>
         ) : null}
 
@@ -413,7 +626,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 call={bridge.call}
                 storage={bridge.storage}
                 onOpenSettings={() => setSettingsOpen(true)}
-                onAskAgent={handleAskAgent}
+                onAiDispatch={openAiDispatch}
                 say={say}
                 initialDrafts={mediaDraftsRef.current ?? undefined}
                 onDraftsChange={syncMediaDrafts}
@@ -432,8 +645,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 workspaceRevision={workspaceRevision}
                 call={bridge.call}
                 storage={bridge.storage}
-                onAskAgent={handleAskAgent}
-                onDispatchAgent={handleDispatchAgent}
+                onAiDispatch={openAiDispatch}
                 say={say}
                 onPickWorkspace={handlePickWorkspace}
               />
@@ -443,35 +655,26 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 workspace={workspace}
                 workspaceRevision={workspaceRevision}
                 call={bridge.call}
-                onAskAgent={handleAskAgent}
+                onAiDispatch={openAiDispatch}
                 say={say}
                 onRegisterGuard={registerGuard}
                 onPickWorkspace={handlePickWorkspace}
               />
             )}
           </main>
-
-          {drawerOpen ? (
-            <div className="mc-drawer-mask" role="presentation" onClick={() => setDrawerOpen(false)} />
-          ) : null}
-
-          {drawerOpen ? (
-            <AgentDrawer
-              t={bridge.t}
-              mode={mode}
-              activeWorkspace={workspace}
-              sessions={sessionList}
-              selectedSessionId={selectedSessionId}
-              onSelectSession={setSelectedSessionId}
-              draftPrompt={drawerPrompt}
-              onDraftPromptChange={setDrawerPrompt}
-              onSend={bridge.sendToSession}
-              onReturnToChat={handleReturnToChat}
-              onClose={() => setDrawerOpen(false)}
-              mirror={bridge.mirror}
-            />
-          ) : null}
         </div>
+
+        <SessionDispatchDialog
+          t={bridge.t}
+          open={Boolean(dispatchIntent)}
+          sessions={sessionList}
+          requested={dispatchTarget}
+          busy={dispatchBusy}
+          error={dispatchError}
+          onSelect={selectDispatchTarget}
+          onConfirm={() => void confirmAiDispatch()}
+          onCancel={cancelAiDispatch}
+        />
 
         {settingsOpen ? (
           <SettingsDialog
