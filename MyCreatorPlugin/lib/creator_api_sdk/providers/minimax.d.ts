@@ -9,10 +9,6 @@ export declare const MINIMAX_IMAGE_MODELS: {
             enum: string[];
             default: string;
         };
-        resolution: {
-            enum: string[];
-            default: string;
-        };
     };
     references: {
         role: string;
@@ -51,11 +47,11 @@ export declare const MINIMAX_H3_VIDEO_MODELS: {
         };
         resolution: {
             enum: string[];
-            default: string | undefined;
+            default: string;
         };
         duration: {
             enum: number[];
-            default: number | undefined;
+            default: number;
         };
         generate_audio: {
             default: boolean;
@@ -71,10 +67,6 @@ export declare const MINIMAX_VIDEO_MODELS: {
     id: string;
     type: string;
     parameters: {
-        aspect_ratio: {
-            enum: string[];
-            default: string;
-        };
         resolution: {
             enum: string[];
             default: string;
@@ -118,7 +110,7 @@ export declare function createMiniMaxDriver({ request, settle, localTasks, }: {
         channel_id: string;
     }>;
     generateVideo: (channel: NormalizedChannel, input: any) => Promise<any>;
-    queryVideoTask: (channel: NormalizedChannel, taskId: string, signal?: AbortSignal) => Promise<{
+    queryVideoTask: (channel: NormalizedChannel, taskId: string, signal?: AbortSignal, modelHint?: string) => Promise<{
         id: string;
         object: string;
         model: any;

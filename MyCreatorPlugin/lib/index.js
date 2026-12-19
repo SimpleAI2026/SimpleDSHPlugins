@@ -1,8 +1,8 @@
 // Generated from src/host/index.ts. Do not edit; run npm run build.
 
 // src/host/index.ts
-import { existsSync as existsSync7 } from "node:fs";
-import { dirname as dirname2, join as join12 } from "node:path";
+import { existsSync as existsSync15 } from "node:fs";
+import { dirname as dirname8, join as join25 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/host/config/schema.ts
@@ -12,14 +12,15 @@ import Schema from "@deepseek-ai/schemastery";
 import { randomUUID } from "node:crypto";
 
 // src/host/creator_api_sdk/core/request.ts
+import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-function messageOf(error) {
-  return error instanceof Error ? error.message : String(error);
+function messageOf(error3) {
+  return error3 instanceof Error ? error3.message : String(error3);
 }
 function redact(value, secret = "") {
   let text = typeof value === "string" ? value : messageOf(value);
   if (secret) text = text.split(secret).join("[redacted]");
-  return text.replace(/(authorization["'\s:=]+)(bearer|token)\s+[^\s,"'}]+/gi, "$1$2 [redacted]").replace(/(x-goog-api-key["'\s:=]+)[^\s,"'}]+/gi, "$1[redacted]").replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]");
+  return text.replace(/(authorization["'\s:=]+)(bearer|token)\s+[^\s,"'}]+/gi, "$1$2 [redacted]").replace(/(x-goog-api-key["'\s:=]+)[^\s,"'}]+/gi, "$1[redacted]").replace(/data:[^\s,"']+;base64,[A-Za-z0-9+/=_-]*/gi, "[reference data redacted]").replace(/(?:https?|asset|mm_file|oss|blob|file):\/\/[^\s"'<>]+/gi, "[URL redacted]").replace(/([?&][\w.-]+=)[^&\s"']+/gi, "$1[redacted]");
 }
 function abortableSleep(ms, signal) {
   if (ms <= 0) {
@@ -36,12 +37,21 @@ function parseBody(text) {
     return { raw: text.slice(0, 2e3) };
   }
 }
+function isDefiniteRejection(status) {
+  return status >= 400 && status < 500 && ![408, 409, 425, 499].includes(status);
+}
 function platformError(status, data, secret = "") {
   const detail = data && typeof data === "object" ? data.error : void 0;
-  const message = detail && typeof detail === "object" && typeof detail.message === "string" ? detail.message : void 0;
-  const code = detail && typeof detail === "object" && detail.code !== void 0 ? String(detail.code) : void 0;
-  const body = message ?? (data && typeof data === "object" ? JSON.stringify(data).slice(0, 600) : void 0);
-  return Object.assign(new Error(redact(`HTTP ${status}${code ? ` ${code}` : ""}${body ? `: ${body}` : ""}`, secret)), { httpStatus: status, code });
+  const message = typeof detail === "string" ? detail : detail?.message ?? data?.message ?? data?.base_resp?.status_msg;
+  const rawCode = detail?.code ?? data?.code ?? data?.base_resp?.status_code;
+  const safeCode = typeof rawCode === "string" || typeof rawCode === "number" ? redact(String(rawCode), secret) : "";
+  const code = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(safeCode) ? safeCode : void 0;
+  const body = typeof message === "string" ? redact(message, secret).slice(0, 600) : void 0;
+  return Object.assign(new Error(`HTTP ${status}${code ? ` ${code}` : ""}${body ? `: ${body}` : ""}`), {
+    httpStatus: status,
+    code,
+    submissionUnknown: !isDefiniteRejection(status)
+  });
 }
 function compact(source) {
   const out = {};
@@ -55,7 +65,66 @@ function compact(source) {
 function trimBase(value) {
   return String(value || "").trim().replace(/\/+$/, "");
 }
-async function request(channel, path, { method = "GET", body, headers: extraHeaders, idempotencyKey, timeoutMs = 12e4, retries = 0, signal } = {}) {
+function tooLarge(limit) {
+  return Object.assign(new Error(`请求体超过当前接口限制（${limit} 字节），请减少或压缩参考素材`), {
+    code: "media_request_too_large",
+    maxBodyBytes: limit,
+    submissionUnknown: false
+  });
+}
+function boundedMultipart(form, limit, signal) {
+  const boundary = `mycreator-${randomBytes(24).toString("hex")}`;
+  const parts = [];
+  let byteLength = 0;
+  const add = (part) => {
+    signal?.throwIfAborted();
+    byteLength += typeof part === "string" ? Buffer.byteLength(part) : part.size;
+    if (byteLength > limit) throw tooLarge(limit);
+    parts.push(part);
+  };
+  const normalizeLines = (value) => value.replace(/\r\n|\r|\n/g, "\r\n");
+  const escapeDisposition = (value) => value.replace(/["\\\u0000-\u001f\u007f]/g, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`);
+  for (const [name2, value] of form) {
+    const partHead = `--${boundary}\r
+Content-Disposition: form-data; name="${escapeDisposition(normalizeLines(name2))}"`;
+    if (typeof value === "string") {
+      add(`${partHead}\r
+\r
+`);
+      add(normalizeLines(value));
+    } else {
+      const contentType2 = /^[\w.+-]+\/[\w.+-]+$/u.test(value.type) ? value.type : "application/octet-stream";
+      add(`${partHead}; filename="${escapeDisposition(value.name)}"\r
+Content-Type: ${contentType2}\r
+\r
+`);
+      add(value);
+    }
+    add("\r\n");
+  }
+  add(`--${boundary}--\r
+`);
+  const contentType = `multipart/form-data; boundary=${boundary}`;
+  return new Blob(parts, { type: contentType });
+}
+function knownBeforeDispatch(error3, secret) {
+  const original = error3 instanceof Error ? error3 : new Error("生成请求尚未发送");
+  throw Object.assign(new Error(redact(original.message, secret)), {
+    name: original.name,
+    code: original.code,
+    submissionUnknown: false
+  });
+}
+async function request(channel, path, { method = "GET", body, headers: extraHeaders, idempotencyKey, timeoutMs = 12e4, retries = 0, signal, maxBodyBytes, onDispatch } = {}) {
+  signal?.throwIfAborted();
+  const target = channel.baseUrl + path;
+  try {
+    const url = new URL(target);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("invalid URL");
+  } catch {
+    throw Object.assign(new Error("当前渠道的 HTTP(S) API 端点无效"), { code: "channel_endpoint_invalid", submissionUnknown: false });
+  }
+  const safeMethod = method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD";
   const headers = {
     Accept: "application/json",
     ...channel.headers || {},
@@ -67,160 +136,240 @@ async function request(channel, path, { method = "GET", body, headers: extraHead
     else headers.Authorization = `Bearer ${channel.apiKey}`;
   }
   let payload;
-  if (body !== void 0) {
-    if (body instanceof FormData) payload = body;
-    else {
-      headers["Content-Type"] = headers["Content-Type"] || "application/json";
-      payload = JSON.stringify(body);
+  try {
+    if (maxBodyBytes !== void 0 && (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes <= 0)) {
+      throw new Error("当前渠道的请求体限制配置无效");
     }
+    if (body instanceof FormData) {
+      for (const key of Object.keys(headers)) if (key.toLowerCase() === "content-type") delete headers[key];
+      if (maxBodyBytes === void 0) payload = body;
+      else {
+        const encoded = boundedMultipart(body, maxBodyBytes, signal);
+        headers["Content-Type"] = encoded.type;
+        payload = encoded;
+      }
+    } else if (body !== void 0) {
+      if (!Object.keys(headers).some((key) => key.toLowerCase() === "content-type")) headers["Content-Type"] = "application/json";
+      const json3 = JSON.stringify(body);
+      if (json3 === void 0) throw new Error("invalid JSON body");
+      if (maxBodyBytes !== void 0 && Buffer.byteLength(json3) > maxBodyBytes) throw tooLarge(maxBodyBytes);
+      payload = json3;
+    }
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    new Headers(headers);
+    signal?.throwIfAborted();
+  } catch (error3) {
+    if (signal?.aborted) return knownBeforeDispatch(signal.reason, channel.apiKey);
+    if (error3?.code === "media_request_too_large") throw error3;
+    throw Object.assign(new Error("生成请求无法编码，请检查参数或渠道配置"), { code: "invalid_request", submissionUnknown: false });
   }
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   const fetchImpl = channel.fetchImpl || globalThis.fetch;
   for (let attempt = 0; ; attempt += 1) {
     signal?.throwIfAborted();
+    const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
+    if (onDispatch && attempt === 0) {
+      try {
+        await onDispatch();
+        requestSignal.throwIfAborted();
+      } catch (error3) {
+        return knownBeforeDispatch(error3, channel.apiKey);
+      }
+    }
     let response;
     try {
-      response = await fetchImpl(channel.baseUrl + path, {
+      response = await fetchImpl(target, {
         method,
         headers,
         body: payload,
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
+        signal: requestSignal,
+        // Mutation redirects must not resend the paid payload or credentials to another endpoint.
+        ...!safeMethod ? { redirect: "manual" } : {}
       });
-    } catch (error) {
+    } catch (error3) {
       signal?.throwIfAborted();
-      if (attempt < retries) {
+      if (safeMethod && !onDispatch && attempt < retries) {
         await abortableSleep(400 * (attempt + 1), signal);
         continue;
       }
-      throw Object.assign(new Error(redact(`${channel.name} ${method} ${path} failed: ${messageOf(error)}`, channel.apiKey)), { cause: error });
+      throw Object.assign(new Error(redact(`${channel.name} ${method} failed: ${messageOf(error3)}`, channel.apiKey)), {
+        code: "upstream_connection_failed",
+        submissionUnknown: !safeMethod
+      });
     }
-    if ((response.status === 429 || response.status >= 500) && attempt < retries) {
+    if ((response.status === 429 || response.status >= 500) && safeMethod && !onDispatch && attempt < retries) {
+      await response.body?.cancel().catch(() => {
+      });
       await abortableSleep(800 * (attempt + 1), signal);
       continue;
     }
-    const text = await response.text();
-    const data = parseBody(text);
+    let data;
+    try {
+      data = parseBody(await response.text());
+    } catch (error3) {
+      if (!response.ok) throw platformError(response.status, null, channel.apiKey);
+      signal?.throwIfAborted();
+      throw Object.assign(new Error("上游已返回响应，但无法读取生成结果"), {
+        code: "upstream_response_unreadable",
+        submissionUnknown: !safeMethod
+      });
+    }
     if (!response.ok) throw platformError(response.status, data, channel.apiKey);
+    if (onDispatch && (!data || typeof data !== "object" || typeof data.raw === "string")) {
+      throw Object.assign(new Error("上游返回了无法识别的生成结果"), { code: "upstream_invalid_response", submissionUnknown: true });
+    }
     return data;
   }
 }
 
 // src/host/creator_api_sdk/core/references.ts
-function sniffMime(bytes) {
-  if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return "image/png";
-  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
-  if (bytes.length >= 12 && String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" && String.fromCharCode(...bytes.subarray(8, 12)) === "WEBP") return "image/webp";
-  return "application/octet-stream";
-}
-function toReferences(list) {
-  if (!Array.isArray(list)) return void 0;
-  const out = [];
-  for (const item of list) {
-    if (typeof item === "string" && item.trim() !== "") {
-      const value = item.trim();
-      out.push(
-        value.startsWith("http") ? { role: "reference", type: "image", url: value } : { role: "reference", type: "image", file_id: value }
-      );
-      continue;
-    }
-    if (item === null || typeof item !== "object") continue;
-    const raw = item;
-    const role = typeof raw.role === "string" ? raw.role : "reference";
-    const type = typeof raw.type === "string" ? raw.type : "image";
-    const entry = { role, type };
-    if (typeof raw.url === "string" && raw.url.trim() !== "") entry.url = raw.url.trim();
-    else if (typeof raw.file_id === "string" && raw.file_id.trim() !== "") entry.file_id = raw.file_id.trim();
-    else if (typeof raw.asset_id === "string" && raw.asset_id.trim() !== "") entry.asset_id = raw.asset_id.trim();
-    else continue;
-    out.push(entry);
-  }
-  return out.length > 0 ? out : void 0;
+import { isIP } from "node:net";
+function referenceError(code, message) {
+  return Object.assign(new Error(message), { code, submissionUnknown: false });
 }
 function isNonPublicHost(hostname) {
-  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "") return true;
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
-    return true;
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const family = isIP(host);
+  if (family === 4) {
+    const [a = 0, b = 0, c = 0] = host.split(".").map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && (b === 168 || b === 0 && (c === 0 || c === 2) || b === 88 && c === 99) || a === 198 && (b === 18 || b === 19 || b === 51 && c === 100) || a === 203 && b === 0 && c === 113;
   }
-  if (host === "0.0.0.0" || host === "::" || host === "::1") return true;
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
+  if (family === 6) {
+    const [first = "", second = "0"] = host.split(":");
+    const a = parseInt(first, 16);
+    const b = parseInt(second || "0", 16);
+    return a < 8192 || a > 16383 || !Number.isFinite(a) || a === 8194 || a === 16383 || a === 8193 && (b < 512 || b === 3512);
   }
-  return /^(fc|fd|fe8|fe9|fea|feb)/.test(host);
+  return !host.includes(".") || /(?:^|\.)(?:localhost|local|internal|lan|home|localdomain)$/.test(host) || host === "home.arpa" || host.endsWith(".home.arpa");
 }
-function isNonPublicUrl(value) {
-  if (typeof value !== "string" || value === "") return false;
-  if (value.startsWith("data:")) return false;
+function assertPublicReferenceUrl(value) {
+  if (!/^https?:\/\//i.test(value) || /[\s\\\u0000-\u001f\u007f]/.test(value)) {
+    throw referenceError("reference_source_unsupported", "参考素材必须是有效的公网 HTTP(S) URL");
+  }
   let parsed;
   try {
     parsed = new URL(value);
   } catch {
-    return false;
+    throw referenceError("reference_source_unsupported", "参考素材必须是有效的公网 HTTP(S) URL");
   }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-  return isNonPublicHost(parsed.hostname);
-}
-async function fetchAsDataUrl(url, signal) {
-  let response;
+  let path;
   try {
-    response = await fetch(url, {
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25e3)]) : AbortSignal.timeout(25e3)
-    });
-  } catch (error) {
+    path = decodeURIComponent(parsed.pathname);
+  } catch {
+    throw referenceError("reference_source_unsupported", "参考素材地址包含无效编码");
+  }
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || isNonPublicHost(parsed.hostname) || /\/api\/mycreator(?:\/|$)/i.test(path.replace(/\\/g, "/"))) {
+    throw referenceError("reference_source_unsupported", "参考素材不能使用带凭据、私网或 DSH 私有预览 URL；请重新选择图片或提供公网直链");
+  }
+  return parsed;
+}
+var IMAGE_MIME = /^(image\/(?:jpeg|jpg|png|webp|gif|bmp|tiff|heic|heif|avif|x-ms-bmp))$/i;
+function parseImageDataUrl(value) {
+  const comma = value.indexOf(",");
+  const type = /^data:(image\/[a-z0-9.+-]+);base64$/i.exec(value.slice(0, comma))?.[1]?.toLowerCase();
+  const base64 = comma >= 0 ? value.slice(comma + 1) : "";
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  const unpaddedLength = base64.length - padding;
+  if (!type || !IMAGE_MIME.test(type) || !/^[A-Za-z0-9+/]+={0,2}$/u.test(base64) || unpaddedLength % 4 === 1 || padding > 0 && base64.length % 4 !== 0) {
+    throw referenceError("invalid_reference", "参考图片 Data URL 无效；请使用带 MIME 前缀的 Base64 图片");
+  }
+  return { mimeType: type === "image/jpg" ? "image/jpeg" : type, base64, byteLength: Math.floor(unpaddedLength * 3 / 4) };
+}
+var ROLE_ALIASES = /* @__PURE__ */ new Map([
+  ["reference", { role: "reference" }],
+  ["ref", { role: "reference" }],
+  ["reference_image", { role: "reference", type: "image" }],
+  ["refer_image", { role: "reference", type: "image" }],
+  ["reference_video", { role: "reference", type: "video" }],
+  ["reference_audio", { role: "reference", type: "audio" }],
+  ["first_frame", { role: "first_frame", type: "image" }],
+  ["first", { role: "first_frame", type: "image" }],
+  ["last_frame", { role: "last_frame", type: "image" }],
+  ["last", { role: "last_frame", type: "image" }]
+]);
+var VALID_ID = /^[A-Za-z0-9][A-Za-z0-9._~-]{0,511}$/u;
+var PROVIDER_URI = /^(?:mm_file:\/\/[A-Za-z0-9][A-Za-z0-9._~-]{0,511}|asset:\/\/[A-Za-z0-9][A-Za-z0-9._~/-]{0,1023}|oss:\/\/dashscope-instant\/[A-Za-z0-9._~/%+-]{1,1024})$/iu;
+function normalizeUrl(value, type, mimeType) {
+  if (/^https?:/i.test(value)) {
+    assertPublicReferenceUrl(value);
+    return value.replace(/^https?:/i, (prefix) => prefix.toLowerCase());
+  }
+  if (/^data:/i.test(value)) {
+    if (type !== "image") throw referenceError("reference_source_unsupported", "仅图片支持内联 Data URL");
+    const parsed = parseImageDataUrl(value);
+    if (mimeType && parsed.mimeType !== (mimeType === "image/jpg" ? "image/jpeg" : mimeType)) {
+      throw referenceError("invalid_reference", "参考图片 MIME 与 Data URL 不一致");
+    }
+    return `data:${parsed.mimeType};base64,${parsed.base64}`;
+  }
+  if (!PROVIDER_URI.test(value) || /(?:^|\/)\.\.(?:\/|$)/.test(value)) {
+    throw referenceError("reference_source_unsupported", "无法使用该参考素材地址；本地图片请通过工作台选择或传入 Data URL");
+  }
+  return value.replace(/^(?:mm_file:|asset:|oss:\/\/dashscope-instant\/)/i, (prefix) => prefix.toLowerCase());
+}
+function normalizeReference(item) {
+  if (typeof item === "string") {
+    const value2 = item.trim();
+    return normalizeReference(VALID_ID.test(value2) ? { file_id: value2 } : { url: value2 });
+  }
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    throw referenceError("invalid_reference", "参考素材必须包含 URL 或一个明确的厂商文件标识");
+  }
+  const raw = item;
+  const rawRole = raw.role === void 0 ? "reference" : raw.role;
+  const alias = typeof rawRole === "string" ? ROLE_ALIASES.get(rawRole.trim().toLowerCase().replace(/-/g, "_")) : void 0;
+  if (!alias) throw referenceError("reference_role_unsupported", "参考素材角色不受支持");
+  const type = raw.type === void 0 ? alias.type ?? "image" : raw.type;
+  if (typeof type !== "string" || !["image", "video", "audio"].includes(type) || alias.type && alias.type !== type) {
+    throw referenceError("reference_role_unsupported", "参考素材角色与媒体类型不匹配");
+  }
+  let mimeType;
+  if (raw.mime_type !== void 0) {
+    mimeType = typeof raw.mime_type === "string" ? raw.mime_type.trim().toLowerCase() : "";
+    if (!mimeType.startsWith(`${type}/`) || !/^[a-z]+\/[a-z0-9.+-]+$/u.test(mimeType)) {
+      throw referenceError("invalid_reference", "参考素材 MIME 与媒体类型不匹配");
+    }
+  }
+  const keys = ["url", "file_id", "asset_id"].filter((key2) => raw[key2] !== void 0);
+  const key = keys[0];
+  const source = key ? raw[key] : void 0;
+  if (keys.length !== 1 || !key || typeof source !== "string" || !source.trim()) {
+    throw referenceError("invalid_reference", "每个参考素材必须且只能指定一个 URL、file_id 或 asset_id");
+  }
+  const value = key === "url" ? normalizeUrl(source.trim(), type, mimeType) : source.trim();
+  if (key !== "url" && !VALID_ID.test(value)) throw referenceError("invalid_reference", "厂商文件或资产标识格式无效");
+  return { role: alias.role, type, [key]: value, ...mimeType ? { mime_type: mimeType } : {} };
+}
+function toReferences(list, signal) {
+  signal?.throwIfAborted();
+  if (list === void 0) return void 0;
+  if (!Array.isArray(list)) throw referenceError("invalid_reference", "参考素材必须是列表");
+  const out = Array.from(list, (item, index) => {
     signal?.throwIfAborted();
-    throw new Error(`局域网素材读取失败：${url} · ${messageOf(error)}`);
-  }
-  if (!response.ok) throw new Error(`局域网素材读取失败：HTTP ${response.status} · ${url}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.byteLength === 0) throw new Error(`局域网素材为空：${url}`);
-  if (bytes.byteLength > 25e5) {
-    throw new Error(
-      `局域网素材 ${(bytes.byteLength / 1048576).toFixed(1)} MB，内联后超过平台 4 MiB 请求上限，请压缩后重试`
-    );
-  }
-  const header = String(response.headers.get("content-type") || "").split(";")[0]?.trim() || "";
-  const mime = header.startsWith("image/") ? header : sniffMime(bytes);
-  return `data:${mime};base64,${bytes.toString("base64")}`;
+    try {
+      return normalizeReference(item);
+    } catch (error3) {
+      const issue = error3;
+      if (!(issue instanceof Error) || issue.submissionUnknown !== false || !issue.code) {
+        throw referenceError("invalid_reference", `参考素材 #${index + 1} 格式无效`);
+      }
+      throw referenceError(issue.code, `参考素材 #${index + 1}：${issue.message}`);
+    }
+  });
+  return out.length > 0 ? out : void 0;
 }
 async function inlineReferences(references, signal) {
-  if (!Array.isArray(references) || references.length === 0) return { references: void 0, inlined: 0 };
-  const out = [];
-  let budget = 36e5;
-  let inlined = 0;
-  for (const reference of references) {
-    signal?.throwIfAborted();
-    if (!reference || typeof reference.url !== "string" || !isNonPublicUrl(reference.url)) {
-      out.push(reference);
-      continue;
-    }
-    if (reference.type !== "image") {
-      throw new Error(`参考${reference.type === "video" ? "视频" : "音频"}必须是公网可访问的 URL（内联 data: 只支持图片）`);
-    }
-    const dataUrl = await fetchAsDataUrl(reference.url, signal);
-    budget -= dataUrl.length;
-    if (budget < 0) throw new Error("参考图内联后超过平台 4 MiB 请求上限，请减少张数或压缩后重试");
-    inlined += 1;
-    out.push({ ...reference, url: dataUrl });
-  }
-  return { references: out, inlined };
+  return { references: toReferences(references, signal), inlined: 0 };
 }
 
 // src/host/creator_api_sdk/providers/minimax.ts
+var H3_IMAGE_MAX_BODY_BYTES = 64 * 1024 * 1024;
+var H3_VIDEO_MAX_BODY_BYTES = 64e6;
 var MINIMAX_IMAGE_MODELS = [
   {
     id: "image-01",
     type: "image",
     parameters: {
-      aspect_ratio: { enum: ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"], default: "16:9" },
-      resolution: { enum: ["1K", "2K"], default: "2K" }
+      aspect_ratio: { enum: ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"], default: "1:1" }
     },
     references: [{ role: "reference", type: "image", max_items: 1 }]
   },
@@ -228,19 +377,18 @@ var MINIMAX_IMAGE_MODELS = [
     id: "image-01-live",
     type: "image",
     parameters: {
-      aspect_ratio: { enum: ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"], default: "16:9" },
-      resolution: { enum: ["1K", "2K"], default: "2K" }
+      aspect_ratio: { enum: ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16"], default: "1:1" }
     },
     references: [{ role: "reference", type: "image", max_items: 1 }]
   }
 ];
-var H3_IMAGE_RATIOS = ["1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"];
+var H3_IMAGE_RATIOS = ["auto", "1:1", "16:9", "4:3", "3:2", "2:3", "3:4", "9:16", "21:9"];
 var MINIMAX_H3_IMAGE_MODELS = [
   {
     id: "MiniMax-H3-Image",
     type: "image",
     parameters: {
-      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: "16:9" },
+      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: "auto" },
       resolution: { enum: ["1K", "2K", "4K"], default: "2K" }
     },
     references: [{ role: "reference", type: "image", max_items: 16 }]
@@ -249,22 +397,22 @@ var MINIMAX_H3_IMAGE_MODELS = [
     id: "MiniMax-H3-Image-Highspeed",
     type: "image",
     parameters: {
-      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: "16:9" },
+      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: "auto" },
       resolution: { enum: ["1K", "2K", "4K"], default: "2K" }
     },
     references: [{ role: "reference", type: "image", max_items: 16 }]
   }
 ];
 var H3_VIDEO_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
-var hourRange = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+var secondRange = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 function h3VideoModel(id, resolutions, durations) {
   return {
     id,
     type: "video",
     parameters: {
-      aspect_ratio: { enum: H3_VIDEO_RATIOS, default: "16:9" },
-      resolution: { enum: resolutions, default: resolutions[0] },
-      duration: { enum: durations, default: durations[0] },
+      aspect_ratio: { enum: id === "MiniMax-H3-Lite" ? H3_VIDEO_RATIOS : [...H3_VIDEO_RATIOS, "adaptive"], default: "16:9" },
+      resolution: { enum: resolutions, default: "768P" },
+      duration: { enum: durations, default: 5 },
       generate_audio: { default: true }
     },
     references: [
@@ -275,30 +423,27 @@ function h3VideoModel(id, resolutions, durations) {
   };
 }
 var MINIMAX_H3_VIDEO_MODELS = [
-  h3VideoModel("MiniMax-H3", ["768P", "2K"], hourRange(4, 15)),
-  h3VideoModel("MiniMax-H3-Highspeed", ["480P", "768P"], hourRange(4, 15)),
-  h3VideoModel("MiniMax-H3-Lite", ["480P", "768P"], hourRange(4, 15)),
-  h3VideoModel("MiniMax-H3-Max", ["480P", "768P"], hourRange(5, 15))
+  h3VideoModel("MiniMax-H3", ["768P", "2K"], secondRange(4, 15)),
+  h3VideoModel("MiniMax-H3-Highspeed", ["480P", "768P"], secondRange(4, 15)),
+  h3VideoModel("MiniMax-H3-Lite", ["480P", "768P"], secondRange(4, 15)),
+  h3VideoModel("MiniMax-H3-Max", ["480P", "768P"], secondRange(5, 15))
 ];
 var MINIMAX_VIDEO_MODELS = [
   {
     id: "MiniMax-Hailuo-2.3",
     type: "video",
     parameters: {
-      aspect_ratio: { enum: ["16:9", "9:16", "1:1"], default: "16:9" },
       resolution: { enum: ["768P", "1080P"], default: "1080P" },
       duration: { enum: [6, 10], default: 6 }
     },
     references: [
-      { role: "first_frame", type: "image", max_items: 1 },
-      { role: "last_frame", type: "image", max_items: 1 }
+      { role: "first_frame", type: "image", max_items: 1 }
     ]
   },
   {
     id: "MiniMax-Hailuo-2.3-Fast",
     type: "video",
     parameters: {
-      aspect_ratio: { enum: ["16:9", "9:16", "1:1"], default: "16:9" },
       resolution: { enum: ["768P", "1080P"], default: "768P" },
       duration: { enum: [6, 10], default: 6 }
     },
@@ -310,7 +455,6 @@ var MINIMAX_VIDEO_MODELS = [
     id: "MiniMax-Hailuo-02",
     type: "video",
     parameters: {
-      aspect_ratio: { enum: ["16:9", "9:16", "1:1"], default: "16:9" },
       resolution: { enum: ["512P", "768P", "1080P"], default: "768P" },
       duration: { enum: [6, 10], default: 6 }
     },
@@ -323,7 +467,6 @@ var MINIMAX_VIDEO_MODELS = [
     id: "T2V-01",
     type: "video",
     parameters: {
-      aspect_ratio: { enum: ["16:9"], default: "16:9" },
       resolution: { enum: ["720P"], default: "720P" },
       duration: { enum: [6], default: 6 }
     },
@@ -333,7 +476,6 @@ var MINIMAX_VIDEO_MODELS = [
     id: "I2V-01",
     type: "video",
     parameters: {
-      aspect_ratio: { enum: ["16:9"], default: "16:9" },
       resolution: { enum: ["720P"], default: "720P" },
       duration: { enum: [6], default: 6 }
     },
@@ -372,11 +514,16 @@ function minimaxCatalog(channel) {
   }));
   return [...builtins, ...extra];
 }
-function assertBaseResp(data, action) {
+var DEFINITE_REJECTION_CODES = /* @__PURE__ */ new Set([1002, 1004, 1008, 1026, 1027, 1045, 1046, 2013, 2014, 2022, 2049, 2053, 2056, 2057, 2061, 2062, 2067, 2068, 2069]);
+function assertBaseResp(data, action, apiKey) {
   const code = data?.base_resp?.status_code;
   if (typeof code === "number" && code !== 0) {
-    const msg = data?.base_resp?.status_msg || `status_code ${code}`;
-    throw Object.assign(new Error(`MiniMax ${action} 失败 (${code}): ${msg}`), { code: String(code) });
+    const raw = data?.base_resp?.status_msg;
+    const msg = typeof raw === "string" ? redact(raw, apiKey).slice(0, 600) : `status_code ${code}`;
+    throw Object.assign(new Error(`MiniMax ${action} 失败 (${code}): ${msg}`), {
+      code: String(code),
+      submissionUnknown: Boolean(data?.task_id || data?.task?.id) || !DEFINITE_REJECTION_CODES.has(code)
+    });
   }
 }
 function mapVideoStatus(rawStatus) {
@@ -420,24 +567,49 @@ function createMiniMaxDriver({
     const raw = typeof value === "string" ? value.trim().toUpperCase() : "";
     return ["1K", "2K", "4K"].includes(raw) ? raw : "";
   }
+  function checkedReferenceUrl(ref, acceptsFile) {
+    const url = ref.url || (acceptsFile && ref.file_id ? `mm_file://${ref.file_id}` : "");
+    if (/^https?:\/\//i.test(url) || ref.type === "image" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(url) || acceptsFile && /^mm_file:\/\/[^/?#]+$/i.test(url)) return url;
+    throw Object.assign(new Error("MiniMax 当前模型不支持该素材来源，请选择适用的图片或厂商文件引用"), { code: "reference_source_unsupported" });
+  }
   async function generateH3Image(channel, input, prepared) {
-    const refs = (prepared.references || []).filter((r) => typeof r.url === "string" && r.url);
+    const refs = prepared.references || [];
     if (refs.length > 16) throw new Error("MiniMax H3 图片编辑最多支持 16 张参考图");
+    const images = refs.map((ref) => {
+      if (ref.type !== "image" || ref.role !== "reference") throw new Error("MiniMax H3 图片编辑只接受普通参考图");
+      return { image_url: checkedReferenceUrl(ref, true) };
+    });
+    const size = input.size ?? "auto";
+    const fixed = size !== "auto";
+    const badParameter = (message) => Object.assign(new Error(message), { code: "parameter_unsupported" });
+    if (fixed) {
+      const match = typeof size === "string" ? /^([1-9]\d{0,7})x([1-9]\d{0,7})$/.exec(size) : null;
+      const width = Number(match?.[1]);
+      const height = Number(match?.[2]);
+      const area2 = width * height;
+      if (!match || area2 < 655360 || area2 > 2e7 || width > 3 * height || height > 3 * width) {
+        throw badParameter("MiniMax H3 固定尺寸须用宽x高，总像素 655360–20000000，宽高比 1:3–3:1");
+      }
+      if (input.aspect_ratio !== void 0 || input.resolution !== void 0) throw badParameter("MiniMax H3 固定尺寸不能同时指定比例或面积");
+    }
+    const area = normalizeArea(input.resolution);
+    if (input.resolution !== void 0 && !area) throw badParameter("MiniMax H3 面积档位必须为 1K、2K 或 4K");
     const body = compact({
       model: input.model,
       prompt: input.prompt,
       n: Number.isFinite(input.n) ? input.n : 1,
-      size: "auto",
-      aspect_ratio: input.aspect_ratio,
-      area: normalizeArea(input.resolution),
+      size,
+      aspect_ratio: fixed ? void 0 : input.aspect_ratio ?? "auto",
+      area: fixed ? void 0 : area,
       response_format: "url",
       aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0
     });
-    if (refs.length > 0) body.images = refs.map((r) => ({ image_url: r.url }));
-    await input.onDispatch?.();
+    if (images.length > 0) body.images = images;
     const data = await request3(channel, refs.length > 0 ? "/v1/images/edits" : "/v1/images/generations", {
       method: "POST",
       body,
+      onDispatch: input.onDispatch,
+      maxBodyBytes: H3_IMAGE_MAX_BODY_BYTES,
       retries: 0,
       signal: input.signal,
       timeoutMs: 6e5
@@ -452,7 +624,7 @@ function createMiniMaxDriver({
         warnings.push({
           index,
           code: item.error.code === void 0 ? "image_failed" : String(item.error.code),
-          message: typeof item.error.message === "string" ? item.error.message : "图片生成失败"
+          message: typeof item.error.message === "string" ? redact(item.error.message, channel.apiKey).slice(0, 600) : "图片生成失败"
         });
         return;
       }
@@ -468,7 +640,7 @@ function createMiniMaxDriver({
       const first = warnings[0];
       throw Object.assign(
         new Error(`MiniMax 图片生成全部失败${first ? ` (${first.code}): ${first.message}` : ""}`),
-        { code: first?.code ? String(first.code) : void 0 }
+        { code: first?.code ? String(first.code) : void 0, submissionUnknown: !warnings.length || !warnings.every((item) => DEFINITE_REJECTION_CODES.has(Number(item.code))) }
       );
     }
     const taskId = `mm_img_${data?.request_id || randomUUID().replace(/-/g, "").slice(0, 16)}`;
@@ -501,7 +673,11 @@ function createMiniMaxDriver({
       return generateH3Image(channel, { ...input, model: modelId }, prepared2);
     }
     const prepared = await inlineReferences(toReferences(input.references), input.signal);
-    const subjectRef = prepared.references?.find((r) => r.url);
+    const refs = prepared.references || [];
+    if (refs.length > 1 || refs.some((ref) => ref.type !== "image" || ref.role !== "reference")) {
+      throw new Error("MiniMax image-01 只接受一张普通人物参考图");
+    }
+    const subjectUrl = refs[0] ? checkedReferenceUrl(refs[0], false) : void 0;
     const body = compact({
       model: modelId,
       prompt: input.prompt,
@@ -510,17 +686,17 @@ function createMiniMaxDriver({
       response_format: "url",
       prompt_optimizer: true,
       aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0,
-      subject_reference: subjectRef?.url ? [{ type: "character", image_file: subjectRef.url }] : void 0
+      subject_reference: subjectUrl ? [{ type: "character", image_file: subjectUrl }] : void 0
     });
-    await input.onDispatch?.();
     const data = await request3(channel, "/v1/image_generation", {
       method: "POST",
       body,
+      onDispatch: input.onDispatch,
       retries: 0,
       signal: input.signal,
       timeoutMs: 12e4
     });
-    assertBaseResp(data, "image_generation");
+    assertBaseResp(data, "image_generation", channel.apiKey);
     const urls = Array.isArray(data?.data?.image_urls) ? data.data.image_urls : Array.isArray(data?.data) ? data.data.map((d) => d?.url).filter(Boolean) : [];
     const b64s = Array.isArray(data?.data?.image_base64) ? data.data.image_base64 : [];
     const artifacts = [];
@@ -623,7 +799,7 @@ function createMiniMaxDriver({
     if (baseResp && typeof baseResp.status_code === "number" && baseResp.status_code !== 0) {
       return videoTaskFromQuery(data?.task || data || {}, channel, taskId, {
         status: "failed",
-        error: { code: baseResp.status_code, message: baseResp.status_msg || `status_code ${baseResp.status_code}` }
+        error: { code: baseResp.status_code, message: typeof baseResp.status_msg === "string" ? redact(baseResp.status_msg, channel.apiKey).slice(0, 600) : `status_code ${baseResp.status_code}` }
       });
     }
     const task = data?.task || data || {};
@@ -641,7 +817,7 @@ function createMiniMaxDriver({
       method: "GET",
       signal
     });
-    assertBaseResp(data, "query/video_generation");
+    assertBaseResp(data, "query/video_generation", channel.apiKey);
     const status = mapVideoStatus(String(data?.status || "Processing"));
     let url;
     if (status === "succeeded" && data?.file_id) {
@@ -649,7 +825,7 @@ function createMiniMaxDriver({
         method: "GET",
         signal
       });
-      assertBaseResp(fileData, "files/retrieve");
+      assertBaseResp(fileData, "files/retrieve", channel.apiKey);
       url = typeof fileData?.file?.download_url === "string" ? fileData.file.download_url : void 0;
     }
     return videoTaskFromQuery(data, channel, taskId, {
@@ -658,8 +834,8 @@ function createMiniMaxDriver({
       error: { code: data?.base_resp?.status_code, message: data?.base_resp?.status_msg }
     });
   }
-  async function queryVideoTask(channel, taskId, signal) {
-    const knownModel = localTasks.get(taskId)?.task?.model;
+  async function queryVideoTask(channel, taskId, signal, modelHint) {
+    const knownModel = localTasks.get(taskId)?.task?.model || modelHint;
     if (typeof knownModel === "string") {
       const version = H3_VIDEO_RE.test(knownModel) ? "v2" : "v1";
       rememberVersion(taskId, version);
@@ -673,50 +849,68 @@ function createMiniMaxDriver({
       const task = await queryVideoV2Task(channel, taskId, signal);
       rememberVersion(taskId, "v2");
       return task;
-    } catch (error) {
+    } catch (error3) {
       signal?.throwIfAborted();
-      void error;
+      void error3;
       const task = await queryVideoV1Task(channel, taskId, signal);
       rememberVersion(taskId, "v1");
       return task;
     }
   }
-  function h3VideoContent(input, refs) {
+  function h3VideoContent(channel, input, refs) {
     const text = typeof input.prompt === "string" ? input.prompt.trim() : "";
     if (!text) throw new Error("MiniMax H3 视频需要非空 prompt");
-    const first = refs.find((r) => r.role === "first_frame" && r.url)?.url;
-    const last = refs.find((r) => r.role === "last_frame" && r.url)?.url;
-    const referenceImages = refs.filter((r) => r.role === "reference" && r.url);
-    if (referenceImages.length > 0 && (first || last)) {
+    const first = refs.filter((r) => r.role === "first_frame" && r.type === "image");
+    const last = refs.filter((r) => r.role === "last_frame" && r.type === "image");
+    const ordinary = refs.filter((r) => r.role === "reference" && ["image", "video", "audio"].includes(r.type));
+    if (first.length + last.length + ordinary.length !== refs.length) {
+      throw Object.assign(new Error("MiniMax H3 素材角色或类型不受支持"), { code: "reference_role_unsupported" });
+    }
+    const hasFrames = first.length > 0 || last.length > 0;
+    if (ordinary.length > 0 && hasFrames) {
       throw new Error("图生视频与多模态参考生视频不能混用，请移除参考图或首尾帧");
     }
-    if (referenceImages.length > 9) throw new Error("MiniMax H3 参考图最多 9 张");
-    const content2 = [{ type: "text", text }];
-    if (first) content2.push({ type: "image_url", image_url: { url: first }, role: "first_frame" });
-    if (last) content2.push({ type: "image_url", image_url: { url: last }, role: "last_frame" });
-    for (const ref of referenceImages) {
-      content2.push({ type: "image_url", image_url: { url: ref.url }, role: "reference_image" });
+    if (first.length > 1 || last.length > 1) throw new Error("MiniMax H3 首帧与尾帧分别最多一张");
+    if (ordinary.filter((ref) => ref.type === "image").length > 9 || ordinary.filter((ref) => ref.type === "video").length > 3 || ordinary.filter((ref) => ref.type === "audio").length > 3) {
+      throw Object.assign(new Error("MiniMax H3 最多支持 9 张参考图、3 个参考视频和 3 段参考音频"), { code: "reference_count_exceeded" });
     }
-    return content2;
+    const isCn = channel.id === "minimax-cn" || channel.driver === "minimax-cn" || /^https?:\/\/api\.(?:minimax\.cn|minimaxi\.com)(?:[/:]|$)/i.test(channel.baseUrl);
+    if (isCn && input.model === "MiniMax-H3-Max" && last.length > 0 && first.length === 0) {
+      throw Object.assign(new Error("MiniMax 中国区 H3 Max 不支持单独尾帧，请添加首帧"), { code: "reference_combination_invalid" });
+    }
+    const content2 = [{ type: "text", text }];
+    for (const ref of [...first, ...last, ...ordinary]) {
+      const type = `${ref.type}_url`;
+      content2.push({ type, [type]: { url: checkedReferenceUrl(ref, true) }, role: ref.role === "reference" ? `reference_${ref.type}` : ref.role });
+    }
+    const adaptiveReferences = ordinary.length > 0 && !["MiniMax-H3-Lite", "MiniMax-H3-NC"].includes(input.model);
+    const ratio = input.aspect_ratio ?? (hasFrames || adaptiveReferences ? "adaptive" : "16:9");
+    if (hasFrames && ratio !== "adaptive" || !hasFrames && !(H3_VIDEO_RATIOS.includes(ratio) || adaptiveReferences && ratio === "adaptive")) {
+      throw Object.assign(new Error(hasFrames ? "MiniMax H3 首尾帧比例自动跟随输入图" : "MiniMax H3 当前模型与素材组合需要明确的宽高比"), { code: "parameter_unsupported" });
+    }
+    return { content: content2, ratio };
   }
   async function generateH3Video(channel, input, prepared, refs) {
+    const { content: content2, ratio } = h3VideoContent(channel, input, refs);
     const body = compact({
       model: input.model,
-      content: h3VideoContent(input, refs),
+      content: content2,
       resolution: typeof input.resolution === "string" ? input.resolution.toUpperCase() : "768P",
       duration: Number.isFinite(input.duration) ? input.duration : 5,
-      ratio: typeof input.aspect_ratio === "string" && input.aspect_ratio !== "adaptive" ? input.aspect_ratio : "16:9",
+      ratio,
       generate_audio: typeof input.generateAudio === "boolean" ? input.generateAudio : void 0,
       aigc_watermark: typeof input.providerOptions?.watermark === "boolean" ? input.providerOptions.watermark : void 0
     });
-    await input.onDispatch?.();
     const data = await request3(channel, "/v2/video_generation", {
       method: "POST",
       body,
+      onDispatch: input.onDispatch,
+      maxBodyBytes: H3_VIDEO_MAX_BODY_BYTES,
       retries: 0,
       signal: input.signal,
       timeoutMs: 9e4
     });
+    assertBaseResp(data, "video_generation V2", channel.apiKey);
     const taskId = String(data?.task_id || data?.task?.id || "");
     if (!taskId) throw new Error("MiniMax H3 video_generation 未返回 task_id");
     const initialTask = {
@@ -746,29 +940,40 @@ function createMiniMaxDriver({
     if (H3_VIDEO_RE.test(modelId)) {
       return generateH3Video(channel, { ...input, model: modelId }, prepared, refs);
     }
-    const firstFrame = refs.find((r) => r.role === "first_frame")?.url;
-    const lastFrame = refs.find((r) => r.role === "last_frame")?.url;
-    const subjectRef = refs.find((r) => r.role === "reference")?.url;
+    const first = refs.filter((r) => r.role === "first_frame" && r.type === "image");
+    const last = refs.filter((r) => r.role === "last_frame" && r.type === "image");
+    const model = MINIMAX_VIDEO_MODELS.find((row) => row.id === modelId);
+    if (first.length + last.length !== refs.length || first.length > 1 || last.length > 1 || last.length > 0 && modelId !== "MiniMax-Hailuo-02" || first.length > 0 && model && !model.references.some((r) => r.role === "first_frame")) {
+      throw Object.assign(new Error("MiniMax Hailuo 当前型号不支持所选帧或参考图"), { code: "reference_role_unsupported" });
+    }
+    if (["MiniMax-Hailuo-2.3-Fast", "I2V-01", "I2V-01-Director", "I2V-01-live"].includes(modelId) && first.length === 0) {
+      throw Object.assign(new Error("该 MiniMax Hailuo 型号必须提供首帧"), { code: "reference_combination_invalid" });
+    }
+    const firstFrame = first[0] ? checkedReferenceUrl(first[0], false) : void 0;
+    const lastFrame = last[0] ? checkedReferenceUrl(last[0], false) : void 0;
     const rawRes = typeof input.resolution === "string" ? input.resolution.toUpperCase() : void 0;
+    const duration = Number.isFinite(input.duration) ? input.duration : 6;
+    if (rawRes === "1080P" && duration !== 6 || rawRes === "512P" && modelId === "MiniMax-Hailuo-02" && (!firstFrame || lastFrame)) {
+      throw Object.assign(new Error("该 MiniMax Hailuo 输入组合不支持所选分辨率或时长"), { code: "parameter_unsupported" });
+    }
     const body = compact({
       model: modelId,
       prompt: input.prompt,
-      duration: Number.isFinite(input.duration) ? input.duration : 6,
+      duration,
       resolution: rawRes,
       first_frame_image: firstFrame,
       last_frame_image: lastFrame,
-      subject_reference: subjectRef ? [{ type: "character", image_file: subjectRef }] : void 0,
       prompt_optimizer: true
     });
-    await input.onDispatch?.();
     const data = await request3(channel, "/v1/video_generation", {
       method: "POST",
       body,
+      onDispatch: input.onDispatch,
       retries: 0,
       signal: input.signal,
       timeoutMs: 9e4
     });
-    assertBaseResp(data, "video_generation");
+    assertBaseResp(data, "video_generation", channel.apiKey);
     const taskId = String(data?.task_id || "");
     if (!taskId) throw new Error("MiniMax video_generation 未返回 task_id");
     const initialTask = {
@@ -816,7 +1021,7 @@ function createTask({
   type,
   status = "queued",
   artifacts = [],
-  error = null,
+  error: error3 = null,
   requestId = null,
   rawStatus
 }) {
@@ -833,7 +1038,7 @@ function createTask({
     started_at: now,
     finished_at: ["succeeded", "failed", "cancelled"].includes(status) ? now : null,
     artifacts,
-    error,
+    error: error3,
     billing: null,
     request_id: requestId || id,
     channel_id: channelId,
@@ -870,10 +1075,10 @@ function requireTaskId(data, provider) {
   return id;
 }
 function taskError(data, fallback) {
-  const error = data?.error || data?.task?.error || {};
+  const error3 = data?.error || data?.task?.error || {};
   return {
-    code: String(error.code || data?.code || data?.error_code || "generation_failed"),
-    message: String(error.message || data?.error_message || data?.message || fallback)
+    code: String(error3.code || data?.code || data?.error_code || "generation_failed"),
+    message: String(error3.message || data?.error_message || data?.message || fallback)
   };
 }
 
@@ -897,10 +1102,16 @@ function catalogFrom(channel, definitions) {
   return definitions.filter((definition) => allowed.size === 0 || allowed.has(definition.id)).map((definition) => modelDefinition(channel, definition));
 }
 async function prepareReferences(input) {
-  return inlineReferences(toReferences(input.references), input.signal);
+  return inlineReferences(input.references, input.signal);
 }
 function referenceUrls(references, role) {
-  return (references || []).filter((reference) => reference.url && (!role || reference.role === role));
+  return (references || []).flatMap((reference, index) => {
+    if (role && reference.role !== role) return [];
+    if (!reference.url) {
+      throw referenceError("reference_source_unsupported", `参考素材 #${index + 1} 需要此模型支持的 URL；不接受当前文件或资产标识`);
+    }
+    return [{ ...reference, url: reference.url }];
+  });
 }
 async function acceptTask({
   task,
@@ -959,22 +1170,51 @@ function urlsToArtifacts(items, kind, mimeType) {
 }
 
 // src/host/creator_api_sdk/providers/metaso.ts
-var VIDEO_REFERENCES = [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 9 }];
+var RATIOS = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
+var MAX_BODY_BYTES = 64 * 1024 * 1024;
+var VIDEO_REFERENCES = (max) => [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: max }];
 var DEFINITIONS = [
   { id: "MiniMax-H3-Image", type: "image", sync: false, parameters: { size: { default: "2560x1440" }, output_format: { enum: ["jpeg", "png", "webp"], default: "jpeg" }, enhance_prompt: { default: true } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
-  { id: "MiniMax-H3", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "512p", "768P", "1080p", "2K"], default: "768P" }, duration: { minimum: 4, maximum: 30, default: 5 }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, generate_audio: { default: true } }, references: VIDEO_REFERENCES },
-  { id: "happywan", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p"], default: "720p" }, duration: { minimum: 2, maximum: 45, default: 5 }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 50 }] },
-  { id: "seedance-2.0-mini", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } }, references: VIDEO_REFERENCES },
-  { id: "seedance-2.0-fast", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } }, references: VIDEO_REFERENCES },
-  { id: "seedance-2.0", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4k"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } }, references: VIDEO_REFERENCES },
-  { id: "seedance-2.5", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p"], default: "720p" }, duration: { minimum: 4, maximum: 30, default: 5 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 30 }] }
+  { id: "MiniMax-H3", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "512p", "768P", "1080p", "2K"], default: "768P" }, duration: { minimum: 4, maximum: 30, default: 5 }, aspect_ratio: { enum: RATIOS, default: "16:9" }, generate_audio: { default: true } }, references: VIDEO_REFERENCES(9) },
+  { id: "happywan", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p"], default: "720p" }, duration: { minimum: 2, maximum: 45, default: 5 }, aspect_ratio: { enum: RATIOS, default: "adaptive" }, generate_audio: { default: true } }, references: VIDEO_REFERENCES(50) },
+  { id: "seedance-2.0-mini", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 }, aspect_ratio: { enum: RATIOS, default: "16:9" } }, references: VIDEO_REFERENCES(9) },
+  { id: "seedance-2.0-fast", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 }, aspect_ratio: { enum: RATIOS, default: "16:9" } }, references: VIDEO_REFERENCES(9) },
+  { id: "seedance-2.0", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4k"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 }, aspect_ratio: { enum: RATIOS, default: "16:9" } }, references: VIDEO_REFERENCES(9) },
+  { id: "seedance-2.5", type: "video", sync: false, supportsCancel: true, parameters: { resolution: { enum: ["480p", "720p", "1080p"], default: "720p" }, duration: { minimum: 4, maximum: 30, default: 5 }, aspect_ratio: { enum: RATIOS, default: "16:9" } }, references: VIDEO_REFERENCES(30) }
 ];
+function referenceUrl(ref) {
+  const url = ref.url || "";
+  if (/^(?:https?:\/\/|mm_file:\/\/[^/?#]+$)/i.test(url) || ref.type === "image" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(url)) return url;
+  throw Object.assign(new Error("Metaso 当前素材需要公网 URL、合规内联图片或同账号文件引用"), { code: "reference_source_unsupported" });
+}
 function content(input, references) {
-  const rows = [{ type: "text", text: input.prompt }];
-  for (const reference of references) {
-    if (reference.type === "video") rows.push({ type: "video_url", video_url: { url: reference.url }, role: "reference_video" });
-    else if (reference.type === "audio") rows.push({ type: "audio_url", audio_url: { url: reference.url }, role: "reference_audio" });
-    else rows.push({ type: "image_url", image_url: { url: reference.url }, role: reference.role || "reference_image" });
+  const prompt = typeof input.prompt === "string" ? input.prompt.trim() : "";
+  if (!prompt) throw new Error("Metaso 视频需要非空 prompt");
+  const rows = [{ type: "text", text: prompt }];
+  const first = references.filter((ref) => ref.role === "first_frame" && ref.type === "image");
+  const last = references.filter((ref) => ref.role === "last_frame" && ref.type === "image");
+  const ordinary = references.filter((ref) => ref.role === "reference" || ref.role === "reference_video" && ref.type === "video" || ref.role === "reference_audio" && ref.type === "audio");
+  const badRole = ordinary.some((ref) => !["image", "video", "audio"].includes(ref.type || ""));
+  if (badRole || first.length + last.length + ordinary.length !== references.length || first.length > 1 || last.length > 1) {
+    throw Object.assign(new Error("Metaso 参考素材角色或数量无效"), { code: "reference_role_unsupported" });
+  }
+  const h3 = input.model === "MiniMax-H3";
+  if ((first.length || last.length) && ordinary.some((ref) => !h3 || ref.type !== "image")) {
+    throw Object.assign(new Error("该 Metaso 模型不支持当前首尾帧与参考素材组合"), { code: "reference_combination_invalid" });
+  }
+  if (input.model?.startsWith("seedance-2.0") && ordinary.length > 0 && ordinary.every((ref) => ref.type === "audio")) {
+    throw Object.assign(new Error("Metaso Seedance 2.0 使用参考音频时还需要参考图或视频"), { code: "reference_combination_invalid" });
+  }
+  const definition = DEFINITIONS.find((row) => row.id === input.model);
+  const maxImages = definition?.references.find((ref) => ref.role === "reference")?.max_items || 0;
+  if (references.filter((ref) => ref.type === "image").length > maxImages) {
+    throw Object.assign(new Error(`该 Metaso 模型最多支持 ${maxImages} 张图片`), { code: "reference_count_exceeded" });
+  }
+  for (const reference of [...first, ...last, ...ordinary]) {
+    const url = referenceUrl(reference);
+    if (reference.type === "video") rows.push({ type: "video_url", video_url: { url }, role: "reference_video" });
+    else if (reference.type === "audio") rows.push({ type: "audio_url", audio_url: { url }, role: "reference_audio" });
+    else rows.push({ type: "image_url", image_url: { url }, role: reference.role === "reference" ? "reference_image" : reference.role });
   }
   return rows;
 }
@@ -1011,37 +1251,48 @@ function createMetasoAdapter(localTasks) {
       const prepared = await prepareReferences(input);
       const references = referenceUrls(prepared.references);
       if (references.length > 3) throw new Error("Metaso 图片最多支持 3 张参考图");
+      if (references.some((ref) => ref.role !== "reference" || ref.type !== "image")) throw new Error("Metaso 图片只接受普通参考图");
       const body = {
         model: input.model,
         prompt: input.prompt,
         size: input.size || "2560x1440",
         output_format: input.providerOptions?.output_format || "jpeg",
-        ...references.length > 0 ? { images: references.map((ref) => ({ image_url: ref.url })) } : {},
+        ...references.length > 0 ? { images: references.map((ref) => ({ image_url: referenceUrl(ref) })) } : {},
         ...typeof input.providerOptions?.enhance_prompt === "boolean" ? { enhance_prompt: input.providerOptions.enhance_prompt } : {}
       };
       const key = idempotency(input, body);
-      await input.onDispatch?.();
-      const data = await request(channel, "/api/minimax/v2/image_generation", { method: "POST", body, idempotencyKey: key, signal: input.signal });
+      const data = await request(channel, "/api/minimax/v2/image_generation", { method: "POST", body, idempotencyKey: key, signal: input.signal, onDispatch: input.onDispatch, maxBodyBytes: MAX_BODY_BYTES });
       const task = acceptedTask({ id: requireTaskId(data, "Metaso 图片"), channel, model: input.model, type: "image" });
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
       const prepared = await prepareReferences(input);
       const references = referenceUrls(prepared.references);
-      const happywan = input.model === "happywan" || input.model === "happywan-prime";
+      const happywan = input.model === "happywan";
+      const h3 = input.model === "MiniMax-H3";
+      const definition = DEFINITIONS.find((row) => row.id === input.model && row.type === "video");
+      const resolutions = definition?.parameters.resolution?.enum || [];
+      const resolution = typeof input.resolution === "string" ? resolutions.find((value) => value.toLowerCase() === input.resolution.toLowerCase()) : definition?.parameters.resolution?.default;
+      const duration = input.duration ?? definition?.parameters.duration?.default;
+      const ratio = input.aspect_ratio ?? (references.length > 0 || happywan ? "adaptive" : "16:9");
+      if (!resolution || !Number.isInteger(duration) || duration < (definition?.parameters.duration?.minimum ?? Infinity) || duration > (h3 && resolution === "2K" ? 15 : definition?.parameters.duration?.maximum ?? -Infinity)) {
+        throw Object.assign(new Error("该 Metaso 模型不支持所选分辨率或时长"), { code: "parameter_unsupported" });
+      }
+      if (!RATIOS.includes(ratio) || !happywan && references.length === 0 && ratio === "adaptive") {
+        throw Object.assign(new Error("该 Metaso 模型及输入模式不支持所选比例"), { code: "parameter_unsupported" });
+      }
       const body = {
         model: input.model,
         content: content(input, references),
-        resolution: input.resolution || (happywan ? "720p" : "768P"),
-        duration: input.duration || 5,
-        ratio: input.aspect_ratio || (references.length > 0 ? "adaptive" : "16:9"),
+        resolution,
+        duration,
+        ratio,
         ...input.model === "MiniMax-H3" && typeof input.generateAudio === "boolean" ? { generate_audio: input.generateAudio } : {},
         ...happywan ? { model_parameters: { ...typeof input.generateAudio === "boolean" ? { generate_audio: input.generateAudio } : {}, ...input.seed !== void 0 ? { seed: input.seed } : {} } } : {},
         ...input.providerOptions?.fast_mode !== void 0 && input.model === "MiniMax-H3" ? { fast_mode: Boolean(input.providerOptions.fast_mode) } : {}
       };
       const key = idempotency(input, body);
-      await input.onDispatch?.();
-      const data = await request(channel, "/api/minimax/v2/video_generation", { method: "POST", body, idempotencyKey: key, signal: input.signal });
+      const data = await request(channel, "/api/minimax/v2/video_generation", { method: "POST", body, idempotencyKey: key, signal: input.signal, onDispatch: input.onDispatch, maxBodyBytes: MAX_BODY_BYTES });
       const task = acceptedTask({ id: requireTaskId(data, "Metaso 视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
     },
@@ -1092,42 +1343,94 @@ var DEFINITIONS2 = [
   { id: "doubao-seedream-5-5-261028", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
   { id: "doubao-seedream-5-0-pro-260628", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
   { id: "doubao-seedream-5-0-flash-260915", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
-  { id: "doubao-seedream-4-0-260415", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
-  { id: "doubao-seedance-2-5-260628", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4K"], default: "720p" }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, duration: { minimum: 4, maximum: 30, default: 5 }, generate_audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 30 }] },
-  { id: "doubao-seedance-2-5-flash-261115", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 30, default: 5 } } },
-  { id: "doubao-seedance-2-0-260128", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p", "1080p", "4K"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } } },
-  { id: "doubao-seedance-2-0-fast-260128", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } } },
-  { id: "doubao-seedance-2-0-mini-260615", type: "video", sync: false, parameters: { resolution: { enum: ["480p", "720p"], default: "720p" }, duration: { minimum: 4, maximum: 15, default: 5 } } }
+  { id: "doubao-seedream-4-0-260415", type: "image", parameters: { size: { default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 10 }] }
 ];
-function videoContent(input, references) {
-  const content2 = [{ type: "text", text: input.prompt }];
-  for (const reference of references) {
-    if (!reference.url) continue;
-    if (reference.type === "video") content2.push({ type: "video_url", video_url: { url: reference.url }, role: "reference_video" });
-    else if (reference.type === "audio") content2.push({ type: "audio_url", audio_url: { url: reference.url }, role: "reference_audio" });
-    else content2.push({ type: "image_url", image_url: { url: reference.url }, role: reference.role || "reference_image" });
+var RATIOS2 = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
+var MAX_VIDEO_BODY_BYTES = 64e6;
+var SECOND_GENERATION = "doubao-seedance-2-0";
+var FIFTH_GENERATION = "doubao-seedance-2-5";
+function seedance(id, resolutions, maxImages, maxVideos, maxAudios) {
+  const is25 = id.startsWith(FIFTH_GENERATION);
+  const maxDuration = is25 ? 30 : 15;
+  return {
+    id,
+    type: "video",
+    sync: false,
+    is25,
+    maxImages,
+    maxVideos,
+    maxAudios,
+    parameters: {
+      resolution: { enum: resolutions, default: "720p" },
+      aspect_ratio: { enum: RATIOS2, default: "adaptive" },
+      duration: { enum: [-1, ...Array.from({ length: maxDuration - 3 }, (_, i) => i + 4)], default: is25 ? -1 : 5 },
+      generate_audio: { default: true }
+    },
+    references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: maxImages }]
+  };
+}
+var VIDEO_DEFINITIONS = [
+  seedance(`${FIFTH_GENERATION}-260628`, ["480p", "720p", "1080p", "4k"], 30, 10, 10),
+  seedance(`${FIFTH_GENERATION}-flash-261115`, ["480p", "720p"], 10, 5, 5),
+  seedance(`${SECOND_GENERATION}-260128`, ["480p", "720p", "1080p", "4k"], 9, 3, 3),
+  seedance(`${SECOND_GENERATION}-fast-260128`, ["480p", "720p"], 9, 3, 3),
+  seedance(`${SECOND_GENERATION}-mini-260615`, ["480p", "720p"], 9, 3, 3)
+];
+function referenceUrl2(ref, video) {
+  const url = ref.url || "";
+  if (/^https?:\/\//i.test(url) || video && /^asset:\/\/[^\s?#]+$/i.test(url) || ref.type === "image" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(url)) return url;
+  throw Object.assign(new Error("火山方舟当前素材需要公网 URL、合规内联图片或此接口支持的素材库 ID"), { code: "reference_source_unsupported" });
+}
+function videoContent(input, references, definition) {
+  const first = references.filter((ref) => ref.role === "first_frame" && ref.type === "image");
+  const last = references.filter((ref) => ref.role === "last_frame" && ref.type === "image");
+  const ordinary = references.filter((ref) => ref.role === "reference" && ["image", "video", "audio"].includes(ref.type || "") || ref.role === "reference_video" && ref.type === "video" || ref.role === "reference_audio" && ref.type === "audio");
+  const hasFrames = first.length > 0 || last.length > 0;
+  if (first.length + last.length + ordinary.length !== references.length || first.length > 1 || last.length > 1 || last.length > 0 && first.length === 0 || hasFrames && ordinary.length > 0) {
+    throw Object.assign(new Error("火山方舟首帧、成对首尾帧与全模态参考为不同输入场景"), { code: "reference_combination_invalid" });
   }
-  return content2;
+  if (ordinary.filter((ref) => ref.type === "image").length > definition.maxImages || ordinary.filter((ref) => ref.type === "video").length > definition.maxVideos || ordinary.filter((ref) => ref.type === "audio").length > definition.maxAudios) {
+    throw Object.assign(new Error(`该火山方舟型号最多支持 ${definition.maxImages} 张参考图、${definition.maxVideos} 个参考视频和 ${definition.maxAudios} 段参考音频`), { code: "reference_count_exceeded" });
+  }
+  if (!definition.is25 && ordinary.length > 0 && ordinary.every((ref) => ref.type === "audio")) {
+    throw Object.assign(new Error("Seedance 2.0 使用参考音频时还需要至少一张参考图或一个参考视频"), { code: "reference_combination_invalid" });
+  }
+  const content2 = [{ type: "text", text: input.prompt }];
+  for (const reference of [...first, ...last, ...ordinary]) {
+    const url = referenceUrl2(reference, true);
+    if (reference.type === "video") content2.push({ type: "video_url", video_url: { url }, role: "reference_video" });
+    else if (reference.type === "audio") content2.push({ type: "audio_url", audio_url: { url }, role: "reference_audio" });
+    else content2.push({ type: "image_url", image_url: { url }, role: reference.role === "reference" ? "reference_image" : reference.role });
+  }
+  const ratio = input.aspect_ratio ?? definition.parameters.aspect_ratio.default;
+  if (!RATIOS2.includes(ratio) || hasFrames && definition.is25 && ratio !== "adaptive") {
+    throw Object.assign(new Error("火山方舟所选场景不支持该比例，Seedance 2.5 系列首尾帧只使用自适应"), { code: "parameter_unsupported" });
+  }
+  return { content: content2, ratio };
 }
 function createVolcengineAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS2),
+    catalog: (channel) => catalogFrom(channel, [...DEFINITIONS2, ...VIDEO_DEFINITIONS.map(({ id, type, sync, parameters, references }) => ({ id, type, sync, parameters, references }))]),
     async generateImage(channel, input) {
       const prepared = await prepareReferences(input);
       const references = referenceUrls(prepared.references);
-      await input.onDispatch?.();
+      if (references.length > 10 || references.some((ref) => ref.role !== "reference" || ref.type !== "image")) {
+        throw Object.assign(new Error("火山方舟 Seedream 当前只接受最多 10 张普通参考图"), { code: "reference_role_unsupported" });
+      }
+      const images = references.map((ref) => referenceUrl2(ref, false));
       const data = await request(channel, "/images/generations", {
         method: "POST",
         body: {
           model: input.model,
           prompt: input.prompt,
-          ...references.length > 0 ? { image: references.map((ref) => ref.url) } : {},
+          ...images.length > 0 ? { image: images.length === 1 ? images[0] : images } : {},
           size: input.size || input.resolution || "2K",
           response_format: "url",
           ...input.providerOptions?.output_format ? { output_format: input.providerOptions.output_format } : {},
           ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
         },
         signal: input.signal,
+        onDispatch: input.onDispatch,
         timeoutMs: 6e5
       });
       const artifacts = urlsToArtifacts(data?.data, "image");
@@ -1137,19 +1440,29 @@ function createVolcengineAdapter(localTasks) {
     },
     async generateVideo(channel, input) {
       const prepared = await prepareReferences(input);
-      await input.onDispatch?.();
+      const definition = VIDEO_DEFINITIONS.find((row) => row.id === input.model);
+      if (!definition) throw Object.assign(new Error("火山方舟没有核实该模型的视频契约"), { code: "model_unavailable" });
+      const references = referenceUrls(prepared.references?.map((ref) => ref.asset_id ? { ...ref, url: `asset://${ref.asset_id}` } : ref));
+      const { content: content2, ratio } = videoContent(input, references, definition);
+      const resolution = typeof input.resolution === "string" ? definition.parameters.resolution.enum.find((value) => value === input.resolution.toLowerCase()) : definition.parameters.resolution.default;
+      const duration = input.duration ?? definition.parameters.duration.default;
+      if (!resolution || !definition.parameters.duration.enum.includes(duration)) {
+        throw Object.assign(new Error("火山方舟所选模型不支持该分辨率或时长"), { code: "parameter_unsupported" });
+      }
       const data = await request(channel, "/contents/generations/tasks", {
         method: "POST",
         body: {
           model: input.model,
-          content: videoContent(input, referenceUrls(prepared.references)),
-          resolution: input.resolution || "720p",
-          ratio: input.aspect_ratio || "adaptive",
-          duration: input.duration || 5,
+          content: content2,
+          resolution,
+          ratio,
+          duration,
           ...typeof input.generateAudio === "boolean" ? { generate_audio: input.generateAudio } : {},
           ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch,
+        maxBodyBytes: MAX_VIDEO_BODY_BYTES
       });
       const task = acceptedTask({ id: requireTaskId(data, "火山方舟视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
@@ -1175,33 +1488,106 @@ function createVolcengineAdapter(localTasks) {
 }
 
 // src/host/creator_api_sdk/providers/aliyun.ts
-var DEFINITIONS3 = [
-  { id: "qwen-image-3.0-pro", type: "image", parameters: { size: { default: "1024*1024" }, n: { minimum: 1, maximum: 6, default: 1 } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
-  { id: "qwen-image-3.0", type: "image", parameters: { size: { default: "1024*1024" }, n: { minimum: 1, maximum: 6, default: 1 } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
-  { id: "wan3.0-video", type: "video", sync: false, parameters: { resolution: { enum: ["480P", "720P", "1080P"], default: "720P" }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, duration: { minimum: 2, maximum: 30, default: 5 }, audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 20 }] },
-  { id: "happywan", type: "video", sync: false, parameters: { resolution: { enum: ["480P", "720P", "1080P"], default: "720P" }, duration: { minimum: 2, maximum: 45, default: 5 }, audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 50 }] },
-  { id: "happywan-prime", type: "video", sync: false, parameters: { resolution: { enum: ["480P", "720P", "1080P"], default: "720P" }, duration: { minimum: 2, maximum: 45, default: 5 } } }
+var IMAGE_DEFINITIONS = [
+  { id: "qwen-image-3.0-pro", type: "image", parameters: { size: {}, n: { minimum: 1, maximum: 6, default: 1 } }, references: [{ role: "reference", type: "image", max_items: 3 }] },
+  { id: "qwen-image-3.0", type: "image", parameters: { size: {}, n: { minimum: 1, maximum: 6, default: 1 } }, references: [{ role: "reference", type: "image", max_items: 3 }] }
 ];
+var RATIOS3 = ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
+var RESOLUTIONS = ["480P", "720P", "1080P"];
+var WORKSPACE_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(cn-beijing|ap-southeast-1|ap-northeast-1|eu-central-1|us-east-1|cn-hongkong)\.maas\.aliyuncs\.com$/i;
+var OSS_VIRTUAL_HOST = /^oss:\/\/dashscope-instant\/[^\s?#]+$/i;
+function videoDefinition(id, maxImages, maxDuration, adaptiveDuration) {
+  return {
+    id,
+    type: "video",
+    sync: false,
+    parameters: {
+      resolution: { enum: RESOLUTIONS, default: "1080P" },
+      aspect_ratio: { enum: RATIOS3, default: "adaptive" },
+      duration: { enum: [...adaptiveDuration ? [-1] : [], ...Array.from({ length: maxDuration - 1 }, (_, i) => i + 2)], default: adaptiveDuration ? -1 : 5 },
+      generate_audio: { default: true }
+    },
+    references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: maxImages }]
+  };
+}
+var VIDEO_DEFINITIONS2 = [
+  videoDefinition("wan3.0-video", 10, 30, false),
+  videoDefinition("happywan", 50, 45, true),
+  videoDefinition("happywan-prime", 50, 45, true)
+];
+function workspaceEndpoint(channel, allowLegacyQuery = false) {
+  let base;
+  try {
+    base = new URL(channel.baseUrl);
+  } catch {
+  }
+  const host = base?.hostname || "";
+  if (base?.protocol !== "https:" || base.username || base.password || base.port || base.search || base.hash || !["/", "/api/v1", "/api/v1/"].includes(base.pathname) || !(WORKSPACE_HOST.test(host) || allowLegacyQuery && ["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(host))) {
+    throw Object.assign(new Error("Wan3 / HappyWan 视频需要同地域的百炼业务空间地址：https://{WorkspaceId}.{region}.maas.aliyuncs.com/api/v1"), { code: "channel_endpoint_required" });
+  }
+  return { ...channel, baseUrl: `${base.origin}/api/v1` };
+}
+function referenceUrl3(ref) {
+  const url = ref.url || "";
+  if (/^https?:\/\//i.test(url) || OSS_VIRTUAL_HOST.test(url) || ref.type === "image" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(url)) return url;
+  throw Object.assign(new Error("百炼当前素材需要公网 URL、合规内联图片或百炼临时 OSS URL"), { code: "reference_source_unsupported" });
+}
+function ossHeaders(channel, urls) {
+  if (!urls.some((url) => OSS_VIRTUAL_HOST.test(url))) return {};
+  let host = "";
+  try {
+    const url = new URL(channel.baseUrl);
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port) host = url.hostname;
+  } catch {
+  }
+  const workspaceRegion = WORKSPACE_HOST.exec(host)?.[1];
+  if (!["dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com"].includes(host) && !["cn-beijing", "ap-southeast-1"].includes(workspaceRegion || "")) {
+    throw Object.assign(new Error("临时 OSS URL 仅支持北京或新加坡，请使用同地域、同模型及同主账号的素材"), { code: "reference_source_unsupported" });
+  }
+  return { "X-DashScope-OssResourceResolve": "enable" };
+}
+function videoMedia(references, happywan) {
+  const first = references.filter((ref) => ref.role === "first_frame" && ref.type === "image");
+  const last = references.filter((ref) => ref.role === "last_frame" && ref.type === "image");
+  const ordinary = references.filter((ref) => ref.role === "reference" && ["image", "video", "audio"].includes(ref.type || "") || ref.role === "reference_video" && ref.type === "video" || ref.role === "reference_audio" && ref.type === "audio");
+  if (first.length + last.length + ordinary.length !== references.length || first.length > 1 || last.length > 1 || !happywan && last.length > 0 && first.length === 0 || (first.length || last.length) && ordinary.length > 0) {
+    throw Object.assign(new Error("百炼当前模型不能使用此首尾帧与参考素材组合"), { code: "reference_combination_invalid" });
+  }
+  const maxImages = happywan ? 50 : 10;
+  const maxClips = happywan ? 10 : 5;
+  if (ordinary.filter((ref) => ref.type === "image").length > maxImages || ordinary.filter((ref) => ref.type === "video").length > maxClips || ordinary.filter((ref) => ref.type === "audio").length > maxClips) {
+    throw Object.assign(new Error(`该百炼视频模型最多支持 ${maxImages} 张普通参考图和各 ${maxClips} 个视频或音频素材`), { code: "reference_count_exceeded" });
+  }
+  return [...first, ...last, ...ordinary].map((ref) => ({
+    type: ref.type === "video" ? "reference_video" : ref.type === "audio" ? "reference_audio" : ref.role === "reference" ? "reference_image" : ref.role,
+    url: referenceUrl3(ref)
+  }));
+}
 function createAliyunAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS3),
+    catalog: (channel) => catalogFrom(channel, [...IMAGE_DEFINITIONS, ...VIDEO_DEFINITIONS2]),
     async generateImage(channel, input) {
       const prepared = await prepareReferences(input);
       const references = referenceUrls(prepared.references);
-      await input.onDispatch?.();
+      if (references.length > 3 || references.some((ref) => ref.role !== "reference" || ref.type !== "image")) {
+        throw Object.assign(new Error("百炼 Qwen Image 3.0 仅支持最多 3 张普通参考图"), { code: "reference_role_unsupported" });
+      }
+      const images = references.map(referenceUrl3);
       const data = await request(channel, "/services/aigc/multimodal-generation/generation", {
         method: "POST",
+        headers: ossHeaders(channel, images),
         body: {
           model: input.model,
-          input: { messages: [{ role: "user", content: [{ text: input.prompt }, ...references.map((ref) => ({ image: ref.url }))] }] },
+          input: { messages: [{ role: "user", content: [...images.map((image) => ({ image })), { text: input.prompt }] }] },
           parameters: {
-            size: input.size || "1024*1024",
+            ...input.size ? { size: input.size } : {},
             n: input.n || 1,
             ...typeof input.providerOptions?.prompt_extend === "boolean" ? { prompt_extend: input.providerOptions.prompt_extend } : {},
             ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
           }
         },
         signal: input.signal,
+        onDispatch: input.onDispatch,
         timeoutMs: 6e5
       });
       const content2 = data?.output?.choices?.flatMap((choice) => choice?.message?.content || []) || [];
@@ -1211,33 +1597,40 @@ function createAliyunAdapter(localTasks) {
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
+      const endpoint = workspaceEndpoint(channel);
       const prepared = await prepareReferences(input);
-      const media = referenceUrls(prepared.references).map((ref) => ({
-        type: ref.type === "video" ? "reference_video" : ref.type === "audio" ? "reference_audio" : ref.role || "reference_image",
-        url: ref.url
-      }));
-      await input.onDispatch?.();
-      const data = await request(channel, "/services/aigc/video-generation/video-synthesis", {
+      const definition = VIDEO_DEFINITIONS2.find((row) => row.id === input.model);
+      if (!definition) throw Object.assign(new Error("百炼没有核实该视频模型的请求契约"), { code: "model_unavailable" });
+      const media = videoMedia(referenceUrls(prepared.references), input.model !== "wan3.0-video");
+      const resolution = typeof input.resolution === "string" ? input.resolution.toUpperCase() : definition.parameters.resolution.default;
+      const ratio = input.aspect_ratio ?? definition.parameters.aspect_ratio.default;
+      const duration = input.duration ?? definition.parameters.duration.default;
+      if (!RESOLUTIONS.includes(resolution) || !RATIOS3.includes(ratio) || !definition.parameters.duration.enum.includes(duration)) {
+        throw Object.assign(new Error("百炼当前模型不支持所选分辨率、比例或时长"), { code: "parameter_unsupported" });
+      }
+      const data = await request(endpoint, "/services/aigc/video-generation/video-synthesis", {
         method: "POST",
-        headers: { "X-DashScope-Async": "enable" },
+        headers: { "X-DashScope-Async": "enable", ...ossHeaders(endpoint, media.map((item) => item.url)) },
         body: {
           model: input.model,
           input: { prompt: input.prompt, ...media.length > 0 ? { media } : {} },
           parameters: {
-            resolution: input.resolution || "720P",
-            ratio: input.aspect_ratio || "adaptive",
-            duration: input.duration || 5,
+            resolution,
+            ratio,
+            duration,
             ...typeof input.generateAudio === "boolean" ? { audio: input.generateAudio } : {},
             ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
           }
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch
       });
       const task = acceptedTask({ id: requireTaskId(data?.output || data, "阿里云视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
     },
     async getTask(channel, taskId, options = {}) {
-      const data = await request(channel, `/tasks/${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
+      const endpoint = workspaceEndpoint(channel, true);
+      const data = await request(endpoint, `/tasks/${encodeURIComponent(taskId)}`, { signal: options.signal, retries: 2 });
       const output = data?.output || data || {};
       const status = normalizeStatus(output.task_status || data?.task_status);
       const url = output.video_url || output.results?.video_url || output.videos?.[0]?.url;
@@ -1259,28 +1652,45 @@ function createAliyunAdapter(localTasks) {
 }
 
 // src/host/creator_api_sdk/providers/kling.ts
-var DEFINITIONS4 = [
+var DEFINITIONS3 = [
   { id: "kling-4.0", type: "image", sync: false, parameters: { resolution: { enum: ["2k", "4k", "8k"], default: "2k" }, aspect_ratio: { enum: ["1:1", "16:9", "9:16", "4:3", "3:4", "21:9"], default: "1:1" }, n: { minimum: 1, maximum: 9, default: 1 }, result_type: { enum: ["single", "series"], default: "single" } }, references: [{ role: "reference", type: "image", max_items: 10 }] },
   { id: "kling-4.0", type: "video", sync: false, parameters: { resolution: { enum: ["720p", "1080p", "4k"], default: "1080p" }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "adaptive" }, duration: { minimum: 3, maximum: 30, default: 5 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 10 }] }
 ];
-function contents(input, references) {
-  const rows = [{ type: "prompt", text: input.prompt }];
-  for (const reference of references) {
-    const role = reference.role === "first_frame" ? "first_frame" : reference.role === "last_frame" ? "last_frame" : reference.type === "video" ? "feature_video" : "refer_image";
-    rows.push({ type: role, url: reference.url });
+async function contents(input, video) {
+  const { references = [] } = await prepareReferences(input);
+  const first = [];
+  const last = [];
+  const images = [];
+  if (references.length > 10) {
+    throw referenceError("reference_count_exceeded", "可灵 4.0 普通参考图和首尾帧合计最多 10 张");
   }
-  return rows;
+  for (const reference of references) {
+    const { role, type, url } = reference;
+    if (type !== "image" || role !== "reference" && !(video && ["first_frame", "last_frame"].includes(role))) {
+      throw referenceError("reference_role_unsupported", "可灵 4.0 当前路径不支持该素材角色");
+    }
+    if (!url || !/^https?:\/\//i.test(url)) {
+      throw referenceError("reference_source_unsupported", "可灵 4.0 当前仅核实了公网图片 URL；如需本地图，请选择支持该格式的模型");
+    }
+    assertPublicReferenceUrl(url);
+    if (role === "first_frame") first.push({ type: role, url });
+    else if (role === "last_frame") last.push({ type: role, url });
+    else images.push({ type: "refer_image", url, id: `image_${images.length + 1}` });
+  }
+  if (first.length > 1 || last.length > 1) {
+    throw referenceError("reference_count_exceeded", "可灵 4.0 首帧、尾帧各最多一张");
+  }
+  return [{ type: "prompt", text: input.prompt }, ...first, ...images, ...last];
 }
 function createKlingAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS4),
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS3),
     async generateImage(channel, input) {
-      const prepared = await prepareReferences(input);
-      await input.onDispatch?.();
+      const rows = await contents(input, false);
       const data = await request(channel, "/image-generation/kling-4.0", {
         method: "POST",
         body: {
-          contents: contents(input, referenceUrls(prepared.references)),
+          contents: rows,
           settings: {
             result_type: input.providerOptions?.result_type || "single",
             n: input.n || 1,
@@ -1288,18 +1698,18 @@ function createKlingAdapter(localTasks) {
             aspect_ratio: input.aspect_ratio || "1:1"
           }
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch
       });
-      const task = acceptedTask({ id: requireTaskId(data, "可灵图片"), channel, model: input.model, type: "image" });
+      const task = acceptedTask({ id: requireTaskId(data?.data?.id ? data.data : data, "可灵图片"), channel, model: input.model, type: "image" });
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
-      const prepared = await prepareReferences(input);
-      await input.onDispatch?.();
+      const rows = await contents(input, true);
       const data = await request(channel, "/omni-video/kling-4.0", {
         method: "POST",
         body: {
-          contents: contents(input, referenceUrls(prepared.references)),
+          contents: rows,
           settings: {
             resolution: input.resolution || "1080p",
             aspect_ratio: input.aspect_ratio || "adaptive",
@@ -1307,9 +1717,10 @@ function createKlingAdapter(localTasks) {
             ...input.providerOptions?.audio ? { audio: input.providerOptions.audio } : {}
           }
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch
       });
-      const task = acceptedTask({ id: requireTaskId(data, "可灵视频"), channel, model: input.model, type: "video" });
+      const task = acceptedTask({ id: requireTaskId(data?.data?.id ? data.data : data, "可灵视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
     },
     async getTask(channel, taskId, options = {}) {
@@ -1317,14 +1728,15 @@ function createKlingAdapter(localTasks) {
       const raw = data?.task || data?.tasks?.[0] || data?.data?.[0] || data?.data || data || {};
       const status = normalizeStatus(raw.status || raw.state);
       const result = raw.result || raw.content || {};
-      const items = options.type === "image" ? result.images || result.image || raw.images || result.url : result.videos || result.video || raw.videos || result.url;
-      const artifacts = status === "succeeded" ? urlsToArtifacts(Array.isArray(items) ? items : [items], options.type || "video") : [];
+      const type = options.type ?? localTasks.get(taskId)?.task.type ?? "video";
+      const items = Array.isArray(raw.outputs) ? raw.outputs.filter((item) => item?.type === type) : type === "image" ? result.images || result.image || raw.images || result.url : result.videos || result.video || raw.videos || result.url;
+      const artifacts = status === "succeeded" ? urlsToArtifacts(Array.isArray(items) ? items : [items], type) : [];
       return createTask({
         id: taskId,
         provider: "kling",
         channelId: channel.id,
         model: options.model || raw.model || "",
-        type: options.type || "video",
+        type,
         status,
         artifacts,
         error: status === "failed" ? taskError(raw, "可灵任务生成失败") : null,
@@ -1336,31 +1748,84 @@ function createKlingAdapter(localTasks) {
 }
 
 // src/host/creator_api_sdk/providers/zhipu.ts
-var DEFINITIONS5 = [
+var FIRST_FRAME = [{ role: "first_frame", type: "image", max_items: 1 }];
+var FRAME_PAIR = [...FIRST_FRAME, { role: "last_frame", type: "image", max_items: 1 }];
+var COGVIDEO_OPTIONS = { fps: { enum: [30, 60], default: 30 }, with_audio: { default: false } };
+var COGVIDEO_LEGACY_SIZES = ["720x480", "1024x1024", "1280x960", "960x1280", "1920x1080", "1080x1920", "2048x1080", "3840x2160"];
+var Q1_DURATION = { enum: [5], default: 5 };
+var VIDU2_DURATION = { enum: [4], default: 4 };
+var Q1_SIZE = { enum: ["1920x1080"], default: "1920x1080" };
+var VIDU2_SIZE = { enum: ["1280x720"], default: "1280x720" };
+var RATIOS4 = { enum: ["16:9", "9:16", "1:1"], default: "16:9" };
+var DEFINITIONS4 = [
   { id: "glm-image", type: "image", parameters: { size: { default: "1024x1024" }, quality: { enum: ["standard", "hd"], default: "standard" } } },
   { id: "cogview-4-250304", type: "image", parameters: { size: { default: "1024x1024" } } },
   { id: "cogview-4", type: "image", parameters: { size: { default: "1024x1024" } } },
   { id: "cogview-3-flash", type: "image", parameters: { size: { default: "1024x1024" } } },
-  { id: "cogvideox-3", type: "video", sync: false, parameters: { size: { enum: ["1280x720", "1920x1080", "3840x2160"], default: "1920x1080" }, fps: { enum: [30, 60], default: 30 }, with_audio: { default: true } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }] },
-  { id: "cogvideox-2", type: "video", sync: false, parameters: { size: { default: "1920x1080" } } },
-  { id: "cogvideox-flash", type: "video", sync: false, parameters: { size: { default: "1280x720" } } },
-  { id: "viduq1-text", type: "video", sync: false, parameters: {} },
-  { id: "viduq1-image", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }] },
-  { id: "vidu2-image", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }] },
-  { id: "viduq1-start-end", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }] },
-  { id: "vidu2-start-end", type: "video", sync: false, parameters: {}, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }] },
-  { id: "vidu2-reference", type: "video", sync: false, parameters: {}, references: [{ role: "reference", type: "image", max_items: 7 }] }
+  { id: "cogvideox-3", type: "video", sync: false, parameters: { ...COGVIDEO_OPTIONS, size: { enum: ["1280x720", "720x1280", "1024x1024", "1920x1080", "1080x1920", "2048x1080", "3840x2160"], default: "1920x1080" }, duration: { enum: [5, 10], default: 5 } }, references: FRAME_PAIR },
+  { id: "cogvideox-2", type: "video", sync: false, parameters: { ...COGVIDEO_OPTIONS, size: { enum: COGVIDEO_LEGACY_SIZES, default: "1920x1080" } }, references: FIRST_FRAME },
+  { id: "cogvideox-flash", type: "video", sync: false, parameters: { ...COGVIDEO_OPTIONS, size: { enum: COGVIDEO_LEGACY_SIZES, default: "1920x1080" } }, references: FIRST_FRAME },
+  { id: "viduq1-text", type: "video", sync: false, parameters: { size: Q1_SIZE, aspect_ratio: RATIOS4, duration: Q1_DURATION } },
+  { id: "viduq1-image", type: "video", sync: false, parameters: { size: Q1_SIZE, duration: Q1_DURATION }, references: FIRST_FRAME },
+  { id: "vidu2-image", type: "video", sync: false, parameters: { size: VIDU2_SIZE, duration: VIDU2_DURATION, with_audio: { default: false } }, references: FIRST_FRAME },
+  { id: "viduq1-start-end", type: "video", sync: false, parameters: { size: Q1_SIZE, duration: Q1_DURATION, with_audio: { default: false } }, references: FRAME_PAIR },
+  { id: "vidu2-start-end", type: "video", sync: false, parameters: { size: { enum: ["1280x720", "480x360"], default: "1280x720" }, duration: VIDU2_DURATION, with_audio: { default: false } }, references: FRAME_PAIR },
+  { id: "vidu2-reference", type: "video", sync: false, parameters: { size: VIDU2_SIZE, aspect_ratio: RATIOS4, duration: VIDU2_DURATION, with_audio: { default: false } }, references: [{ role: "reference", type: "image", max_items: 3 }] }
 ];
+function referenceError2(code, detail) {
+  return referenceError(code, `智谱 ${detail}`);
+}
+async function videoImages(input) {
+  const { references = [] } = await prepareReferences(input);
+  const model = input.model || "";
+  const rules = DEFINITIONS4.find((row) => row.type === "video" && row.id === model)?.references || [];
+  const groups = { reference: [], first_frame: [], last_frame: [] };
+  const isVidu = model.startsWith("vidu");
+  const publicOnly = model === "cogvideox-3" && references.some((ref) => ref.role === "last_frame");
+  for (const ref of references) {
+    const rule = rules.find((row) => row.role === ref.role && row.type === ref.type);
+    if (!rule) throw referenceError2("reference_role_unsupported", "此视频模型不支持所选素材角色");
+    const group = groups[rule.role];
+    if (group.length >= rule.max_items) throw referenceError2("reference_count_exceeded", `该角色最多 ${rule.max_items} 张图片`);
+    const source = ref.url;
+    if (!source) throw referenceError2("reference_source_unsupported", "该图片角色不支持文件 ID");
+    if (/^data:/i.test(source) && !publicOnly) {
+      const image = parseImageDataUrl(source);
+      const allowed = isVidu ? ["image/jpeg", "image/png", "image/webp"] : ["image/jpeg", "image/png"];
+      if (!allowed.includes(image.mimeType)) throw referenceError2("reference_source_unsupported", "此模型不支持该图片格式");
+      if (image.byteLength > (isVidu ? 5e7 : 5e6)) throw referenceError2("reference_too_large", "图片超过该角色的大小限制");
+      group.push(`data:${image.mimeType};base64,${image.base64}`);
+    } else {
+      if (/^data:/i.test(source)) throw referenceError2("reference_source_unsupported", "CogVideoX-3 首尾帧需使用公网图片 URL");
+      assertPublicReferenceUrl(source);
+      group.push(source);
+    }
+  }
+  const { reference, first_frame: [first], last_frame: [last] } = groups;
+  if (model === "vidu2-reference") {
+    if (reference.length === 0) throw referenceError2("reference_required", "vidu2-reference 需要 1 至 3 张普通参考图");
+    return reference;
+  }
+  if (last && !first || model.endsWith("-start-end") && !(first && last)) {
+    throw referenceError2("reference_combination_invalid", "此场景需要同时提供首帧与尾帧");
+  }
+  if (isVidu && model.endsWith("-image") && !first) {
+    throw referenceError2("reference_required", "此模型需要首帧图片");
+  }
+  return first && last ? [first, last] : first;
+}
 function createZhipuAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS5),
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS4),
     async generateImage(channel, input) {
-      await input.onDispatch?.();
+      const { references = [] } = await prepareReferences(input);
+      if (references.length > 0) throw referenceError2("reference_role_unsupported", "图像生成不支持参考图");
       const data = await request(channel, "/paas/v4/images/generations", {
         method: "POST",
         body: { model: input.model, prompt: input.prompt, ...input.size ? { size: input.size } : {}, ...input.quality ? { quality: input.quality } : {} },
         signal: input.signal,
-        timeoutMs: 6e5
+        timeoutMs: 6e5,
+        onDispatch: input.onDispatch
       });
       const artifacts = urlsToArtifacts(data?.data, "image");
       if (artifacts.length === 0) throw new Error("智谱未返回图片");
@@ -1368,23 +1833,22 @@ function createZhipuAdapter(localTasks) {
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
-      const prepared = await prepareReferences(input);
-      const first = referenceUrls(prepared.references, "first_frame")[0]?.url;
-      const last = referenceUrls(prepared.references, "last_frame")[0]?.url;
-      const frames = [first, last].filter(Boolean);
-      await input.onDispatch?.();
+      const images = await videoImages(input);
       const data = await request(channel, "/paas/v4/videos/generations", {
         method: "POST",
         body: {
           model: input.model,
           prompt: input.prompt,
-          ...frames.length > 0 ? { image_url: frames.length === 1 ? frames[0] : frames } : {},
+          ...images ? { image_url: images } : {},
           ...input.quality ? { quality: input.quality } : {},
           ...input.size || input.resolution ? { size: input.size || input.resolution } : {},
+          ...input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {},
+          ...input.duration !== void 0 ? { duration: input.duration } : {},
           ...input.fps ? { fps: input.fps } : {},
           ...typeof input.generateAudio === "boolean" ? { with_audio: input.generateAudio } : {}
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch
       });
       const task = acceptedTask({ id: requireTaskId(data, "智谱视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
@@ -1410,16 +1874,51 @@ function createZhipuAdapter(localTasks) {
 }
 
 // src/host/creator_api_sdk/providers/vidu.ts
-var DEFINITIONS6 = [
-  { id: "viduq2", type: "image", sync: false, parameters: { resolution: { enum: ["1080p", "2K", "4K"], default: "2K" }, aspect_ratio: { enum: ["16:9", "9:16", "1:1", "4:3", "3:4"], default: "16:9" } }, references: [{ role: "reference", type: "image", max_items: 7 }] },
-  { id: "viduq1", type: "image", sync: false, parameters: { resolution: { enum: ["1080p"], default: "1080p" } }, references: [{ role: "reference", type: "image", max_items: 7 }] },
-  { id: "viduq3-pro", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 16, default: 5 }, aspect_ratio: { enum: ["adaptive", "16:9", "9:16", "1:1"], default: "adaptive" } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 7 }] },
-  { id: "viduq3-turbo", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 16, default: 5 } } },
-  { id: "viduq4-preview", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p", "2K", "4K"], default: "1080p" }, duration: { minimum: 3, maximum: 16, default: 5 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 7 }] },
-  { id: "viduq2-pro", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 10, default: 5 } } },
-  { id: "viduq2-turbo", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p"], default: "1080p" }, duration: { minimum: 1, maximum: 10, default: 5 } } },
-  { id: "viduq1-classic", type: "video", sync: false, parameters: { resolution: { enum: ["1080p"], default: "1080p" }, duration: { enum: [5], default: 5 } } }
+var VIDU_IMAGE_LIMIT = 7;
+var VIDU_MAX_REQUEST_BYTES = 2e7;
+var IMAGE_REFERENCES = [{ role: "reference", type: "image", max_items: VIDU_IMAGE_LIMIT }];
+var FIRST_FRAME2 = [{ role: "first_frame", type: "image", max_items: 1 }];
+var FRAME_PAIR2 = [...FIRST_FRAME2, { role: "last_frame", type: "image", max_items: 1 }];
+var RATIOS5 = ["16:9", "9:16", "1:1", "4:3", "3:4"];
+var COMMON_VIDEO_RESOLUTION = { enum: ["540p", "720p", "1080p"], default: "720p" };
+var TEXT_MODELS = /* @__PURE__ */ new Set(["viduq3-pro", "viduq3-turbo"]);
+var DEFINITIONS5 = [
+  { id: "viduq2", type: "image", sync: false, parameters: { resolution: { enum: ["1080p", "2K", "4K"], default: "1080p" }, aspect_ratio: { enum: [...RATIOS5, "21:9", "2:3", "3:2", "auto"], default: "16:9" } }, references: IMAGE_REFERENCES },
+  { id: "viduq1", type: "image", sync: false, parameters: { resolution: { enum: ["1080p"], default: "1080p" }, aspect_ratio: { enum: RATIOS5, default: "16:9" } }, references: IMAGE_REFERENCES },
+  { id: "viduq3-pro", type: "video", sync: false, parameters: { resolution: COMMON_VIDEO_RESOLUTION, duration: { minimum: 1, maximum: 16, default: 5 }, aspect_ratio: { enum: RATIOS5, default: "16:9" }, generate_audio: { default: true } }, references: FRAME_PAIR2 },
+  { id: "viduq3-turbo", type: "video", sync: false, parameters: { resolution: COMMON_VIDEO_RESOLUTION, duration: { minimum: 1, maximum: 16, default: 5 }, aspect_ratio: { enum: [...RATIOS5, "auto"], default: "16:9" }, generate_audio: { default: true } }, references: [...FRAME_PAIR2, ...IMAGE_REFERENCES] },
+  { id: "viduq4-preview", type: "video", sync: false, parameters: { resolution: { enum: ["540p", "720p", "1080p", "2K", "4K"], default: "720p" }, duration: { minimum: 3, maximum: 16, default: 5 }, aspect_ratio: { enum: RATIOS5, default: "16:9" }, generate_audio: { default: true } }, references: [...FIRST_FRAME2, ...IMAGE_REFERENCES] },
+  { id: "viduq2-pro", type: "video", sync: false, parameters: { resolution: COMMON_VIDEO_RESOLUTION, duration: { minimum: 1, maximum: 10, default: 5 }, aspect_ratio: { enum: [...RATIOS5, "auto"], default: "16:9" } }, references: [...FRAME_PAIR2, ...IMAGE_REFERENCES] },
+  { id: "viduq2-turbo", type: "video", sync: false, parameters: { resolution: COMMON_VIDEO_RESOLUTION, duration: { minimum: 1, maximum: 10, default: 5 } }, references: FRAME_PAIR2 },
+  { id: "viduq1-classic", type: "video", sync: false, parameters: { resolution: { enum: ["1080p"], default: "1080p" }, duration: { enum: [5], default: 5 } }, references: FRAME_PAIR2 }
 ];
+function referenceError3(code, detail) {
+  return referenceError(code, `Vidu ${detail}`);
+}
+async function mediaImages(input, kind) {
+  const definition = DEFINITIONS5.find((row) => row.type === kind && row.id === input.model);
+  const { references = [] } = await prepareReferences(input);
+  const result = { reference: [], first_frame: [], last_frame: [] };
+  for (const ref of references) {
+    const rule = definition?.references.find((row) => row.role === ref.role && row.type === ref.type);
+    if (!rule) throw referenceError3("reference_role_unsupported", "此模型不支持所选素材角色");
+    const group = result[rule.role];
+    if (group.length >= rule.max_items) throw referenceError3("reference_count_exceeded", `每种角色最多 ${rule.max_items} 张图`);
+    const source = ref.url;
+    if (!source) throw referenceError3("reference_source_unsupported", "图片需要使用公网 URL 或 Data URL");
+    if (/^data:/i.test(source)) {
+      const parsed = parseImageDataUrl(source);
+      if (!["image/png", "image/jpeg", "image/webp"].includes(parsed.mimeType)) {
+        throw referenceError3("reference_source_unsupported", "图片只支持 PNG/JPEG/WebP");
+      }
+      group.push(`data:${parsed.mimeType};base64,${parsed.base64}`);
+    } else {
+      assertPublicReferenceUrl(source);
+      group.push(source);
+    }
+  }
+  return result;
+}
 function createViduAdapter(localTasks) {
   async function getTask(channel, taskId, options = {}) {
     const data = await request(channel, `/ent/v2/tasks/${encodeURIComponent(taskId)}/creations`, { signal: options.signal, retries: 2 });
@@ -1439,11 +1938,15 @@ function createViduAdapter(localTasks) {
     });
   }
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS6),
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS5),
     async generateImage(channel, input) {
-      const prepared = await prepareReferences(input);
-      const images = referenceUrls(prepared.references).map((ref) => ref.url);
-      await input.onDispatch?.();
+      const { reference: images } = await mediaImages(input, "image");
+      if (input.model === "viduq1" && images.length === 0) {
+        throw referenceError3("reference_required", "viduq1 至少需要一张参考图");
+      }
+      if (input.aspect_ratio === "auto" && images.length === 0) {
+        throw referenceError3("invalid_model_parameter", "图片自适应比例需要首张参考图");
+      }
       const data = await request(channel, "/ent/v2/reference2image", {
         method: "POST",
         body: {
@@ -1454,32 +1957,50 @@ function createViduAdapter(localTasks) {
           ...input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {},
           ...input.seed !== void 0 ? { seed: input.seed } : {}
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch,
+        maxBodyBytes: VIDU_MAX_REQUEST_BYTES
       });
       const task = acceptedTask({ id: requireTaskId(data, "Vidu 图片"), channel, model: input.model, type: "image" });
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
-      const prepared = await prepareReferences(input);
-      const first = referenceUrls(prepared.references, "first_frame")[0]?.url;
-      const last = referenceUrls(prepared.references, "last_frame")[0]?.url;
-      const references = referenceUrls(prepared.references, "reference").map((ref) => ref.url);
-      const path = first && last ? "/ent/v2/start-end2video" : first ? "/ent/v2/img2video" : references.length > 0 ? "/ent/v2/reference2video" : "/ent/v2/text2video";
+      const { first_frame: [first], last_frame: [last], reference: references } = await mediaImages(input, "video");
+      if (last && !first || first && references.length > 0) {
+        throw referenceError3("reference_combination_invalid", "尾帧需要首帧，且帧驱动不能混用普通参考图");
+      }
+      if (!first && references.length === 0 && !TEXT_MODELS.has(input.model)) {
+        throw referenceError3("reference_required", "此视频模型不支持纯文生，需要选择相应图片");
+      }
+      const path = first && last ? "start-end2video" : first ? "img2video" : references.length > 0 ? "reference2video" : "text2video";
       const images = first && last ? [first, last] : first ? [first] : references;
-      await input.onDispatch?.();
-      const data = await request(channel, path, {
+      const isReference = path === "reference2video";
+      const isText = path === "text2video";
+      const usesAudio = input.model?.startsWith("viduq3-") || input.model === "viduq4-preview";
+      if (input.aspect_ratio !== void 0 && (first || input.aspect_ratio === "auto" && (isText || input.model === "viduq4-preview"))) {
+        throw referenceError3("invalid_model_parameter", "当前视频输入场景不支持指定该比例");
+      }
+      if (typeof input.generateAudio === "boolean" && !usesAudio) {
+        throw referenceError3("invalid_model_parameter", "此视频模型不支持音画同出开关");
+      }
+      if (isReference && input.model === "viduq3-turbo" && input.duration !== void 0 && input.duration < 3) {
+        throw referenceError3("invalid_model_parameter", "Q3 Turbo 参考生视频时长至少 3 秒");
+      }
+      const data = await request(channel, `/ent/v2/${path}`, {
         method: "POST",
         body: {
           model: input.model,
           prompt: input.prompt,
           ...images.length > 0 ? { images } : {},
-          duration: input.duration || 5,
+          duration: input.duration ?? 5,
           ...input.resolution ? { resolution: input.resolution } : {},
-          ...input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {},
+          ...(isReference || isText) && input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {},
           ...typeof input.generateAudio === "boolean" ? { audio: input.generateAudio } : {},
           ...input.seed !== void 0 ? { seed: input.seed } : {}
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch,
+        maxBodyBytes: VIDU_MAX_REQUEST_BYTES
       });
       const task = acceptedTask({ id: requireTaskId(data, "Vidu 视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
@@ -1489,26 +2010,46 @@ function createViduAdapter(localTasks) {
 }
 
 // src/host/creator_api_sdk/providers/tencent.ts
-var DEFINITIONS7 = [
+var DEFINITIONS6 = [
   { id: "hy-image-v3.5-preview", type: "image", parameters: { size: { enum: ["1024x1024", "2048x2048", "4096x4096"], default: "1024x1024" } }, references: [{ role: "reference", type: "image", max_items: 4 }] },
   { id: "hy-video-v1.5", type: "video", sync: false, parameters: { resolution: { enum: ["720p"], default: "720p" }, duration: { enum: [5], default: 5 }, aspect_ratio: { enum: ["16:9", "9:16", "1:1", "4:3", "3:4"], default: "16:9" } }, references: [{ role: "first_frame", type: "image", max_items: 1 }] }
 ];
+function referenceError4(code, detail) {
+  return referenceError(code, `腾讯混元 ${detail}`);
+}
+async function imageSources(input, video) {
+  const { references = [] } = await prepareReferences(input);
+  if (references.length > (video ? 1 : 4)) throw referenceError4("reference_count_exceeded", video ? "图生视频仅支持一张首帧" : "最多支持四张参考图");
+  return references.map((ref) => {
+    if (ref.type !== "image" || ref.role !== (video ? "first_frame" : "reference")) {
+      throw referenceError4("reference_role_unsupported", "当前接口不支持所选素材角色");
+    }
+    if (!ref.url) throw referenceError4("reference_source_unsupported", "图片需要公网 URL 或 Data URL");
+    if (!/^data:/i.test(ref.url)) {
+      assertPublicReferenceUrl(ref.url);
+      return { source: ref.url, inline: false };
+    }
+    const image = parseImageDataUrl(ref.url);
+    if (!["image/jpeg", "image/png"].includes(image.mimeType)) throw referenceError4("reference_source_unsupported", "图片需要 JPEG 或 PNG");
+    if (image.byteLength > (video ? 1e7 : 2e7)) throw referenceError4("reference_too_large", `图片不超过 ${video ? 10 : 20} MB`);
+    return { source: `data:${image.mimeType};base64,${image.base64}`, inline: true };
+  });
+}
 function createTencentAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS7),
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS6),
     async generateImage(channel, input) {
-      const prepared = await prepareReferences(input);
-      const references = referenceUrls(prepared.references);
-      await input.onDispatch?.();
+      const references = await imageSources(input, false);
       const data = await request(channel, "/v1/wand/hunyuan-image/v35-generation", {
         method: "POST",
         body: {
           model: input.model,
           size: input.size || "1024x1024",
-          messages: [{ role: "user", content: [{ type: "text", text: input.prompt }, ...references.map((ref) => ({ type: "image_url", image_url: { url: ref.url } }))] }]
+          messages: [{ role: "user", content: [{ type: "text", text: input.prompt }, ...references.map((ref) => ({ type: "image_url", image_url: { url: ref.source } }))] }]
         },
         signal: input.signal,
-        timeoutMs: 6e5
+        timeoutMs: 6e5,
+        onDispatch: input.onDispatch
       });
       const url = data?.choices?.[0]?.delta?.image?.url || data?.choices?.[0]?.message?.image?.url || data?.data?.[0]?.url;
       const artifacts = urlsToArtifacts([url], "image");
@@ -1517,22 +2058,23 @@ function createTencentAdapter(localTasks) {
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
-      const prepared = await prepareReferences(input);
-      const first = referenceUrls(prepared.references, "first_frame")[0]?.url;
-      await input.onDispatch?.();
+      const [first] = await imageSources(input, true);
+      if (first && input.aspect_ratio !== void 0) {
+        throw referenceError4("invalid_model_parameter", "图生视频比例由首帧决定，不支持指定比例");
+      }
       const data = await request(channel, "/v1/wand/hunyuan-video/generation", {
         method: "POST",
         body: {
           model: input.model,
           prompt: input.prompt,
-          ...first ? { image_url: first } : {},
+          ...first ? first.inline ? { image: first.source } : { image_url: first.source } : { aspect_ratio: input.aspect_ratio || "16:9" },
           duration: 5,
           resolution: "720p",
-          aspect_ratio: input.aspect_ratio || "16:9",
           ...input.providerOptions?.negative_prompt ? { negative_prompt: input.providerOptions.negative_prompt } : {},
           ...input.seed !== void 0 ? { seed: input.seed } : {}
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch
       });
       const task = acceptedTask({ id: requireTaskId(data, "腾讯视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
@@ -1558,15 +2100,63 @@ function createTencentAdapter(localTasks) {
 }
 
 // src/host/creator_api_sdk/providers/baidu.ts
-var DEFINITIONS8 = [
+var DEFINITIONS7 = [
   { id: "musesteamer-air-image", type: "image", parameters: { size: { enum: ["1024x1024", "1280x720", "720x1280", "1152x864", "864x1152", "1328x1328", "1664x928", "928x1664"], default: "1024x1024" } } },
-  { id: "ernie-wizshot-me", type: "video", sync: false, requiresAdvancedInput: true, parameters: { scene_type: { enum: ["podcast", "film"], default: "podcast" } }, providerOptions: { personas: { required: true, type: "array" }, fragments: { required: true, type: "array" } } }
+  { id: "ernie-wizshot-me", type: "video", sync: false, requiresAdvancedInput: true, parameters: { scene_type: { enum: ["podcast", "film"], default: "podcast" } }, providerOptions: { personas: { required: true, type: "object" }, fragments: { required: true, type: "array" } } }
 ];
+function advancedInputError(detail, code = "advanced_input_required") {
+  return referenceError(code, `百度 ernie-wizshot-me ${detail}`);
+}
+function isRecord(value) {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+function requirePublicUrl(value, label) {
+  if (typeof value !== "string" || !value.trim()) throw advancedInputError(`缺少 ${label} 公网 URL`);
+  try {
+    assertPublicReferenceUrl(value);
+  } catch {
+    throw advancedInputError(`${label} 需要公网 HTTP(S) URL，不接受本地预览或 Base64`, "reference_source_unsupported");
+  }
+}
+function structuredVideoOptions(options) {
+  const personas = options?.personas;
+  const fragments = options?.fragments;
+  if (!isRecord(personas) || !Array.isArray(fragments) || fragments.length !== 1) {
+    throw advancedInputError("需要 providerOptions.personas 与 fragments 结构化输入：具名人物字典及一个分段");
+  }
+  const names = Object.keys(personas);
+  if (names.length < 1 || names.length > 10) throw advancedInputError("需要 1 至 10 位人物");
+  for (const [index, persona] of Object.values(personas).entries()) {
+    if (!isRecord(persona)) throw advancedInputError(`人物 ${index + 1} 信息无效`);
+    requirePublicUrl(persona.avatar_url, `人物 ${index + 1} avatar_url`);
+    requirePublicUrl(persona.mid, `人物 ${index + 1} mid`);
+  }
+  const shots = fragments[0]?.shots;
+  if (!Array.isArray(shots) || shots.length < 1 || shots.length > 10) throw advancedInputError("需要 1 至 10 个分镜");
+  for (const [index, shot] of shots.entries()) {
+    if (!isRecord(shot) || !isRecord(shot.camera_settings) || typeof shot.camera_settings.camera_movement !== "string" || !shot.camera_settings.camera_movement.trim()) {
+      throw advancedInputError(`分镜 ${index + 1} 缺少 camera_settings 或运镜内容`);
+    }
+    requirePublicUrl(shot.camera_settings.shot_image, `分镜 ${index + 1} shot_image`);
+    if (!Array.isArray(shot.segments) || shot.segments.length < 1 || shot.segments.length > 10 || typeof shot.characters !== "string" || !shot.characters.trim()) {
+      throw advancedInputError(`分镜 ${index + 1} 缺少出场人物或 1 至 10 个台词片段`);
+    }
+    for (const segment of shot.segments) {
+      if (!isRecord(segment) || typeof segment.character_speaker !== "string" || !Object.hasOwn(personas, segment.character_speaker) || !isRecord(segment.production_elements) || typeof segment.production_elements.dialog !== "string") {
+        throw advancedInputError(`分镜 ${index + 1} 台词片段需包含已定义的说话人物与 dialog`);
+      }
+    }
+  }
+  return { personas, fragments };
+}
 function createBaiduAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS8),
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS7),
     async generateImage(channel, input) {
-      await input.onDispatch?.();
+      const { references = [] } = await prepareReferences(input);
+      if (references.length > 0) {
+        throw referenceError("reference_role_unsupported", "百度 MuseSteamer 图片路径不支持普通参考图");
+      }
       const data = await request(channel, "/v2/musesteamer/images/generations", {
         method: "POST",
         body: {
@@ -1578,7 +2168,8 @@ function createBaiduAdapter(localTasks) {
           ...typeof input.providerOptions?.watermark === "boolean" ? { watermark: input.providerOptions.watermark } : {}
         },
         signal: input.signal,
-        timeoutMs: 6e5
+        timeoutMs: 6e5,
+        onDispatch: input.onDispatch
       });
       const artifacts = urlsToArtifacts(data?.data, "image");
       if (artifacts.length === 0) throw new Error("百度千帆未返回图片");
@@ -1586,12 +2177,11 @@ function createBaiduAdapter(localTasks) {
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
-      const personas = input.providerOptions?.personas;
-      const fragments = input.providerOptions?.fragments;
-      if (!Array.isArray(personas) || personas.length === 0 || !Array.isArray(fragments) || fragments.length === 0) {
-        throw new Error("百度 ernie-wizshot-me 需要 providerOptions.personas 与 fragments 结构化输入");
+      const { references = [] } = await prepareReferences(input);
+      if (references.length > 0) {
+        throw advancedInputError("普通参考图或首尾帧不能代替人物与分镜结构化输入", "reference_role_unsupported");
       }
-      await input.onDispatch?.();
+      const { personas, fragments } = structuredVideoOptions(input.providerOptions);
       const data = await request(channel, "/v2/mm/ernie/ernie-wizshot-me", {
         method: "POST",
         body: {
@@ -1600,7 +2190,8 @@ function createBaiduAdapter(localTasks) {
           personas,
           fragments
         },
-        signal: input.signal
+        signal: input.signal,
+        onDispatch: input.onDispatch
       });
       const task = acceptedTask({ id: requireTaskId(data, "百度视频"), channel, model: input.model, type: "video" });
       return acceptTask({ task, input, channel, localTasks });
@@ -1627,14 +2218,43 @@ function createBaiduAdapter(localTasks) {
 
 // src/host/creator_api_sdk/providers/google.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
-var DEFINITIONS9 = [
+var DEFINITIONS8 = [
   { id: "gemini-nano-banana-3", type: "image", parameters: { aspect_ratio: { enum: ["1:1", "16:9", "9:16", "4:3", "3:4"], default: "16:9" }, resolution: { enum: ["1K", "2K", "4K", "8K"], default: "2K" } }, references: [{ role: "reference", type: "image", max_items: 6 }] },
   { id: "gemini-nano-banana-2.1", type: "image", parameters: { resolution: { enum: ["1K", "2K", "4K"], default: "2K" } } },
   { id: "gemini-3.1-flash-lite-image", type: "image", parameters: { resolution: { enum: ["1K", "2K"], default: "1K" } } },
   { id: "gemini-3.1-flash-image", type: "image", parameters: { resolution: { enum: ["1K", "2K", "4K"], default: "2K" } } },
   { id: "gemini-3-pro-image", type: "image", parameters: { resolution: { enum: ["1K", "2K", "4K"], default: "2K" } } },
-  { id: "gemini-omni-1.2-flash", type: "video", sync: false, parameters: { aspect_ratio: { enum: ["16:9", "9:16"], default: "16:9" }, resolution: { enum: ["360p", "720p", "1080p"], default: "720p" }, duration: { minimum: 3, maximum: 15, default: 10 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 6 }] }
+  { id: "gemini-omni-1.2-flash", type: "video", sync: true, parameters: { aspect_ratio: { enum: ["16:9", "9:16"], default: "16:9" }, resolution: { enum: ["360p", "720p", "1080p", "4k"], default: "720p" }, duration: { minimum: 3, maximum: 15, default: 10 } }, references: [{ role: "first_frame", type: "image", max_items: 1 }, { role: "last_frame", type: "image", max_items: 1 }, { role: "reference", type: "image", max_items: 6 }] }
 ];
+var IMAGE_MIME_BY_EXTENSION = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heif"
+};
+var IMAGE_MIMES = new Set(Object.values(IMAGE_MIME_BY_EXTENSION));
+function referenceError5(code, detail) {
+  return referenceError(code, `Google Gemini ${detail}`);
+}
+function imageContent(ref) {
+  if (ref.type !== "image") throw referenceError5("reference_role_unsupported", "当前创作路径只接收图片素材");
+  if (!ref.url) throw referenceError5("reference_source_unsupported", "图片需要 Data URL 或 HTTPS 图片/Files URI");
+  if (/^data:/i.test(ref.url)) {
+    const image = parseImageDataUrl(ref.url);
+    if (!IMAGE_MIMES.has(image.mimeType)) throw referenceError5("reference_source_unsupported", "不支持该图像 MIME 格式");
+    return { type: "image", data: image.base64, mime_type: image.mimeType };
+  }
+  const parsed = assertPublicReferenceUrl(ref.url);
+  if (parsed.protocol !== "https:") throw referenceError5("reference_source_unsupported", "外部图片链接需要 HTTPS");
+  const ext = /\.([a-z0-9]+)$/i.exec(parsed.pathname)?.[1]?.toLowerCase();
+  const mime = ref.mime_type === "image/jpg" ? "image/jpeg" : ref.mime_type || (ext ? IMAGE_MIME_BY_EXTENSION[ext] : void 0);
+  if (!mime || !IMAGE_MIMES.has(mime)) {
+    throw referenceError5("reference_source_unsupported", "无法确认 URI 图片格式，请提供 mime_type 或选择可解码的本地图");
+  }
+  return { type: "image", uri: ref.url, mime_type: mime };
+}
 function outputArtifacts(data, type) {
   const content2 = (data?.steps || []).filter((step) => step?.type === "model_output").flatMap((step) => step?.content || []);
   return content2.flatMap((item, index) => {
@@ -1645,25 +2265,25 @@ function outputArtifacts(data, type) {
 }
 function createGoogleAdapter(localTasks) {
   return {
-    catalog: (channel) => catalogFrom(channel, DEFINITIONS9),
+    catalog: (channel) => catalogFrom(channel, DEFINITIONS8),
     async generateImage(channel, input) {
-      const prepared = await prepareReferences(input);
-      const references = referenceUrls(prepared.references);
-      const contents2 = references.length > 0 ? [{ type: "text", text: input.prompt }, ...references.map((ref) => {
-        const url = String(ref.url || "");
-        return { type: "image", data: url.startsWith("data:") ? url.split(",")[1] : void 0, url: url.startsWith("data:") ? void 0 : url };
-      })] : input.prompt;
-      await input.onDispatch?.();
+      const { references = [] } = await prepareReferences(input);
+      if (references.some((ref) => ref.role !== "reference") || references.length > 0 && input.model !== "gemini-nano-banana-3") {
+        throw referenceError5("reference_role_unsupported", "此图片模型或路径未开放所选参考图角色");
+      }
+      if (references.length > 6) throw referenceError5("reference_count_exceeded", "该图片选择器最多支持 6 张参考图");
+      const contents2 = references.length > 0 ? [...references.map(imageContent), { type: "text", text: input.prompt }] : input.prompt;
       const data = await request(channel, "/v1beta/interactions", {
         method: "POST",
         headers: { "Api-Revision": "2026-05-20" },
         body: {
           model: input.model,
           input: contents2,
-          response_format: { type: "image", aspect_ratio: input.aspect_ratio || "16:9", image_size: input.resolution || "2K" }
+          response_format: { type: "image", ...input.aspect_ratio ? { aspect_ratio: input.aspect_ratio } : {}, ...input.resolution ? { image_size: input.resolution } : {} }
         },
         signal: input.signal,
-        timeoutMs: 6e5
+        timeoutMs: 6e5,
+        onDispatch: input.onDispatch
       });
       const artifacts = outputArtifacts(data, "image");
       if (artifacts.length === 0) throw new Error("Google Gemini 未返回图片");
@@ -1671,20 +2291,38 @@ function createGoogleAdapter(localTasks) {
       return acceptTask({ task, input, channel, localTasks });
     },
     async generateVideo(channel, input) {
-      const prepared = await prepareReferences(input);
-      const references = referenceUrls(prepared.references);
-      const contents2 = references.length > 0 ? [{ type: "text", text: input.prompt }, ...references.map((ref) => ({ type: ref.type === "video" ? "video" : "image", url: ref.url }))] : input.prompt;
-      await input.onDispatch?.();
+      const { references = [] } = await prepareReferences(input);
+      const first = references.filter((ref) => ref.role === "first_frame");
+      const last = references.filter((ref) => ref.role === "last_frame");
+      const ordinary = references.filter((ref) => ref.role === "reference");
+      if (first.length + last.length + ordinary.length !== references.length) {
+        throw referenceError5("reference_role_unsupported", "当前视频路径不支持所选素材角色");
+      }
+      if (first.length > 1 || last.length > 1 || ordinary.length > 6) {
+        throw referenceError5("reference_count_exceeded", "首帧、尾帧各最多一张，普通参考图最多 6 张");
+      }
+      if (!first.length && last.length || first.length && ordinary.length) {
+        throw referenceError5("reference_combination_invalid", "尾帧需要首帧，且帧驱动不能混用普通参考图");
+      }
+      const duration = input.duration ?? 10;
+      const durationMax = last.length ? 10 : 15;
+      if (!Number.isInteger(duration) || duration < 3 || duration > durationMax) {
+        throw referenceError5("invalid_model_parameter", `当前视频场景使用 3 至 ${durationMax} 秒整数时长`);
+      }
+      const taskMode = first.length ? "image_to_video" : ordinary.length ? "reference_to_video" : void 0;
+      const contents2 = taskMode ? [...(first.length ? [...first, ...last] : ordinary).map(imageContent), { type: "text", text: input.prompt }] : input.prompt;
       const data = await request(channel, "/v1beta/interactions", {
         method: "POST",
         headers: { "Api-Revision": "2026-05-20" },
         body: {
           model: input.model,
           input: contents2,
-          response_format: { aspect_ratio: input.aspect_ratio || "16:9", resolution: input.resolution || "720p", duration: `${input.duration || 10}s` }
+          response_format: { type: "video", aspect_ratio: input.aspect_ratio || "16:9", resolution: input.resolution || "720p", duration: `${duration}s` },
+          ...taskMode ? { generation_config: { video_config: { task: taskMode } } } : {}
         },
         signal: input.signal,
-        timeoutMs: 6e5
+        timeoutMs: 6e5,
+        onDispatch: input.onDispatch
       });
       const artifacts = outputArtifacts(data, "video");
       if (artifacts.length === 0) throw new Error("Google Gemini 未返回视频");
@@ -1697,14 +2335,27 @@ function createGoogleAdapter(localTasks) {
 // src/host/creator_api_sdk/providers/openai.ts
 import { randomUUID as randomUUID4 } from "node:crypto";
 var IMAGE_ID_HINTS = /(image|dall-?e|flux|stable-?diffusion|sd3|sdxl|seedream|imagen|nano-?banana|gpt-image|midjourney|kolors|ideogram|recraft|playground|kling|seedance|wan|hunyuan)/i;
+var EDIT_MAX_IMAGES = 4;
+var EDIT_MAX_IMAGE_BYTES = 5e7;
+var EDIT_MAX_REQUEST_BYTES = 64 * 1024 * 1024;
+var EDIT_EXTENSIONS = /* @__PURE__ */ new Map([["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"]]);
 function openAiImagesPath(baseUrl) {
   return /\/v1$/i.test(trimBase(baseUrl)) ? "/images/generations" : "/v1/images/generations";
 }
 function openAiModelsPath(baseUrl) {
   return /\/v1$/i.test(trimBase(baseUrl)) ? "/models" : "/v1/models";
 }
+function isNativeOpenAi(channel) {
+  return channel.provider !== "siliconflow" && /^https:\/\/api\.openai\.com(?:\/v1)?$/i.test(trimBase(channel.baseUrl));
+}
+function isNativeSiliconFlow(channel) {
+  return channel.provider === "siliconflow" && /^https:\/\/api\.siliconflow\.cn(?:\/v1)?$/i.test(trimBase(channel.baseUrl));
+}
+function supportsNativeEdit(channel, model) {
+  return isNativeOpenAi(channel) && /^gpt-image-/i.test(model);
+}
 function openAiCatalog(channel) {
-  const openAi = channel.provider !== "siliconflow";
+  const siliconFlow = isNativeSiliconFlow(channel);
   return channel.models.map((id) => ({
     id,
     channelId: channel.id,
@@ -1716,67 +2367,79 @@ function openAiCatalog(channel) {
     supportsCancel: false,
     parameters: {
       prompt: { type: "string", required: true },
-      n: { type: "integer", minimum: 1, maximum: 10, default: 1 },
-      size: { type: "string", default: "1024x1024", description: "1024x1024, 1536x1024, 1024x1536 or auto" },
-      quality: { enum: ["auto", "low", "medium", "high"], default: "auto" }
+      n: { type: "integer", minimum: 1, maximum: siliconFlow ? 1 : 10, default: 1 },
+      size: { type: "string", default: "1024x1024", ...!siliconFlow ? { description: "1024x1024, 1536x1024, 1024x1536 or auto" } : {} },
+      ...!siliconFlow ? { quality: { enum: ["auto", "low", "medium", "high"], default: "auto" } } : {}
     },
-    references: openAi ? [{ role: "reference", type: "image", max_items: 4 }] : [],
+    references: supportsNativeEdit(channel, id) ? [{ role: "reference", type: "image", max_items: EDIT_MAX_IMAGES }] : [],
     providerOptions: null
   }));
 }
-async function imageBlob(url, signal) {
-  if (url.startsWith("data:")) {
-    const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(url);
-    if (!match) throw new Error("参考图 Data URI 无效");
-    const mime = match[1] || "image/png";
-    const payload = match[3] || "";
-    const bytes = match[2] ? Uint8Array.from(atob(payload), (char) => char.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(payload));
-    return new Blob([bytes], { type: mime });
-  }
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`参考图读取失败：HTTP ${response.status}`);
-  return response.blob();
+function imageOptions(input) {
+  return {
+    ...Number.isFinite(input.n) ? { n: input.n } : {},
+    ...input.size ? { size: input.size } : {},
+    ...input.quality ? { quality: input.quality } : {},
+    ...input.providerOptions?.output_format ? { output_format: input.providerOptions.output_format } : {}
+  };
 }
 async function generateOpenAiImage(channel, input, localTasks) {
-  const references = Array.isArray(input.references) ? input.references : [];
-  if (references.length > 0 && channel.provider === "siliconflow") {
-    throw new Error("SiliconFlow OpenAI 兼容生图不支持参考图");
-  }
+  const { references = [] } = await prepareReferences(input);
   const model = input.model || channel.models[0] || "gpt-image-2.6-flare";
-  let data;
-  await input.onDispatch?.();
+  const siliconFlow = isNativeSiliconFlow(channel);
+  const fields = { model, prompt: input.prompt, ...imageOptions(input) };
+  let body;
+  let path = openAiImagesPath(channel.baseUrl);
   if (references.length > 0) {
-    const form = new FormData();
-    form.set("model", model);
-    form.set("prompt", input.prompt);
-    for (const reference of references) {
-      const url = typeof reference === "string" ? reference : reference?.url;
-      if (typeof url !== "string" || !url) continue;
-      const blob = await imageBlob(url, input.signal);
-      form.append("image[]", blob, `reference-${Date.now()}.png`);
+    if (!supportsNativeEdit(channel, model)) {
+      throw referenceError("reference_role_unsupported", `${channel.name} 当前端点或模型没有验证过参考图编辑能力`);
     }
-    data = await request(channel, openAiImagesPath(channel.baseUrl).replace("/generations", "/edits"), {
-      method: "POST",
-      body: form,
-      timeoutMs: 6e5,
-      signal: input.signal
+    if (references.length > EDIT_MAX_IMAGES) throw referenceError("reference_count_exceeded", `OpenAI 参考图最多 ${EDIT_MAX_IMAGES} 张`);
+    const images = references.map((ref) => {
+      input.signal?.throwIfAborted();
+      if (ref.role !== "reference" || ref.type !== "image") throw referenceError("reference_role_unsupported", "OpenAI Images 编辑只接受普通参考图");
+      if (ref.url && /^data:/i.test(ref.url)) {
+        const parsed = parseImageDataUrl(ref.url);
+        const extension = EDIT_EXTENSIONS.get(parsed.mimeType);
+        if (!extension) throw referenceError("reference_source_unsupported", "OpenAI 编辑参考图需为 PNG、JPEG 或 WebP");
+        if (parsed.byteLength >= EDIT_MAX_IMAGE_BYTES) throw referenceError("reference_too_large", "OpenAI 编辑参考图单张需小于 50 MB");
+        return { json: { image_url: `data:${parsed.mimeType};base64,${parsed.base64}` }, parsed, extension };
+      }
+      if (ref.url) {
+        if (assertPublicReferenceUrl(ref.url).protocol !== "https:") throw referenceError("reference_source_unsupported", "OpenAI 编辑需要公网 HTTPS 图片 URL");
+        return { json: { image_url: ref.url } };
+      }
+      if (ref.file_id && /^file-[a-zA-Z0-9_-]+$/.test(ref.file_id)) return { json: { file_id: ref.file_id } };
+      throw referenceError("reference_source_unsupported", "OpenAI 编辑需要已验证 Data URL、HTTPS URL 或原生 file_id");
     });
+    path = path.replace("/generations", "/edits");
+    if (images.every((image) => image.parsed)) {
+      const form = new FormData();
+      for (const [key, value] of Object.entries(fields)) form.set(key, String(value));
+      images.forEach(({ parsed, extension }, index) => {
+        input.signal?.throwIfAborted();
+        const bytes = Buffer.from(parsed.base64, "base64");
+        form.append("image[]", new Blob([bytes], { type: parsed.mimeType }), `reference-${index + 1}.${extension}`);
+      });
+      body = form;
+    } else {
+      body = { ...fields, images: images.map((image) => image.json) };
+    }
+  } else if (siliconFlow) {
+    if (input.n !== void 0 && input.n !== 1) throw referenceError("invalid_model_parameter", "SiliconFlow 每个请求仅支持一张输出图片");
+    body = { model, prompt: input.prompt, image_size: input.size || "1024x1024" };
   } else {
-    data = await request(channel, openAiImagesPath(channel.baseUrl), {
-      method: "POST",
-      body: {
-        model,
-        prompt: input.prompt,
-        ...Number.isFinite(input.n) ? { n: input.n } : {},
-        ...input.size ? { size: input.size } : {},
-        ...input.quality ? { quality: input.quality } : {},
-        ...input.providerOptions?.output_format ? { output_format: input.providerOptions.output_format } : {}
-      },
-      timeoutMs: 6e5,
-      signal: input.signal
-    });
+    body = fields;
   }
-  const items = Array.isArray(data?.data) ? data.data : [];
+  const data = await request(channel, path, {
+    method: "POST",
+    body,
+    timeoutMs: 6e5,
+    signal: input.signal,
+    onDispatch: input.onDispatch,
+    ...references.length > 0 ? { maxBodyBytes: EDIT_MAX_REQUEST_BYTES } : {}
+  });
+  const items = siliconFlow && Array.isArray(data?.images) ? data.images : Array.isArray(data?.data) ? data.data : [];
   const artifacts = items.flatMap((item, index) => {
     if (typeof item?.url === "string" && item.url) return [artifactFromUrl({ index, kind: "image", url: item.url, mimeType: "image/png" })];
     if (typeof item?.b64_json === "string" && item.b64_json) return [dataArtifact(item.b64_json, "image", "image/png", index)];
@@ -2405,14 +3068,127 @@ function createConfigStore(initialStateDir, environment = process.env) {
   };
 }
 
+// src/host/config/media-preferences.ts
+import { createHash, randomUUID as randomUUID5 } from "node:crypto";
+import { mkdirSync as mkdirSync3, readFileSync as readFileSync3, renameSync, statSync, unlinkSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { isAbsolute, join as join3 } from "node:path";
+
+// src/shared/media-preferences.ts
+var SCENES = ["text", "reference", "first", "last", "pair", "mixed"];
+var MAX_MODELS = 64;
+var record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+function validMediaModelKey(key) {
+  return typeof key === "string" && key.length <= 240 && /^[a-z0-9_.@-]+::[a-z0-9_.@-]+(?:[/:][a-z0-9_.@-]+)*$/i.test(key) && !key.includes("..");
+}
+function emptyMediaPreferences() {
+  return { version: 1, image: { lastModelKey: "", byModel: {} }, video: { lastModelKey: "", byModel: {} } };
+}
+function sanitizeMediaParameters(value, kind) {
+  const input = record(value);
+  const out = {};
+  if (typeof input.aspectRatio === "string" && /^(?:\d{1,3}:\d{1,3}|adaptive|auto)$/i.test(input.aspectRatio)) out.aspectRatio = input.aspectRatio;
+  if (typeof input.resolution === "string" && /^(?:\d{1,5}(?:p|k)|\d{1,5}[x*]\d{1,5}|auto|adaptive|small|medium|large)$/i.test(input.resolution)) out.resolution = input.resolution;
+  if (kind === "image" && [1, 2, 4].includes(input.imageCount)) out.imageCount = input.imageCount;
+  if (kind === "video") {
+    if (typeof input.duration === "number" && Number.isSafeInteger(input.duration) && input.duration >= -1 && input.duration <= 120) out.duration = input.duration;
+    if (typeof input.generateAudio === "boolean") out.generateAudio = input.generateAudio;
+  }
+  return out;
+}
+function normalizeMediaPreferences(value) {
+  const input = record(value);
+  const output = emptyMediaPreferences();
+  if (input.version !== 1) return output;
+  for (const kind of ["image", "video"]) {
+    const row = record(input[kind]);
+    if (validMediaModelKey(row.lastModelKey)) output[kind].lastModelKey = row.lastModelKey;
+    for (const [key, value2] of Object.entries(record(row.byModel)).slice(-MAX_MODELS)) {
+      if (!validMediaModelKey(key)) continue;
+      const entry = record(value2);
+      const rawScenes = record(entry.scenes);
+      const scenes = {};
+      for (const scene of SCENES) if (rawScenes[scene]) scenes[scene] = sanitizeMediaParameters(rawScenes[scene], kind);
+      output[kind].byModel[key] = { params: sanitizeMediaParameters(entry.params, kind), scenes };
+    }
+  }
+  return output;
+}
+function parseMediaPreferencePatch(value) {
+  const { kind, modelKey, select, scene, params } = record(value);
+  if (kind !== "image" && kind !== "video" || !validMediaModelKey(modelKey)) return null;
+  if (scene !== void 0 && !SCENES.includes(scene)) return null;
+  const filtered = sanitizeMediaParameters(params, kind);
+  if (params !== void 0 && Object.keys(record(params)).length !== Object.keys(filtered).length) return null;
+  if (select !== true && !Object.keys(filtered).length) return null;
+  return { kind, modelKey, ...select === true ? { select } : {}, ...scene === void 0 ? {} : { scene }, params: filtered };
+}
+function mergeMediaPreference(preferences, patch) {
+  const kind = preferences[patch.kind];
+  const previous = kind.byModel[patch.modelKey] || { params: {}, scenes: {} };
+  const fields = patch.params || {};
+  const { imageCount: _imageCount, ...sceneFields } = fields;
+  const scenes = patch.scene && Object.keys(sceneFields).length ? { ...previous.scenes, [patch.scene]: { ...previous.scenes[patch.scene], ...sceneFields } } : previous.scenes;
+  const byModel = { ...kind.byModel };
+  delete byModel[patch.modelKey];
+  byModel[patch.modelKey] = { params: { ...previous.params, ...fields }, scenes };
+  const kept = Object.fromEntries(Object.entries(byModel).slice(-MAX_MODELS));
+  return { ...preferences, [patch.kind]: { lastModelKey: patch.select ? patch.modelKey : kind.lastModelKey, byModel: kept } };
+}
+
+// src/host/config/media-preferences.ts
+var MAX_PREFERENCES_BYTES = 128 * 1024;
+function mediaProfileStateDir(stateDir, env = process.env, profileContext) {
+  const runtimeDir = typeof profileContext?.dir === "string" ? profileContext.dir.trim() : "";
+  const runtimeName = typeof profileContext?.name === "string" ? profileContext.name.trim() : "";
+  const dir = runtimeDir && isAbsolute(runtimeDir) ? runtimeDir : !runtimeName ? env.DSH_PROFILE_DIR?.trim() : void 0;
+  const profile = runtimeName || env.DSH_PROFILE?.trim();
+  const identity2 = dir && isAbsolute(dir) ? `dir:${dir}` : profile ? `profile:${profile}` : "";
+  if (identity2) return join3(stateDir, "media-profiles", createHash("sha256").update(identity2).digest("hex"));
+  return join3(stateDir, "media-standalone");
+}
+var storeFailure = () => Object.assign(new Error("无法保存媒体偏好；当前选择仍可使用"), { code: "media_preferences_unavailable" });
+function createMediaPreferencesStore(directory) {
+  const filename = join3(directory, "preferences.v1.json");
+  function read() {
+    try {
+      if (statSync(filename).size > MAX_PREFERENCES_BYTES) return emptyMediaPreferences();
+      return normalizeMediaPreferences(JSON.parse(readFileSync3(filename, "utf8")));
+    } catch (error3) {
+      if (error3 instanceof SyntaxError || error3?.code === "ENOENT") return emptyMediaPreferences();
+      throw storeFailure();
+    }
+  }
+  function write(raw) {
+    const patch = parseMediaPreferencePatch(raw);
+    if (!patch) throw Object.assign(new Error("媒体偏好参数无效"), { code: "media_preferences_invalid" });
+    const next = mergeMediaPreference(read(), patch);
+    const bytes = JSON.stringify(next);
+    if (Buffer.byteLength(bytes) > MAX_PREFERENCES_BYTES) throw storeFailure();
+    const temp = join3(directory, `.preferences-${randomUUID5()}`);
+    try {
+      mkdirSync3(directory, { mode: 448, recursive: true });
+      writeFileSync3(temp, bytes, { flag: "wx", mode: 384 });
+      renameSync(temp, filename);
+    } catch {
+      try {
+        unlinkSync(temp);
+      } catch {
+      }
+      throw storeFailure();
+    }
+    return next;
+  }
+  return { read, write };
+}
+
 // src/host/media/service.ts
-import { isAbsolute as isAbsolute2 } from "node:path";
+import { isAbsolute as isAbsolute3 } from "node:path";
 import { mkdir as mkdir2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join5 } from "node:path";
+import { join as join6 } from "node:path";
 
 // src/host/channels/registry.ts
 import { homedir as homedir2 } from "node:os";
-import { join as join3, resolve as resolve2 } from "node:path";
+import { join as join4, resolve as resolve2 } from "node:path";
 function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceDir, isChannelVerified) {
   let config = initialConfig;
   function configure(patch) {
@@ -2483,8 +3259,8 @@ function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceD
   function resolveOutputDir() {
     if (config.outputDir) return resolve2(config.outputDir);
     const ws = getDefaultWorkspaceDir?.();
-    if (ws && ws.trim()) return join3(resolve2(ws.trim()), "mycreator-output");
-    return join3(config.stateDir || join3(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
+    if (ws && ws.trim()) return join4(resolve2(ws.trim()), "mycreator-output");
+    return join4(config.stateDir || join4(homedir2(), ".dsh", "plugins", "dsh-mycreator-plugin"), "output");
   }
   return {
     configure,
@@ -2500,26 +3276,6 @@ function createChannelRegistry(initialConfig, onClearCache, getDefaultWorkspaceD
 }
 
 // src/host/channels/request.ts
-import { setTimeout as delay2 } from "node:timers/promises";
-function messageOf2(error) {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-function abortableSleep2(ms, signal) {
-  if (ms <= 0) {
-    signal?.throwIfAborted();
-    return Promise.resolve();
-  }
-  return delay2(ms, void 0, signal ? { signal } : void 0);
-}
-function parseBody2(text) {
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { raw: text.slice(0, 2e3) };
-  }
-}
 var ERROR_HINTS = {
   unsupported_parameter: "该模型不接受这个字段，去掉后重试",
   model_not_found: "模型 id 不在当前密钥的目录里",
@@ -2531,297 +3287,40 @@ var ERROR_HINTS = {
   insufficient_quota: "额度不足",
   task_not_cancelable: "任务已开始生成，不能取消",
   task_not_found: "任务 id 不存在或已过期",
-  media_request_too_large: "请求体超过 4 MiB，减少或压缩参考素材"
+  media_request_too_large: "请求体超过接口限制，减少或压缩参考素材"
 };
-function platformError2(status, data) {
-  const detail = data && typeof data === "object" ? data.error : void 0;
-  const message = detail && typeof detail === "object" && typeof detail.message === "string" ? detail.message : void 0;
-  const code = detail && typeof detail === "object" && typeof detail.code === "string" ? detail.code : void 0;
-  const stage = detail && typeof detail === "object" && typeof detail.stage === "string" ? detail.stage : void 0;
-  const parts = [`HTTP ${status}`];
-  if (code) parts.push(code);
-  if (stage) parts.push(`(${stage})`);
-  const body = message ?? (data && typeof data === "object" ? JSON.stringify(data).slice(0, 400) : void 0);
-  const hint = code && ERROR_HINTS[code] ? `（${ERROR_HINTS[code]}）` : "";
-  return Object.assign(new Error(parts.join(" ") + (body ? `: ${body}` : "") + hint), { httpStatus: status, code });
+function withHint(error3) {
+  const hint = error3.code ? ERROR_HINTS[error3.code] : void 0;
+  if (typeof hint === "string" && !error3.message.includes(hint)) error3.message += `（${hint}）`;
+  return error3;
 }
-function compact2(source) {
-  const out = {};
-  if (!source || typeof source !== "object") return out;
-  for (const [key, value] of Object.entries(source)) {
-    if (value === void 0 || value === null || value === "") continue;
-    out[key] = value;
-  }
-  return out;
-}
-async function request2(channel, path, { method = "GET", body, idempotencyKey, timeoutMs = 12e4, retries = 2, signal } = {}) {
-  const headers = {
-    Authorization: `Bearer ${channel.apiKey}`,
-    Accept: "application/json"
-  };
-  if (body !== void 0) headers["Content-Type"] = "application/json";
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
-  const payload = body === void 0 ? void 0 : JSON.stringify(body);
-  for (let attempt = 0; ; attempt += 1) {
-    signal?.throwIfAborted();
-    let response;
-    try {
-      response = await fetch(channel.baseUrl + path, {
-        method,
-        headers,
-        body: payload,
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs)
-      });
-    } catch (error) {
-      signal?.throwIfAborted();
-      if (attempt < retries) {
-        await abortableSleep2(400 * (attempt + 1), signal);
-        continue;
-      }
-      throw new Error(`${channel.name} ${method} ${path} failed: ${messageOf2(error)}`);
-    }
-    if ((response.status === 429 || response.status >= 500) && attempt < retries) {
-      await abortableSleep2(800 * (attempt + 1), signal);
-      continue;
-    }
-    const text = await response.text();
-    const data = parseBody2(text);
-    if (!response.ok) throw platformError2(response.status, data);
-    return data;
+async function request2(channel, path, options = {}) {
+  try {
+    return await request(channel, path, { retries: 2, ...options });
+  } catch (error3) {
+    throw error3 instanceof Error ? withHint(error3) : error3;
   }
 }
 
 // src/host/channels/mote.ts
-import { randomUUID as randomUUID5 } from "node:crypto";
-
-// src/host/media/artifacts.ts
-import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join as join4, relative, resolve as resolve3, isAbsolute } from "node:path";
-var ASSET_PATH = "/api/mycreator/asset";
-function directoryOpenCommand(directory, platform = process.platform) {
-  if (platform === "darwin") return { command: "open", args: [directory] };
-  if (platform === "win32") return { command: "explorer", args: [directory] };
-  return { command: "xdg-open", args: [directory] };
-}
-async function revealDirectory(directory) {
-  const { command, args } = directoryOpenCommand(directory);
-  await new Promise((resolvePromise, reject) => {
-    const child = spawn(command, args, { stdio: "ignore", windowsHide: true });
-    child.once("error", reject);
-    child.once("exit", (code) => {
-      if (code === 0) resolvePromise();
-      else reject(new Error(`${command} exited with code ${code ?? "unknown"}`));
-    });
-  });
-}
-function sniffMime2(bytes) {
-  if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return "image/png";
-  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
-  if (bytes.length >= 12 && Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "RIFF" && Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP") return "image/webp";
-  if (bytes.length >= 6 && (Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF87a" || Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF89a")) return "image/gif";
-  if (bytes.length >= 12 && Buffer.from(bytes.subarray(4, 8)).toString("ascii") === "ftyp") return "video/mp4";
-  if (bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return "video/webm";
-  return "application/octet-stream";
-}
-function extensionFor(artifact) {
-  const mime = String(artifact?.mime_type || "").toLowerCase();
-  if (mime.includes("png")) return "png";
-  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
-  if (mime.includes("webp")) return "webp";
-  if (mime.includes("gif")) return "gif";
-  if (mime.includes("webm")) return "webm";
-  if (mime.includes("mp4")) return "mp4";
-  if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
-  if (mime.includes("wav")) return "wav";
-  return artifact?.kind === "video" ? "mp4" : "png";
-}
-function artifactUrlFor(localPath, outputDir) {
-  const rel = relative(resolve3(outputDir), resolve3(localPath));
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) return "";
-  return `${ASSET_PATH}?path=${encodeURIComponent(rel.replace(/\\/g, "/"))}`;
-}
-function sanitizeSlug(value, fallback = "artifact") {
-  const cleaned = String(value || "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
-  return cleaned || fallback;
-}
-async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } = {}) {
-  const dir = resolve3(outputDir);
-  await mkdir(dir, { recursive: true });
-  const list = Array.isArray(task?.artifacts) ? task.artifacts : [];
-  const selected = Number.isInteger(artifactIndex) ? list.filter((_, idx) => idx === artifactIndex) : list;
-  const saved = [];
-  for (let i = 0; i < selected.length; i += 1) {
-    signal?.throwIfAborted();
-    const item = selected[i];
-    const index = Number.isInteger(item?.index) ? item.index : i;
-    if (typeof item?.local_path === "string" && item.local_path) {
-      const ext2 = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
-      const dest2 = join4(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
-      try {
-        const bytes = await readFile(item.local_path);
-        if (resolve3(item.local_path) !== dest2) await writeFile(dest2, bytes);
-        saved.push({
-          index,
-          kind: item.kind || task.type || "image",
-          path: resolve3(item.local_path) === dest2 ? item.local_path : dest2,
-          bytes: bytes.byteLength,
-          mime_type: item.mime_type || sniffMime2(bytes)
-        });
-      } catch (err) {
-        saved.push({
-          index,
-          kind: item.kind || task.type || "image",
-          path: dest2,
-          error: err instanceof Error ? err.message : String(err)
-        });
-      }
-      continue;
-    }
-    if (typeof item?.url !== "string" || !/^https?:\/\//i.test(item.url)) {
-      saved.push({ index, kind: item?.kind || "image", path: "", error: "no downloadable url" });
-      continue;
-    }
-    const ext = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
-    const filename = `${sanitizeSlug(task.id || "task")}-${index}.${ext}`;
-    const dest = join4(dir, basename(filename));
-    try {
-      const fetchSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(45e3)]) : AbortSignal.timeout(45e3);
-      const response = await fetch(item.url, { signal: fetchSignal });
-      if (!response.ok) {
-        saved.push({ index, kind: item.kind || "image", path: dest, error: `HTTP ${response.status}` });
-        continue;
-      }
-      const bytes = Buffer.from(await response.arrayBuffer());
-      await writeFile(dest, bytes);
-      saved.push({
-        index,
-        kind: item.kind || task.type || "image",
-        path: dest,
-        bytes: bytes.byteLength,
-        mime_type: item.mime_type || sniffMime2(bytes)
-      });
-    } catch (err) {
-      signal?.throwIfAborted();
-      saved.push({
-        index,
-        kind: item.kind || "image",
-        path: dest,
-        error: err instanceof Error ? err.message : String(err)
-      });
-    }
-  }
-  return { dir, saved };
-}
-
-// src/host/media/references.ts
-function toReferences2(list) {
-  if (!Array.isArray(list)) return void 0;
-  const out = [];
-  for (const item of list) {
-    if (typeof item === "string" && item.trim() !== "") {
-      const value = item.trim();
-      out.push(
-        value.startsWith("http") ? { role: "reference", type: "image", url: value } : { role: "reference", type: "image", file_id: value }
-      );
-      continue;
-    }
-    if (item === null || typeof item !== "object") continue;
-    const raw = item;
-    const role = typeof raw.role === "string" ? raw.role : "reference";
-    const type = typeof raw.type === "string" ? raw.type : "image";
-    const entry = { role, type };
-    if (typeof raw.url === "string" && raw.url.trim() !== "") entry.url = raw.url.trim();
-    else if (typeof raw.file_id === "string" && raw.file_id.trim() !== "") entry.file_id = raw.file_id.trim();
-    else if (typeof raw.asset_id === "string" && raw.asset_id.trim() !== "") entry.asset_id = raw.asset_id.trim();
-    else continue;
-    out.push(entry);
-  }
-  return out.length > 0 ? out : void 0;
-}
-function isNonPublicHost2(hostname) {
-  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "") return true;
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
-    return true;
-  }
-  if (host === "0.0.0.0" || host === "::" || host === "::1") return true;
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  return /^(fc|fd|fe8|fe9|fea|feb)/.test(host);
-}
-function isNonPublicUrl2(value) {
-  if (typeof value !== "string" || value === "") return false;
-  if (value.startsWith("data:")) return false;
-  let parsed;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return false;
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
-  return isNonPublicHost2(parsed.hostname);
-}
-async function fetchAsDataUrl2(url, signal) {
-  let response;
-  try {
-    response = await fetch(url, {
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25e3)]) : AbortSignal.timeout(25e3)
-    });
-  } catch (error) {
-    signal?.throwIfAborted();
-    throw new Error(`局域网素材读取失败：${url} · ${messageOf2(error)}`);
-  }
-  if (!response.ok) throw new Error(`局域网素材读取失败：HTTP ${response.status} · ${url}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.byteLength === 0) throw new Error(`局域网素材为空：${url}`);
-  if (bytes.byteLength > 25e5) {
-    throw new Error(
-      `局域网素材 ${(bytes.byteLength / 1048576).toFixed(1)} MB，内联后超过平台 4 MiB 请求上限，请压缩后重试`
-    );
-  }
-  const header = String(response.headers.get("content-type") || "").split(";")[0]?.trim() || "";
-  const mime = header.startsWith("image/") ? header : sniffMime2(bytes);
-  return `data:${mime};base64,${bytes.toString("base64")}`;
-}
-async function inlineReferences2(references, signal) {
-  if (!Array.isArray(references) || references.length === 0) return { references: void 0, inlined: 0 };
-  const out = [];
-  let budget = 36e5;
-  let inlined = 0;
-  for (const reference of references) {
-    signal?.throwIfAborted();
-    if (!reference || typeof reference.url !== "string" || !isNonPublicUrl2(reference.url)) {
-      out.push(reference);
-      continue;
-    }
-    if (reference.type !== "image") {
-      throw new Error(`参考${reference.type === "video" ? "视频" : "音频"}必须是公网可访问的 URL（内联 data: 只支持图片）`);
-    }
-    const dataUrl = await fetchAsDataUrl2(reference.url, signal);
-    budget -= dataUrl.length;
-    if (budget < 0) throw new Error("参考图内联后超过平台 4 MiB 请求上限，请减少张数或压缩后重试");
-    inlined += 1;
-    out.push({ ...reference, url: dataUrl });
-  }
-  return { references: out, inlined };
-}
-
-// src/host/channels/mote.ts
+import { randomUUID as randomUUID6 } from "node:crypto";
 var IMAGE_PATH = "/media/v1/images/generations";
 var VIDEO_PATH = "/media/v1/videos/generations";
 function clampWait(value, fallback) {
   if (!Number.isFinite(value)) return fallback;
   return Math.min(50, Math.max(0, Math.trunc(value)));
+}
+async function moteReferences(input, kind) {
+  const { references } = await inlineReferences(input.references, input.signal);
+  for (const reference of references || []) {
+    if (kind === "image" && (reference.type !== "image" || reference.role !== "reference")) {
+      throw referenceError("reference_role_unsupported", "遗留图片渠道只接受普通图片参考");
+    }
+    if (reference.url && !/^(?:data:|https?:\/\/)/i.test(reference.url)) {
+      throw referenceError("reference_source_unsupported", "遗留渠道不支持其他厂商的素材 URI");
+    }
+  }
+  return references;
 }
 function createMoteDriver({
   request: request3,
@@ -2829,8 +3328,8 @@ function createMoteDriver({
 }) {
   async function generateImage(channel, input) {
     const modelId = input.model;
-    const prepared = await inlineReferences2(toReferences2(input.references), input.signal);
-    const body = compact2({
+    const references = await moteReferences(input, "image");
+    const body = compact({
       model: modelId,
       prompt: input.prompt,
       n: input.n,
@@ -2840,27 +3339,25 @@ function createMoteDriver({
       output_format: input.output_format,
       provider_options: input.providerOptions,
       metadata: input.metadata,
-      references: prepared.references,
+      references,
       wait: clampWait(input.waitSeconds, 50)
     });
-    await input.onDispatch?.();
     const task = await request3(channel, IMAGE_PATH, {
       method: "POST",
       body,
-      idempotencyKey: input.idempotencyKey || randomUUID5(),
+      idempotencyKey: input.idempotencyKey || randomUUID6(),
       retries: 0,
       signal: input.signal,
-      timeoutMs: 9e4
+      timeoutMs: 9e4,
+      onDispatch: input.onDispatch
     });
     await input.onAccepted?.(task);
-    const settled = await settle(task, input.waitSeconds ?? 60, channel, input.signal);
-    if (settled && prepared.inlined > 0) settled.inlined = prepared.inlined;
-    return settled;
+    return settle(task, input.waitSeconds ?? 60, channel, input.signal);
   }
   async function generateVideo(channel, input) {
     const modelId = input.model;
-    const prepared = await inlineReferences2(toReferences2(input.references), input.signal);
-    const body = compact2({
+    const references = await moteReferences(input, "video");
+    const body = compact({
       model: modelId,
       prompt: input.prompt,
       duration: input.duration,
@@ -2870,24 +3367,287 @@ function createMoteDriver({
       seed: input.seed,
       provider_options: input.providerOptions,
       metadata: input.metadata,
-      references: prepared.references,
+      references,
       wait: clampWait(input.waitSeconds, 0)
     });
-    await input.onDispatch?.();
     const task = await request3(channel, VIDEO_PATH, {
       method: "POST",
       body,
-      idempotencyKey: input.idempotencyKey || randomUUID5(),
+      idempotencyKey: input.idempotencyKey || randomUUID6(),
       retries: 0,
       signal: input.signal,
-      timeoutMs: 9e4
+      timeoutMs: 9e4,
+      onDispatch: input.onDispatch
     });
     await input.onAccepted?.(task);
-    const settled = await settle(task, input.waitSeconds ?? 0, channel, input.signal);
-    if (settled && prepared.inlined > 0) settled.inlined = prepared.inlined;
-    return settled;
+    return settle(task, input.waitSeconds ?? 0, channel, input.signal);
   }
   return { generateImage, generateVideo };
+}
+
+// src/host/creator_api_sdk/core/media-capabilities.ts
+var CLASSIC = ["text", "first", "pair"];
+var FRAMES = ["first", "last", "pair"];
+var MB = 1e6;
+var MiB = 1024 * 1024;
+var JPG_PNG = ["image/jpeg", "image/png"];
+var WEBP = [...JPG_PNG, "image/webp"];
+var PHOTO = [...WEBP, "image/bmp", "image/tiff", "image/gif", "image/heic", "image/heif"];
+var MINIMAX = [...WEBP, "image/heic", "image/heif"];
+var INLINE = ["public_url", "data_url", "bytes"];
+var PUBLIC = ["public_url"];
+var boundedImage = (acceptedMimeTypes, maxBytes, min, max, ratio) => ({
+  acceptedMimeTypes,
+  maxBytes,
+  minWidth: min,
+  minHeight: min,
+  maxWidth: max,
+  maxHeight: max,
+  ...ratio ? { minAspectRatio: 1 / ratio, maxAspectRatio: ratio } : {}
+});
+function mediaContractFor(model, context = {}) {
+  if (model.mediaContract && !context.provider) return model.mediaContract;
+  const provider = context.provider || model.provider || model.driver || "";
+  const { id } = model;
+  const video = model.type === "video";
+  const hasImages = Boolean(model.references?.some((r) => r.type === "image"));
+  const contract = { provider, status: "verified", checkedOn: "2026-12-18", carriers: hasImages ? INLINE : [] };
+  const add = (docsUrl, route, rest = {}) => Object.assign(contract, { docsUrl, route }, rest);
+  const framesAndRefs = ["text", "first", "pair", "reference"];
+  switch (provider) {
+    case "minimax":
+    case "minimax-cn": {
+      const domain = provider === "minimax-cn" ? "platform.minimax.cn" : "platform.minimax.io";
+      const h3 = id.startsWith("MiniMax-H3");
+      if (!video) return h3 ? add(`https://${domain}/docs/api-reference/image-generation-h3-edits.md`, "/v1/images/generations | /v1/images/edits", { carriers: [...INLINE, "provider_id"], providerUri: "mm_file:", providerFileId: true, maxBodyBytes: 64 * MiB, image: boundedImage(MINIMAX, 64 * MiB, 128, 8192, 4) }) : add(`https://${domain}/docs/api-reference/image-generation-i2i.md`, "/v1/image_generation", { image: boundedImage(JPG_PNG) });
+      if (h3) return add(`https://${domain}/docs/api-reference/video-generation-v2-create.md`, "/v2/video_generation", {
+        carriers: [...INLINE, "provider_id"],
+        providerUri: "mm_file:",
+        providerFileId: true,
+        permitAudioVideo: true,
+        scenes: provider === "minimax-cn" && id === "MiniMax-H3-Max" ? framesAndRefs : [...framesAndRefs, "last"],
+        maxImages: 9,
+        maxBodyBytes: 64 * MB,
+        image: boundedImage(MINIMAX, 30 * MB)
+      });
+      const scenes = id === "MiniMax-Hailuo-02" ? ["text", ...FRAMES] : id === "MiniMax-Hailuo-2.3" ? ["text", "first"] : /^(?:MiniMax-Hailuo-2\.3-Fast|I2V-01(?:-Director|-live)?)$/i.test(id) ? ["first"] : ["text"];
+      return add(`https://${domain}/docs/api-reference/video-generation-${id === "MiniMax-Hailuo-02" ? "fl2v" : "i2v"}.md`, "/v1/video_generation", { scenes, image: boundedImage(JPG_PNG, 20 * MB) });
+    }
+    case "metaso":
+      return add("https://metaso.cn/minimax-h3/api-docs", video ? "/api/minimax/v2/video_generation" : "/api/minimax/v2/image_generation", {
+        carriers: [...INLINE, "provider_id"],
+        providerUri: "mm_file:",
+        permitAudioVideo: video,
+        ...video && { scenes: id === "MiniMax-H3" ? ["text", ...FRAMES, "reference", "mixed"] : id === "happywan" ? [...framesAndRefs, "last"] : framesAndRefs },
+        maxImages: video && id === "MiniMax-H3" ? 9 : void 0,
+        image: video ? void 0 : boundedImage(MINIMAX, 30 * MiB, 256, 5760, 2.5)
+      });
+    case "volcengine":
+      return video ? add("https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh", "/contents/generations/tasks", { scenes: framesAndRefs, carriers: [...INLINE, "provider_id"], providerUri: "asset:", permitAudioVideo: true, maxBodyBytes: 64 * MB, image: boundedImage(PHOTO, 30 * MB - 1, 300, 6e3, 2.5) }) : add("https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh", "/images/generations", { image: boundedImage(PHOTO, 30 * MB, 15, void 0, 16) });
+    case "aliyun": {
+      const happy = id.startsWith("happywan");
+      const dedicated = !context.baseUrl || /^https:\/\/[a-z0-9-]+\.(?:cn-beijing|ap-southeast-1|ap-northeast-1|eu-central-1|us-east-1|cn-hongkong)\.maas\.aliyuncs\.com(?:\/|$)/i.test(context.baseUrl);
+      return video ? add(`https://help.aliyun.com/zh/model-studio/${happy ? "happywan" : "wan3"}-video-generation-api-reference`, "/services/aigc/video-generation/video-synthesis", { status: dedicated ? "verified" : "requires_configuration", scenes: happy ? [...framesAndRefs, "last"] : framesAndRefs, carriers: [...INLINE, "provider_id"], providerUri: "oss:", permitAudioVideo: true, image: boundedImage([...WEBP, "image/bmp"], void 0, 240, 8e3, 8) }) : add("https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference", "/services/aigc/multimodal-generation/generation");
+    }
+    case "kling":
+      return add(`https://klingai.com/document-api/api/${video ? "video/4-0/video-omni" : "image/4-0/image-generation"}.md`, video ? "/omni-video/kling-4.0" : "/image-generation/kling-4.0", { carriers: PUBLIC, carrierStatus: "unverified", scenes: video ? ["text", ...FRAMES, "reference", "mixed"] : void 0, maxImages: 10, image: boundedImage(JPG_PNG, 30 * MB, 300, void 0, 2.5) });
+    case "vidu": {
+      const scenes = !video ? id === "viduq1" ? ["reference"] : void 0 : id === "viduq3-pro" ? CLASSIC : id === "viduq3-turbo" ? framesAndRefs : id === "viduq4-preview" ? ["first", "reference"] : id === "viduq2-pro" ? ["first", "pair", "reference"] : ["first", "pair"];
+      return add(video ? "https://platform.vidu.cn/docs/overview/model-map.md" : "https://platform.vidu.cn/docs/api-reference/image-generation.md", video ? "/ent/v2/{text2video,img2video,start-end2video,reference2video}" : "/ent/v2/reference2image", { scenes, image: boundedImage(WEBP), maxBodyBytes: 20 * MB });
+    }
+    case "zhipu": {
+      const scenes = !video ? void 0 : id === "cogvideox-3" ? CLASSIC : id === "vidu2-reference" ? ["reference"] : id.endsWith("-start-end") ? ["pair"] : id.endsWith("-image") ? ["first"] : void 0;
+      return add(`https://docs.bigmodel.cn/api-reference/模型-api/${video ? "视频生成异步" : "图像生成"}.md`, `/paas/v4/${video ? "videos" : "images"}/generations`, {
+        scenes,
+        ...id === "cogvideox-3" && { pairCarriers: PUBLIC },
+        ...video && /^cogvideox/.test(id) && { image: boundedImage(JPG_PNG, 5 * MB) },
+        ...video && /^vidu/.test(id) && { image: boundedImage(WEBP, 50 * MB) }
+      });
+    }
+    case "tencent":
+      return add(`https://cloud.tencent.com/document/product/1823/${video ? "137202" : "135745"}`, `/v1/wand/hunyuan-${video ? "video/generation" : "image/v35-generation"}`, { image: boundedImage(JPG_PNG, (video ? 10 : 20) * MB) });
+    case "baidu":
+      return add(`https://cloud.baidu.com/doc/qianfan-api/s/${video ? "8mwbylac7" : "8m7u6un8a"}`, video ? "/v2/mm/ernie/ernie-wizshot-me" : "/v2/musesteamer/images/generations", { carriers: [] });
+    case "google":
+      return add(`https://aistudio.google.com/docs/${video ? "omni" : "image-generation"}.md`, "/v1beta/interactions", { scenes: video ? framesAndRefs : void 0, carriers: hasImages ? [...INLINE, "provider_id"] : [], providerUri: "gemini-files:", image: boundedImage(MINIMAX) });
+    case "openai":
+      if (context.baseUrl && !/^https:\/\/api\.openai\.com(?:\/v1)?\/?$/i.test(context.baseUrl)) {
+        return { ...contract, status: "unverified", carriers: [], route: "/images/generations" };
+      }
+      return add("https://developers.openai.com/api/reference/resources/images/methods/edit.md", "/v1/images/generations | /v1/images/edits", { carriers: hasImages ? [...INLINE, "provider_id"] : [], providerFileId: true, image: boundedImage(WEBP, 50 * MB) });
+    case "siliconflow":
+      return add("https://docs.siliconflow.cn/docs/api/images-generations-post", "/v1/images/generations", { carriers: [] });
+    case "mote":
+      return { ...contract, status: "unverified", route: "/media/v1/{images,videos}", carriers: hasImages ? PUBLIC : [] };
+    default:
+      return { ...contract, status: "unverified", carriers: hasImages ? PUBLIC : [] };
+  }
+}
+function sceneOf(references) {
+  const first = references.some((r) => r.role === "first_frame");
+  const last = references.some((r) => r.role === "last_frame");
+  const ordinary = references.some((r) => !r.role || r.role === "reference");
+  if (first || last) return ordinary ? "mixed" : first && last ? "pair" : first ? "first" : "last";
+  return ordinary ? "reference" : "text";
+}
+function carrierOf(ref) {
+  if (ref.stagedId || ref.sourceSubmissionId || /^blob:|^\/api\/mycreator\/asset(?:\?|$)/i.test(ref.url || "")) return "bytes";
+  if (/^data:/i.test(ref.url || "")) return "data_url";
+  if (ref.file_id || ref.asset_id || /^(?:mm_file|asset|oss):/i.test(ref.url || "")) return "provider_id";
+  if (/^https?:\/\//i.test(ref.url || "")) return "public_url";
+  return void 0;
+}
+function mediaInputIssue(model, references, { allowAdvanced = false } = {}) {
+  const contract = mediaContractFor(model);
+  const roleError = (key, index) => ({ code: "reference_role_unsupported", key, index });
+  const combination = (key) => ({ code: "reference_combination_invalid", key });
+  if (contract.status === "requires_configuration") return { code: "model_configuration_required", key: "issueModelConfiguration" };
+  if (model.requiresAdvancedInput && !allowAdvanced) return { code: "advanced_input_required", key: "issueAdvancedInput" };
+  const scene = sceneOf(references);
+  const counts = /* @__PURE__ */ new Map();
+  const images = references.filter((reference) => !reference.type || reference.type === "image").length;
+  for (let index = 0; index < references.length; index += 1) {
+    const ref = references[index];
+    const role = ref.role || "reference";
+    const type = ref.type || "image";
+    const carrier = carrierOf(ref);
+    const sourceError = { code: "reference_source_unsupported", key: "issueReferenceSource", index };
+    if (type !== "image") {
+      if (!contract.permitAudioVideo || role !== "reference" || carrier !== "public_url" && carrier !== "provider_id") return roleError("issueRefsUnsupported", index);
+      if (scene === "mixed") return combination("issueFramesAndRefs");
+      continue;
+    }
+    const rule = model.references?.find((r) => r.role === role && r.type === type);
+    if (!rule?.max_items || !contract.carriers.length) return roleError(role === "reference" ? "issueRefsUnsupported" : "issueFramesUnsupported", index);
+    const key = `${role}:${type}`;
+    const count = (counts.get(key) || 0) + 1;
+    counts.set(key, count);
+    if (count > rule.max_items) return { code: "reference_limit", key: "issueRefsLimit", count: rule.max_items, index };
+    const allowed = scene === "pair" && contract.pairCarriers ? contract.pairCarriers : contract.carriers;
+    if (!carrier || !allowed.includes(carrier)) return sourceError;
+    if (carrier === "provider_id") {
+      const valid = ref.file_id && contract.providerFileId || ref.asset_id && contract.providerUri === "asset:" || ref.url && contract.providerUri && ref.url.toLowerCase().startsWith(contract.providerUri);
+      if (!valid) return sourceError;
+    }
+  }
+  if (contract.maxImages !== void 0 && images > contract.maxImages) return { code: "reference_limit", key: "issueRefsLimit", count: contract.maxImages };
+  const scenes = contract.scenes ?? (model.type === "video" ? ["text", "reference", "first", "pair"] : ["text", "reference"]);
+  if (scenes.includes(scene)) return null;
+  if (scene === "mixed") return combination("issueFramesAndRefs");
+  if (scene === "last") return combination("issueLastFrameNeedsFirst");
+  if (scene === "first" && scenes.includes("pair")) return combination("issueFirstFrameNeedsLast");
+  return combination("issueReferenceRequired");
+}
+var MEDIA_CONTROLS = ["aspectRatio", "resolution", "duration", "generateAudio"];
+function optionsFrom(rule) {
+  if (rule?.enum?.length) return [...rule.enum];
+  if (Number.isSafeInteger(rule?.minimum) && Number.isSafeInteger(rule?.maximum) && rule.maximum - rule.minimum <= 120 && rule.maximum >= rule.minimum) {
+    return Array.from({ length: rule.maximum - rule.minimum + 1 }, (_, i) => i + rule.minimum);
+  }
+  if (typeof rule?.default === "boolean") return [false, true];
+  return [];
+}
+function canonicalValue(values, value) {
+  return values.find((entry) => typeof entry === "string" && typeof value === "string" ? entry.toLowerCase() === value.toLowerCase() : entry === value);
+}
+function resolveMediaParameters(model, scene, desired) {
+  const controls = {};
+  const values = {};
+  const params = {};
+  if (!model) return { controls, values, params };
+  const p = model.parameters || {};
+  const provider = mediaContractFor(model).provider;
+  const video = model.type === "video";
+  const frame = scene === "first" || scene === "last" || scene === "pair" || scene === "mixed";
+  const h3 = /^(minimax|minimax-cn)$/.test(provider) && model.id.startsWith("MiniMax-H3") && video;
+  const hailuo = /^(minimax|minimax-cn)$/.test(provider) && model.id === "MiniMax-Hailuo-02" && scene !== "first";
+  function record2(control, field, spec, filter) {
+    const options = optionsFrom(spec).filter((value) => !filter || filter(value));
+    if (!options.length) return;
+    const adaptiveDefault = control === "aspectRatio" && scene === "reference" && (h3 || provider === "metaso" && !model?.id.startsWith("happywan"));
+    const defaultValue = (adaptiveDefault ? canonicalValue(options, "adaptive") : void 0) ?? canonicalValue(options, spec?.default) ?? (control === "aspectRatio" ? canonicalValue(options, "16:9") : void 0) ?? options[0];
+    const choice = canonicalValue(options, desired[control]) ?? defaultValue;
+    controls[control] = { field, options, defaultValue, ...options.length === 1 ? { fixed: choice } : {} };
+    if (choice !== void 0) {
+      values[control] = choice;
+      params[field] = choice;
+    }
+  }
+  const forceArkAdaptive = frame && provider === "volcengine" && model.id.startsWith("doubao-seedance-2-5");
+  if (forceArkAdaptive || frame && (h3 || provider === "tencent" || provider === "vidu")) {
+    controls.aspectRatio = { field: "aspect_ratio", options: [], automatic: true, ...forceArkAdaptive ? { fixed: "adaptive" } : {} };
+    if (forceArkAdaptive) params.aspect_ratio = "adaptive";
+  } else {
+    const removeAdaptive = video && (h3 && (scene === "text" || /-Lite$|-NC$/i.test(model.id)) || scene === "text" && (["volcengine", "vidu"].includes(provider) || provider === "metaso" && !model.id.startsWith("happywan"))) || !video && provider === "vidu" && scene === "text";
+    record2("aspectRatio", "aspect_ratio", p.aspect_ratio, (value) => !removeAdaptive || !/^(adaptive|auto)$/i.test(String(value)));
+  }
+  record2("resolution", p.resolution ? "resolution" : "size", p.resolution || p.size, (value) => !hailuo || /^768p$|^1080p$/i.test(String(value)));
+  record2("duration", "duration", video ? p.duration : void 0, (value) => {
+    if (provider === "google" && scene === "pair") return Number(value) <= 10;
+    if (provider === "vidu" && model.id === "viduq3-turbo" && scene === "reference") return Number(value) >= 3;
+    if (provider === "metaso" && model.id === "MiniMax-H3" && values.resolution === "2K") return Number(value) <= 15;
+    if (video && /^(minimax|minimax-cn)$/.test(provider) && !h3 && /1080p/i.test(String(values.resolution))) return value === 6;
+    return true;
+  });
+  const audio = p.generate_audio || p.audio || p.with_audio;
+  if (video) record2("generateAudio", "generateAudio", audio);
+  return { controls, values, params };
+}
+
+// src/host/creator_api_sdk/core/input.ts
+var fail = (code, message, details) => Object.assign(new Error(message), { code, details, submissionUnknown: false });
+var issues = {
+  issueModelConfiguration: "该模型需要本地区业务空间专属端点，请检查渠道配置",
+  issueReferenceSource: "该模型或素材角色不支持此来源；请选择可访问的公网图片或改用支持本地图的模型",
+  issueRefsUnsupported: "当前模型不支持普通参考图",
+  issueFramesUnsupported: "当前模型不支持该视频帧角色",
+  issueRefsLimit: "参考素材超过当前模型数量上限",
+  issueFramesAndRefs: "当前场景不能混用首尾帧和参考素材",
+  issueLastFrameNeedsFirst: "当前模型不接受单独尾帧，请添加首帧或移除尾帧",
+  issueFirstFrameNeedsLast: "当前模型需要首帧与尾帧成对输入",
+  issueReferenceRequired: "当前模型需要选择符合场景的参考素材"
+};
+function prepareGenerationInput(model, input) {
+  input.signal?.throwIfAborted();
+  const references = toReferences(input.references, input.signal) || [];
+  const issue = mediaInputIssue(model, references, { allowAdvanced: true });
+  if (issue) throw fail(issue.code, `${issues[issue.key] || "媒体参考素材无效"}${issue.index === void 0 ? "" : `（第 ${issue.index + 1} 项）`}`, issue);
+  const contract = mediaContractFor(model);
+  for (const [index, row] of references.entries()) {
+    if (row.type !== "image" || !row.url?.startsWith("data:")) continue;
+    const image = parseImageDataUrl(row.url);
+    const limits = contract.image;
+    if (limits?.acceptedMimeTypes && !limits.acceptedMimeTypes.includes(image.mimeType)) throw fail("reference_format_unsupported", `第 ${index + 1} 张参考图的格式不受支持`, { index, role: row.role });
+    if (limits?.maxBytes && image.byteLength > limits.maxBytes) throw fail("reference_too_large", `第 ${index + 1} 张参考图超过 ${limits.maxBytes} 字节`, { index, role: row.role, maxBytes: limits.maxBytes });
+  }
+  const scene = sceneOf(references);
+  const desired = {
+    aspectRatio: input.aspect_ratio,
+    resolution: input.resolution ?? input.size,
+    duration: input.duration,
+    generateAudio: input.generateAudio
+  };
+  const { controls, params } = resolveMediaParameters(model, scene, desired);
+  const next = { ...input, model: model.id, references };
+  for (const key of MEDIA_CONTROLS) {
+    const control = controls[key];
+    const field = control?.field || { aspectRatio: "aspect_ratio", resolution: "resolution", duration: "duration", generateAudio: "generateAudio" }[key];
+    const explicit = key === "resolution" && field === "size" ? next.size ?? next.resolution : next[field];
+    const compatibleAutomatic = control?.automatic && (explicit === control.fixed || contract.provider.startsWith("minimax") && explicit === "adaptive");
+    if (explicit !== void 0 && (!control || (control.automatic ? !compatibleAutomatic : canonicalValue(control.options, explicit) === void 0))) {
+      throw fail("model_parameter_unsupported", `当前模型或输入场景不支持参数 ${field} 的所选值`, { field, scene });
+    }
+    if (Object.hasOwn(params, field)) {
+      next[field] = params[field];
+      if (key === "resolution" && field === "size") delete next.resolution;
+    }
+  }
+  if (/^MiniMax-H3-Image/.test(model.id) && /^(minimax|minimax-cn)$/.test(contract.provider) && input.size && input.size !== "auto") {
+    if (input.aspect_ratio !== void 0 || input.resolution !== void 0) throw fail("model_parameter_unsupported", "固定像素尺寸不能同时指定比例或面积");
+    delete next.aspect_ratio;
+    delete next.resolution;
+  }
+  return next;
 }
 
 // src/host/creator_api_sdk/client.ts
@@ -2936,9 +3696,9 @@ function createCreatorClient(config) {
       try {
         current = await getTask(task.id, { model: task.model, type: task.type, signal });
         queryError = null;
-      } catch (error) {
+      } catch (error3) {
         signal?.throwIfAborted();
-        queryError = { message: redact(messageOf(error), apiKey), code: error?.code, at: Date.now(), failures: 1 };
+        queryError = { message: redact(messageOf(error3), apiKey), code: error3?.code, at: Date.now(), failures: 1 };
         break;
       }
     }
@@ -2951,7 +3711,7 @@ function createCreatorClient(config) {
       probeConnection: (current, signal) => probeMiniMaxConnection(current, signal),
       generateImage: async (current, input) => driver.generateImage(current, input),
       generateVideo: async (current, input) => driver.generateVideo(current, input),
-      getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal)
+      getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal, options?.model)
     };
   } else if (preset.provider === "openai" || preset.provider === "siliconflow") {
     adapter = createOpenAiAdapter(localTasks);
@@ -2975,16 +3735,26 @@ function createCreatorClient(config) {
     void current;
     return models.map((model) => ({ ...model, channelId: channel.id, channelName: channel.name, driver: channel.driver }));
   }
+  function catalog() {
+    return adapter.catalog(channel).map((model) => {
+      const mediaContract = mediaContractFor(model, { provider: preset.id, baseUrl: channel.baseUrl });
+      return { ...model, mediaContract, references: mediaContract.carriers.length ? model.references : [] };
+    });
+  }
+  function prepare(kind, input) {
+    const id = input.model || (kind === "image" ? preset.imageModel : preset.videoModel);
+    const model = catalog().find((item) => item.type === kind && item.id === id);
+    if (!model) throw Object.assign(new Error("当前渠道未提供所选媒体模型"), { code: "model_unavailable", submissionUnknown: false });
+    return prepareGenerationInput(model, input);
+  }
   async function generateImage(input) {
     if (!adapter.generateImage || !preset.imageModel) throw new Error(`${preset.name} 不支持图片生成`);
-    const model = input.model || preset.imageModel;
-    const task = await adapter.generateImage(channel, { ...input, model });
+    const task = await adapter.generateImage(channel, prepare("image", input));
     return preset.provider !== "minimax" && (input.waitSeconds || 0) > 0 ? settle(task, input.waitSeconds, channel, input.signal) : task;
   }
   async function generateVideo(input) {
     if (!adapter.generateVideo || !preset.videoModel) throw new Error(`${preset.name} 不支持视频生成，仅提供图片能力`);
-    const model = input.model || preset.videoModel;
-    const task = await adapter.generateVideo(channel, { ...input, model });
+    const task = await adapter.generateVideo(channel, prepare("video", input));
     return preset.provider !== "minimax" && (input.waitSeconds || 0) > 0 ? settle(task, input.waitSeconds, channel, input.signal) : task;
   }
   return {
@@ -2992,7 +3762,7 @@ function createCreatorClient(config) {
     preset,
     listModels(options = {}) {
       options.signal?.throwIfAborted();
-      const rows = adapter.catalog(channel);
+      const rows = catalog();
       return options.type ? rows.filter((model) => model.type === options.type) : rows;
     },
     async discoverModels(options = {}) {
@@ -3007,6 +3777,9 @@ function createCreatorClient(config) {
       }
       const result = await adapter.probeConnection(channel, options.signal);
       return { ...result, provider: preset.id };
+    },
+    validateGeneration(kind, input) {
+      prepare(kind, input);
     },
     generateImage,
     generateVideo,
@@ -3119,11 +3892,11 @@ function createModelCatalog({
           };
         }).filter((row) => row.id !== "")
       };
-    } catch (error) {
+    } catch (error3) {
       signal?.throwIfAborted();
-      throw Object.assign(new Error(redact(messageOf(error), effectiveKey)), {
-        cause: error,
-        code: error?.code
+      throw Object.assign(new Error(redact(messageOf(error3), effectiveKey)), {
+        cause: error3,
+        code: error3?.code
       });
     }
   }
@@ -3162,9 +3935,9 @@ function createMediaTasks({
     for (const channel of candidates) {
       try {
         return await queryByChannel(channel, taskId, signal, options);
-      } catch (error) {
+      } catch (error3) {
         signal?.throwIfAborted();
-        lastError = error;
+        lastError = error3;
       }
     }
     throw lastError instanceof Error ? lastError : new Error("task not found");
@@ -3176,9 +3949,9 @@ function createMediaTasks({
       signal?.throwIfAborted();
       try {
         results.push({ id, task: await getTask(String(id), void 0, signal) });
-      } catch (error) {
+      } catch (error3) {
         signal?.throwIfAborted();
-        results.push({ id, error: messageOf2(error) });
+        results.push({ id, error: messageOf(error3) });
       }
     }
     return results;
@@ -3198,9 +3971,9 @@ function createMediaTasks({
       try {
         if (channel.driver !== "mote" && cancelSdkTask) return await cancelSdkTask(channel, taskId, signal);
         return await request3(channel, `/media/v1/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST", signal });
-      } catch (error) {
+      } catch (error3) {
         signal?.throwIfAborted();
-        lastError = error;
+        lastError = error3;
       }
     }
     throw lastError instanceof Error ? lastError : new Error("task not found");
@@ -3215,17 +3988,17 @@ function createMediaTasks({
     let queryError = null;
     let failures = 0;
     while (PENDING_STATUSES2.has(current.status) && Date.now() < deadline) {
-      await abortableSleep2(Math.min(getPollIntervalMs(), Math.max(0, deadline - Date.now())), signal);
+      await abortableSleep(Math.min(getPollIntervalMs(), Math.max(0, deadline - Date.now())), signal);
       try {
         current = channel ? await queryByChannel(channel, task.id, signal, { model: task.model, type: task.type }) : await getTask(task.id, void 0, signal);
         failures = 0;
         queryError = null;
-      } catch (error) {
+      } catch (error3) {
         signal?.throwIfAborted();
         failures += 1;
         queryError = {
-          message: messageOf2(error),
-          code: error?.code,
+          message: messageOf(error3),
+          code: error3?.code,
           at: Date.now(),
           failures
         };
@@ -3235,6 +4008,126 @@ function createMediaTasks({
     return queryError ? { ...current, queryError } : current;
   }
   return { localTask, getTask, getTasks, cancelTask, settle };
+}
+
+// src/host/media/artifacts.ts
+import { spawn } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join as join5, relative, resolve as resolve3, isAbsolute as isAbsolute2 } from "node:path";
+var ASSET_PATH = "/api/mycreator/asset";
+function directoryOpenCommand(directory, platform = process.platform) {
+  if (platform === "darwin") return { command: "open", args: [directory] };
+  if (platform === "win32") return { command: "explorer", args: [directory] };
+  return { command: "xdg-open", args: [directory] };
+}
+async function revealDirectory(directory) {
+  const { command, args } = directoryOpenCommand(directory);
+  await new Promise((resolvePromise, reject) => {
+    const child = spawn(command, args, { stdio: "ignore", windowsHide: true });
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0) resolvePromise();
+      else reject(new Error(`${command} exited with code ${code ?? "unknown"}`));
+    });
+  });
+}
+function sniffMime(bytes) {
+  if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) return "image/png";
+  if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(0, 4)).toString("ascii") === "RIFF" && Buffer.from(bytes.subarray(8, 12)).toString("ascii") === "WEBP") return "image/webp";
+  if (bytes.length >= 6 && (Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF87a" || Buffer.from(bytes.subarray(0, 6)).toString("ascii") === "GIF89a")) return "image/gif";
+  if (bytes.length >= 12 && Buffer.from(bytes.subarray(4, 8)).toString("ascii") === "ftyp") return "video/mp4";
+  if (bytes.length >= 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return "video/webm";
+  return "application/octet-stream";
+}
+function extensionFor(artifact) {
+  const mime = String(artifact?.mime_type || "").toLowerCase();
+  if (mime.includes("png")) return "png";
+  if (mime.includes("jpeg") || mime.includes("jpg")) return "jpg";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("gif")) return "gif";
+  if (mime.includes("webm")) return "webm";
+  if (mime.includes("mp4")) return "mp4";
+  if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
+  if (mime.includes("wav")) return "wav";
+  return artifact?.kind === "video" ? "mp4" : "png";
+}
+function artifactUrlFor(localPath, outputDir) {
+  const rel = relative(resolve3(outputDir), resolve3(localPath));
+  if (!rel || rel.startsWith("..") || isAbsolute2(rel)) return "";
+  return `${ASSET_PATH}?path=${encodeURIComponent(rel.replace(/\\/g, "/"))}`;
+}
+function sanitizeSlug(value, fallback = "artifact") {
+  const cleaned = String(value || "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+  return cleaned || fallback;
+}
+async function downloadTaskArtifacts(task, outputDir, { artifactIndex, signal } = {}) {
+  const dir = resolve3(outputDir);
+  await mkdir(dir, { recursive: true });
+  const list = Array.isArray(task?.artifacts) ? task.artifacts : [];
+  const selected = Number.isInteger(artifactIndex) ? list.filter((_, idx) => idx === artifactIndex) : list;
+  const saved = [];
+  for (let i = 0; i < selected.length; i += 1) {
+    signal?.throwIfAborted();
+    const item = selected[i];
+    const index = Number.isInteger(item?.index) ? item.index : i;
+    if (typeof item?.local_path === "string" && item.local_path) {
+      const ext2 = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
+      const dest2 = join5(dir, basename(`${sanitizeSlug(task.id || "task")}-${index}.${ext2}`));
+      try {
+        const bytes = await readFile(item.local_path);
+        if (resolve3(item.local_path) !== dest2) await writeFile(dest2, bytes);
+        saved.push({
+          index,
+          kind: item.kind || task.type || "image",
+          path: resolve3(item.local_path) === dest2 ? item.local_path : dest2,
+          bytes: bytes.byteLength,
+          mime_type: item.mime_type || sniffMime(bytes)
+        });
+      } catch (err) {
+        saved.push({
+          index,
+          kind: item.kind || task.type || "image",
+          path: dest2,
+          error: err instanceof Error ? err.message : String(err)
+        });
+      }
+      continue;
+    }
+    if (typeof item?.url !== "string" || !/^https?:\/\//i.test(item.url)) {
+      saved.push({ index, kind: item?.kind || "image", path: "", error: "no downloadable url" });
+      continue;
+    }
+    const ext = extensionFor({ mime_type: item.mime_type, kind: item.kind || task.type });
+    const filename = `${sanitizeSlug(task.id || "task")}-${index}.${ext}`;
+    const dest = join5(dir, basename(filename));
+    try {
+      const fetchSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(45e3)]) : AbortSignal.timeout(45e3);
+      const response = await fetch(item.url, { signal: fetchSignal });
+      if (!response.ok) {
+        saved.push({ index, kind: item.kind || "image", path: dest, error: `HTTP ${response.status}` });
+        continue;
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      await writeFile(dest, bytes);
+      saved.push({
+        index,
+        kind: item.kind || task.type || "image",
+        path: dest,
+        bytes: bytes.byteLength,
+        mime_type: item.mime_type || sniffMime(bytes)
+      });
+    } catch (err) {
+      signal?.throwIfAborted();
+      saved.push({
+        index,
+        kind: item.kind || "image",
+        path: dest,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  }
+  return { dir, saved };
 }
 
 // src/host/media/service.ts
@@ -3292,8 +4185,8 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir, isChannelVeri
       const match = /^data:([^;,]+)?;base64,(.*)$/s.exec(artifact.url);
       if (!match) continue;
       const bytes = Buffer.from(match[2] || "", "base64");
-      const mimeType = artifact.mime_type || match[1] || sniffMime2(bytes);
-      const localPath = join5(dir, `${task.id}-${index}.${extensionFor({ mime_type: mimeType })}`);
+      const mimeType = artifact.mime_type || match[1] || sniffMime(bytes);
+      const localPath = join6(dir, `${task.id}-${index}.${extensionFor({ mime_type: mimeType })}`);
       await writeFile2(localPath, bytes);
       artifact.mime_type = mimeType;
       artifact.local_path = localPath;
@@ -3314,7 +4207,7 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir, isChannelVeri
   }
   async function saveArtifacts(task, options = {}) {
     const requestedDir = typeof options.outputDir === "string" ? options.outputDir.trim() : "";
-    if (requestedDir && !isAbsolute2(requestedDir)) {
+    if (requestedDir && !isAbsolute3(requestedDir)) {
       throw Object.assign(new Error("保存目录必须是绝对路径"), { code: "invalid_output_dir" });
     }
     return downloadTaskArtifacts(task, requestedDir || resolveOutputDir(), options);
@@ -3345,6 +4238,10 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir, isChannelVeri
     }
     return clientForChannel(channel).generateVideo(sdkInput({ ...input, model: modelId }));
   }
+  function validateGeneration(input, kind) {
+    const channel = requireChannel(channelById(input.channelId));
+    if (channel.driver !== "mote") clientForChannel(channel).validateGeneration?.(kind, input);
+  }
   return {
     configure,
     getConfig,
@@ -3354,6 +4251,7 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir, isChannelVeri
     listModels,
     probeConnection,
     modelInfo,
+    validateGeneration,
     generateImage,
     generateVideo,
     getTask,
@@ -3367,20 +4265,292 @@ function createMediaService(initialConfig, getDefaultWorkspaceDir, isChannelVeri
 }
 
 // src/host/media/submissions.ts
-import { createHash, randomUUID as randomUUID6 } from "node:crypto";
+import { createHash as createHash3, randomUUID as randomUUID8 } from "node:crypto";
+import {
+  closeSync as closeSync2,
+  existsSync,
+  linkSync,
+  mkdirSync as mkdirSync5,
+  openSync as openSync2,
+  readdirSync,
+  readFileSync as readFileSync4,
+  renameSync as renameSync3,
+  unlinkSync as unlinkSync2,
+  writeFileSync as writeFileSync5
+} from "node:fs";
+import { join as join8 } from "node:path";
+
+// src/host/media/private-assets.ts
+import { createHash as createHash2, randomUUID as randomUUID7 } from "node:crypto";
 import {
   closeSync,
-  existsSync,
-  mkdirSync as mkdirSync3,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync as mkdirSync4,
   openSync,
-  readdirSync,
-  readFileSync as readFileSync3,
+  readSync,
   realpathSync,
-  renameSync,
-  statSync,
-  writeFileSync as writeFileSync3
+  renameSync as renameSync2,
+  rmSync as rmSync2,
+  writeFileSync as writeFileSync4
 } from "node:fs";
-import { isAbsolute as isAbsolute3, join as join6, relative as relative2, resolve as resolve4 } from "node:path";
+import { isAbsolute as isAbsolute4, join as join7, relative as relative2, resolve as resolve4, sep } from "node:path";
+var MAX_STAGED_IMAGE_BYTES = 3 * 1024 * 1024 - 1024;
+var MAX_PRIVATE_SNAPSHOT_BYTES = 48 * 1024 * 1024;
+var MAX_PIXELS = 4e7;
+var ALLOWED_MIME = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+var ASSET_ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/;
+var DIGEST = /^[\da-f]{64}$/;
+var LEASE_ID = /^[A-Za-z0-9_-]{16,128}$/;
+function error(code, message, details) {
+  return Object.assign(new Error(message), { code, ...details ? { details } : {} });
+}
+function imageInvalid() {
+  throw error("invalid_reference", "参考图不是可识别的 JPEG、PNG、WebP 或 GIF，或文件已损坏");
+}
+function imageTooLarge(limitBytes) {
+  throw error("reference_too_large", "参考图超过本地处理字节上限，请压缩后再试", { limitBytes });
+}
+function missingImage() {
+  throw error("reference_expired", "参考图已过期或不可读取，请重新选择");
+}
+function pngSize(bytes) {
+  if (bytes.length < 45 || bytes.readUInt32BE(0) !== 2303741511 || bytes.readUInt32BE(4) !== 218765834 || bytes.readUInt32BE(8) !== 13 || bytes.toString("ascii", 12, 16) !== "IHDR") return imageInvalid();
+  let idat = false;
+  for (let i = 33; i + 12 <= bytes.length; ) {
+    const n = bytes.readUInt32BE(i);
+    const next = i + 12 + n;
+    if (next > bytes.length) return imageInvalid();
+    const type = bytes.toString("ascii", i + 4, i + 8);
+    if (type === "IDAT" && n > 0) idat = true;
+    if (type === "IEND") {
+      if (!idat || n !== 0 || next !== bytes.length) return imageInvalid();
+      return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    }
+    i = next;
+  }
+  return imageInvalid();
+}
+function jpegSize(bytes) {
+  if (bytes.length < 12 || bytes.at(-2) !== 255 || bytes.at(-1) !== 217) return imageInvalid();
+  let size;
+  for (let i = 2; i + 4 <= bytes.length; ) {
+    if (bytes[i++] !== 255) return imageInvalid();
+    while (bytes[i] === 255 && i < bytes.length) i++;
+    const marker = bytes[i++];
+    if (i + 2 > bytes.length) return imageInvalid();
+    const len = bytes.readUInt16BE(i);
+    if (len < 2 || i + len > bytes.length) return imageInvalid();
+    if (marker >= 192 && marker <= 207 && ![196, 200, 204].includes(marker)) {
+      if (len < 8) return imageInvalid();
+      size = [bytes.readUInt16BE(i + 5), bytes.readUInt16BE(i + 3)];
+    }
+    if (marker === 218) return size || imageInvalid();
+    i += len;
+  }
+  return imageInvalid();
+}
+function webpSize(bytes) {
+  if (bytes.length < 25 || bytes.readUInt32LE(4) + 8 !== bytes.length) return imageInvalid();
+  const kind = bytes.toString("ascii", 12, 16);
+  const n = bytes.readUInt32LE(16);
+  if (n + 20 > bytes.length) return imageInvalid();
+  if (kind === "VP8X" && n === 10 && bytes.length > 30) return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1];
+  if (kind === "VP8L" && n >= 5 && bytes[20] === 47) {
+    const bits = bytes.readUInt32LE(21);
+    return [(bits & 16383) + 1, (bits >>> 14 & 16383) + 1];
+  }
+  if (kind === "VP8 " && n >= 10 && bytes.readUIntBE(23, 3) === 10289450) {
+    return [bytes.readUInt16LE(26) & 16383, bytes.readUInt16LE(28) & 16383];
+  }
+  return imageInvalid();
+}
+function inspectImage(bytes, claimedMime) {
+  const mime = sniffMime(bytes);
+  if (!ALLOWED_MIME.has(mime) || claimedMime && claimedMime !== mime) return imageInvalid();
+  const [width, height] = mime === "image/png" ? pngSize(bytes) : mime === "image/jpeg" ? jpegSize(bytes) : mime === "image/webp" ? webpSize(bytes) : bytes.length >= 20 && bytes.at(-1) === 59 ? [bytes.readUInt16LE(6), bytes.readUInt16LE(8)] : imageInvalid();
+  if (!width || !height) return imageInvalid();
+  if (width * height > MAX_PIXELS) throw error("reference_too_large", "参考图像素数过大，请缩小后再试", { maxPixels: MAX_PIXELS });
+  return { bytes, digest: createHash2("sha256").update(bytes).digest("hex"), mime, size: bytes.length, width, height };
+}
+function imageFromDataUrl(value, limitBytes = MAX_STAGED_IMAGE_BYTES) {
+  if (typeof value !== "string") return imageInvalid();
+  if (value.length > Math.ceil(limitBytes / 3) * 4 + 32) return imageTooLarge(limitBytes);
+  const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,/i.exec(value);
+  if (!match) return imageInvalid();
+  const encoded = value.slice(match[0].length);
+  if (!encoded || encoded.length % 4 !== 0 || /[^A-Za-z0-9+/=]/u.test(encoded)) return imageInvalid();
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.length > limitBytes) return imageTooLarge(limitBytes);
+  if (!bytes.length || bytes.toString("base64") !== encoded) return imageInvalid();
+  const mime = match[1].toLowerCase().replace("image/jpg", "image/jpeg");
+  return inspectImage(bytes, mime);
+}
+function privateImageDataUrl(image) {
+  return `data:${image.mime};base64,${image.bytes.toString("base64")}`;
+}
+function privateImageMetadata({ digest, mime, size, width, height }) {
+  return { digest, mime, size, width, height };
+}
+function contained(parent, path) {
+  const rel = relative2(parent, path);
+  return !!rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute4(rel);
+}
+function readFileBounded(path, limitBytes, signal) {
+  signal?.throwIfAborted();
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0));
+  try {
+    const stat2 = fstatSync(fd);
+    if (!stat2.isFile() || stat2.size <= 0) return imageInvalid();
+    if (stat2.size > limitBytes) return imageTooLarge(limitBytes);
+    const bytes = Buffer.allocUnsafe(stat2.size);
+    let offset = 0;
+    while (offset < bytes.length) {
+      signal?.throwIfAborted();
+      const n = readSync(fd, bytes, offset, Math.min(64 * 1024, bytes.length - offset), null);
+      if (n === 0) return missingImage();
+      offset += n;
+    }
+    if (fstatSync(fd).size !== stat2.size) return missingImage();
+    return bytes;
+  } finally {
+    closeSync(fd);
+  }
+}
+function readOwnedImage(outputDirectory, path, signal) {
+  if (!path || isAbsolute4(path) || /[\\\0]/u.test(path) || path.split("/").some((part) => !part || part === "." || part === "..")) {
+    throw error("reference_source_unsupported", "作品参考图路径无效，请重新选择");
+  }
+  let actual;
+  try {
+    const root = realpathSync(outputDirectory);
+    const target = resolve4(root, path);
+    actual = realpathSync(target);
+    if (!contained(root, actual) || target !== actual) throw error("reference_source_unsupported", "作品参考图路径无效，请重新选择");
+  } catch (cause) {
+    if (cause?.code === "reference_source_unsupported") throw cause;
+    return missingImage();
+  }
+  try {
+    return inspectImage(readFileBounded(actual, MAX_STAGED_IMAGE_BYTES, signal));
+  } catch (cause) {
+    signal?.throwIfAborted();
+    if (["invalid_reference", "reference_too_large", "reference_expired"].includes(cause?.code)) throw cause;
+    return missingImage();
+  }
+}
+function createPrivateAssetStore(directory, {
+  now = Date.now,
+  ttlMs = 10 * 60 * 1e3,
+  maxLeaseBytes = MAX_PRIVATE_SNAPSHOT_BYTES,
+  maxProfileBytes = 128 * 1024 * 1024,
+  maxLeaseItems = 64,
+  maxProfileItems = 256
+} = {}) {
+  const staged = /* @__PURE__ */ new Map();
+  let expiry;
+  function collectExpired() {
+    const timestamp = now();
+    for (const [id, item] of staged) if (item.until <= timestamp) staged.delete(id);
+    if (expiry) clearTimeout(expiry);
+    expiry = void 0;
+    if (staged.size) {
+      const first = Math.min(...Array.from(staged.values(), ({ until }) => until));
+      expiry = setTimeout(collectExpired, Math.max(1, first - timestamp));
+      expiry.unref();
+    }
+  }
+  function validLease(leaseId) {
+    if (typeof leaseId !== "string" || !LEASE_ID.test(leaseId)) {
+      throw error("invalid_reference", "参考图选择状态无效，请重新选择");
+    }
+    return leaseId;
+  }
+  function stageReference(dataUrl, rawLeaseId, signal) {
+    signal?.throwIfAborted();
+    const leaseId = validLease(rawLeaseId);
+    const image = imageFromDataUrl(dataUrl);
+    signal?.throwIfAborted();
+    collectExpired();
+    let profileBytes = 0;
+    let leaseBytes = 0;
+    let leaseItems = 0;
+    for (const item of staged.values()) {
+      profileBytes += item.image.size;
+      if (item.leaseId !== leaseId) continue;
+      if (item.image.digest === image.digest) return { assetId: item.assetId };
+      leaseItems++;
+      leaseBytes += item.image.size;
+    }
+    if (leaseBytes + image.size > maxLeaseBytes || profileBytes + image.size > maxProfileBytes || leaseItems + 1 > maxLeaseItems || staged.size + 1 > maxProfileItems) {
+      throw error("reference_quota_exceeded", "参考图暂存已达上限，请减少图片数量或缩小图片");
+    }
+    const assetId = randomUUID7();
+    staged.set(assetId, { assetId, image, leaseId, until: now() + ttlMs });
+    collectExpired();
+    return { assetId };
+  }
+  function getStaged(assetId, leaseId) {
+    const lease = validLease(leaseId);
+    collectExpired();
+    if (typeof assetId !== "string" || !ASSET_ID.test(assetId)) return missingImage();
+    const item = staged.get(assetId);
+    return !item || item.leaseId !== lease ? missingImage() : item.image;
+  }
+  function discardReferenceLease(rawLeaseId) {
+    const lease = validLease(rawLeaseId);
+    for (const [id, item] of staged) if (item.leaseId === lease) staged.delete(id);
+    collectExpired();
+  }
+  const frozenRoot = resolve4(directory, "frozen");
+  function removeOwnedTemporary(path) {
+    try {
+      rmSync2(path, { recursive: true, force: true });
+    } catch {
+    }
+  }
+  function freeze(images, signal) {
+    const id = randomUUID7();
+    const target = join7(frozenRoot, id);
+    const temporary = join7(frozenRoot, `.${id}.tmp`);
+    let madeTemporary = false;
+    try {
+      signal?.throwIfAborted();
+      mkdirSync4(resolve4(directory), { recursive: true, mode: 448 });
+      if (!lstatSync(resolve4(directory)).isDirectory()) throw new Error("invalid asset root");
+      mkdirSync4(frozenRoot, { recursive: true, mode: 448 });
+      if (!lstatSync(frozenRoot).isDirectory()) throw new Error("invalid asset root");
+      mkdirSync4(temporary, { mode: 448 });
+      madeTemporary = true;
+      for (const image of images) {
+        signal?.throwIfAborted();
+        if (!DIGEST.test(image.digest)) throw new Error("invalid asset digest");
+        writeFileSync4(join7(temporary, image.digest), image.bytes, { flag: "wx", mode: 384 });
+      }
+      renameSync2(temporary, target);
+    } catch {
+      if (madeTemporary) removeOwnedTemporary(temporary);
+      signal?.throwIfAborted();
+      throw error("submission_store_unavailable", "无法保存参考图快照，未提交生成");
+    }
+    return { id, rollback: () => removeOwnedTemporary(target) };
+  }
+  function readFrozen(bundle, metadata, signal) {
+    if (typeof bundle !== "string" || !ASSET_ID.test(bundle) || typeof metadata?.digest !== "string" || !DIGEST.test(metadata.digest)) return missingImage();
+    try {
+      const parent = join7(frozenRoot, bundle);
+      if (!lstatSync(frozenRoot).isDirectory() || !lstatSync(resolve4(directory)).isDirectory() || !lstatSync(parent).isDirectory()) return missingImage();
+      const image = inspectImage(readFileBounded(join7(parent, metadata.digest), 3 * 1024 * 1024, signal), metadata.mime);
+      if (image.digest !== metadata.digest || image.size !== metadata.size || image.width !== metadata.width || image.height !== metadata.height) return missingImage();
+      return image;
+    } catch {
+      signal?.throwIfAborted();
+      return missingImage();
+    }
+  }
+  return { stageReference, getStaged, discardReferenceLease, collectExpired, freeze, readFrozen };
+}
 
 // src/host/media/task-view.ts
 function trimTask(task) {
@@ -3437,6 +4607,8 @@ function summarize(task) {
 }
 
 // src/host/media/submissions.ts
+var MAX_SNAPSHOT_BYTES = 4 * 1024 * 1024;
+var MAX_SNAPSHOT_REFERENCES = 128;
 function failure(message, code) {
   return Object.assign(new Error(message), { code });
 }
@@ -3452,24 +4624,71 @@ function canonical(value) {
   }
   return value;
 }
-function createSubmissionStore(directory, media) {
+function encodeRecord(entry) {
+  if (entry.snapshotVersion !== 2) return JSON.stringify(entry);
+  const { snapshot, ...rest } = entry;
+  return JSON.stringify({ ...rest, snapshotV2: snapshot });
+}
+function decodeRecord(text) {
+  const entry = JSON.parse(text);
+  if (entry?.snapshotVersion !== 2) return entry;
+  const { snapshotV2, ...rest } = entry;
+  return { ...rest, snapshot: snapshotV2 };
+}
+function referenceError6(cause, referenceIndex) {
+  if (!(cause instanceof Error)) return failure("参考素材无效，请重新选择", "invalid_reference");
+  return Object.assign(cause, { details: { ...cause.details, referenceIndex } });
+}
+function formatSubmissionError(cause, apiKey) {
+  let message = cause instanceof Error ? cause.message : "生成失败，请检查模型参数与参考素材";
+  if (apiKey) message = message.split(apiKey).join("[redacted]");
+  return message.replace(/data:[^\s,"'<>]*;base64,[^\s,"'<>]*/gi, "[参考图数据]").replace(/(https?:\/\/[^?\s"'<>]+)\?[^\s"'<>]*/gi, "$1?[redacted]").replace(/[A-Za-z0-9+/]{128,}={0,2}/g, "[redacted]").slice(0, 1200);
+}
+function isExternalReferenceUrl(value) {
+  return /^(?:https?:\/\/|asset:\/\/|mm_file:\/\/|oss:\/\/)/i.test(value);
+}
+function referenceSource(reference) {
+  if (!reference || typeof reference !== "object" || Array.isArray(reference) || !["image", "video", "audio"].includes(reference.type)) {
+    throw failure("参考素材类型无效，请重新选择", "invalid_reference");
+  }
+  const fields = ["url", "file_id", "asset_id", "stagedId", "sourceSubmissionId"].filter((key) => reference[key] !== void 0);
+  if (fields.length !== 1 || typeof reference[fields[0]] !== "string" || !reference[fields[0]].trim() || reference.privateImage !== void 0 || reference.leaseId !== void 0 && fields[0] !== "stagedId" || reference.referenceIndex !== void 0 && fields[0] !== "sourceSubmissionId") {
+    throw failure("参考素材必须指定且只指定一种来源", "invalid_reference");
+  }
+  const role = reference.role ?? "reference";
+  const supported = reference.type === "image" ? ["reference", "reference_image", "first_frame", "last_frame"] : reference.type === "video" ? ["reference", "reference_video", "base_video"] : ["reference", "reference_audio"];
+  if (!supported.includes(role)) throw failure("参考素材角色无效，请重新选择", "reference_role_unsupported");
+  const name2 = typeof reference.name === "string" ? reference.name.split(/[/\\]/).at(-1)?.slice(0, 128) : void 0;
+  return { role, type: reference.type, ...name2 ? { name: name2 } : {}, source: fields[0] };
+}
+function createSubmissionStore(directory, media, {
+  privateAssets = createPrivateAssetStore(join8(directory, ".media-private")),
+  legacyDirectory
+} = {}) {
   const active = /* @__PURE__ */ new Map();
   const downloads = /* @__PURE__ */ new Map();
-  const paths = (id) => {
+  const paths = (id, preferredDirectory = directory) => {
     if (typeof id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(id)) {
       throw failure("submissionId is required", "submission_id_required");
     }
-    const name2 = createHash("sha256").update(id).digest("hex");
-    return { record: join6(directory, `${name2}.json`), claim: join6(directory, `${name2}.lock`) };
+    const name2 = createHash3("sha256").update(id).digest("hex");
+    return { record: join8(preferredDirectory, `${name2}.json`), claim: join8(preferredDirectory, `${name2}.lock`) };
+  };
+  const storedPaths = (id) => {
+    const current = paths(id);
+    if (!legacyDirectory || legacyDirectory === directory || existsSync(current.record) || existsSync(current.claim)) return current;
+    const legacy = paths(id, legacyDirectory);
+    return existsSync(legacy.record) || existsSync(legacy.claim) ? legacy : current;
   };
   function read(id) {
-    const filePath = paths(id).record;
+    const filePath = storedPaths(id).record;
     try {
-      const entry = JSON.parse(readFileSync3(filePath, "utf8"));
-      if (entry.id !== id || !entry.snapshot) throw new Error("invalid record");
+      const entry = decodeRecord(readFileSync4(filePath, "utf8"));
+      if (entry?.id !== id || !entry.snapshot) throw new Error("invalid record");
+      if (filePath !== paths(id).record && entry.snapshotVersion === 2) throw new Error("profile boundary");
       return entry;
-    } catch (error) {
-      if (error.code === "ENOENT") return null;
+    } catch (error3) {
+      if (error3.code === "ENOENT") return null;
       throw failure("生成记录不可读，请保留提交标识并核实结果", "submission_store_unavailable");
     }
   }
@@ -3480,15 +4699,33 @@ function createSubmissionStore(directory, media) {
     if (entry.task && !PENDING_STATUSES2.has(entry.task.status) && patch.task && PENDING_STATUSES2.has(patch.task.status)) {
       next.task = entry.task;
     }
-    const filePath = paths(id).record;
-    const temporary = `${filePath}.${randomUUID6()}.tmp`;
-    writeFileSync3(temporary, JSON.stringify(next), { mode: 384 });
-    renameSync(temporary, filePath);
+    const filePath = storedPaths(id).record;
+    const temporary = `${filePath}.${randomUUID8()}.tmp`;
+    try {
+      writeFileSync5(temporary, encodeRecord(next), { flag: "wx", mode: 384 });
+      renameSync3(temporary, filePath);
+    } finally {
+      try {
+        unlinkSync2(temporary);
+      } catch {
+      }
+    }
     return next;
+  }
+  function snapshotForClient(entry) {
+    if (entry.snapshotVersion !== 2) return entry.snapshot;
+    return {
+      ...entry.snapshot,
+      references: entry.snapshot.references.map((reference, referenceIndex) => {
+        if (!reference?.privateImage) return reference;
+        const { role, type, name: name2 } = reference;
+        return { role, type, ...name2 ? { name: name2 } : {}, sourceSubmissionId: entry.id, referenceIndex };
+      })
+    };
   }
   function view(entry, includeSnapshot = false) {
     let state = entry.state;
-    if (state === "prepared" && existsSync(paths(entry.id).claim)) state = active.has(entry.id) ? "submitting" : "unknown";
+    if (state === "prepared" && existsSync(storedPaths(entry.id).claim)) state = active.has(entry.id) ? "submitting" : "unknown";
     if (state === "submitting" && !active.has(entry.id) && !entry.task) state = "unknown";
     return {
       id: entry.id,
@@ -3511,22 +4748,60 @@ function createSubmissionStore(directory, media) {
         },
         saved: entry.saved || []
       } : {},
-      ...includeSnapshot ? { snapshot: entry.snapshot } : {}
+      ...includeSnapshot ? { snapshot: snapshotForClient(entry) } : {}
     };
   }
-  function prepare(id, raw, context) {
+  function imageForHistory(id, idx, signal) {
+    if (typeof idx !== "number" || !Number.isSafeInteger(idx) || idx < 0 || idx >= MAX_SNAPSHOT_REFERENCES) {
+      throw failure("历史参考图序号无效，请重新选择", "invalid_reference");
+    }
+    const entry = read(id);
+    const reference = entry?.snapshot?.references?.[idx];
+    if (reference?.type === "image") {
+      if (entry.snapshotVersion === 2 && reference.privateImage) return privateAssets.readFrozen(entry.assetBundleId, reference.privateImage, signal);
+      if (typeof reference.url === "string" && /^data:/i.test(reference.url)) return imageFromDataUrl(reference.url, 3 * 1024 * 1024);
+    }
+    throw failure("历史参考图已失效或不是已保存的图片，请重新选择", "reference_expired");
+  }
+  function referenceForEdit(id, idx, signal) {
+    signal?.throwIfAborted();
+    return { dataUrl: privateImageDataUrl(imageForHistory(id, idx, signal)) };
+  }
+  function referencesForDispatch(entry, signal) {
+    return (entry.snapshot.references || []).map((reference, index) => {
+      signal?.throwIfAborted();
+      try {
+        if (entry.snapshotVersion === 2 && reference?.privateImage) {
+          const { privateImage, ...rest2 } = reference;
+          return { ...rest2, url: privateImageDataUrl(privateAssets.readFrozen(entry.assetBundleId, privateImage, signal)) };
+        }
+        const { source, ...rest } = referenceSource(reference);
+        if (source === "url") {
+          const url = reference.url.trim();
+          if (rest.type === "image" && /^data:/i.test(url)) return { ...rest, url: privateImageDataUrl(imageFromDataUrl(url, 3 * 1024 * 1024)) };
+          if (isExternalReferenceUrl(url)) return { ...rest, url };
+        }
+        if (source === "file_id" || source === "asset_id") return { ...rest, [source]: reference[source].trim() };
+        throw failure("参考素材地址不能是本机文件或预览地址，请重新选择", "reference_source_unsupported");
+      } catch (cause) {
+        signal?.throwIfAborted();
+        throw referenceError6(cause, index);
+      }
+    });
+  }
+  function prepare(id, raw, context, { signal } = {}) {
+    signal?.throwIfAborted();
     paths(id);
     if (!raw || !["image", "video"].includes(raw.kind) || typeof raw.model !== "string" || !raw.model || typeof raw.prompt !== "string" || !raw.prompt.trim()) {
       throw failure("生成输入不完整", "invalid_snapshot");
     }
     const channel = media.channelById(raw.channelId);
-    if (!channel || !channel.enabled || !channel.apiKey) throw failure("请选择已配置的渠道和模型", "channel_unavailable");
     if (raw.params !== void 0 && (!raw.params || typeof raw.params !== "object" || Array.isArray(raw.params)) || raw.references !== void 0 && !Array.isArray(raw.references)) {
       throw failure("生成参数或参考素材格式错误", "invalid_snapshot");
     }
     const snapshot = JSON.parse(JSON.stringify({
       kind: raw.kind,
-      channelId: channel.id,
+      channelId: channel?.id ?? raw.channelId,
       model: raw.model,
       prompt: raw.prompt.trim(),
       params: raw.params && typeof raw.params === "object" && !Array.isArray(raw.params) ? raw.params : {},
@@ -3534,50 +4809,102 @@ function createSubmissionStore(directory, media) {
       ...typeof raw.originalPrompt === "string" ? { originalPrompt: raw.originalPrompt } : {}
     }));
     const encoded = JSON.stringify(snapshot);
-    if (Buffer.byteLength(encoded) > 4 * 1024 * 1024) throw failure("输入快照超过 4 MiB，请减少或压缩参考素材", "snapshot_too_large");
-    const fingerprint = createHash("sha256").update(JSON.stringify(canonical(snapshot))).digest("hex");
+    if (Buffer.byteLength(encoded) > MAX_SNAPSHOT_BYTES) throw failure("输入快照超过 4 MiB，请减少或压缩参考素材", "snapshot_too_large");
+    const fingerprint = createHash3("sha256").update(JSON.stringify(canonical(snapshot))).digest("hex");
     const existing = read(id);
     if (existing) {
       if (existing.fingerprint !== fingerprint) throw failure("同一提交标识不能用于不同输入", "submission_conflict");
       return view(existing);
     }
-    if (existsSync(paths(id).claim)) throw failure("提交标记已存在，结果待核实", "submission_unknown");
-    snapshot.references = snapshot.references.map((reference) => {
-      if (!reference || typeof reference !== "object" || !["image", "video", "audio"].includes(reference.type) || !(reference.url || reference.file_id || reference.asset_id)) {
-        throw failure("参考素材不完整", "invalid_reference");
+    if (existsSync(storedPaths(id).claim)) throw failure("提交标记已存在，结果待核实", "submission_unknown");
+    if (!channel || !channel.enabled || !channel.apiKey) throw failure("请选择已配置的渠道和模型", "channel_unavailable");
+    if (snapshot.references.length > MAX_SNAPSHOT_REFERENCES) {
+      throw failure("参考素材数量超过本地提交上限，请减少素材", "media_request_too_large");
+    }
+    const images = /* @__PURE__ */ new Map();
+    let privateBytes = 0;
+    snapshot.references = snapshot.references.map((reference, index) => {
+      signal?.throwIfAborted();
+      try {
+        const { source, ...rest } = referenceSource(reference);
+        let image;
+        if (source === "stagedId" && rest.type === "image") {
+          image = privateAssets.getStaged(reference.stagedId, reference.leaseId);
+        } else if (source === "sourceSubmissionId" && rest.type === "image") {
+          image = imageForHistory(reference.sourceSubmissionId, reference.referenceIndex, signal);
+        } else if (source === "url" && reference.url.startsWith(`${ASSET_PATH}?`) && rest.type === "image") {
+          const url = new URL(reference.url, "http://mycreator-owned.invalid");
+          const fields = [...url.searchParams];
+          if (url.hash || fields.length !== 1 || fields[0][0] !== "path") throw failure("作品参考图地址无效，请重新选择", "reference_source_unsupported");
+          image = readOwnedImage(media.resolveOutputDir(), fields[0][1], signal);
+        } else if (source === "url" && /^data:/i.test(reference.url.trim()) && rest.type === "image") {
+          image = imageFromDataUrl(reference.url.trim(), 3 * 1024 * 1024);
+        } else if (source === "url" && !isExternalReferenceUrl(reference.url.trim())) {
+          throw failure("参考素材地址不能是本机文件或预览地址，请重新选择", "reference_source_unsupported");
+        } else if (["url", "file_id", "asset_id"].includes(source)) {
+          return { ...rest, [source]: reference[source].trim() };
+        } else {
+          throw failure("本地参考素材仅接受图片", "reference_source_unsupported");
+        }
+        privateBytes += image.size;
+        if (privateBytes > MAX_PRIVATE_SNAPSHOT_BYTES) {
+          throw Object.assign(failure("参考图合计超过本地提交上限，请减少张数或压缩", "media_request_too_large"), {
+            details: { limitBytes: MAX_PRIVATE_SNAPSHOT_BYTES }
+          });
+        }
+        images.set(image.digest, image);
+        return { ...rest, privateImage: privateImageMetadata(image) };
+      } catch (cause) {
+        signal?.throwIfAborted();
+        throw referenceError6(cause, index);
       }
-      if (typeof reference.url !== "string" || !reference.url.startsWith(`${ASSET_PATH}?`)) return reference;
-      const requested = new URL(reference.url, "http://owned.invalid").searchParams.get("path");
-      const outputDirectory = media.resolveOutputDir();
-      const target = requested ? resolve4(outputDirectory, requested) : outputDirectory;
-      const rel = relative2(outputDirectory, target);
-      if (!rel || rel.startsWith("..") || isAbsolute3(rel) || reference.type !== "image") throw failure("本地参考素材路径无效", "invalid_reference");
-      const actual = realpathSync(target);
-      const actualRelative = relative2(realpathSync(outputDirectory), actual);
-      if (!actualRelative || actualRelative.startsWith("..") || isAbsolute3(actualRelative)) throw failure("本地参考素材路径无效", "invalid_reference");
-      if (statSync(actual).size > 25e5) throw failure("本地参考图过大，请压缩后重试", "snapshot_too_large");
-      const bytes = readFileSync3(actual);
-      return { ...reference, url: `data:${sniffMime2(bytes)};base64,${bytes.toString("base64")}` };
     });
-    if (Buffer.byteLength(JSON.stringify(snapshot)) > 4 * 1024 * 1024) throw failure("输入快照超过 4 MiB，请压缩参考素材", "snapshot_too_large");
-    mkdirSync3(directory, { recursive: true, mode: 448 });
+    if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_SNAPSHOT_BYTES) throw failure("输入快照超过 4 MiB，请压缩参考素材", "snapshot_too_large");
+    if (typeof media.validateGeneration === "function") {
+      media.validateGeneration({
+        ...snapshot.params,
+        channelId: snapshot.channelId,
+        model: snapshot.model,
+        prompt: snapshot.prompt,
+        references: snapshot.references.map((reference) => {
+          if (!reference.privateImage) return reference;
+          const { privateImage, ...rest } = reference;
+          return { ...rest, url: privateImageDataUrl(images.get(privateImage.digest)) };
+        })
+      }, snapshot.kind);
+    }
+    signal?.throwIfAborted();
+    const bundle = images.size ? privateAssets.freeze(images.values(), signal) : void 0;
     const entry = {
       id,
       snapshot,
+      ...bundle ? { snapshotVersion: 2, assetBundleId: bundle.id } : {},
       fingerprint,
       ...context ? { context } : {},
-      upstreamKey: randomUUID6(),
+      upstreamKey: randomUUID8(),
       state: "prepared",
       dispatched: false,
       createdAt: Date.now()
     };
+    const filePath = paths(id).record;
+    const temporary = `${filePath}.${randomUUID8()}.tmp`;
     try {
-      writeFileSync3(paths(id).record, JSON.stringify(entry), { flag: "wx", mode: 384 });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw failure("无法保存输入快照，未提交生成", "submission_store_unavailable");
+      signal?.throwIfAborted();
+      mkdirSync5(directory, { recursive: true, mode: 448 });
+      writeFileSync5(temporary, encodeRecord(entry), { flag: "wx", mode: 384 });
+      linkSync(temporary, filePath);
+    } catch (error3) {
+      bundle?.rollback();
+      signal?.throwIfAborted();
+      if (error3.code !== "EEXIST") throw failure("无法保存输入快照，未提交生成", "submission_store_unavailable");
       const winner = read(id);
-      if (winner.fingerprint !== fingerprint) throw failure("同一提交标识不能用于不同输入", "submission_conflict");
+      if (winner?.fingerprint !== fingerprint) throw failure("同一提交标识不能用于不同输入", "submission_conflict");
       return view(winner);
+    } finally {
+      try {
+        unlinkSync2(temporary);
+      } catch {
+      }
     }
     return view(entry);
   }
@@ -3589,9 +4916,9 @@ function createSubmissionStore(directory, media) {
       try {
         const task2 = await media.getTask(entry.task.id, entry.snapshot.channelId, signal, { model: entry.task.model, type: entry.task.type });
         entry = update(id, { task: task2, state: "accepted", error: null });
-      } catch (error) {
+      } catch (error3) {
         signal?.throwIfAborted();
-        return { ...view(entry, includeSnapshot), ...includeContext ? { context: entry.context || null } : {}, queryError: error.message };
+        return { ...view(entry, includeSnapshot), ...includeContext ? { context: entry.context || null } : {}, queryError: formatSubmissionError(error3, media.channelById(entry.snapshot.channelId)?.apiKey) };
       }
     }
     return { ...view(entry, includeSnapshot), ...includeContext ? { context: entry.context || null } : {} };
@@ -3602,50 +4929,54 @@ function createSubmissionStore(directory, media) {
     let entry = read(id);
     if (!entry) throw failure("请先保存生成输入", "submission_not_found");
     if (entry.state === "accepted" || entry.state === "failed") return get(id, { signal });
-    const claimPath = paths(id).claim;
+    const claimPath = storedPaths(id).claim;
     if (entry.state !== "prepared" || entry.dispatched) throw unknownFailure("提交结果待核实，请恢复查询，避免重复生成");
     let fd;
     try {
-      fd = openSync(claimPath, "wx", 384);
-    } catch (error) {
-      if (error.code === "EEXIST") throw unknownFailure("提交结果待核实，请恢复查询，避免重复生成");
+      fd = openSync2(claimPath, "wx", 384);
+    } catch (error3) {
+      if (error3.code === "EEXIST") throw unknownFailure("提交结果待核实，请恢复查询，避免重复生成");
       throw failure("无法保存提交锁，未提交生成", "submission_store_unavailable");
     }
     try {
-      writeFileSync3(fd, JSON.stringify({ id, at: Date.now() }));
+      writeFileSync5(fd, JSON.stringify({ id, at: Date.now() }));
     } finally {
-      closeSync(fd);
+      closeSync2(fd);
     }
     const run = (async () => {
       entry = update(id, { state: "submitting" });
       const { snapshot } = entry;
-      const input = {
-        ...snapshot.params,
-        model: snapshot.model,
-        channelId: snapshot.channelId,
-        prompt: snapshot.prompt,
-        references: snapshot.references,
-        idempotencyKey: entry.upstreamKey,
-        signal,
-        onDispatch: () => {
-          entry = update(id, { dispatched: true });
-        },
-        onAccepted: (task2) => {
-          entry = update(id, { dispatched: true, state: "accepted", task: task2, error: null });
-        }
-      };
       try {
+        const input = {
+          ...snapshot.params,
+          model: snapshot.model,
+          channelId: snapshot.channelId,
+          prompt: snapshot.prompt,
+          references: referencesForDispatch(entry, signal),
+          idempotencyKey: entry.upstreamKey,
+          signal,
+          onDispatch: () => {
+            entry = update(id, { dispatched: true });
+          },
+          onAccepted: (task3) => {
+            entry = update(id, { dispatched: true, state: "accepted", task: task3, error: null });
+          }
+        };
         const task2 = snapshot.kind === "video" ? await media.generateVideo(input) : await media.generateImage(input);
         entry = update(id, { dispatched: true, state: "accepted", task: task2, error: null });
         return view(entry);
-      } catch (error) {
+      } catch (error3) {
         const latest = read(id);
+        if (latest?.state === "accepted" && latest.task) return view(latest);
         const dispatched = latest?.dispatched === true;
-        const unknown = dispatched || error.code === "submission_unknown";
-        const errorInfo = { code: error.code || "generate_failed", message: error.message };
+        const status = error3?.httpStatus;
+        const explicitDenial = error3?.submissionUnknown === false || Number.isInteger(status) && status >= 400 && status < 500 && ![408, 409, 425].includes(status);
+        const unknown = error3?.submissionUnknown === true || error3?.code === "submission_unknown" || dispatched && !explicitDenial;
+        const message = formatSubmissionError(error3, media.channelById(snapshot.channelId)?.apiKey);
+        const errorInfo = { code: typeof error3?.code === "string" ? error3.code : "generate_failed", message };
         entry = update(id, { state: unknown ? "unknown" : "failed", error: errorInfo });
-        if (unknown) throw Object.assign(new Error(error.message), { code: "submission_unknown", submissionUnknown: true });
-        throw Object.assign(new Error(error.message), { code: error.code || "generate_failed", submissionUnknown: false });
+        if (unknown) throw unknownFailure(message);
+        throw Object.assign(new Error(message), { code: errorInfo.code, submissionUnknown: false, details: error3?.details });
       }
     })();
     active.set(id, run);
@@ -3683,19 +5014,33 @@ function createSubmissionStore(directory, media) {
     }
   }
   function listChat(limit = 30) {
-    if (!existsSync(directory)) return [];
     const entries = [];
-    for (const name2 of readdirSync(directory)) {
-      if (!name2.endsWith(".json")) continue;
-      try {
-        const entry = JSON.parse(readFileSync3(join6(directory, name2), "utf8"));
-        if (entry?.context?.source === "chat" && entry.snapshot && entry.id) entries.push(entry);
-      } catch {
+    const seen = /* @__PURE__ */ new Set();
+    for (const source of /* @__PURE__ */ new Set([directory, legacyDirectory])) {
+      if (!source || !existsSync(source)) continue;
+      for (const name2 of readdirSync(source)) {
+        if (!name2.endsWith(".json") || seen.has(name2)) continue;
+        seen.add(name2);
+        try {
+          const entry = decodeRecord(readFileSync4(join8(source, name2), "utf8"));
+          if (entry?.context?.source === "chat" && entry.snapshot && entry.id && (source === directory || entry.snapshotVersion !== 2)) entries.push(entry);
+        } catch {
+        }
       }
     }
     return entries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, limit).map((entry) => view(entry));
   }
-  return { prepare, generate, get, task, save, listChat };
+  return {
+    prepare,
+    generate,
+    get,
+    task,
+    save,
+    listChat,
+    referenceForEdit,
+    stageReference: privateAssets.stageReference,
+    discardReferenceLease: privateAssets.discardReferenceLease
+  };
 }
 
 // src/host/ui/bridge.ts
@@ -3769,7 +5114,8 @@ function createUiBridge() {
 }
 
 // src/host/routes/api.ts
-import { randomUUID as randomUUID8 } from "node:crypto";
+import { randomUUID as randomUUID11 } from "node:crypto";
+import { resolve as absolute } from "node:path";
 
 // src/host/workspace/preflight.ts
 import { execFile } from "node:child_process";
@@ -3830,30 +5176,40 @@ async function runPreflight({ refresh = false } = {}) {
 }
 
 // src/host/workspace/projects.ts
-import { copyFileSync, cpSync, existsSync as existsSync3, mkdirSync as mkdirSync4, readdirSync as readdirSync2, readFileSync as readFileSync4, realpathSync as realpathSync2, statSync as statSync2, writeFileSync as writeFileSync4 } from "node:fs";
-import { dirname, extname, isAbsolute as isAbsolute4, join as join7, relative as relative3, resolve as resolve5 } from "node:path";
+import { copyFileSync, cpSync, existsSync as existsSync6, mkdirSync as mkdirSync8, readdirSync as readdirSync3, readFileSync as readFileSync8, realpathSync as realpathSync3, statSync as statSync3, writeFileSync as writeFileSync8 } from "node:fs";
+import { dirname as dirname3, extname, isAbsolute as isAbsolute6, join as join12, relative as relative4, resolve as resolve6 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/host/workspace/views.ts
+var DERIVED_VIEW_PATHS = /* @__PURE__ */ new Set(["追踪/上下文.md", "追踪/伏笔.md", "追踪/时间线.md"]);
+function novelFileReadonly(rel) {
+  const norm = rel.replace(/\\/g, "/");
+  if (norm.startsWith(".novel/") || norm === ".novel") return { readonly: true, readonlyReason: "run_artifact" };
+  if (norm === "追踪/state.json") return { readonly: true, readonlyReason: "state" };
+  if (DERIVED_VIEW_PATHS.has(norm)) return { readonly: true, readonlyReason: "projection" };
+  return { readonly: false };
+}
 function classifyName(rel) {
   const norm = rel.replace(/\\/g, "/");
   const base = norm.split("/").pop() || norm;
-  if (/大纲/.test(norm) || /outline/i.test(norm)) return { view: "outline", label: "大纲" };
-  if (/正文/.test(norm) || /^第\d+章/.test(base) || base === "正文.md") return { view: "body", label: "正文" };
-  if (/时间线|追踪|timeline/i.test(norm)) return { view: "timeline", label: "追踪" };
-  if (/设定|角色|世界观/.test(norm)) return { view: "settings", label: "设定" };
+  if (norm.startsWith(".novel/")) return { view: "runs", label: "运行产物" };
+  if (/^大纲\//.test(norm) || /大纲/.test(norm) || /outline/i.test(norm)) return { view: "outline", label: "大纲" };
+  if (/^正文\//.test(norm) || norm === "正文.md" || /^第\d+章/.test(base) || base === "正文.md") return { view: "body", label: "正文" };
+  if (/^追踪\//.test(norm) || /时间线|追踪|timeline/i.test(norm)) return { view: "tracking", label: "追踪" };
+  if (/^设定\//.test(norm) || /设定|角色|世界观|人物|参考/.test(norm)) return { view: "settings", label: "设定" };
   return { view: "other", label: base };
 }
 function classifyFiles(files) {
   return files.map((f) => {
     const { view, label } = classifyName(f.path);
-    return { ...f, view, label };
+    const ro = f.type === "file" ? novelFileReadonly(f.path) : {};
+    return { ...f, view, label, ...ro };
   });
 }
 
 // src/host/workspace/zip.ts
 import { deflateRawSync, crc32 as zlibCrc32 } from "node:zlib";
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash4 } from "node:crypto";
 function u16(n) {
   const b = Buffer.alloc(2);
   b.writeUInt16LE(n, 0);
@@ -3950,32 +5306,291 @@ function buildZip(entries) {
   return Buffer.concat([...locals, centralDir, end]);
 }
 function sha12(data) {
-  return createHash2("sha256").update(data).digest("hex").slice(0, 12);
+  return createHash4("sha256").update(data).digest("hex").slice(0, 12);
 }
 
-// src/host/workspace/projects.ts
-var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".next", "dist", "build", ".DS_Store", "__pycache__", ".studio", "export"]);
-function resolveBundledCollectorDir() {
-  let cur = dirname(fileURLToPath(import.meta.url));
-  for (let i = 0; i < 4; i += 1) {
-    const candidate = join7(cur, "templates", "game", "collector");
-    if (existsSync3(join7(candidate, "game.json"))) return candidate;
-    cur = dirname(cur);
+// src/host/novel/store.ts
+import { createHash as createHash5, randomBytes as randomBytes2 } from "node:crypto";
+import {
+  existsSync as existsSync3,
+  mkdirSync as mkdirSync6,
+  readdirSync as readdirSync2,
+  readFileSync as readFileSync5,
+  realpathSync as realpathSync2,
+  renameSync as renameSync4,
+  rmSync as rmSync3,
+  statSync as statSync2,
+  writeFileSync as writeFileSync6
+} from "node:fs";
+import { dirname, isAbsolute as isAbsolute5, join as join9, relative as relative3, resolve as resolve5 } from "node:path";
+
+// src/host/novel/errors.ts
+var NovelError = class extends Error {
+  code;
+  details;
+  constructor(code, message, details) {
+    super(message);
+    this.name = "NovelError";
+    this.code = code;
+    this.details = details;
   }
-  return null;
+};
+function novelErrorPayload(error3) {
+  if (error3 instanceof NovelError) {
+    return {
+      code: error3.code,
+      message: error3.message,
+      ...error3.details === void 0 ? {} : { details: error3.details }
+    };
+  }
+  const code = typeof error3?.code === "string" ? error3.code : "novel_error";
+  return {
+    code,
+    message: error3 instanceof Error ? error3.message : String(error3),
+    ...error3?.details === void 0 ? {} : { details: error3.details }
+  };
 }
-function resolveInsideRoot(rootDir, relPath) {
+
+// src/host/novel/schema.ts
+var NOVEL_SCHEMA_VERSION = 1;
+var NOVEL_STAGE_ORDER = ["brief", "context_pack", "draft", "checks", "review", "commit", "projection"];
+var STAGE_STATUSES = ["pending", "running", "succeeded", "failed", "skipped", "waiting"];
+var RUN_STATUSES = ["queued", "running", "awaiting_commit", "succeeded", "failed", "cancelled", "projection_pending"];
+var RUN_ACTIONS = ["write_next", "rewrite_chapter", "review_chapter"];
+var FORESHADOW_STATUSES = ["open", "progressing", "deferred", "resolved", "superseded"];
+var FORESHADOW_IMPORTANCE = ["low", "medium", "high"];
+var REVEAL_STATUSES = ["hidden", "partial", "revealed"];
+var REVIEW_SEVERITIES = ["blocker", "major", "minor"];
+var REVIEW_CATEGORIES = ["setting", "timeline", "continuity", "character", "logic", "foreshadow", "style"];
+function isRecord2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isNonNegativeInt(value) {
+  return Number.isInteger(value) && value >= 0;
+}
+function isPositiveNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+function validateNovelState(value) {
+  const errors = [];
+  if (!isRecord2(value)) return { ok: false, errors: ["state 必须是 JSON 对象"] };
+  if (value.schema_version !== NOVEL_SCHEMA_VERSION) errors.push(`schema_version 必须为 ${NOVEL_SCHEMA_VERSION}`);
+  if (!isNonNegativeInt(value.state_revision)) errors.push("state_revision 必须是非负整数");
+  if (!isNonNegativeInt(value.last_chapter)) errors.push("last_chapter 必须是非负整数");
+  if (!isRecord2(value.book)) {
+    errors.push("book 必须是对象");
+  } else {
+    if (value.book.title !== void 0 && typeof value.book.title !== "string") errors.push("book.title 必须是字符串");
+    if (value.book.min_words_per_chapter !== void 0 && !isPositiveNumber(value.book.min_words_per_chapter)) {
+      errors.push("book.min_words_per_chapter 必须是正数");
+    }
+    if (value.book.target_words_per_chapter !== void 0 && !isPositiveNumber(value.book.target_words_per_chapter)) {
+      errors.push("book.target_words_per_chapter 必须是正数");
+    }
+    if (value.book.context_budget_chars !== void 0 && !isPositiveNumber(value.book.context_budget_chars)) {
+      errors.push("book.context_budget_chars 必须是正数");
+    }
+  }
+  if (!isRecord2(value.character_snapshots)) {
+    errors.push("character_snapshots 必须是对象");
+  } else {
+    for (const [name2, snapshot] of Object.entries(value.character_snapshots)) {
+      if (!isRecord2(snapshot)) {
+        errors.push(`character_snapshots.${name2} 必须是对象`);
+        continue;
+      }
+      if (!isNonNegativeInt(snapshot.as_of_chapter)) errors.push(`character_snapshots.${name2}.as_of_chapter 必须是非负整数`);
+      for (const field of ["identity", "location", "goal", "state", "abilities_resources"]) {
+        if (snapshot[field] !== void 0 && typeof snapshot[field] !== "string") {
+          errors.push(`character_snapshots.${name2}.${field} 必须是字符串`);
+        }
+      }
+      if (snapshot.relationships !== void 0) {
+        if (!isRecord2(snapshot.relationships) || !Object.values(snapshot.relationships).every((v) => typeof v === "string")) {
+          errors.push(`character_snapshots.${name2}.relationships 必须是字符串映射`);
+        }
+      }
+      for (const field of ["knowledge", "open_threads"]) {
+        if (snapshot[field] !== void 0 && !isStringArray(snapshot[field])) {
+          errors.push(`character_snapshots.${name2}.${field} 必须是字符串数组`);
+        }
+      }
+    }
+  }
+  if (!Array.isArray(value.foreshadows)) {
+    errors.push("foreshadows 必须是数组");
+  } else {
+    value.foreshadows.forEach((item, index) => {
+      if (!isRecord2(item)) {
+        errors.push(`foreshadows[${index}] 必须是对象`);
+        return;
+      }
+      if (typeof item.id !== "string" || !item.id) errors.push(`foreshadows[${index}].id 必须是非空字符串`);
+      if (typeof item.title !== "string") errors.push(`foreshadows[${index}].title 必须是字符串`);
+      if (!FORESHADOW_STATUSES.includes(item.status)) errors.push(`foreshadows[${index}].status 非法`);
+      if (item.planted_chapter !== void 0 && !isNonNegativeInt(item.planted_chapter)) {
+        errors.push(`foreshadows[${index}].planted_chapter 必须是非负整数`);
+      }
+      if (item.planned_payoff_chapter !== void 0 && !isNonNegativeInt(item.planned_payoff_chapter)) {
+        errors.push(`foreshadows[${index}].planned_payoff_chapter 必须是非负整数`);
+      }
+      if (item.importance !== void 0 && !FORESHADOW_IMPORTANCE.includes(item.importance)) {
+        errors.push(`foreshadows[${index}].importance 非法`);
+      }
+    });
+  }
+  if (!Array.isArray(value.timeline_events)) {
+    errors.push("timeline_events 必须是数组");
+  } else {
+    value.timeline_events.forEach((item, index) => {
+      if (!isRecord2(item)) {
+        errors.push(`timeline_events[${index}] 必须是对象`);
+        return;
+      }
+      if (typeof item.id !== "string" || !item.id) errors.push(`timeline_events[${index}].id 必须是非空字符串`);
+      if (!isNonNegativeInt(item.chapter)) errors.push(`timeline_events[${index}].chapter 必须是非负整数`);
+      if (typeof item.objective_fact !== "string") errors.push(`timeline_events[${index}].objective_fact 必须是字符串`);
+      if (typeof item.reader_knowledge !== "string") errors.push(`timeline_events[${index}].reader_knowledge 必须是字符串`);
+      if (!REVEAL_STATUSES.includes(item.reveal_status)) errors.push(`timeline_events[${index}].reveal_status 非法`);
+    });
+  }
+  if (!isStringArray(value.constraints)) errors.push("constraints 必须是字符串数组");
+  if (!isStringArray(value.next_chapter_commitments)) errors.push("next_chapter_commitments 必须是字符串数组");
+  if (!Array.isArray(value.chapter_summaries)) {
+    errors.push("chapter_summaries 必须是数组");
+  } else {
+    value.chapter_summaries.forEach((item, index) => {
+      if (!isRecord2(item)) {
+        errors.push(`chapter_summaries[${index}] 必须是对象`);
+        return;
+      }
+      if (!isNonNegativeInt(item.chapter)) errors.push(`chapter_summaries[${index}].chapter 必须是非负整数`);
+      if (typeof item.summary !== "string") errors.push(`chapter_summaries[${index}].summary 必须是字符串`);
+      if (item.content_hash !== void 0 && typeof item.content_hash !== "string") {
+        errors.push(`chapter_summaries[${index}].content_hash 必须是字符串`);
+      }
+      if (item.state_revision !== void 0 && !isNonNegativeInt(item.state_revision)) {
+        errors.push(`chapter_summaries[${index}].state_revision 必须是非负整数`);
+      }
+    });
+  }
+  return { ok: errors.length === 0, errors };
+}
+function validateDelta(value) {
+  const errors = [];
+  if (!isRecord2(value)) return { ok: false, errors: ["delta 必须是 JSON 对象"] };
+  if (value.schema_version !== void 0 && value.schema_version !== 1) errors.push("delta.schema_version 必须为 1");
+  if (typeof value.chapter_summary !== "string" || !value.chapter_summary.trim()) errors.push("chapter_summary 必须是非空字符串");
+  if (!Array.isArray(value.character_changes)) {
+    errors.push("character_changes 必须是数组");
+  } else {
+    value.character_changes.forEach((item, index) => {
+      if (!isRecord2(item) || typeof item.name !== "string" || !item.name.trim()) {
+        errors.push(`character_changes[${index}].name 必须是非空字符串`);
+        return;
+      }
+      if (!isRecord2(item.changes)) errors.push(`character_changes[${index}].changes 必须是对象`);
+    });
+  }
+  if (!Array.isArray(value.foreshadow_changes)) {
+    errors.push("foreshadow_changes 必须是数组");
+  } else {
+    value.foreshadow_changes.forEach((item, index) => {
+      if (!isRecord2(item)) {
+        errors.push(`foreshadow_changes[${index}] 必须是对象`);
+        return;
+      }
+      if (!["upsert", "advance", "resolve", "abandon"].includes(String(item.action))) {
+        errors.push(`foreshadow_changes[${index}].action 非法`);
+      }
+      if (typeof item.id !== "string" || !item.id) errors.push(`foreshadow_changes[${index}].id 必须是非空字符串`);
+      if (item.status !== void 0 && !FORESHADOW_STATUSES.includes(item.status)) {
+        errors.push(`foreshadow_changes[${index}].status 非法`);
+      }
+    });
+  }
+  if (!Array.isArray(value.timeline_events)) {
+    errors.push("timeline_events 必须是数组");
+  } else {
+    value.timeline_events.forEach((item, index) => {
+      if (!isRecord2(item)) {
+        errors.push(`timeline_events[${index}] 必须是对象`);
+        return;
+      }
+      if (typeof item.id !== "string" || !item.id) errors.push(`timeline_events[${index}].id 必须是非空字符串`);
+      if (item.chapter !== void 0 && !isNonNegativeInt(item.chapter)) errors.push(`timeline_events[${index}].chapter 必须是非负整数`);
+      if (typeof item.objective_fact !== "string") errors.push(`timeline_events[${index}].objective_fact 必须是字符串`);
+      if (item.reader_knowledge !== void 0 && typeof item.reader_knowledge !== "string") {
+        errors.push(`timeline_events[${index}].reader_knowledge 必须是字符串`);
+      }
+      if (!REVEAL_STATUSES.includes(item.reveal_status)) errors.push(`timeline_events[${index}].reveal_status 非法`);
+    });
+  }
+  if (!isStringArray(value.constraints)) errors.push("constraints 必须是字符串数组");
+  if (!isStringArray(value.next_chapter_commitments)) errors.push("next_chapter_commitments 必须是字符串数组");
+  return { ok: errors.length === 0, errors };
+}
+function parseOutlineChapter(fileName) {
+  const base = String(fileName).replace(/\\/g, "/").split("/").pop() || "";
+  if (base === "细纲.md") return 1;
+  const match = base.match(/^细纲_?第\s*0*(\d+)\s*章.*\.md$/u);
+  if (!match) return null;
+  const chapter = Number.parseInt(match[1] || "", 10);
+  return Number.isFinite(chapter) && chapter > 0 ? chapter : null;
+}
+function parseChapterFileName(fileName) {
+  const norm = String(fileName).replace(/\\/g, "/");
+  const base = norm.split("/").pop() || "";
+  if (base === "正文.md") return 1;
+  const match = base.match(/^第\s*0*(\d+)\s*章.*\.md$/u);
+  if (!match) return null;
+  const chapter = Number.parseInt(match[1] || "", 10);
+  return Number.isFinite(chapter) && chapter > 0 ? chapter : null;
+}
+function outlineBodyText(text) {
+  return String(text).replace(/\r\n?/g, "\n").replace(/^#{1,6}[^\n]*$/gm, "").replace(/<!--[\s\S]*?-->/g, "").replace(/(TODO|TBD|待补充|在此撰写|在此填写|占位|待写|请填写|待细化|待展开)/gi, "").replace(/^\s*[-*+]\s*/gm, "").replace(/[>*_`~]/g, "").replace(/\s+/g, "");
+}
+function outlineBodyChars(text) {
+  return outlineBodyText(text).length;
+}
+function chapterFileName(chapter) {
+  const width = Math.max(3, String(chapter).length);
+  return `正文/第${String(chapter).padStart(width, "0")}章.md`;
+}
+
+// src/host/novel/store.ts
+var STATE_REL = "追踪/state.json";
+var DERIVED_VIEWS = {
+  "追踪/上下文.md": "context",
+  "追踪/伏笔.md": "foreshadows",
+  "追踪/时间线.md": "timeline"
+};
+var DERIVED_PATHS = Object.keys(DERIVED_VIEWS);
+function normalizeText(text) {
+  return String(text ?? "").replace(/\r\n?/g, "\n");
+}
+function contentHash(text) {
+  const payload = typeof text === "string" ? normalizeText(text) : text;
+  return `sha256-12:${createHash5("sha256").update(payload).digest("hex").slice(0, 12)}`;
+}
+function shortHash(text) {
+  return contentHash(text).slice("sha256-12:".length);
+}
+function resolveNovelPath(rootDir, relPath) {
   const root = realpathSync2(resolve5(rootDir));
   const candidate = resolve5(root, relPath);
   const rel = relative3(root, candidate);
-  if (!rel || rel.startsWith("..") || isAbsolute4(rel)) {
-    throw new Error(`路径越界：${relPath}`);
+  if (!rel || rel.startsWith("..") || isAbsolute5(rel)) {
+    throw new NovelError("novel_path_escape", `路径越界：${relPath}`);
   }
   if (existsSync3(candidate)) {
     const actual = realpathSync2(candidate);
     const actualRel = relative3(root, actual);
-    if (!actualRel || actualRel.startsWith("..") || isAbsolute4(actualRel)) {
-      throw new Error(`符号链接越界：${relPath}`);
+    if (!actualRel || actualRel.startsWith("..") || isAbsolute5(actualRel)) {
+      throw new NovelError("novel_path_escape", `符号链接越界：${relPath}`);
     }
     return actual;
   }
@@ -3983,7 +5598,644 @@ function resolveInsideRoot(rootDir, relPath) {
   if (existsSync3(parent)) {
     const actualParent = realpathSync2(parent);
     const parentRel = relative3(root, actualParent);
-    if (parentRel.startsWith("..") || isAbsolute4(parentRel)) {
+    if (parentRel.startsWith("..") || isAbsolute5(parentRel)) {
+      throw new NovelError("novel_path_escape", `父目录越界：${relPath}`);
+    }
+  }
+  return candidate;
+}
+function writeAtomic(target, data) {
+  mkdirSync6(dirname(target), { recursive: true });
+  const tmp = `${target}.tmp-${process.pid}-${randomBytes2(4).toString("hex")}`;
+  try {
+    writeFileSync6(tmp, data);
+    renameSync4(tmp, target);
+  } catch (error3) {
+    try {
+      rmSync3(tmp, { force: true });
+    } catch {
+    }
+    throw error3;
+  }
+}
+function writeNovelFile(rootDir, relPath, data) {
+  const target = resolveNovelPath(rootDir, relPath);
+  writeAtomic(target, data);
+  return target;
+}
+function createInitialNovelState(title = "未命名小说") {
+  return {
+    schema_version: 1,
+    state_revision: 0,
+    last_chapter: 0,
+    book: {
+      title,
+      min_words_per_chapter: 2e3,
+      target_words_per_chapter: 3e3,
+      context_budget_chars: 12e3
+    },
+    character_snapshots: {},
+    foreshadows: [],
+    timeline_events: [],
+    constraints: [],
+    next_chapter_commitments: [],
+    chapter_summaries: []
+  };
+}
+function stateFile(rootDir) {
+  return join9(rootDir, STATE_REL);
+}
+function readNovelState(rootDir) {
+  const file = stateFile(rootDir);
+  if (!existsSync3(file)) {
+    throw new NovelError("novel_state_missing", "尚未初始化：缺少 追踪/state.json，请先初始化小说目录");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync5(file, "utf8"));
+  } catch (error3) {
+    throw new NovelError("novel_state_invalid", `追踪/state.json 不是合法 JSON：${error3 instanceof Error ? error3.message : String(error3)}`);
+  }
+  const validation = validateNovelState(parsed);
+  if (!validation.ok) {
+    throw new NovelError("novel_state_invalid", `追踪/state.json 校验失败：${validation.errors.slice(0, 6).join("；")}`, validation.errors);
+  }
+  return parsed;
+}
+function tryReadNovelState(rootDir) {
+  const file = stateFile(rootDir);
+  if (!existsSync3(file)) return { exists: false, state: null, errors: ["缺少 追踪/state.json"] };
+  try {
+    const parsed = JSON.parse(readFileSync5(file, "utf8"));
+    const validation = validateNovelState(parsed);
+    return { exists: true, state: validation.ok ? parsed : null, errors: validation.errors };
+  } catch (error3) {
+    return { exists: true, state: null, errors: [error3 instanceof Error ? error3.message : String(error3)] };
+  }
+}
+function listOutlineCandidates(rootDir) {
+  const dir = join9(rootDir, "大纲");
+  if (!existsSync3(dir)) return [];
+  let entries = [];
+  try {
+    entries = readdirSync2(dir);
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const name2 of entries) {
+    const chapter = parseOutlineChapter(name2);
+    if (chapter === null) continue;
+    out.push({ chapter, fileName: name2, path: `大纲/${name2}` });
+  }
+  return out.sort((a, b) => a.chapter - b.chapter || a.fileName.localeCompare(b.fileName));
+}
+function findOutlineCandidates(rootDir, chapter) {
+  return listOutlineCandidates(rootDir).filter((item) => item.chapter === chapter);
+}
+function readOutlineState(rootDir, chapter) {
+  const matches = findOutlineCandidates(rootDir, chapter);
+  if (matches.length === 0) {
+    return {
+      chapter,
+      found: false,
+      ready: false,
+      chars: 0,
+      path: null,
+      ambiguous: false,
+      candidates: [],
+      reason: "missing"
+    };
+  }
+  if (matches.length > 1) {
+    return {
+      chapter,
+      found: true,
+      ready: false,
+      chars: 0,
+      path: null,
+      ambiguous: true,
+      candidates: matches.map((item) => item.path),
+      reason: "ambiguous"
+    };
+  }
+  const match = matches[0];
+  let text = "";
+  try {
+    text = readFileSync5(join9(rootDir, match.path), "utf8");
+  } catch {
+    return {
+      chapter,
+      found: true,
+      ready: false,
+      chars: 0,
+      path: match.path,
+      ambiguous: false,
+      candidates: [match.path],
+      reason: "unreadable"
+    };
+  }
+  const chars2 = outlineBodyChars(text);
+  return {
+    chapter,
+    found: text.length > 0,
+    ready: chars2 >= 40,
+    chars: chars2,
+    path: match.path,
+    ambiguous: false,
+    candidates: [match.path],
+    reason: chars2 >= 40 ? "ready" : "shell"
+  };
+}
+function listBodyChapters(rootDir) {
+  const out = [];
+  const rootBody = join9(rootDir, "正文.md");
+  if (existsSync3(rootBody)) {
+    out.push({ chapter: 1, fileName: "正文.md", path: "正文.md" });
+  }
+  const dir = join9(rootDir, "正文");
+  if (existsSync3(dir)) {
+    let entries = [];
+    try {
+      entries = readdirSync2(dir);
+    } catch {
+      entries = [];
+    }
+    for (const name2 of entries) {
+      const chapter = parseChapterFileName(name2);
+      if (chapter === null) continue;
+      if (!name2.endsWith(".md")) continue;
+      out.push({ chapter, fileName: name2, path: `正文/${name2}` });
+    }
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return out.filter((item) => {
+    if (seen.has(item.path)) return false;
+    seen.add(item.path);
+    return true;
+  }).sort((a, b) => a.chapter - b.chapter || a.path.localeCompare(b.path));
+}
+function findBodyChapter(rootDir, chapter) {
+  return listBodyChapters(rootDir).find((item) => item.chapter === chapter) || null;
+}
+function readBodyChapterText(rootDir, chapter) {
+  const entry = findBodyChapter(rootDir, chapter);
+  if (!entry) return null;
+  try {
+    return { path: entry.path, text: readFileSync5(join9(rootDir, entry.path), "utf8") };
+  } catch {
+    return null;
+  }
+}
+function targetChapterPath(rootDir, chapter) {
+  return findBodyChapter(rootDir, chapter)?.path || chapterFileName(chapter);
+}
+function countNovelWords(rootDir) {
+  let totalWords = 0;
+  const chapters = listBodyChapters(rootDir);
+  for (const item of chapters) {
+    try {
+      totalWords += normalizeText(readFileSync5(join9(rootDir, item.path), "utf8")).replace(/\s+/g, "").length;
+    } catch {
+    }
+  }
+  return { totalWords, chapterCount: chapters.length };
+}
+function listFilePathsRecursive(dir, base = dir, out = []) {
+  if (!existsSync3(dir)) return out;
+  let entries = [];
+  try {
+    entries = readdirSync2(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    const full = join9(dir, entry.name);
+    if (entry.isDirectory()) listFilePathsRecursive(full, base, out);
+    else if (entry.isFile()) out.push(relative3(base, full).replace(/\\/g, "/"));
+  }
+  return out;
+}
+var PROTECTED_ROOTS = ["正文", "追踪", "大纲", "设定"];
+function snapshotProtected(rootDir) {
+  const files = [];
+  const dirs = [];
+  for (const relDir of PROTECTED_ROOTS) {
+    const fullDir = join9(rootDir, relDir);
+    if (!existsSync3(fullDir)) continue;
+    dirs.push(relDir);
+    for (const rel of listFilePathsRecursive(fullDir)) {
+      const abs = join9(fullDir, rel);
+      let info = null;
+      try {
+        info = statSync2(abs);
+      } catch {
+        continue;
+      }
+      if (!info.isFile()) continue;
+      const buf = readFileSync5(abs);
+      const path = `${relDir}/${rel}`;
+      files.push({ path, hash: contentHash(buf), contentBase64: buf.toString("base64") });
+    }
+  }
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  const hash = contentHash(files.map((f) => `${f.path}:${f.hash}`).join("\n"));
+  return { files, dirs, hash };
+}
+function diffProtected(snapshot, rootDir) {
+  const current = snapshotProtected(rootDir);
+  const before = new Map(snapshot.files.map((item) => [item.path, item.hash]));
+  const after = new Map(current.files.map((item) => [item.path, item.hash]));
+  const changes = [];
+  for (const [path, hash] of before) {
+    if (!after.has(path)) changes.push({ path, kind: "deleted" });
+    else if (after.get(path) !== hash) changes.push({ path, kind: "modified" });
+  }
+  for (const path of after.keys()) {
+    if (!before.has(path)) changes.push({ path, kind: "added" });
+  }
+  return changes;
+}
+function restoreProtected(snapshot, rootDir) {
+  const current = snapshotProtected(rootDir);
+  const original = new Map(snapshot.files.map((item) => [item.path, item]));
+  for (const item of current.files) {
+    if (original.has(item.path)) continue;
+    try {
+      rmSync3(join9(rootDir, item.path), { force: true });
+    } catch {
+    }
+  }
+  for (const item of snapshot.files) {
+    const target = join9(rootDir, item.path);
+    mkdirSync6(dirname(target), { recursive: true });
+    writeAtomic(target, Buffer.from(item.contentBase64, "base64"));
+  }
+  try {
+    const now = snapshotProtected(rootDir);
+    if (now.hash !== snapshot.hash) {
+      for (const item of snapshot.files) {
+        writeAtomic(join9(rootDir, item.path), Buffer.from(item.contentBase64, "base64"));
+      }
+    }
+  } catch {
+  }
+}
+function listDerivedMissing(rootDir) {
+  return DERIVED_PATHS.filter((rel) => !existsSync3(join9(rootDir, rel)));
+}
+function isProjectionFile(rootDir, rel) {
+  const full = join9(rootDir, rel);
+  if (!existsSync3(full)) return false;
+  try {
+    const head = readFileSync5(full, "utf8").split("\n")[0] || "";
+    return /^> 由 MyCreator 投影生成 · 依据 state_revision=\d+ · 请勿手改/.test(head);
+  } catch {
+    return false;
+  }
+}
+
+// src/host/novel/scaffold.ts
+import { existsSync as existsSync5, mkdirSync as mkdirSync7, readFileSync as readFileSync7, renameSync as renameSync5, writeFileSync as writeFileSync7 } from "node:fs";
+import { dirname as dirname2, join as join11 } from "node:path";
+
+// src/host/novel/projection.ts
+import { existsSync as existsSync4, readFileSync as readFileSync6 } from "node:fs";
+import { join as join10 } from "node:path";
+function projectionHeader(stateRevision) {
+  return `> 由 MyCreator 投影生成 · 依据 state_revision=${stateRevision} · 请勿手改`;
+}
+function renderContextView(state) {
+  const lines = [projectionHeader(state.state_revision), "# 上下文", ""];
+  lines.push(`- 书名：${state.book?.title || "未命名小说"}`);
+  lines.push(`- 状态版本：state_revision=${state.state_revision}`);
+  lines.push(`- 已写到最后：第 ${state.last_chapter} 章`);
+  lines.push("");
+  lines.push("## 当前角色快照");
+  const snapshots = Object.entries(state.character_snapshots || {});
+  if (snapshots.length === 0) lines.push("（暂无角色快照）");
+  for (const [name2, snapshot] of snapshots) {
+    lines.push(`### ${name2}（截至第 ${snapshot.as_of_chapter} 章）`);
+    const fields = [
+      ["身份", snapshot.identity],
+      ["位置", snapshot.location],
+      ["目标", snapshot.goal],
+      ["状态", snapshot.state],
+      ["能力/资源", snapshot.abilities_resources]
+    ];
+    for (const [label, value] of fields) if (value) lines.push(`- ${label}：${value}`);
+    if (snapshot.knowledge?.length) lines.push(`- 已知：${snapshot.knowledge.join("；")}`);
+    if (snapshot.open_threads?.length) lines.push(`- 未结线索：${snapshot.open_threads.join("；")}`);
+    if (snapshot.relationships && Object.keys(snapshot.relationships).length > 0) {
+      lines.push(`- 关系：${Object.entries(snapshot.relationships).map(([who, what]) => `${who} → ${what}`).join("；")}`);
+    }
+    lines.push("");
+  }
+  lines.push("## 下一章承诺");
+  if (!state.next_chapter_commitments?.length) lines.push("（无）");
+  for (const item of state.next_chapter_commitments || []) lines.push(`- ${item}`);
+  lines.push("");
+  lines.push("## 未回收伏笔");
+  const open3 = (state.foreshadows || []).filter((item) => item.status !== "resolved" && item.status !== "superseded");
+  if (open3.length === 0) lines.push("（无）");
+  for (const item of open3) {
+    lines.push(`- ${item.id} ${item.title}（${item.status}${item.planned_payoff_chapter ? ` · 计划第 ${item.planned_payoff_chapter} 章回收` : ""}）`);
+  }
+  lines.push("");
+  lines.push("## 最近摘要");
+  const summaries = [...state.chapter_summaries || []].sort((a, b) => a.chapter - b.chapter).slice(-5);
+  if (summaries.length === 0) lines.push("（无）");
+  for (const item of summaries) lines.push(`- 第 ${item.chapter} 章：${item.summary}`);
+  lines.push("");
+  return `${lines.join("\n")}
+`;
+}
+function renderForeshadowsView(state) {
+  const lines = [projectionHeader(state.state_revision), "# 伏笔", ""];
+  if (!state.foreshadows?.length) {
+    lines.push("（暂无伏笔记录）");
+  } else {
+    lines.push("| ID | 标题 | 状态 | 埋设章 | 计划回收章 | 重要度 | 备注 |");
+    lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+    for (const item of [...state.foreshadows].sort((a, b) => a.id.localeCompare(b.id))) {
+      const escape = (value) => String(value ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+      lines.push(`| ${escape(item.id)} | ${escape(item.title)} | ${escape(item.status)} | ${escape(item.planted_chapter ?? "")} | ${escape(item.planned_payoff_chapter ?? "")} | ${escape(item.importance ?? "")} | ${escape(item.notes ?? "")} |`);
+    }
+  }
+  lines.push("");
+  return `${lines.join("\n")}
+`;
+}
+function renderTimelineView(state) {
+  const lines = [projectionHeader(state.state_revision), "# 时间线", ""];
+  const events = [...state.timeline_events || []].sort((a, b) => a.chapter - b.chapter || a.id.localeCompare(b.id));
+  if (events.length === 0) {
+    lines.push("（暂无时间线事件）");
+  } else {
+    for (const event of events) {
+      lines.push(`## 第 ${event.chapter} 章 · ${event.id}`);
+      lines.push(`- 客观事实：${event.objective_fact}`);
+      if (event.reader_knowledge) lines.push(`- 读者已知：${event.reader_knowledge}`);
+      lines.push(`- 揭示状态：${event.reveal_status}`);
+      lines.push("");
+    }
+  }
+  lines.push("");
+  return `${lines.join("\n")}
+`;
+}
+function buildNovelIndex(rootDir, state, generatedAt = (/* @__PURE__ */ new Date()).toISOString()) {
+  const summaries = new Map((state.chapter_summaries || []).map((item) => [item.chapter, item]));
+  const chapters = (rootDir === null ? [] : listBodyChapters(rootDir)).map((entry) => {
+    let text = "";
+    try {
+      text = readFileSync6(join10(rootDir, entry.path), "utf8");
+    } catch {
+      text = "";
+    }
+    const summary2 = summaries.get(entry.chapter);
+    const hash = contentHash(normalizeText(text));
+    const words = normalizeText(text).replace(/\s+/g, "").length;
+    return {
+      chapter: entry.chapter,
+      path: entry.path,
+      words,
+      content_hash: hash,
+      ...summary2?.summary ? { summary: summary2.summary } : {},
+      ...summary2?.state_revision !== void 0 ? { state_revision: summary2.state_revision } : {},
+      drift: Boolean(summary2?.content_hash && summary2.content_hash !== hash)
+    };
+  });
+  return {
+    schema_version: 1,
+    state_revision: state.state_revision,
+    last_chapter: state.last_chapter,
+    generatedAt,
+    totalWords: chapters.reduce((sum, item) => sum + item.words, 0),
+    chapters
+  };
+}
+function buildProjectionFiles(rootDir, state, generatedAt = (/* @__PURE__ */ new Date()).toISOString()) {
+  return {
+    views: {
+      "追踪/上下文.md": renderContextView(state),
+      "追踪/伏笔.md": renderForeshadowsView(state),
+      "追踪/时间线.md": renderTimelineView(state)
+    },
+    index: buildNovelIndex(rootDir, state, generatedAt)
+  };
+}
+function writeProjection(rootDir, state, generatedAt = (/* @__PURE__ */ new Date()).toISOString()) {
+  const { views, index } = buildProjectionFiles(rootDir, state, generatedAt);
+  const written = [];
+  for (const [rel, content2] of Object.entries(views)) {
+    writeNovelFile(rootDir, rel, content2);
+    written.push(rel);
+  }
+  writeNovelFile(rootDir, ".novel/index.json", `${JSON.stringify(index, null, 2)}
+`);
+  written.push(".novel/index.json");
+  return { written, index };
+}
+
+// src/host/novel/scaffold.ts
+var DERIVED_RELATIVE = ["追踪/上下文.md", "追踪/伏笔.md", "追踪/时间线.md"];
+function masterOutlineTemplate(title) {
+  return `# ${title} 总纲
+
+## 核心设定
+- 题材风格：
+- 主角核心目标：
+- 主线冲突：
+
+## 卷纲规划
+1. 第一卷：
+2. 第二卷：
+`;
+}
+function chapterBriefTemplate(chapter) {
+  const padded = String(chapter).padStart(3, "0");
+  return `# 第${chapter}章 细纲
+
+- 本章目标：
+- 主要冲突：
+- 关键事件：
+- 结尾钩子：
+
+<!-- 补全以上细纲（去标题与占位后不少于 40 字）后再开始写正文。 -->
+`;
+}
+function styleTemplate() {
+  return `# 文风基准
+
+## 叙述视角与人称
+- 视角：
+
+## 语言质感
+- 句式节奏：
+- 禁用表达：
+
+## 校准段落
+（粘贴一段代表本书文风的文字）
+`;
+}
+function worldTemplate() {
+  return `# 世界观设定
+
+## 力量体系 / 社会规则
+- 基础规则：
+- 关键势力：
+`;
+}
+function charactersTemplate() {
+  return `# 人物设定
+
+## 主角
+- 姓名：
+- 性格与执念：
+- 金手指/核心能力：
+`;
+}
+function novelTemplates(title) {
+  return [
+    ["大纲/总纲.md", masterOutlineTemplate(title)],
+    ["大纲/细纲_第001章.md", chapterBriefTemplate(1)],
+    ["设定/世界观.md", worldTemplate()],
+    ["设定/人物卡.md", charactersTemplate()],
+    ["设定/文风基准.md", styleTemplate()]
+  ];
+}
+function initialNovelSkeleton(title, createdAt) {
+  const state = createInitialNovelState(title);
+  const projection = buildProjectionFiles(null, state, createdAt);
+  return [
+    ...novelTemplates(title),
+    ["追踪/state.json", `${JSON.stringify(state, null, 2)}
+`],
+    ...Object.entries(projection.views),
+    [".novel/index.json", `${JSON.stringify(projection.index, null, 2)}
+`]
+  ];
+}
+function scaffoldNovel(rootDir, options = {}) {
+  const title = (options.title || "").trim() || "未命名小说";
+  const created = [];
+  const existing = [];
+  const conflicts = [];
+  const backups = [];
+  const stateInfo = tryReadNovelState(rootDir);
+  let state = stateInfo.state;
+  for (const [rel, body] of novelTemplates(title)) {
+    const target = join11(rootDir, rel);
+    if (existsSync5(target)) {
+      existing.push(rel);
+      continue;
+    }
+    mkdirSync7(dirname2(target), { recursive: true });
+    writeFileSync7(target, body, "utf8");
+    created.push(rel);
+  }
+  const statePath = stateFile(rootDir);
+  if (!existsSync5(statePath)) {
+    state = createInitialNovelState(title);
+    writeAtomic(statePath, `${JSON.stringify(state, null, 2)}
+`);
+    created.push("追踪/state.json");
+  } else {
+    existing.push("追踪/state.json");
+    if (!state) {
+      return {
+        mode: "novel",
+        project: ".",
+        created,
+        existing,
+        conflicts,
+        requiresConfirm: false,
+        backups,
+        stateValid: false,
+        stateRevision: void 0
+      };
+    }
+  }
+  const projection = buildProjectionFiles(rootDir, state, options.now || (/* @__PURE__ */ new Date()).toISOString());
+  const targets = [
+    ...DERIVED_RELATIVE.map((rel) => [rel, projection.views[rel]]),
+    [".novel/index.json", `${JSON.stringify(projection.index, null, 2)}
+`]
+  ];
+  for (const [rel, content2] of targets) {
+    const target = join11(rootDir, rel);
+    if (!existsSync5(target)) {
+      mkdirSync7(dirname2(target), { recursive: true });
+      writeAtomic(target, content2);
+      created.push(rel);
+      continue;
+    }
+    existing.push(rel);
+    if (rel.startsWith("追踪/") && !isProjectionFile(rootDir, rel)) {
+      conflicts.push(rel);
+      if (options.confirm === true) {
+        const backupDir = join11(rootDir, ".novel", "backups", `scaffold-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+        mkdirSync7(backupDir, { recursive: true });
+        const backup = join11(backupDir, rel.replace(/\//g, "__"));
+        try {
+          writeFileSync7(backup, readFileSync7(target));
+          renameSync5(backup, backup);
+        } catch {
+          continue;
+        }
+        writeAtomic(target, content2);
+        backups.push(`.novel/backups/${backup.split(".novel/backups/")[1]}`);
+      }
+    } else if (rel === ".novel/index.json" || isProjectionFile(rootDir, rel)) {
+      writeAtomic(target, content2);
+    }
+  }
+  const validation = validateNovelState(state);
+  return {
+    mode: "novel",
+    project: ".",
+    created,
+    existing,
+    conflicts,
+    requiresConfirm: conflicts.length > 0 && options.confirm !== true,
+    backups,
+    stateValid: validation.ok,
+    stateRevision: state.state_revision
+  };
+}
+
+// src/host/workspace/projects.ts
+var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".next", "dist", "build", ".DS_Store", "__pycache__", ".studio", "export"]);
+function resolveBundledCollectorDir() {
+  let cur = dirname3(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 4; i += 1) {
+    const candidate = join12(cur, "templates", "game", "collector");
+    if (existsSync6(join12(candidate, "game.json"))) return candidate;
+    cur = dirname3(cur);
+  }
+  return null;
+}
+function resolveInsideRoot(rootDir, relPath) {
+  const root = realpathSync3(resolve6(rootDir));
+  const candidate = resolve6(root, relPath);
+  const rel = relative4(root, candidate);
+  if (!rel || rel.startsWith("..") || isAbsolute6(rel)) {
+    throw new Error(`路径越界：${relPath}`);
+  }
+  if (existsSync6(candidate)) {
+    const actual = realpathSync3(candidate);
+    const actualRel = relative4(root, actual);
+    if (!actualRel || actualRel.startsWith("..") || isAbsolute6(actualRel)) {
+      throw new Error(`符号链接越界：${relPath}`);
+    }
+    return actual;
+  }
+  const parent = dirname3(candidate);
+  if (existsSync6(parent)) {
+    const actualParent = realpathSync3(parent);
+    const parentRel = relative4(root, actualParent);
+    if (parentRel.startsWith("..") || isAbsolute6(parentRel)) {
       throw new Error(`父目录越界：${relPath}`);
     }
   }
@@ -4009,19 +6261,19 @@ function escapeHtml(text) {
   return text.replace(/[&<>"]/gu, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] || c);
 }
 function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
-  if (depth > 8 || out.length >= maxFiles || !existsSync3(baseDir)) return out;
+  if (depth > 8 || out.length >= maxFiles || !existsSync6(baseDir)) return out;
   let entries;
   try {
-    entries = readdirSync2(baseDir, { withFileTypes: true });
+    entries = readdirSync3(baseDir, { withFileTypes: true });
   } catch {
     return out;
   }
   entries.sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
   for (const entry of entries) {
     if (out.length >= maxFiles) break;
-    if (entry.name.startsWith(".") && entry.name !== ".story") continue;
+    if (entry.name.startsWith(".") && entry.name !== ".story" && entry.name !== ".novel") continue;
     if (SKIP_DIRS.has(entry.name)) continue;
-    const full = join7(baseDir, entry.name);
+    const full = join12(baseDir, entry.name);
     if (entry.isDirectory()) {
       walkFiles(full, rootDir, maxFiles, depth + 1, out);
       continue;
@@ -4029,17 +6281,17 @@ function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
     if (!entry.isFile()) continue;
     let size = 0;
     try {
-      size = statSync2(full).size;
+      size = statSync3(full).size;
     } catch {
       continue;
     }
-    const rel = relative3(rootDir, full).replace(/\\/g, "/");
+    const rel = relative4(rootDir, full).replace(/\\/g, "/");
     const ext = extname(entry.name).toLowerCase();
     const topGroup = rel.includes("/") ? rel.split("/")[0] : "根目录";
     let words;
     if ((ext === ".md" || ext === ".txt") && size <= 512 * 1024) {
       try {
-        const text = readFileSync4(full, "utf8");
+        const text = readFileSync8(full, "utf8");
         words = text.replace(/\s+/g, "").length;
       } catch {
         words = void 0;
@@ -4052,26 +6304,26 @@ function walkFiles(baseDir, rootDir, maxFiles = 600, depth = 0, out = []) {
 function findGameProjects(rootDir) {
   const results = [];
   const checkDir = (dir, relName) => {
-    const manifestPath = join7(dir, "game.json");
-    if (!existsSync3(manifestPath)) return;
+    const manifestPath = join12(dir, "game.json");
+    if (!existsSync6(manifestPath)) return;
     try {
-      const data = JSON.parse(readFileSync4(manifestPath, "utf8"));
-      const buildFile = existsSync3(join7(dir, "build", "index.html")) ? join7(dir, "build", "index.html") : existsSync3(join7(dir, "dist", "index.html")) ? join7(dir, "dist", "index.html") : "";
-      const buildRel = buildFile ? relative3(rootDir, buildFile).replace(/\\/g, "/") : void 0;
+      const data = JSON.parse(readFileSync8(manifestPath, "utf8"));
+      const buildFile = existsSync6(join12(dir, "build", "index.html")) ? join12(dir, "build", "index.html") : existsSync6(join12(dir, "dist", "index.html")) ? join12(dir, "dist", "index.html") : "";
+      const buildRel = buildFile ? relative4(rootDir, buildFile).replace(/\\/g, "/") : void 0;
       let lastBuild = null;
-      const lastBuildPath = join7(dir, ".studio", "last-build.json");
-      if (existsSync3(lastBuildPath)) {
+      const lastBuildPath = join12(dir, ".studio", "last-build.json");
+      if (existsSync6(lastBuildPath)) {
         try {
-          lastBuild = JSON.parse(readFileSync4(lastBuildPath, "utf8"));
+          lastBuild = JSON.parse(readFileSync8(lastBuildPath, "utf8"));
         } catch {
           lastBuild = null;
         }
       }
       let versionsCount = 0;
-      const versionsDir = join7(dir, ".studio", "versions");
-      if (existsSync3(versionsDir)) {
+      const versionsDir = join12(dir, ".studio", "versions");
+      if (existsSync6(versionsDir)) {
         try {
-          versionsCount = readdirSync2(versionsDir).filter((f) => f.endsWith(".json")).length;
+          versionsCount = readdirSync3(versionsDir).filter((f) => f.endsWith(".json")).length;
         } catch {
           versionsCount = 0;
         }
@@ -4089,13 +6341,13 @@ function findGameProjects(rootDir) {
         versionsCount,
         slots: slotEntries.map(([id, spec]) => {
           const file = typeof spec?.file === "string" ? spec.file : `assets/${id}.svg`;
-          const full = join7(dir, file);
-          const exists = existsSync3(full);
+          const full = join12(dir, file);
+          const exists = existsSync6(full);
           let bytes = 0;
           let previewDataUrl;
           if (exists) {
             try {
-              const buf = readFileSync4(full);
+              const buf = readFileSync8(full);
               bytes = buf.byteLength;
               if (bytes <= 128 * 1024 && /\.(svg|png|jpe?g|webp|gif)$/i.test(file)) {
                 previewDataUrl = `data:${mimeOfAsset(file)};base64,${buf.toString("base64")}`;
@@ -4118,13 +6370,13 @@ function findGameProjects(rootDir) {
   };
   checkDir(rootDir, ".");
   try {
-    for (const entry of readdirSync2(rootDir, { withFileTypes: true })) {
+    for (const entry of readdirSync3(rootDir, { withFileTypes: true })) {
       if (!entry.isDirectory() || SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
-      checkDir(join7(rootDir, entry.name), entry.name);
-      const gamesSub = join7(rootDir, entry.name);
+      checkDir(join12(rootDir, entry.name), entry.name);
+      const gamesSub = join12(rootDir, entry.name);
       if (entry.name === "games" || entry.name === "互动游戏") {
-        for (const nested of readdirSync2(gamesSub, { withFileTypes: true })) {
-          if (nested.isDirectory()) checkDir(join7(gamesSub, nested.name), `${entry.name}/${nested.name}`);
+        for (const nested of readdirSync3(gamesSub, { withFileTypes: true })) {
+          if (nested.isDirectory()) checkDir(join12(gamesSub, nested.name), `${entry.name}/${nested.name}`);
         }
       }
     }
@@ -4134,42 +6386,49 @@ function findGameProjects(rootDir) {
 }
 function scanWorkspace(rootDir, mode) {
   const emptySummary = { fileCount: 0, totalWords: 0, gameCount: 0 };
-  if (!rootDir || !existsSync3(rootDir)) {
+  if (!rootDir || !existsSync6(rootDir)) {
     return { exists: false, reason: "missing", rootDir, mode, empty: true, files: [], games: [], summary: emptySummary };
   }
   let absRoot;
   try {
-    absRoot = realpathSync2(resolve5(rootDir));
-  } catch (error) {
-    const denied = error?.code === "EACCES" || error?.code === "EPERM";
+    absRoot = realpathSync3(resolve6(rootDir));
+  } catch (error3) {
+    const denied = error3?.code === "EACCES" || error3?.code === "EPERM";
     return { exists: false, reason: denied ? "permission" : "missing", rootDir, mode, empty: true, files: [], games: [], summary: emptySummary };
   }
   try {
-    readdirSync2(absRoot);
-  } catch (error) {
-    if (error?.code === "EACCES" || error?.code === "EPERM") {
+    readdirSync3(absRoot);
+  } catch (error3) {
+    if (error3?.code === "EACCES" || error3?.code === "EPERM") {
       return { exists: true, readable: false, reason: "permission", rootDir: absRoot, mode, empty: true, files: [], games: [], summary: emptySummary };
     }
-    throw error;
+    throw error3;
   }
   const allFiles = walkFiles(absRoot, absRoot);
   const games = findGameProjects(absRoot);
   let modeFiles = allFiles;
   if (mode === "novel") {
-    const filtered = allFiles.filter((f) => /^(大纲|设定|正文|追踪|人物|参考)/.test(f.path));
+    const filtered = allFiles.filter((f) => /^(大纲|设定|正文|追踪|人物|参考)/.test(f.path) || f.path.startsWith(".novel/"));
     if (filtered.length > 0) modeFiles = filtered;
   } else if (mode === "game") {
     const filtered = allFiles.filter((f) => f.path.endsWith("game.json") || f.path.endsWith("game.js") || f.path.includes("/assets/") || f.path.endsWith(".html"));
     if (filtered.length > 0) modeFiles = filtered;
   }
-  const totalWords = modeFiles.reduce((acc, f) => acc + (f.words || 0), 0);
+  const isNovelBody = (rel) => rel === "正文.md" || rel.startsWith("正文/") && parseChapterFileName(rel) !== null;
+  const totalWords = mode === "novel" ? countNovelWords(absRoot).totalWords : modeFiles.reduce((acc, f) => acc + (f.words || 0), 0);
   const empty = mode === "game" ? games.length === 0 : modeFiles.length === 0;
   const classified = classifyFiles(modeFiles.map((f) => ({ path: f.path, type: "file" })));
-  const taggedFiles = modeFiles.map((f, idx) => ({
-    ...f,
-    view: classified[idx]?.view || "other",
-    label: classified[idx]?.label || f.name
-  }));
+  const taggedFiles = modeFiles.map((f, idx) => {
+    const counted = mode === "novel" ? isNovelBody(f.path) : true;
+    return {
+      ...f,
+      words: mode !== "novel" || counted ? f.words : void 0,
+      view: classified[idx]?.view || "other",
+      label: classified[idx]?.label || f.name,
+      ...classified[idx]?.readonly ? { readonly: true, readonlyReason: classified[idx]?.readonlyReason } : {},
+      counted
+    };
+  });
   return {
     exists: true,
     rootDir: absRoot,
@@ -4180,20 +6439,21 @@ function scanWorkspace(rootDir, mode) {
     summary: {
       fileCount: taggedFiles.length,
       totalWords,
+      chapterCount: mode === "novel" ? countNovelWords(absRoot).chapterCount : 0,
       gameCount: games.length
     }
   };
 }
 function readWorkspaceText(rootDir, relPath, maxBytes = 512 * 1024) {
   const target = resolveInsideRoot(rootDir, relPath);
-  const info = statSync2(target);
+  const info = statSync3(target);
   if (info.size > maxBytes) throw new Error(`文件过大（${info.size} bytes > ${maxBytes}）`);
-  return { path: relPath, content: readFileSync4(target, "utf8"), size: info.size };
+  return { path: relPath, content: readFileSync8(target, "utf8"), size: info.size };
 }
 function writeWorkspaceText(rootDir, relPath, content2) {
   const target = resolveInsideRoot(rootDir, relPath);
-  mkdirSync4(dirname(target), { recursive: true });
-  writeFileSync4(target, content2, "utf8");
+  mkdirSync8(dirname3(target), { recursive: true });
+  writeFileSync8(target, content2, "utf8");
   return { path: relPath, bytes: Buffer.byteLength(content2, "utf8") };
 }
 function arcadeGameSource(title) {
@@ -4305,21 +6565,21 @@ var GAME_CSP = [
   "form-action 'none'"
 ].join("; ");
 function buildGameHtml(rootDir, projectRel = ".") {
-  const projectDir = projectRel === "." ? realpathSync2(resolve5(rootDir)) : resolveInsideRoot(rootDir, projectRel);
-  const manifestPath = join7(projectDir, "game.json");
-  if (!existsSync3(manifestPath)) throw new Error(`未找到 ${projectRel}/game.json`);
-  const manifest = JSON.parse(readFileSync4(manifestPath, "utf8"));
+  const projectDir = projectRel === "." ? realpathSync3(resolve6(rootDir)) : resolveInsideRoot(rootDir, projectRel);
+  const manifestPath = join12(projectDir, "game.json");
+  if (!existsSync6(manifestPath)) throw new Error(`未找到 ${projectRel}/game.json`);
+  const manifest = JSON.parse(readFileSync8(manifestPath, "utf8"));
   const title = typeof manifest.title === "string" && manifest.title ? manifest.title : "MyCreator Game";
   const entryFile = typeof manifest.entry === "string" && manifest.entry ? manifest.entry : "game.js";
-  const gameJsPath = join7(projectDir, entryFile);
-  if (!existsSync3(gameJsPath)) throw new Error(`未找到游戏脚本 ${entryFile}`);
-  const code = readFileSync4(gameJsPath, "utf8");
+  const gameJsPath = join12(projectDir, entryFile);
+  if (!existsSync6(gameJsPath)) throw new Error(`未找到游戏脚本 ${entryFile}`);
+  const code = readFileSync8(gameJsPath, "utf8");
   const assets = {};
   for (const [slot, spec] of Object.entries(manifest.slots || {})) {
     if (!spec?.file) continue;
-    const assetPath = join7(projectDir, spec.file);
-    if (!existsSync3(assetPath)) continue;
-    const raw = readFileSync4(assetPath);
+    const assetPath = join12(projectDir, spec.file);
+    if (!existsSync6(assetPath)) continue;
+    const raw = readFileSync8(assetPath);
     assets[slot] = `data:${mimeOfAsset(spec.file)};base64,${raw.toString("base64")}`;
   }
   const gamePayload = {
@@ -4358,62 +6618,62 @@ function buildGameHtml(rootDir, projectRel = ".") {
 </body>
 </html>
 `;
-  const buildDir = join7(projectDir, "build");
-  mkdirSync4(buildDir, { recursive: true });
-  const outFile = join7(buildDir, "index.html");
-  writeFileSync4(outFile, html, "utf8");
+  const buildDir = join12(projectDir, "build");
+  mkdirSync8(buildDir, { recursive: true });
+  const outFile = join12(buildDir, "index.html");
+  writeFileSync8(outFile, html, "utf8");
   const buildId = sha12(html);
   const bytes = Buffer.byteLength(html, "utf8");
-  const studioDir = join7(projectDir, ".studio");
-  const versionsDir = join7(studioDir, "versions");
-  mkdirSync4(versionsDir, { recursive: true });
-  const record = { buildId, bytes, title, builtAt: (/* @__PURE__ */ new Date()).toISOString(), artifact: "build/index.html" };
-  writeFileSync4(join7(versionsDir, `${buildId}.json`), JSON.stringify(record, null, 2), "utf8");
-  writeFileSync4(join7(studioDir, "last-build.json"), JSON.stringify(record, null, 2), "utf8");
-  const outPath = relative3(realpathSync2(resolve5(rootDir)), outFile).replace(/\\/g, "/");
+  const studioDir = join12(projectDir, ".studio");
+  const versionsDir = join12(studioDir, "versions");
+  mkdirSync8(versionsDir, { recursive: true });
+  const record2 = { buildId, bytes, title, builtAt: (/* @__PURE__ */ new Date()).toISOString(), artifact: "build/index.html" };
+  writeFileSync8(join12(versionsDir, `${buildId}.json`), JSON.stringify(record2, null, 2), "utf8");
+  writeFileSync8(join12(studioDir, "last-build.json"), JSON.stringify(record2, null, 2), "utf8");
+  const outPath = relative4(realpathSync3(resolve6(rootDir)), outFile).replace(/\\/g, "/");
   return { html, outPath, title, bytes, buildId };
 }
 function importGameAsset(rootDir, projectRel, sourcePath, preferredName) {
-  const absRoot = realpathSync2(resolve5(rootDir));
+  const absRoot = realpathSync3(resolve6(rootDir));
   const projectDir = projectRel === "." ? absRoot : resolveInsideRoot(absRoot, projectRel);
-  if (!existsSync3(join7(projectDir, "game.json"))) throw new Error(`未找到 ${projectRel}/game.json`);
-  const source = realpathSync2(resolve5(sourcePath));
-  if (!statSync2(source).isFile()) throw new Error(`素材不是文件：${sourcePath}`);
+  if (!existsSync6(join12(projectDir, "game.json"))) throw new Error(`未找到 ${projectRel}/game.json`);
+  const source = realpathSync3(resolve6(sourcePath));
+  if (!statSync3(source).isFile()) throw new Error(`素材不是文件：${sourcePath}`);
   const ext = extname(source).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 10);
   const stem = preferredName.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "media";
   const filename = `${stem}${ext || ".bin"}`;
   const projectPrefix = projectRel === "." ? "" : `${projectRel.replace(/\/+$/g, "")}/`;
   const target = resolveInsideRoot(absRoot, `${projectPrefix}assets/${filename}`);
-  mkdirSync4(dirname(target), { recursive: true });
+  mkdirSync8(dirname3(target), { recursive: true });
   copyFileSync(source, target);
   return {
-    path: relative3(absRoot, target).replace(/\\/g, "/"),
+    path: relative4(absRoot, target).replace(/\\/g, "/"),
     name: filename,
-    bytes: statSync2(target).size
+    bytes: statSync3(target).size
   };
 }
 function exportGameZip(rootDir, projectRel = ".") {
   const built = buildGameHtml(rootDir, projectRel);
-  const projectDir = projectRel === "." ? realpathSync2(resolve5(rootDir)) : resolveInsideRoot(rootDir, projectRel);
+  const projectDir = projectRel === "." ? realpathSync3(resolve6(rootDir)) : resolveInsideRoot(rootDir, projectRel);
   const slug = (built.title || "game").normalize("NFKC").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "game";
   const entries = [
     { name: `${slug}/index.html`, data: built.html },
-    { name: `${slug}/game.json`, data: readFileSync4(join7(projectDir, "game.json")) },
-    { name: `${slug}/game.js`, data: readFileSync4(join7(projectDir, "game.js")) }
+    { name: `${slug}/game.json`, data: readFileSync8(join12(projectDir, "game.json")) },
+    { name: `${slug}/game.js`, data: readFileSync8(join12(projectDir, "game.js")) }
   ];
-  const assetsDir = join7(projectDir, "assets");
-  if (existsSync3(assetsDir)) {
-    for (const fileName of readdirSync2(assetsDir)) {
-      const full = join7(assetsDir, fileName);
-      if (statSync2(full).isFile()) entries.push({ name: `${slug}/assets/${fileName}`, data: readFileSync4(full) });
+  const assetsDir = join12(projectDir, "assets");
+  if (existsSync6(assetsDir)) {
+    for (const fileName of readdirSync3(assetsDir)) {
+      const full = join12(assetsDir, fileName);
+      if (statSync3(full).isFile()) entries.push({ name: `${slug}/assets/${fileName}`, data: readFileSync8(full) });
     }
   }
   const zipBuf = buildZip(entries);
-  const exportDir = join7(projectDir, "export");
-  mkdirSync4(exportDir, { recursive: true });
-  const zipFile = join7(exportDir, `${slug}.zip`);
-  writeFileSync4(zipFile, zipBuf);
-  const outPath = relative3(realpathSync2(resolve5(rootDir)), zipFile).replace(/\\/g, "/");
+  const exportDir = join12(projectDir, "export");
+  mkdirSync8(exportDir, { recursive: true });
+  const zipFile = join12(exportDir, `${slug}.zip`);
+  writeFileSync8(zipFile, zipBuf);
+  const outPath = relative4(realpathSync3(resolve6(rootDir)), zipFile).replace(/\\/g, "/");
   return {
     zipBase64: zipBuf.toString("base64"),
     filename: `${slug}.zip`,
@@ -4423,89 +6683,44 @@ function exportGameZip(rootDir, projectRel = ".") {
   };
 }
 function scaffoldProject(rootDir, mode, options = {}) {
-  const absRoot = realpathSync2(resolve5(rootDir));
+  const absRoot = realpathSync3(resolve6(rootDir));
   const created = [];
   if (mode === "game") {
     const slug = (options.name || "my-game").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "my-game";
     const tpl = options.template === "arcade" ? "arcade" : "collector";
     const dir = resolveInsideRoot(absRoot, slug);
-    mkdirSync4(join7(dir, "assets"), { recursive: true });
+    mkdirSync8(join12(dir, "assets"), { recursive: true });
     const bundledCollector = tpl === "collector" ? resolveBundledCollectorDir() : null;
     if (bundledCollector) {
-      cpSync(join7(bundledCollector, "game.json"), join7(dir, "game.json"));
-      cpSync(join7(bundledCollector, "game.js"), join7(dir, "game.js"));
-      if (existsSync3(join7(bundledCollector, "assets"))) {
-        cpSync(join7(bundledCollector, "assets"), join7(dir, "assets"), { recursive: true });
+      cpSync(join12(bundledCollector, "game.json"), join12(dir, "game.json"));
+      cpSync(join12(bundledCollector, "game.js"), join12(dir, "game.js"));
+      if (existsSync6(join12(bundledCollector, "assets"))) {
+        cpSync(join12(bundledCollector, "assets"), join12(dir, "assets"), { recursive: true });
       }
       if (options.title) {
-        const parsed = JSON.parse(readFileSync4(join7(dir, "game.json"), "utf8"));
+        const parsed = JSON.parse(readFileSync8(join12(dir, "game.json"), "utf8"));
         parsed.title = options.title;
-        writeFileSync4(join7(dir, "game.json"), JSON.stringify(parsed, null, 2), "utf8");
+        writeFileSync8(join12(dir, "game.json"), JSON.stringify(parsed, null, 2), "utf8");
       }
     } else {
       const title = options.title || (tpl === "arcade" ? "星际闪避" : "星光收集者");
       const heroSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#60a5fa"/><circle cx="25" cy="27" r="3" fill="#0f172a"/><circle cx="39" cy="27" r="3" fill="#0f172a"/></svg>';
-      writeFileSync4(join7(dir, "assets", "hero.svg"), heroSvg, "utf8");
-      writeFileSync4(join7(dir, "game.json"), JSON.stringify({
+      writeFileSync8(join12(dir, "assets", "hero.svg"), heroSvg, "utf8");
+      writeFileSync8(join12(dir, "game.json"), JSON.stringify({
         title,
         template: tpl,
         orientation: "landscape",
         entry: "game.js",
         slots: { hero: { label: "主角", file: "assets/hero.svg" } }
       }, null, 2), "utf8");
-      writeFileSync4(join7(dir, "game.js"), tpl === "arcade" ? arcadeGameSource(title) : fallbackCollectorGameSource(title), "utf8");
+      writeFileSync8(join12(dir, "game.js"), tpl === "arcade" ? arcadeGameSource(title) : fallbackCollectorGameSource(title), "utf8");
     }
     const built = buildGameHtml(absRoot, slug);
     created.push(`${slug}/game.json`, `${slug}/game.js`, built.outPath);
     return { mode, project: slug, created, built };
   }
   if (mode === "novel") {
-    const title = options.title || "未命名小说";
-    const files = [
-      ["大纲/总纲.md", `# ${title} 总纲
-
-## 核心设定
-- 题材风格：
-- 主角核心目标：
-- 主线冲突：
-
-## 卷纲规划
-1. 第一卷：
-2. 第二卷：
-`],
-      ["设定/人物卡.md", `# 人物设定
-
-## 主角
-- 姓名：
-- 性格与执念：
-- 金手指/核心能力：
-`],
-      ["设定/世界观.md", `# 世界观设定
-
-## 力量体系 / 社会规则
-- 基础规则：
-- 关键势力：
-`],
-      ["正文/第001章.md", `# 第1章 开篇
-
-夜色沉沉，灯火初明。
-
-（在此撰写正文，或在 DeepSeek 对话中续写）
-`],
-      ["追踪/时间线.md", `# 剧情追踪与时间线
-
-- Day 1：主角登场，主线事件触发
-`]
-    ];
-    for (const [rel, body] of files) {
-      const target = resolveInsideRoot(absRoot, rel);
-      if (!existsSync3(target)) {
-        mkdirSync4(dirname(target), { recursive: true });
-        writeFileSync4(target, body, "utf8");
-        created.push(rel);
-      }
-    }
-    return { mode, project: ".", created };
+    return scaffoldNovel(absRoot, { title: options.title, confirm: options.confirm });
   }
   return { mode, created };
 }
@@ -4545,8 +6760,8 @@ async function listDirectTextModels(ctx) {
         provider: provider.id,
         providerName: provider.name || provider.id
       }));
-    } catch (error) {
-      errors.push({ provider: provider.id, message: error instanceof Error ? error.message : String(error) });
+    } catch (error3) {
+      errors.push({ provider: provider.id, message: error3 instanceof Error ? error3.message : String(error3) });
       return [];
     }
   }));
@@ -4598,11 +6813,15 @@ async function generateDirectText(ctx, input, signal) {
 }
 
 // src/host/session/attachments.ts
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { randomUUID as randomUUID9 } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, mkdir as mkdir3, open, realpath, stat, writeFile as writeFile3 } from "node:fs/promises";
-import { isAbsolute as isAbsolute5, join as join8, relative as relative4, resolve as resolve6 } from "node:path";
-var MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+import { isAbsolute as isAbsolute7, join as join13, relative as relative5, resolve as resolve7 } from "node:path";
+
+// src/shared/media-image-limits.ts
+var MAX_SESSION_UPLOAD_IMAGE_BYTES = 2 * 1024 * 1024;
+
+// src/host/session/attachments.ts
 var SUPPORTED_IMAGE_MIME = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 var DATA_URL_PATTERN = /^data:([^;,]+)(?:;[^,]*)?;base64,(.*)$/s;
 var ROLE_PREFIX = {
@@ -4610,28 +6829,28 @@ var ROLE_PREFIX = {
   first_frame: "first-frame",
   last_frame: "last-frame"
 };
-function fail(message, code) {
+function fail2(message, code) {
   return Object.assign(new Error(message), { code });
 }
-function errorMessage(error) {
-  return error instanceof Error ? error.message : String(error);
+function errorMessage(error3) {
+  return error3 instanceof Error ? error3.message : String(error3);
 }
 function isRole(value) {
   return value === "reference" || value === "first_frame" || value === "last_frame";
 }
 function decodeUpload(url) {
   const match = DATA_URL_PATTERN.exec(url);
-  if (!match) throw fail("不支持的图片 data URL", "attachment_invalid");
+  if (!match) throw fail2("不支持的图片 data URL", "attachment_invalid");
   const encoded = (match[2] || "").replace(/\s+/g, "");
-  if (!encoded) throw fail("图片内容为空", "attachment_empty");
-  if (encoded.length > Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 1024) {
-    throw fail("上传图片超过 2 MiB 上限", "attachment_too_large");
+  if (!encoded) throw fail2("图片内容为空", "attachment_empty");
+  if (encoded.length > Math.ceil(MAX_SESSION_UPLOAD_IMAGE_BYTES / 3) * 4 + 1024) {
+    throw fail2("上传图片超过 2 MiB 上限", "attachment_too_large");
   }
   const bytes = Buffer.from(encoded, "base64");
-  if (bytes.byteLength === 0) throw fail("图片内容为空", "attachment_empty");
-  if (bytes.byteLength > MAX_UPLOAD_BYTES) throw fail("上传图片超过 2 MiB 上限", "attachment_too_large");
-  const mime = sniffMime2(bytes);
-  if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail("上传内容不是受支持的图片", "attachment_not_image");
+  if (bytes.byteLength === 0) throw fail2("图片内容为空", "attachment_empty");
+  if (bytes.byteLength > MAX_SESSION_UPLOAD_IMAGE_BYTES) throw fail2("上传图片超过 2 MiB 上限", "attachment_too_large");
+  const mime = sniffMime(bytes);
+  if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail2("上传内容不是受支持的图片", "attachment_not_image");
   return { bytes, mime };
 }
 async function resolveAssetImage(url, outputDir) {
@@ -4639,37 +6858,37 @@ async function resolveAssetImage(url, outputDir) {
   try {
     parsed = new URL(url, "http://localhost");
   } catch {
-    throw fail("图片地址无效", "attachment_invalid");
+    throw fail2("图片地址无效", "attachment_invalid");
   }
-  if (parsed.pathname !== ASSET_PATH) throw fail("仅支持插件生成的图片资产地址", "attachment_unsupported_source");
+  if (parsed.pathname !== ASSET_PATH) throw fail2("仅支持插件生成的图片资产地址", "attachment_unsupported_source");
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw fail("仅支持插件生成的图片资产地址", "attachment_unsupported_source");
+    throw fail2("仅支持插件生成的图片资产地址", "attachment_unsupported_source");
   }
   if ([...parsed.searchParams.keys()].some((key) => key !== "path")) {
-    throw fail("图片资产地址参数不受支持", "attachment_unsupported_source");
+    throw fail2("图片资产地址参数不受支持", "attachment_unsupported_source");
   }
   const requested = parsed.searchParams.get("path") || "";
-  if (!requested || isAbsolute5(requested) || requested.includes("\0")) {
-    throw fail("图片路径无效", "attachment_invalid_path");
+  if (!requested || isAbsolute7(requested) || requested.includes("\0")) {
+    throw fail2("图片路径无效", "attachment_invalid_path");
   }
   let sourcePath;
   try {
-    const root = await realpath(resolve6(outputDir));
-    const candidate = resolve6(root, requested);
-    const candidateRel = relative4(root, candidate);
-    if (!candidateRel || candidateRel.startsWith("..") || isAbsolute5(candidateRel)) {
-      throw fail("图片路径超出允许目录", "attachment_invalid_path");
+    const root = await realpath(resolve7(outputDir));
+    const candidate = resolve7(root, requested);
+    const candidateRel = relative5(root, candidate);
+    if (!candidateRel || candidateRel.startsWith("..") || isAbsolute7(candidateRel)) {
+      throw fail2("图片路径超出允许目录", "attachment_invalid_path");
     }
     sourcePath = await realpath(candidate);
-    const targetRel = relative4(root, sourcePath);
-    if (!targetRel || targetRel.startsWith("..") || isAbsolute5(targetRel)) {
-      throw fail("图片路径超出允许目录", "attachment_invalid_path");
+    const targetRel = relative5(root, sourcePath);
+    if (!targetRel || targetRel.startsWith("..") || isAbsolute7(targetRel)) {
+      throw fail2("图片路径超出允许目录", "attachment_invalid_path");
     }
     const info = await stat(sourcePath);
-    if (!info.isFile()) throw fail("图片资产不是文件", "attachment_not_image");
-  } catch (error) {
-    if (error?.code === "attachment_invalid_path" || error?.code === "attachment_not_image") throw error;
-    throw fail(`无法读取作品图片：${errorMessage(error)}`, "attachment_unreadable");
+    if (!info.isFile()) throw fail2("图片资产不是文件", "attachment_not_image");
+  } catch (error3) {
+    if (error3?.code === "attachment_invalid_path" || error3?.code === "attachment_not_image") throw error3;
+    throw fail2(`无法读取作品图片：${errorMessage(error3)}`, "attachment_unreadable");
   }
   let mime = "application/octet-stream";
   try {
@@ -4677,35 +6896,35 @@ async function resolveAssetImage(url, outputDir) {
     try {
       const header = Buffer.alloc(16);
       const { bytesRead } = await handle.read(header, 0, header.length, 0);
-      mime = sniffMime2(header.subarray(0, bytesRead));
+      mime = sniffMime(header.subarray(0, bytesRead));
     } finally {
       await handle.close();
     }
-  } catch (error) {
-    throw fail(`无法读取作品图片：${errorMessage(error)}`, "attachment_unreadable");
+  } catch (error3) {
+    throw fail2(`无法读取作品图片：${errorMessage(error3)}`, "attachment_unreadable");
   }
-  if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail("作品资产不是受支持的图片", "attachment_not_image");
+  if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail2("作品资产不是受支持的图片", "attachment_not_image");
   return { sourcePath, mime };
 }
 async function materializeSessionImages(input) {
-  if (!Array.isArray(input.images)) throw fail("images must be an array", "attachment_invalid");
+  if (!Array.isArray(input.images)) throw fail2("images must be an array", "attachment_invalid");
   if (input.images.length === 0) return [];
   const workspace = typeof input.workspace === "string" ? input.workspace.trim() : "";
-  const destDir = workspace ? resolve6(workspace, ".mycreator", "attachments") : resolve6(input.stateDir, "attachments");
+  const destDir = workspace ? resolve7(workspace, ".mycreator", "attachments") : resolve7(input.stateDir, "attachments");
   try {
     await mkdir3(destDir, { recursive: true });
-  } catch (error) {
-    throw fail(`无法创建图片目录：${errorMessage(error)}`, "attachment_write_failed");
+  } catch (error3) {
+    throw fail2(`无法创建图片目录：${errorMessage(error3)}`, "attachment_write_failed");
   }
   const images = [];
   for (const raw of input.images) {
     input.signal?.throwIfAborted();
-    if (raw === null || typeof raw !== "object") throw fail("图片条目无效", "attachment_invalid");
+    if (raw === null || typeof raw !== "object") throw fail2("图片条目无效", "attachment_invalid");
     const item = raw;
-    if (!isRole(item.role)) throw fail(`不支持的图片角色：${String(item.role ?? "")}`, "attachment_invalid");
+    if (!isRole(item.role)) throw fail2(`不支持的图片角色：${String(item.role ?? "")}`, "attachment_invalid");
     const role = item.role;
     const url = typeof item.url === "string" ? item.url.trim() : "";
-    if (!url) throw fail("图片地址必填", "attachment_invalid");
+    if (!url) throw fail2("图片地址必填", "attachment_invalid");
     const name2 = typeof item.name === "string" && item.name.trim() ? item.name.trim() : void 0;
     let bytes;
     let sourcePath;
@@ -4719,19 +6938,216 @@ async function materializeSessionImages(input) {
       sourcePath = asset.sourcePath;
       mime = asset.mime;
     }
-    const filename = `${ROLE_PREFIX[role]}-${randomUUID7()}.${extensionFor({ mime_type: mime, kind: "image" })}`;
-    const dest = join8(destDir, filename);
+    const filename = `${ROLE_PREFIX[role]}-${randomUUID9()}.${extensionFor({ mime_type: mime, kind: "image" })}`;
+    const dest = join13(destDir, filename);
     input.signal?.throwIfAborted();
     try {
       if (bytes) await writeFile3(dest, bytes, { flag: "wx" });
       else if (sourcePath) await copyFile(sourcePath, dest, fsConstants.COPYFILE_EXCL);
-      else throw fail("图片内容缺失", "attachment_invalid");
-    } catch (error) {
-      throw fail(`无法保存图片 ${name2 || filename}：${errorMessage(error)}`, "attachment_write_failed");
+      else throw fail2("图片内容缺失", "attachment_invalid");
+    } catch (error3) {
+      throw fail2(`无法保存图片 ${name2 || filename}：${errorMessage(error3)}`, "attachment_write_failed");
     }
     images.push({ role, path: dest, ...name2 ? { name: name2 } : {} });
   }
   return images;
+}
+
+// src/host/novel/files.ts
+import { opendirSync, realpathSync as realpathSync4 } from "node:fs";
+import { dirname as dirname5, isAbsolute as isAbsolute9, join as join15, sep as sep3 } from "node:path";
+
+// src/host/novel/library-fs.ts
+import { randomUUID as randomUUID10 } from "node:crypto";
+import {
+  closeSync as closeSync3,
+  constants as constants2,
+  fstatSync as fstatSync2,
+  fsyncSync,
+  lstatSync as lstatSync2,
+  openSync as openSync3,
+  readFileSync as readFileSync9,
+  renameSync as renameSync6,
+  unlinkSync as unlinkSync3,
+  writeFileSync as writeFileSync9
+} from "node:fs";
+import { open as open2 } from "node:fs/promises";
+import { dirname as dirname4, isAbsolute as isAbsolute8, join as join14, relative as relative6, sep as sep2 } from "node:path";
+function fsCode(error3) {
+  return error3?.code;
+}
+function statMaybe(path) {
+  try {
+    return lstatSync2(path, { bigint: true });
+  } catch (error3) {
+    if (fsCode(error3) !== "ENOENT") throw error3;
+  }
+}
+function identity(stat2) {
+  return `${stat2.dev}:${stat2.ino}`;
+}
+function insideOrEqual(parent, target) {
+  const rel = relative6(parent, target);
+  return rel !== ".." && !rel.startsWith(`..${sep2}`) && !isAbsolute8(rel);
+}
+function directPath(root, rel, leaf) {
+  const parts = rel.split("/");
+  if (parts.some((part) => !part || part === "." || part === ".." || /[\\\0]/u.test(part) || sep2 === "\\" && part.includes(":"))) {
+    throw new Error("Invalid relative artifact path");
+  }
+  let target = root;
+  for (const [index, part] of parts.entries()) {
+    target = join14(target, part);
+    const stat2 = lstatSync2(target);
+    if (index < parts.length - 1 || leaf === "directory" ? !stat2.isDirectory() : !stat2.isFile() || stat2.nlink !== 1) {
+      throw new Error("Artifact is not an owned regular file/directory");
+    }
+  }
+  return target;
+}
+var FileLimitError = class extends Error {
+};
+var FileChangedError = class extends Error {
+};
+async function readRegular(path, limit, signal) {
+  signal?.throwIfAborted();
+  const expected = lstatSync2(path, { bigint: true });
+  if (!expected.isFile() || expected.nlink !== 1n) throw new Error("Not an owned regular file");
+  const fd = await open2(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW || 0) | (constants2.O_NONBLOCK || 0));
+  try {
+    const stat2 = await fd.stat({ bigint: true });
+    if (identity(expected) !== identity(stat2) || stat2.nlink === 0n) throw new FileChangedError();
+    if (!stat2.isFile() || stat2.nlink !== 1n) throw new Error("Not an owned regular file");
+    if (stat2.size > BigInt(limit)) throw new FileLimitError();
+    const buf = Buffer.allocUnsafe(Number(stat2.size));
+    let offset = 0;
+    while (offset < buf.length) {
+      signal?.throwIfAborted();
+      const { bytesRead } = await fd.read(buf, offset, Math.min(64 * 1024, buf.length - offset), offset);
+      if (!bytesRead) throw new FileChangedError();
+      offset += bytesRead;
+    }
+    const current = await fd.stat({ bigint: true });
+    if (current.size !== stat2.size || current.mtimeNs !== stat2.mtimeNs) throw new FileChangedError();
+    signal?.throwIfAborted();
+    return buf;
+  } finally {
+    await fd.close();
+  }
+}
+function matchesOwnedText(path, file, text) {
+  const fd = openSync3(path, constants2.O_RDONLY | (constants2.O_NOFOLLOW || 0) | (constants2.O_NONBLOCK || 0));
+  try {
+    const stat2 = fstatSync2(fd, { bigint: true });
+    return stat2.isFile() && stat2.nlink === 1n && identity(stat2) === file && stat2.size === BigInt(Buffer.byteLength(text)) && readFileSync9(fd, "utf8") === text;
+  } finally {
+    closeSync3(fd);
+  }
+}
+function utf8(data) {
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(data);
+}
+function createRegular(path, data, mode) {
+  const fd = openSync3(path, "wx", mode);
+  let file;
+  try {
+    try {
+      file = identity(fstatSync2(fd, { bigint: true }));
+      writeFileSync9(fd, data);
+      fsyncSync(fd);
+    } finally {
+      closeSync3(fd);
+    }
+    return file;
+  } catch (error3) {
+    if (file) removeOwnedRegular(path, file);
+    throw error3;
+  }
+}
+function removeOwnedRegular(path, file) {
+  try {
+    const stat2 = statMaybe(path);
+    if (stat2?.isFile() && identity(stat2) === file) unlinkSync3(path);
+  } catch {
+  }
+}
+function writeAtomicPrivate(path, data) {
+  const temp = join14(dirname4(path), `.tmp-${randomUUID10()}`);
+  const file = createRegular(temp, data, 384);
+  try {
+    renameSync6(temp, path);
+  } catch (error3) {
+    removeOwnedRegular(temp, file);
+    throw error3;
+  }
+}
+
+// src/host/novel/files.ts
+var MANAGED_DIRECTORIES = ["大纲", "设定", "正文", "追踪", ".novel"];
+var FILE_LIMIT = 512 * 1024;
+function unsafeFile(path) {
+  throw new NovelError("novel_file_unsafe", `小说文件路径无效、含链接或已被替换：${path}`);
+}
+function assertNovelPipelineTree(root) {
+  if (realpathSync4(root) !== root) unsafeFile("小说目录");
+  const dirs = [];
+  for (const directory of MANAGED_DIRECTORIES) {
+    const info = statMaybe(join15(root, directory));
+    if (!info) continue;
+    if (!info.isDirectory()) unsafeFile(directory);
+    dirs.push([directory, 1]);
+  }
+  const shortBody = statMaybe(join15(root, "正文.md"));
+  if (shortBody && (!shortBody.isFile() || shortBody.nlink !== 1n)) unsafeFile("正文.md");
+  let visited = 0;
+  while (dirs.length) {
+    const [relative9, depth] = dirs.pop();
+    const path = join15(root, relative9);
+    if (!statMaybe(path)?.isDirectory() || realpathSync4(path) !== path) unsafeFile(relative9);
+    const dir = opendirSync(path);
+    try {
+      for (let entry = dir.readSync(); entry; entry = dir.readSync()) {
+        if (++visited > 5e4 || depth > 32) throw new NovelError("novel_files_limit", "小说目录超出流水线检查范围，请移出与创作无关的目录或文件");
+        const path2 = `${relative9}/${entry.name}`;
+        if (entry.isDirectory()) dirs.push([path2, depth + 1]);
+        else {
+          const file = statMaybe(join15(root, path2));
+          if (!file?.isFile() || file.nlink !== 1n) unsafeFile(path2);
+        }
+      }
+    } finally {
+      dir.closeSync();
+    }
+  }
+}
+function normalizeRelative(raw) {
+  const input = typeof raw === "string" ? raw.trim() : "";
+  if (!input || isAbsolute9(input) || input.split("/").some((part) => !part || part === "." || part === ".." || /[\\\0]/u.test(part) || sep3 === "\\" && part.includes(":"))) throw new NovelError("novel_path_invalid", "需要作品目录内的相对文件路径");
+  return input;
+}
+async function readNovelEditorFile(root, rawPath, signal) {
+  const path = normalizeRelative(rawPath);
+  const target = directPath(root, path, "file");
+  const bytes = await readRegular(target, FILE_LIMIT, signal);
+  return { path, content: utf8(bytes), size: bytes.length };
+}
+function writeNovelEditorFile(root, rawPath, content2, signal) {
+  const path = normalizeRelative(rawPath);
+  if (path.toLowerCase() === ".novel" || path.toLowerCase().startsWith(".novel/") || /^追踪\/(state\.json|上下文\.md|伏笔\.md|时间线\.md)$/i.test(path)) {
+    throw new NovelError("novel_readonly", "运行产物、权威状态和派生视图为只读");
+  }
+  if (typeof content2 !== "string") throw new NovelError("novel_content_invalid", "需要文本内容");
+  const bytes = Buffer.byteLength(content2, "utf8");
+  if (bytes > FILE_LIMIT) throw new NovelError("novel_file_too_large", "小说工作台只支持保存不大于 512 KiB 的文本");
+  const target = join15(root, path);
+  const parent = path.slice(0, path.lastIndexOf("/"));
+  if (path.includes("/")) directPath(root, parent, "directory");
+  const existing = statMaybe(target);
+  if (existing && (!existing.isFile() || existing.nlink !== 1n)) unsafeFile(path);
+  if (realpathSync4(dirname5(target)) !== dirname5(target)) unsafeFile(path);
+  signal?.throwIfAborted();
+  writeAtomicPrivate(target, content2);
+  return { path, bytes };
 }
 
 // src/host/routes/api.ts
@@ -4744,11 +7160,12 @@ function requireSessionController(ctx, method) {
   }
   return controller;
 }
-var ACTION_FAILURE = (error) => ({
+var ACTION_FAILURE = (error3) => ({
   ok: false,
   error: {
-    message: error instanceof Error ? error.message : String(error),
-    code: error?.code
+    message: error3 instanceof Error ? error3.message : String(error3),
+    code: error3?.code,
+    ...error3?.details === void 0 ? {} : { details: error3.details }
   }
 });
 function json(value, status = 200) {
@@ -4760,9 +7177,9 @@ function json(value, status = 200) {
 function assistantTextFromWaitOutput(output) {
   const records = output?.records;
   if (!Array.isArray(records) || records.length === 0) return "";
-  const record = records[0];
-  if (record?.type !== "event" || record?.event?.type !== "assistant/message") return "";
-  const content2 = record.event.data?.message?.content;
+  const record2 = records[0];
+  if (record2?.type !== "event" || record2?.event?.type !== "assistant/message") return "";
+  const content2 = record2.event.data?.message?.content;
   if (!Array.isArray(content2)) return "";
   return content2.filter((block) => block?.type === "text" && typeof block.text === "string").map((block) => block.text).join("").trim();
 }
@@ -4788,6 +7205,10 @@ function createRouteHandler({
   submissions,
   uiBridge,
   inspiration,
+  novel,
+  novelLibrary,
+  novelSessions,
+  mediaPreferences,
   getDefaultWorkspace
 }) {
   function resolveWorkspaceRoot(explicit) {
@@ -4795,6 +7216,17 @@ function createRouteHandler({
     const fallback = getDefaultWorkspace();
     if (fallback && fallback.trim()) return fallback.trim();
     throw Object.assign(new Error("当前未选定工作区，请先选择工作区目录"), { code: "workspace_required" });
+  }
+  async function resolveNovelRoot(id, write = false) {
+    const { path } = await novelLibrary.resolve(id, { write });
+    assertNovelPipelineTree(path);
+    return path;
+  }
+  async function assertNotNovelPath(workspace, path) {
+    const target = resolveInsideRoot(workspace, path);
+    if (await novelLibrary.containsPath(absolute(workspace, path)) || await novelLibrary.containsPath(target)) {
+      throw new NovelError("novel_library_required", "请通过已登记作品访问小说文件");
+    }
   }
   return async function handle(request3) {
     try {
@@ -4868,15 +7300,31 @@ function createRouteHandler({
           return json({ ok: true, ...await listDirectTextModels(ctx) });
         case "llm_generate":
           return json({ ok: true, result: await generateDirectText(ctx, body, request3.signal) });
+        case "media_preferences":
+        case "media_preferences_write": {
+          if (!mediaPreferences) throw Object.assign(new Error("媒体偏好存储不可用"), { code: "media_preferences_unavailable" });
+          const preferences = action === "media_preferences" ? mediaPreferences.read() : mediaPreferences.write(body);
+          return json({ ok: true, preferences });
+        }
+        case "media_stage_reference":
+          request3.signal.throwIfAborted();
+          if (Buffer.byteLength(JSON.stringify(body)) > 4 * 1024 * 1024) throw Object.assign(new Error("单图暂存请求超过 4 MiB"), { code: "reference_too_large" });
+          return json({ ok: true, ...submissions.stageReference(body.dataUrl, body.leaseId, request3.signal) });
+        case "media_discard_reference_lease":
+          submissions.discardReferenceLease(body.leaseId);
+          return json({ ok: true });
+        case "media_submission_reference":
+          request3.signal.throwIfAborted();
+          return json({ ok: true, ...submissions.referenceForEdit(body.submissionId, body.referenceIndex, request3.signal) });
         case "prepare":
-          return json({ ok: true, submission: submissions.prepare(body.submissionId, body.snapshot) });
+          return json({ ok: true, submission: submissions.prepare(body.submissionId, body.snapshot, void 0, { signal: request3.signal }) });
         case "generate": {
           try {
             const submission = await submissions.generate(body.submissionId);
             return json({ ok: true, submission, task: submission.task });
-          } catch (error) {
-            const failure3 = ACTION_FAILURE(error);
-            return json({ ...failure3, error: { ...failure3.error, submissionUnknown: error?.submissionUnknown === true } });
+          } catch (error3) {
+            const failure3 = ACTION_FAILURE(error3);
+            return json({ ...failure3, error: { ...failure3.error, submissionUnknown: error3?.submissionUnknown === true } });
           }
         }
         case "submission":
@@ -4890,8 +7338,8 @@ function createRouteHandler({
             ids.map(async (id) => {
               try {
                 return { id, submission: await submissions.get(id) };
-              } catch (error) {
-                return { id, error: ACTION_FAILURE(error).error };
+              } catch (error3) {
+                return { id, error: ACTION_FAILURE(error3).error };
               }
             })
           );
@@ -4947,8 +7395,8 @@ function createRouteHandler({
             try {
               await revealDirectory(result.dir);
               revealed = true;
-            } catch (error) {
-              revealError = error instanceof Error ? error.message : String(error);
+            } catch (error3) {
+              revealError = error3 instanceof Error ? error3.message : String(error3);
             }
           }
           return json({ ok: true, dir: result.dir, saved: result.saved, task: trimTask(task), revealed, revealError });
@@ -4982,15 +7430,17 @@ function createRouteHandler({
           return json({ ok: true, report });
         }
         case "workspace_scan": {
+          if (body.mode === "novel") throw new NovelError("novel_library_required", "请在「我的作品」中打开小说");
           const rootDir = resolveWorkspaceRoot(body.workspace);
-          const mode = body.mode === "game" || body.mode === "novel" ? body.mode : "novel";
-          return json({ ok: true, ...scanWorkspace(rootDir, mode) });
+          if (await novelLibrary.containsPath(absolute(rootDir))) throw new NovelError("novel_library_required", "请在「我的作品」中打开小说");
+          return json({ ok: true, ...scanWorkspace(rootDir, "game") });
         }
         case "workspace_read": {
           const rootDir = resolveWorkspaceRoot(body.workspace);
           if (typeof body.path !== "string" || !body.path.trim()) {
             return json({ ok: false, error: { message: "path is required" } }, 400);
           }
+          await assertNotNovelPath(rootDir, body.path.trim());
           return json({ ok: true, ...readWorkspaceText(rootDir, body.path.trim()) });
         }
         case "workspace_write": {
@@ -4998,19 +7448,97 @@ function createRouteHandler({
           if (typeof body.path !== "string" || !body.path.trim() || typeof body.content !== "string") {
             return json({ ok: false, error: { message: "path and content are required" } }, 400);
           }
+          await assertNotNovelPath(rootDir, body.path.trim());
           return json({ ok: true, ...writeWorkspaceText(rootDir, body.path.trim(), body.content) });
         }
         case "workspace_scaffold": {
+          if (body.mode === "novel") throw new NovelError("novel_create_from_library", "请从「我的作品」创建小说");
           const rootDir = resolveWorkspaceRoot(body.workspace);
-          const mode = body.mode === "novel" ? "novel" : "game";
           return json({
             ok: true,
-            ...scaffoldProject(rootDir, mode, {
+            ...scaffoldProject(rootDir, "game", {
               name: typeof body.name === "string" ? body.name : void 0,
               title: typeof body.title === "string" ? body.title : void 0,
-              template: typeof body.template === "string" ? body.template : void 0
+              template: typeof body.template === "string" ? body.template : void 0,
+              confirm: body.confirm === true
             })
           });
+        }
+        case "novel_library_list":
+          return json({ ok: true, works: await novelLibrary.list(request3.signal) });
+        case "novel_library_create":
+          return json({ ok: true, work: await novelLibrary.create(body, request3.signal) });
+        case "novel_library_read":
+          return json({ ok: true, ...await novelLibrary.read(body.novelId, body.chapter, request3.signal) });
+        case "novel_library_cover":
+          if (Object.hasOwn(body, "cover")) {
+            return json({ ok: true, ...await novelLibrary.saveCover(body.novelId, body.cover) });
+          }
+          return json({ ok: true, cover: await novelLibrary.cover(body.novelId, request3.signal) });
+        case "novel_session_choices": {
+          const work = await novelLibrary.resolve(body.novelId);
+          return json({ ok: true, sessionIds: await novelSessions.choices(work, request3.signal) });
+        }
+        case "novel_session_create": {
+          const work = await novelLibrary.resolve(body.novelId);
+          return json({ ok: true, sessionId: await novelSessions.create(work, request3.signal) });
+        }
+        case "novel_file_read":
+        case "novel_file_write": {
+          const write = action === "novel_file_write";
+          const work = await novelLibrary.resolve(body.novelId, { write });
+          const response = write ? writeNovelEditorFile(work.path, body.path, body.content, request3.signal) : await readNovelEditorFile(work.path, body.path, request3.signal);
+          return json({ ok: true, ...response });
+        }
+        case "novel_status": {
+          const rootDir = await resolveNovelRoot(body.novelId);
+          return json({ ok: true, ...novel.status(rootDir) });
+        }
+        case "novel_scan": {
+          const rootDir = await resolveNovelRoot(body.novelId);
+          const novelStatus = novel.status(rootDir);
+          const scan = scanWorkspace(rootDir, "novel");
+          return json({ ok: true, ...novelStatus, files: scan.files, summary: scan.summary, scan });
+        }
+        case "novel_run_start": {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          const result = await novel.start(rootDir, {
+            action: body.runAction ?? body.run_action ?? body.novelAction,
+            chapter: body.chapter,
+            instruction: body.instruction,
+            sessionId: body.sessionId
+          });
+          return json({ ok: true, ...result });
+        }
+        case "novel_run_status": {
+          const rootDir = await resolveNovelRoot(body.novelId);
+          return json({ ok: true, ...novel.runStatus(rootDir, typeof body.runId === "string" ? body.runId : void 0) });
+        }
+        case "novel_run_resume": {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({ ok: true, ...await novel.resume(rootDir, typeof body.runId === "string" ? body.runId : "") });
+        }
+        case "novel_run_cancel": {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({ ok: true, ...await novel.cancel(rootDir, typeof body.runId === "string" ? body.runId : "") });
+        }
+        case "novel_commit": {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({
+            ok: true,
+            ...await novel.commit(rootDir, {
+              runId: body.runId,
+              expectedStateRevision: body.expectedStateRevision ?? body.expected_state_revision,
+              acceptedArtifact: body.acceptedArtifact ?? body.accepted_artifact,
+              waivers: body.waivers,
+              delta: body.delta,
+              retconOfChapter: body.retconOfChapter
+            })
+          });
+        }
+        case "novel_project_rebuild": {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({ ok: true, ...await novel.rebuild(rootDir, typeof body.runId === "string" ? body.runId : void 0) });
         }
         case "game_import_assets": {
           const rootDir = resolveWorkspaceRoot(body.workspace);
@@ -5087,7 +7615,7 @@ function createRouteHandler({
           if (!Number.isSafeInteger(beforeSeq)) {
             throw Object.assign(new Error("会话状态未返回有效 cursor"), { code: "session_state_invalid" });
           }
-          const requestId = typeof body.requestId === "string" && body.requestId.trim() ? body.requestId.trim() : randomUUID8();
+          const requestId = typeof body.requestId === "string" && body.requestId.trim() ? body.requestId.trim() : randomUUID11();
           await controller.prompt({
             requestId,
             sessionId,
@@ -5121,25 +7649,61 @@ function createRouteHandler({
         default:
           return json({ ok: false, error: { message: `unknown action: ${action}` } }, 400);
       }
-    } catch (error) {
-      return json(ACTION_FAILURE(error));
+    } catch (error3) {
+      return json(ACTION_FAILURE(error3));
     }
   };
 }
 
 // src/host/routes/assets.ts
-import { existsSync as existsSync4, realpathSync as realpathSync3 } from "node:fs";
+import { existsSync as existsSync7, realpathSync as realpathSync5 } from "node:fs";
 import { readFile as readFile2 } from "node:fs/promises";
-import { extname as extname2, isAbsolute as isAbsolute6, relative as relative5, resolve as resolve7 } from "node:path";
+import { extname as extname2, isAbsolute as isAbsolute10, relative as relative7, resolve as resolve8 } from "node:path";
+
+// src/host/media/references.ts
+function isNonPublicHost2(hostname) {
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "") return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    return true;
+  }
+  if (host === "0.0.0.0" || host === "::" || host === "::1") return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  return /^(fc|fd|fe8|fe9|fea|feb)/.test(host);
+}
+function isNonPublicUrl(value) {
+  if (typeof value !== "string" || value === "") return false;
+  if (value.startsWith("data:")) return false;
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  return isNonPublicHost2(parsed.hostname);
+}
+
+// src/host/routes/assets.ts
 function mimeForExt(path, bytes) {
   const ext = extname2(path).toLowerCase();
   if (ext === ".svg") return "image/svg+xml";
   if (ext === ".html" || ext === ".htm") return "text/html; charset=utf-8";
   if (ext === ".json") return "application/json; charset=utf-8";
   if (ext === ".md" || ext === ".txt") return "text/plain; charset=utf-8";
-  return sniffMime2(bytes);
+  return sniffMime(bytes);
 }
-async function serveAsset(request3, media, getDefaultWorkspace) {
+async function serveAsset(request3, media, getDefaultWorkspace, isPrivateNovelPath) {
   const url = new URL(request3.url);
   const cfg = media.getConfig();
   const remote = url.searchParams.get("url");
@@ -5147,7 +7711,7 @@ async function serveAsset(request3, media, getDefaultWorkspace) {
     if (!cfg.allowNonLocalhostProxy) {
       return new Response("proxy disabled by configuration", { status: 403 });
     }
-    if (!/^https?:\/\//i.test(remote) || !isNonPublicUrl2(remote)) {
+    if (!/^https?:\/\//i.test(remote) || !isNonPublicUrl(remote)) {
       return new Response("only non-public LAN targets are proxied", { status: 403 });
     }
     let upstream;
@@ -5169,21 +7733,24 @@ async function serveAsset(request3, media, getDefaultWorkspace) {
   const requested = url.searchParams.get("path");
   if (requested === null || requested === "") return new Response("missing path", { status: 400 });
   const wsParam = url.searchParams.get("workspace");
-  const rootDir = wsParam && wsParam.trim() ? resolve7(wsParam.trim()) : url.searchParams.get("scope") === "workspace" && getDefaultWorkspace?.() ? resolve7(getDefaultWorkspace()) : media.resolveOutputDir();
-  if (!existsSync4(rootDir)) return new Response("not found", { status: 404 });
-  const realRoot = realpathSync3(resolve7(rootDir));
-  const target = resolve7(realRoot, requested);
-  const rel = relative5(realRoot, target);
-  if (rel.startsWith("..") || isAbsolute6(rel) || rel === "") {
+  const rootDir = wsParam && wsParam.trim() ? resolve8(wsParam.trim()) : url.searchParams.get("scope") === "workspace" && getDefaultWorkspace?.() ? resolve8(getDefaultWorkspace()) : media.resolveOutputDir();
+  if (!existsSync7(rootDir)) return new Response("not found", { status: 404 });
+  const realRoot = realpathSync5(resolve8(rootDir));
+  const target = resolve8(realRoot, requested);
+  const rel = relative7(realRoot, target);
+  if (rel.startsWith("..") || isAbsolute10(rel) || rel === "") {
     return new Response("forbidden", { status: 403 });
   }
-  if (!existsSync4(target)) return new Response("not found", { status: 404 });
-  const realTarget = realpathSync3(target);
-  const realRel = relative5(realRoot, realTarget);
-  if (realRel.startsWith("..") || isAbsolute6(realRel) || realRel === "") {
+  if (!existsSync7(target)) return new Response("not found", { status: 404 });
+  const realTarget = realpathSync5(target);
+  const realRel = relative7(realRoot, realTarget);
+  if (realRel.startsWith("..") || isAbsolute10(realRel) || realRel === "") {
     return new Response("forbidden", { status: 403 });
   }
   try {
+    if (isPrivateNovelPath && (await isPrivateNovelPath(target) || await isPrivateNovelPath(realTarget))) {
+      return new Response("forbidden", { status: 403 });
+    }
     const bytes = await readFile2(realTarget);
     return new Response(bytes, {
       headers: {
@@ -5242,8 +7809,8 @@ function createInspirationImageHandler({ inspiration }) {
           "x-content-type-options": "nosniff"
         }
       });
-    } catch (error) {
-      const code = error?.code;
+    } catch (error3) {
+      const code = error3?.code;
       if (code === "inspiration-library-not-found" || code === "inspiration-case-not-found" || code === "inspiration-image-not-local" || code === "inspiration-thumbnail-not-found") {
         return json2(404, { ok: false, error: code });
       }
@@ -5254,7 +7821,7 @@ function createInspirationImageHandler({ inspiration }) {
 
 // src/host/inspiration/store.ts
 import { readFile as readFile3 } from "node:fs/promises";
-import { join as join9, resolve as resolve8 } from "node:path";
+import { join as join16, resolve as resolve9 } from "node:path";
 
 // src/host/inspiration/zip.ts
 import { inflateRawSync } from "node:zlib";
@@ -5265,7 +7832,7 @@ var UTF8_FLAG = 2048;
 var MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 var MAX_ENTRIES = 4096;
-function fail2(message) {
+function fail3(message) {
   throw Object.assign(new Error(message), { code: "inspiration-package-invalid" });
 }
 function crc32Fallback(buffer) {
@@ -5290,11 +7857,11 @@ function decodeName(bytes) {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    fail2("invalid utf-8 entry name");
+    fail3("invalid utf-8 entry name");
   }
 }
 function parseCentralDirectory(buffer) {
-  if (buffer.length < 22) fail2("missing end of central directory");
+  if (buffer.length < 22) fail3("missing end of central directory");
   let eocdOffset = -1;
   const start = Math.max(0, buffer.length - 22 - 65535);
   for (let offset = buffer.length - 22; offset >= start; offset -= 1) {
@@ -5305,22 +7872,22 @@ function parseCentralDirectory(buffer) {
       break;
     }
   }
-  if (eocdOffset < 0) fail2("missing end of central directory");
+  if (eocdOffset < 0) fail3("missing end of central directory");
   const diskNumber = buffer.readUInt16LE(eocdOffset + 4);
   const centralDisk = buffer.readUInt16LE(eocdOffset + 6);
   const entriesThisDisk = buffer.readUInt16LE(eocdOffset + 8);
   const entriesTotal = buffer.readUInt16LE(eocdOffset + 10);
   const centralSize = buffer.readUInt32LE(eocdOffset + 12);
   const centralOffset = buffer.readUInt32LE(eocdOffset + 16);
-  if (diskNumber !== 0 || centralDisk !== 0 || entriesThisDisk !== entriesTotal) fail2("multi-disk zip is not supported");
-  if (entriesTotal === 0 || entriesTotal > MAX_ENTRIES) fail2("unexpected entry count");
-  if (centralOffset > eocdOffset || centralSize > eocdOffset - centralOffset) fail2("central directory out of bounds");
+  if (diskNumber !== 0 || centralDisk !== 0 || entriesThisDisk !== entriesTotal) fail3("multi-disk zip is not supported");
+  if (entriesTotal === 0 || entriesTotal > MAX_ENTRIES) fail3("unexpected entry count");
+  if (centralOffset > eocdOffset || centralSize > eocdOffset - centralOffset) fail3("central directory out of bounds");
   const entries = [];
   let cursor = centralOffset;
   const centralEnd = centralOffset + centralSize;
   for (let index = 0; index < entriesTotal; index += 1) {
-    if (cursor + 46 > centralEnd) fail2("truncated central directory");
-    if (buffer.readUInt32LE(cursor) !== CENTRAL_SIGNATURE) fail2("invalid central directory entry");
+    if (cursor + 46 > centralEnd) fail3("truncated central directory");
+    if (buffer.readUInt32LE(cursor) !== CENTRAL_SIGNATURE) fail3("invalid central directory entry");
     const flags = buffer.readUInt16LE(cursor + 8);
     const method = buffer.readUInt16LE(cursor + 10);
     const crc = buffer.readUInt32LE(cursor + 16);
@@ -5331,27 +7898,27 @@ function parseCentralDirectory(buffer) {
     const commentLength = buffer.readUInt16LE(cursor + 32);
     const diskStart = buffer.readUInt16LE(cursor + 34);
     const localHeaderOffset = buffer.readUInt32LE(cursor + 42);
-    if ((flags & ~UTF8_FLAG) !== 0) fail2("unsupported zip flags");
-    if (method !== 0 && method !== 8) fail2("unsupported compression method");
-    if (diskStart !== 0) fail2("multi-disk entry is not supported");
-    if (compressedSize === 4294967295 || uncompressedSize === 4294967295 || localHeaderOffset === 4294967295) fail2("zip64 is not supported");
-    if (compressedSize > MAX_ENTRY_BYTES || uncompressedSize > MAX_ENTRY_BYTES) fail2("zip entry is too large");
+    if ((flags & ~UTF8_FLAG) !== 0) fail3("unsupported zip flags");
+    if (method !== 0 && method !== 8) fail3("unsupported compression method");
+    if (diskStart !== 0) fail3("multi-disk entry is not supported");
+    if (compressedSize === 4294967295 || uncompressedSize === 4294967295 || localHeaderOffset === 4294967295) fail3("zip64 is not supported");
+    if (compressedSize > MAX_ENTRY_BYTES || uncompressedSize > MAX_ENTRY_BYTES) fail3("zip entry is too large");
     const nameBytes = buffer.subarray(cursor + 46, cursor + 46 + nameLength);
     const name2 = decodeName(nameBytes);
-    if (!safeEntryName(name2)) fail2("unsafe zip entry name");
-    if (entries.some((entry) => entry.name === name2)) fail2("duplicate zip entry");
+    if (!safeEntryName(name2)) fail3("unsafe zip entry name");
+    if (entries.some((entry) => entry.name === name2)) fail3("duplicate zip entry");
     const next = cursor + 46 + nameLength + extraLength + commentLength;
-    if (next > centralEnd) fail2("truncated central directory name");
+    if (next > centralEnd) fail3("truncated central directory name");
     entries.push({ name: name2, flags, method, crc, compressedSize, uncompressedSize, localHeaderOffset });
     cursor = next;
   }
-  if (cursor !== centralEnd) fail2("central directory size mismatch");
+  if (cursor !== centralEnd) fail3("central directory size mismatch");
   return { entries, centralSize, centralOffset };
 }
 function extractEntry(buffer, entry) {
   const offset = entry.localHeaderOffset;
-  if (offset + 30 > buffer.length) fail2("local header out of bounds");
-  if (buffer.readUInt32LE(offset) !== LOCAL_SIGNATURE) fail2("invalid local header");
+  if (offset + 30 > buffer.length) fail3("local header out of bounds");
+  if (buffer.readUInt32LE(offset) !== LOCAL_SIGNATURE) fail3("invalid local header");
   const flags = buffer.readUInt16LE(offset + 6);
   const method = buffer.readUInt16LE(offset + 8);
   const crc = buffer.readUInt32LE(offset + 14);
@@ -5360,13 +7927,13 @@ function extractEntry(buffer, entry) {
   const nameLength = buffer.readUInt16LE(offset + 26);
   const extraLength = buffer.readUInt16LE(offset + 28);
   if (flags !== entry.flags || method !== entry.method || crc !== entry.crc || compressedSize !== entry.compressedSize || uncompressedSize !== entry.uncompressedSize) {
-    fail2("local header mismatch");
+    fail3("local header mismatch");
   }
   const nameBytes = buffer.subarray(offset + 30, offset + 30 + nameLength);
-  if (decodeName(nameBytes) !== entry.name) fail2("local entry name mismatch");
+  if (decodeName(nameBytes) !== entry.name) fail3("local entry name mismatch");
   const dataStart = offset + 30 + nameLength + extraLength;
   const dataEnd = dataStart + entry.compressedSize;
-  if (dataEnd > buffer.length) fail2("compressed data out of bounds");
+  if (dataEnd > buffer.length) fail3("compressed data out of bounds");
   const compressed = buffer.subarray(dataStart, dataEnd);
   let raw;
   if (entry.method === 0) {
@@ -5375,11 +7942,11 @@ function extractEntry(buffer, entry) {
     try {
       raw = inflateRawSync(compressed, { maxOutputLength: entry.uncompressedSize });
     } catch {
-      fail2("deflate stream is corrupt");
+      fail3("deflate stream is corrupt");
     }
   }
-  if (raw.length !== entry.uncompressedSize) fail2("uncompressed size mismatch");
-  if (crc32(raw) !== entry.crc) fail2("crc mismatch");
+  if (raw.length !== entry.uncompressedSize) fail3("uncompressed size mismatch");
+  if (crc32(raw) !== entry.crc) fail3("crc mismatch");
   return raw;
 }
 function readZipArchive(buffer) {
@@ -5390,13 +7957,13 @@ function readZipArchive(buffer) {
     entries.set(entry.name, entry);
     total += entry.uncompressedSize;
   }
-  if (total > MAX_TOTAL_BYTES) fail2("zip expands beyond the allowed size");
+  if (total > MAX_TOTAL_BYTES) fail3("zip expands beyond the allowed size");
   return {
     entries,
     names: [...entries.keys()],
     read(name2) {
       const entry = entries.get(name2);
-      if (!entry) fail2(`missing zip entry: ${name2}`);
+      if (!entry) fail3(`missing zip entry: ${name2}`);
       return extractEntry(buffer, entry);
     }
   };
@@ -5539,14 +8106,14 @@ function publicIndex(index) {
 }
 
 // src/host/inspiration/store.ts
-function fail3(message, code = "inspiration-package-invalid") {
+function fail4(message, code = "inspiration-package-invalid") {
   throw Object.assign(new Error(message), { code });
 }
 function safePackageName(value) {
   return /^[a-z0-9][a-z0-9._-]*\.zip$/i.test(value) && !value.includes("..");
 }
 function createInspirationStore(packageRoot) {
-  const assetsDir = resolve8(packageRoot, "assets", "inspiration");
+  const assetsDir = resolve9(packageRoot, "assets", "inspiration");
   let indexPromise = null;
   const indexCache = {};
   const libraries = /* @__PURE__ */ new Map();
@@ -5556,91 +8123,91 @@ function createInspirationStore(packageRoot) {
     indexPromise = (async () => {
       let parsed;
       try {
-        parsed = JSON.parse(await readFile3(join9(assetsDir, "index.json"), "utf8"));
+        parsed = JSON.parse(await readFile3(join16(assetsDir, "index.json"), "utf8"));
       } catch {
-        fail3("灵感库索引缺失或不可读", "inspiration-index-unavailable");
+        fail4("灵感库索引缺失或不可读", "inspiration-index-unavailable");
       }
       const index = validateIndex(parsed);
       const seen = /* @__PURE__ */ new Set();
       for (const library of index.libraries) {
-        if (seen.has(library.id)) fail3(`重复的案例库: ${library.id}`);
+        if (seen.has(library.id)) fail4(`重复的案例库: ${library.id}`);
         seen.add(library.id);
-        if (!safePackageName(library.package)) fail3(`非法案例库包名: ${library.package}`);
+        if (!safePackageName(library.package)) fail4(`非法案例库包名: ${library.package}`);
       }
       indexCache.value = index;
       return index;
-    })().catch((error) => {
+    })().catch((error3) => {
       indexPromise = null;
-      throw error;
+      throw error3;
     });
     return indexPromise;
   }
   function findSummary(index, libraryId) {
-    const summary = index.libraries.find((library) => library.id === libraryId);
-    if (!summary) fail3(`未知案例库: ${libraryId}`, "inspiration-library-not-found");
-    return summary;
+    const summary2 = index.libraries.find((library) => library.id === libraryId);
+    if (!summary2) fail4(`未知案例库: ${libraryId}`, "inspiration-library-not-found");
+    return summary2;
   }
   async function loadLibrary(libraryId) {
     const cached = libraries.get(libraryId);
     if (cached) return cached;
     const promise = (async () => {
       const index = await loadIndex();
-      const summary = findSummary(index, libraryId);
+      const summary2 = findSummary(index, libraryId);
       let zipBuffer;
       try {
-        zipBuffer = await readFile3(join9(assetsDir, summary.package));
+        zipBuffer = await readFile3(join16(assetsDir, summary2.package));
       } catch {
-        fail3(`案例库包缺失: ${libraryId}`, "inspiration-package-missing");
+        fail4(`案例库包缺失: ${libraryId}`, "inspiration-package-missing");
       }
       let archive;
       try {
         archive = readZipArchive(zipBuffer);
-      } catch (error) {
-        throw Object.assign(new Error(`案例库包损坏: ${libraryId}: ${error instanceof Error ? error.message : String(error)}`), {
+      } catch (error3) {
+        throw Object.assign(new Error(`案例库包损坏: ${libraryId}: ${error3 instanceof Error ? error3.message : String(error3)}`), {
           code: "inspiration-package-invalid"
         });
       }
       let manifest;
       try {
         manifest = validateManifest(JSON.parse(archive.read("manifest.json").toString("utf8")));
-      } catch (error) {
-        if (error?.code === "inspiration-package-invalid") throw error;
-        fail3(`manifest 无法解析: ${libraryId}`);
+      } catch (error3) {
+        if (error3?.code === "inspiration-package-invalid") throw error3;
+        fail4(`manifest 无法解析: ${libraryId}`);
       }
-      if (manifest.id !== libraryId) fail3(`manifest.libraryId 不匹配: ${libraryId}`);
-      if (manifest.caseCount !== summary.caseCount) fail3(`案例数量不一致: ${libraryId}`);
-      if (manifest.name !== summary.name || manifest.description !== summary.description) fail3(`案例库名称或描述不一致: ${libraryId}`);
-      if (JSON.stringify(manifest.sources) !== JSON.stringify(summary.sources)) fail3(`来源元数据不一致: ${libraryId}`);
+      if (manifest.id !== libraryId) fail4(`manifest.libraryId 不匹配: ${libraryId}`);
+      if (manifest.caseCount !== summary2.caseCount) fail4(`案例数量不一致: ${libraryId}`);
+      if (manifest.name !== summary2.name || manifest.description !== summary2.description) fail4(`案例库名称或描述不一致: ${libraryId}`);
+      if (JSON.stringify(manifest.sources) !== JSON.stringify(summary2.sources)) fail4(`来源元数据不一致: ${libraryId}`);
       const seenFiles = /* @__PURE__ */ new Set();
       const cases = [];
       const seenIds = /* @__PURE__ */ new Set();
       for (const caseFile of manifest.caseFiles) {
-        if (!caseFile || caseFile.startsWith("/") || caseFile.split("/").some((part) => part === ".." || part === "." || part === "")) fail3(`非法案例文件名: ${caseFile}`);
-        if (seenFiles.has(caseFile)) fail3(`重复案例文件: ${caseFile}`);
+        if (!caseFile || caseFile.startsWith("/") || caseFile.split("/").some((part) => part === ".." || part === "." || part === "")) fail4(`非法案例文件名: ${caseFile}`);
+        if (seenFiles.has(caseFile)) fail4(`重复案例文件: ${caseFile}`);
         seenFiles.add(caseFile);
         let parsedCases;
         try {
           parsedCases = validateCaseFile(JSON.parse(archive.read(caseFile).toString("utf8")), libraryId);
-        } catch (error) {
-          if (error?.code === "inspiration-package-invalid") throw error;
-          fail3(`案例 JSON 无法解析: ${caseFile}`);
+        } catch (error3) {
+          if (error3?.code === "inspiration-package-invalid") throw error3;
+          fail4(`案例 JSON 无法解析: ${caseFile}`);
         }
         for (const item of parsedCases) {
-          if (seenIds.has(item.id)) fail3(`重复案例: ${item.id}`);
+          if (seenIds.has(item.id)) fail4(`重复案例: ${item.id}`);
           seenIds.add(item.id);
           const source = manifest.sources.find((entry) => entry.id === item.sourceId);
-          if (!source) fail3(`案例来源不在 manifest 中: ${item.sourceId}`);
-          if (source.name !== item.source) fail3(`案例来源名称不一致: ${item.id}`);
+          if (!source) fail4(`案例来源不在 manifest 中: ${item.sourceId}`);
+          if (source.name !== item.source) fail4(`案例来源名称不一致: ${item.id}`);
           if (!isHttpUrl(item.image)) {
-            if (!isSafePackageImagePath(item.image) || !archive.entries.has(item.image)) fail3(`案例图片不在包中: ${item.id}`);
+            if (!isSafePackageImagePath(item.image) || !archive.entries.has(item.image)) fail4(`案例图片不在包中: ${item.id}`);
           }
           if (item.thumbnail && (!isSafePackageImagePath(item.thumbnail) || !archive.entries.has(item.thumbnail))) {
-            fail3(`案例缩略图不在包中: ${item.id}`);
+            fail4(`案例缩略图不在包中: ${item.id}`);
           }
           cases.push(item);
         }
       }
-      if (cases.length !== manifest.caseCount) fail3(`实际案例数量不一致: ${libraryId}`);
+      if (cases.length !== manifest.caseCount) fail4(`实际案例数量不一致: ${libraryId}`);
       const response = {
         schemaVersion: 2,
         id: manifest.id,
@@ -5651,9 +8218,9 @@ function createInspirationStore(packageRoot) {
         cases
       };
       return { response, archive, casesById: new Map(cases.map((item) => [item.id, item])) };
-    })().catch((error) => {
+    })().catch((error3) => {
       libraries.delete(libraryId);
-      throw error;
+      throw error3;
     });
     libraries.set(libraryId, promise);
     return promise;
@@ -5668,15 +8235,15 @@ function createInspirationStore(packageRoot) {
     async localImage(libraryId, caseId) {
       const loaded = await loadLibrary(libraryId);
       const item = loaded.casesById.get(caseId);
-      if (!item) fail3(`未知案例: ${caseId}`, "inspiration-case-not-found");
-      if (isHttpUrl(item.image)) fail3(`该案例使用远程图片: ${caseId}`, "inspiration-image-not-local");
+      if (!item) fail4(`未知案例: ${caseId}`, "inspiration-case-not-found");
+      if (isHttpUrl(item.image)) fail4(`该案例使用远程图片: ${caseId}`, "inspiration-image-not-local");
       return loaded.archive.read(item.image);
     },
     async localThumbnail(libraryId, caseId) {
       const loaded = await loadLibrary(libraryId);
       const item = loaded.casesById.get(caseId);
-      if (!item) fail3(`未知案例: ${caseId}`, "inspiration-case-not-found");
-      if (!item.thumbnail) fail3(`该案例没有本地缩略图: ${caseId}`, "inspiration-thumbnail-not-found");
+      if (!item) fail4(`未知案例: ${caseId}`, "inspiration-case-not-found");
+      if (!item.thumbnail) fail4(`该案例没有本地缩略图: ${caseId}`, "inspiration-thumbnail-not-found");
       return loaded.archive.read(item.thumbnail);
     }
   };
@@ -5690,6 +8257,10 @@ function registerRoutes({
   configStore,
   submissions,
   uiBridge,
+  novel,
+  novelLibrary,
+  novelSessions,
+  mediaPreferences,
   getDefaultWorkspace,
   packageRoot
 }) {
@@ -5704,10 +8275,10 @@ function registerRoutes({
         path: ASSET_PATH,
         methods: ["GET"],
         requestBody: "buffered",
-        fetch: (request3) => serveAsset(request3, media, getDefaultWorkspace)
+        fetch: (request3) => serveAsset(request3, media, getDefaultWorkspace, novelLibrary.containsPath)
       });
-    } catch (error) {
-      diag.error = error instanceof Error ? error.message : String(error);
+    } catch (error3) {
+      diag.error = error3 instanceof Error ? error3.message : String(error3);
     }
   };
   const installInspiration = (connection) => {
@@ -5719,8 +8290,8 @@ function registerRoutes({
         requestBody: "buffered",
         fetch: createInspirationImageHandler({ inspiration })
       });
-    } catch (error) {
-      diag.error = error instanceof Error ? error.message : String(error);
+    } catch (error3) {
+      diag.error = error3 instanceof Error ? error3.message : String(error3);
     }
   };
   const install = (scope) => {
@@ -5738,12 +8309,25 @@ function registerRoutes({
         path: ROUTE_PATH,
         methods: ["GET", "POST"],
         requestBody: "buffered",
-        fetch: createRouteHandler({ media, ctx, diag, configStore, submissions, uiBridge, inspiration, getDefaultWorkspace })
+        fetch: createRouteHandler({
+          media,
+          ctx,
+          diag,
+          configStore,
+          submissions,
+          uiBridge,
+          inspiration,
+          novel,
+          novelLibrary,
+          novelSessions,
+          mediaPreferences,
+          getDefaultWorkspace
+        })
       });
       diag.registered = true;
       diag.error = null;
-    } catch (error) {
-      diag.error = error instanceof Error ? error.message : String(error);
+    } catch (error3) {
+      diag.error = error3 instanceof Error ? error3.message : String(error3);
     }
   };
   install(ctx);
@@ -5814,18 +8398,10 @@ function registerRoutes({
 }
 
 // src/host/tools/register.ts
-import { defineTool } from "@deepseek-ai/dsh-tools";
+import { defineTool as defineTool2 } from "@deepseek-ai/dsh-tools";
 
 // src/host/tools/image-workflow.ts
-import { randomUUID as randomUUID9 } from "node:crypto";
-function toReferences3(args) {
-  if (!Array.isArray(args?.references)) return void 0;
-  return args.references.filter((v) => typeof v === "string" && v.trim() !== "").map((v) => ({
-    role: "reference",
-    type: "image",
-    ...v.trim().startsWith("http") ? { url: v.trim() } : { file_id: v.trim() }
-  }));
-}
+import { randomUUID as randomUUID12 } from "node:crypto";
 async function resolveChannelAndModel(media, args, signal) {
   const catalog = await media.listModels({ category: "image", signal });
   const cfg = media.getConfig();
@@ -5841,6 +8417,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
     const signal = exec?.signal;
     signal?.throwIfAborted();
     const count = Number.isInteger(args?.n) ? Math.min(15, Math.max(1, args.n)) : 1;
+    const references = toReferences(args?.references, signal) || [];
     const { model, channelId } = await resolveChannelAndModel(media, args, signal);
     if (maybeRequestApproval) {
       await maybeRequestApproval(`调用 ${model} 生成 ${count} 张图片（渠道：${channelId}）`, exec);
@@ -5862,10 +8439,10 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         ...typeof args.watermark === "boolean" ? { providerOptions: { watermark: args.watermark } } : {},
         waitSeconds
       },
-      references: toReferences3(args) || []
+      references
     };
     if (count === 1) {
-      const submissionId = `mc_${randomUUID9().replace(/-/g, "").slice(0, 16)}`;
+      const submissionId = `mc_${randomUUID12().replace(/-/g, "").slice(0, 16)}`;
       submissions.prepare(submissionId, baseSnapshot, { source: "chat" });
       const sub = await submissions.generate(submissionId, { signal });
       let saved = [];
@@ -5882,7 +8459,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         summary: sub.task ? summarize(sub.task) : `submission ${submissionId} (${sub.state})`
       };
     }
-    const ids = Array.from({ length: count }, () => `mc_${randomUUID9().replace(/-/g, "").slice(0, 16)}`);
+    const ids = Array.from({ length: count }, () => `mc_${randomUUID12().replace(/-/g, "").slice(0, 16)}`);
     for (const id of ids) {
       signal?.throwIfAborted();
       submissions.prepare(id, baseSnapshot, { source: "chat" });
@@ -5906,7 +8483,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
         });
       } catch (err) {
         signal?.throwIfAborted();
-        results.push({ submissionId: id, state: "unknown", error: messageOf2(err) });
+        results.push({ submissionId: id, state: "unknown", error: messageOf(err) });
       }
     }
     return {
@@ -5929,7 +8506,7 @@ function createImageWorkflow(media, submissions, maybeRequestApproval) {
     const deadline = Date.now() + waitSeconds * 1e3;
     const pollMs = media.getConfig().pollIntervalMs || 3e3;
     while (sub.task && PENDING_STATUSES2.has(sub.task.status) && Date.now() < deadline) {
-      await abortableSleep2(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
+      await abortableSleep(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
       sub = await submissions.get(id, { refresh: true, signal });
     }
     let saved = sub.saved || [];
@@ -5989,25 +8566,122 @@ function summarizePrompt(args) {
   return p.length > 48 ? `${p.slice(0, 48)}...` : p;
 }
 
-// src/host/tools/register.ts
-var asText = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
-function asSource(value) {
-  return value.startsWith("http") ? { url: value } : { file_id: value };
+// src/host/tools/novel.ts
+import { defineTool } from "@deepseek-ai/dsh-tools";
+var asText = (value) => JSON.stringify(value, null, 2);
+function registerNovelTools({
+  ctx,
+  novel,
+  novelLibrary,
+  novelSessions
+}) {
+  async function resolveWork(args, exec, write) {
+    if (args?.novelId !== void 0) return novelLibrary.resolve(args.novelId, { write });
+    const session = exec?.agent?.session;
+    const directory = session?.header?.cwd;
+    const work = typeof directory === "string" ? await novelLibrary.findByPath(directory) : null;
+    if (!work || !session?.id) throw new NovelError("novel_library_required", "请传入已登记作品的 novelId，或使用该作品的会话");
+    await novelSessions.assert(work, session.id, exec?.signal);
+    return novelLibrary.resolve(work.novelId, { write });
+  }
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: "mycreator_novel",
+    description: "MyCreator 小说作品与流水线：列出已登记作品、读取已提交章节、查询状态，或启动、查询、恢复、取消、提交单章运行及重建投影。用 novelId 指定作品，或在作品自己的会话中运行；AI 阶段必须使用该作品的会话。创建小说与选择文件夹仅在「我的作品」中由用户确认。",
+    parameters: {
+      action: {
+        type: "string",
+        required: true,
+        enum: ["list", "read", "status", "run_start", "run_status", "run_resume", "run_cancel", "rebuild_projection", "commit"],
+        description: "Novel pipeline action."
+      },
+      novelId: { type: "string", description: "已登记作品 ID（list 可查询；省略时仅使用当前会话绑定的作品）。" },
+      runId: { type: "string", description: "运行 ID（run_status / run_resume / run_cancel / commit / rebuild_projection）。" },
+      chapter: { type: "integer", description: "目标章号（run_start 必填；read 省略时列出已提交章节）。" },
+      runAction: { type: "string", enum: ["write_next", "rewrite_chapter", "review_chapter"], description: "写作动作（run_start 必填）。" },
+      instruction: { type: "string", description: "可选的本章写作要求（≤1500 字）。" },
+      sessionId: { type: "string", description: "用户已选定的 DeepSeek 会话 ID（run_start 必填）。" },
+      expectedStateRevision: { type: "integer", description: "commit 时的乐观并发 state_revision。" },
+      acceptedArtifact: { type: "string", enum: ["draft.md", "revision.md"], description: "commit 采纳的稿件。" },
+      waivers: { type: "array", items: { type: "json" }, description: "commit 的作者豁免列表 { findingId, reason }。" },
+      delta: { type: "json", description: "可选 commit delta；必须与运行目录 delta.json 一致。" },
+      retconOfChapter: { type: "integer", description: "可选：重写旧章时标记 retcon 的章号。" }
+    },
+    output: {
+      schema: {
+        type: "object",
+        additionalProperties: true,
+        properties: {
+          ok: { type: "boolean", required: true },
+          action: { type: "string", required: true },
+          error: { type: "json" }
+        }
+      },
+      render: (_args, value) => textContent(asText(value))
+    },
+    isConcurrencySafe: (args) => ["list", "read", "status", "run_status"].includes(args?.action),
+    presentCall: (args) => purePresentCall(`小说流水线: ${args?.action || "status"}`),
+    presentResult: (_args, result) => purePresentResult("MyCreator 小说流水线", result),
+    async execute(args, exec) {
+      try {
+        exec?.signal?.throwIfAborted?.();
+        const action = String(args?.action || "");
+        if (action === "list") return { ok: true, action, works: await novelLibrary.list(exec?.signal) };
+        const work = await resolveWork(args, exec, !["read", "status", "run_status"].includes(action));
+        const root = work.path;
+        if (action === "read") return { ok: true, action, ...await novelLibrary.read(work.novelId, args?.chapter, exec?.signal) };
+        assertNovelPipelineTree(root);
+        if (action === "status") return { ok: true, action, ...novel.status(root) };
+        if (action === "run_start") {
+          const result = await novel.start(root, {
+            action: args?.runAction,
+            chapter: args?.chapter,
+            instruction: args?.instruction,
+            sessionId: args?.sessionId
+          });
+          return { ok: true, action, ...result };
+        }
+        if (action === "run_status") return { ok: true, action, ...novel.runStatus(root, args?.runId) };
+        if (action === "run_resume") return { ok: true, action, ...await novel.resume(root, args?.runId || "") };
+        if (action === "run_cancel") return { ok: true, action, ...await novel.cancel(root, args?.runId || "") };
+        if (action === "rebuild_projection") return { ok: true, action, ...await novel.rebuild(root, args?.runId) };
+        if (action === "commit") {
+          const result = await novel.commit(root, {
+            runId: args?.runId,
+            expectedStateRevision: args?.expectedStateRevision,
+            acceptedArtifact: args?.acceptedArtifact,
+            waivers: args?.waivers,
+            delta: args?.delta,
+            retconOfChapter: args?.retconOfChapter
+          });
+          return { ok: true, action, ...result };
+        }
+        return { ok: false, action, error: { code: "novel_action_invalid", message: `unsupported action: ${action}` } };
+      } catch (error3) {
+        return { ok: false, action: args?.action || "unknown", error: novelErrorPayload(error3) };
+      }
+    }
+  })), "mycreator: novel tool");
 }
+
+// src/host/tools/register.ts
+var asText2 = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
 function registerTools({
   ctx,
   media,
   submissions,
   uiBridge,
+  novel,
+  novelLibrary,
+  novelSessions,
   getDefaultWorkspace
 }) {
-  async function maybeRequestApproval(summary, exec) {
+  async function maybeRequestApproval(summary2, exec) {
     if (!media.getConfig().confirmSpending) return;
     const approval = ctx.get?.("approval");
     if (!approval || typeof approval.request !== "function") return;
     const decision = await approval.request({
       title: "MyCreator 付费生成确认",
-      description: summary,
+      description: summary2,
       signal: exec?.signal
     });
     if (decision === false || decision?.kind === "deny" || decision?.approved === false) {
@@ -6018,7 +8692,7 @@ function registerTools({
   const register = (def) => {
     ctx.effect(() => ctx.tools.register(def), `mycreator: tool ${def.name}`);
   };
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_open",
     description: "Open the MyCreator Creator Console in the connected DSH Web/Desktop Client (replacing the default chat main area) and optionally select a creation mode (image, video, inspiration, game, novel). Reports clientReady: false honestly when running headless or when no browser client is connected.",
     parameters: {
@@ -6029,7 +8703,7 @@ function registerTools({
       },
       workspace: {
         type: "string",
-        description: "Optional workspace directory path to focus in project modes."
+        description: "Optional workspace directory path for the game workbench; novel mode opens My Works."
       }
     },
     output: {
@@ -6048,7 +8722,7 @@ function registerTools({
           message: { type: "string", required: true }
         }
       },
-      render: (_args, value) => textContent(asText(value)),
+      render: (_args, value) => textContent(asText2(value)),
       presentationMeta: (_args, value) => ({
         mycreator: 1,
         uiAction: "open",
@@ -6063,7 +8737,7 @@ function registerTools({
     async execute(args) {
       const res = uiBridge.requestUiAction("open", {
         mode: args?.mode,
-        workspace: typeof args?.workspace === "string" ? args.workspace : void 0
+        workspace: args?.mode !== "novel" && typeof args?.workspace === "string" ? args.workspace : void 0
       });
       const hb = res.heartbeat;
       return {
@@ -6079,7 +8753,7 @@ function registerTools({
       };
     }
   }));
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_close",
     description: "Close the MyCreator Creator Console in the connected DSH Web/Desktop Client and restore the default conversation chat view.",
     parameters: {},
@@ -6099,7 +8773,7 @@ function registerTools({
           message: { type: "string", required: true }
         }
       },
-      render: (_args, value) => textContent(asText(value)),
+      render: (_args, value) => textContent(asText2(value)),
       presentationMeta: (_args, value) => ({
         mycreator: 1,
         uiAction: "close",
@@ -6127,7 +8801,7 @@ function registerTools({
       };
     }
   }));
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_models",
     description: "List configured image/video channels and available model IDs, parameters, and defaults.",
     parameters: {
@@ -6145,7 +8819,7 @@ function registerTools({
           error: { type: "string" }
         }
       },
-      render: (_args, value) => textContent(asText(value))
+      render: (_args, value) => textContent(asText2(value))
     },
     isConcurrencySafe: () => true,
     presentCall: (args) => purePresentCall("查询 MyCreator 媒体模型目录", args),
@@ -6167,15 +8841,15 @@ function registerTools({
             video: { model: state.videoModel, channel: state.videoChannelId }
           }
         };
-      } catch (error) {
+      } catch (error3) {
         if (exec?.signal?.aborted) {
           return { models: [], channels: media.channels(), cancelled: true, error: "已取消查询模型目录" };
         }
-        return { models: [], channels: media.channels(), error: error instanceof Error ? error.message : String(error) };
+        return { models: [], channels: media.channels(), error: error3 instanceof Error ? error3.message : String(error3) };
       }
     }
   }));
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_image",
     description: "Generate or edit images via configured channels using durable prepare->generate receipts. For n>1, creates n independent tasks and returns submissionIds to poll with mycreator_task. Honors exec.signal cancellation.",
     parameters: {
@@ -6189,7 +8863,7 @@ function registerTools({
       n: { type: "integer", description: "Number of independent tasks (1-15)." },
       output_format: { type: "string", enum: ["jpeg", "png"], description: "Output format when supported." },
       watermark: { type: "boolean", description: "Whether to include vendor AI watermark." },
-      references: { type: "array", items: { type: "string" }, description: "Reference image URLs or file IDs." },
+      references: { type: "array", items: { type: "string" }, description: "Reference image public URLs, supported Data URLs, or vendor file IDs/URIs." },
       save: { type: "boolean", description: "Save completed images to outputDir (default true)." },
       wait_seconds: { type: "integer", description: "Wait budget in seconds (0-50)." }
     },
@@ -6207,7 +8881,7 @@ function registerTools({
           error: { type: "string" }
         }
       },
-      render: (_args, value) => textContent(asText(value)),
+      render: (_args, value) => textContent(asText2(value)),
       presentationMeta: mediaPresentation
     },
     presentCall: (args) => purePresentCall(`生成图片: ${summarizePrompt(args)}`),
@@ -6215,16 +8889,16 @@ function registerTools({
     async execute(args, exec) {
       try {
         return await images.generate(args, exec);
-      } catch (error) {
+      } catch (error3) {
         if (exec?.signal?.aborted) {
           return { state: "cancelled", cancelled: true, error: "图片生成等待已取消（已提交的远端任务可通过 mycreator_task 查询）" };
         }
-        return { error: error instanceof Error ? error.message : String(error) };
+        return { error: error3 instanceof Error ? error3.message : String(error3) };
       }
     },
     timeoutMs: 24e4
   }));
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_video",
     description: "Generate a video through a configured MiniMax (Hailuo) or compatible channel (text-to-video, first frame, first+last frame, or reference). Defaults wait_seconds to 0 and returns a task receipt for mycreator_task. Honors exec.signal cancellation.",
     parameters: {
@@ -6236,8 +8910,8 @@ function registerTools({
       aspect_ratio: { type: "string", description: "Aspect ratio e.g. 16:9, 9:16, 1:1." },
       generate_audio: { type: "boolean", description: "Generate audio if supported." },
       seed: { type: "integer", description: "Optional seed." },
-      first_frame: { type: "string", description: "First frame URL or file ID." },
-      last_frame: { type: "string", description: "Last frame URL or file ID." },
+      first_frame: { type: "string", description: "First frame public URL, supported Data URL, or vendor file ID/URI." },
+      last_frame: { type: "string", description: "Last frame public URL, supported Data URL, or vendor file ID/URI." },
       references: { type: "array", items: { type: "json" }, description: "Multimodal references." },
       watermark: { type: "boolean", description: "Vendor watermark toggle." },
       wait_seconds: { type: "integer", description: "Submit-side wait in seconds (default 0)." }
@@ -6252,7 +8926,7 @@ function registerTools({
           error: { type: "string" }
         }
       },
-      render: (_args, value) => textContent(asText(value)),
+      render: (_args, value) => textContent(asText2(value)),
       presentationMeta: mediaPresentation
     },
     presentCall: (args) => purePresentCall(`生成视频: ${summarizePrompt(args)}`),
@@ -6261,14 +8935,14 @@ function registerTools({
       const signal = exec?.signal;
       signal?.throwIfAborted();
       try {
-        await maybeRequestApproval(`生成视频（模型：${args?.model || media.getConfig().videoModel}）`, exec);
-        const references = Array.isArray(args?.references) ? args.references.slice() : [];
+        const references = toReferences(args?.references, signal) || [];
         if (typeof args?.first_frame === "string" && args.first_frame.trim()) {
-          references.push({ role: "first_frame", type: "image", ...asSource(args.first_frame.trim()) });
+          references.push({ ...toReferences([args.first_frame], signal)[0], role: "first_frame" });
         }
         if (typeof args?.last_frame === "string" && args.last_frame.trim()) {
-          references.push({ role: "last_frame", type: "image", ...asSource(args.last_frame.trim()) });
+          references.push({ ...toReferences([args.last_frame], signal)[0], role: "last_frame" });
         }
+        await maybeRequestApproval(`生成视频（模型：${args?.model || media.getConfig().videoModel}）`, exec);
         const task = await media.generateVideo({
           prompt: args?.prompt,
           model: args?.model,
@@ -6284,16 +8958,16 @@ function registerTools({
           signal
         });
         return { task: trimTask(task), summary: summarize(task) };
-      } catch (error) {
+      } catch (error3) {
         if (signal?.aborted) {
           return { cancelled: true, error: "视频生成等待已取消" };
         }
-        return { error: error instanceof Error ? error.message : String(error) };
+        return { error: error3 instanceof Error ? error3.message : String(error3) };
       }
     },
     timeoutMs: 18e4
   }));
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_task",
     description: "Check status, cancel, or download artifacts for a mycreator_image (via submission_id) or mycreator_video (via task_id) task. Polling honors exec.signal.",
     parameters: {
@@ -6316,7 +8990,7 @@ function registerTools({
           error: { type: "string" }
         }
       },
-      render: (_args, value) => textContent(asText(value)),
+      render: (_args, value) => textContent(asText2(value)),
       presentationMeta: mediaPresentation
     },
     presentCall: (args) => purePresentCall(`查询任务 (${args?.action || "status"})`),
@@ -6340,7 +9014,7 @@ function registerTools({
         const pollMs = media.getConfig().pollIntervalMs || 3e3;
         const deadline = Date.now() + waitSeconds * 1e3;
         while (PENDING_STATUSES2.has(task.status) && Date.now() < deadline) {
-          await abortableSleep2(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
+          await abortableSleep(Math.min(pollMs, Math.max(0, deadline - Date.now())), signal);
           task = await media.getTask(id, args.channel, signal);
         }
         if (args.action === "download") {
@@ -6348,21 +9022,21 @@ function registerTools({
           return { task: trimTask(task), saved: saved.saved, summary: summarize(task) };
         }
         return { task: trimTask(task), summary: summarize(task) };
-      } catch (error) {
+      } catch (error3) {
         if (signal?.aborted) {
           return { cancelled: true, error: "任务查询/等待已取消" };
         }
-        return { error: error instanceof Error ? error.message : String(error) };
+        return { error: error3 instanceof Error ? error3.message : String(error3) };
       }
     },
     timeoutMs: 66e4
   }));
-  register(defineTool({
+  register(defineTool2({
     name: "mycreator_project",
-    description: "Inspect, preflight-check host binaries (playwright, gh, wechatide), scaffold on explicit request, or build single-file HTML5 games in the workspace for game and novel modes.",
+    description: "Inspect, preflight-check host binaries (playwright, gh, wechatide), scaffold on explicit request, or build single-file HTML5 games. For novels use My Works and mycreator_novel.",
     parameters: {
       action: { type: "string", required: true, enum: ["scan", "preflight", "scaffold", "build_game"], description: "Workspace project operation." },
-      mode: { type: "string", enum: ["game", "novel"], description: "Creator project mode." },
+      mode: { type: "string", enum: ["game"], description: "Game project mode." },
       workspace: { type: "string", description: "Optional workspace root directory; defaults to session workingDirectory." },
       project: { type: "string", description: "Game project subdirectory (for build_game) or new project slug (for scaffold)." },
       title: { type: "string", description: "Optional title when scaffolding." },
@@ -6378,7 +9052,7 @@ function registerTools({
           error: { type: "string" }
         }
       },
-      render: (_args, value) => textContent(asText(value))
+      render: (_args, value) => textContent(asText2(value))
     },
     isConcurrencySafe: (args) => args?.action === "scan" || args?.action === "preflight",
     presentCall: (args) => purePresentCall(`项目操作: ${args?.action || "scan"} (${args?.mode || "workspace"})`),
@@ -6388,6 +9062,9 @@ function registerTools({
         if (args.action === "preflight") {
           const report = await runPreflight({ refresh: true });
           return { ok: true, action: "preflight", report };
+        }
+        if (args.mode === "novel") {
+          return { ok: false, action: args.action, error: "请从「我的作品」创建小说，或用 mycreator_novel 查询已登记作品" };
         }
         let root = typeof args.workspace === "string" && args.workspace.trim() ? args.workspace.trim() : "";
         if (!root && exec?.agent?.session?.header?.cwd) {
@@ -6426,16 +9103,17 @@ function registerTools({
           return { ok: true, action: "build_game", outPath: built.outPath, title: built.title, bytes: built.bytes };
         }
         return { ok: false, action: args.action, error: `unsupported action: ${args.action}` };
-      } catch (error) {
-        return { ok: false, action: args?.action || "unknown", error: error instanceof Error ? error.message : String(error) };
+      } catch (error3) {
+        return { ok: false, action: args?.action || "unknown", error: error3 instanceof Error ? error3.message : String(error3) };
       }
     }
   }));
+  if (novel) registerNovelTools({ ctx, novel, novelLibrary, novelSessions });
 }
 
 // src/host/skills/register.ts
-import { existsSync as existsSync5, readFileSync as readFileSync5 } from "node:fs";
-import { join as join10 } from "node:path";
+import { existsSync as existsSync8, readFileSync as readFileSync10 } from "node:fs";
+import { join as join17 } from "node:path";
 var SKILL_NAMES = [
   "mycreator-image",
   "mycreator-creator",
@@ -6445,10 +9123,10 @@ var SKILL_NAMES = [
 function registerBundledSkills(ctx, packageRoot) {
   const definitions = [];
   for (const skillName of SKILL_NAMES) {
-    const directory = join10(packageRoot, "skills", skillName);
-    const filePath = join10(directory, "SKILL.md");
-    if (!existsSync5(filePath)) continue;
-    const source = readFileSync5(filePath, "utf8");
+    const directory = join17(packageRoot, "skills", skillName);
+    const filePath = join17(directory, "SKILL.md");
+    if (!existsSync8(filePath)) continue;
+    const source = readFileSync10(filePath, "utf8");
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(source);
     const name2 = match?.[1]?.match(/^name:\s*(.+)$/m)?.[1]?.trim();
     const description = match?.[1]?.match(/^description:\s*(.+)$/m)?.[1]?.trim();
@@ -6482,72 +9160,122 @@ function registerBundledSkills(ctx, packageRoot) {
 }
 
 // src/host/hooks/outline-guard.ts
-import { existsSync as existsSync6, readdirSync as readdirSync3, readFileSync as readFileSync6 } from "node:fs";
-import { join as join11 } from "node:path";
+import { existsSync as existsSync9, readdirSync as readdirSync4, readFileSync as readFileSync11, statSync as statSync4 } from "node:fs";
+import { join as join18, relative as relative8, resolve as resolve10 } from "node:path";
 function isNovelGuardWorkspace(cwd) {
-  return existsSync6(join11(cwd, "大纲")) || existsSync6(join11(cwd, "追踪"));
+  if (!cwd) return false;
+  const hasDir = (name2) => {
+    try {
+      return existsSync9(join18(cwd, name2)) && statSync4(join18(cwd, name2)).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  return hasDir("大纲") || hasDir("追踪") || hasDir(".novel");
 }
-var MUTATION_TOOLS = /* @__PURE__ */ new Set(["write", "edit", "str_replace_editor", "apply_patch"]);
+var MUTATION_TOOLS = /* @__PURE__ */ new Set(["write", "edit", "str_replace_editor"]);
 function argumentRecord(args) {
   return typeof args === "object" && args !== null && !Array.isArray(args) ? args : void 0;
 }
 function mutationPath(name2, args) {
-  const record = argumentRecord(args);
-  if (!MUTATION_TOOLS.has(name2) || record === void 0) return void 0;
-  if (name2 === "apply_patch") return void 0;
+  const record2 = argumentRecord(args);
+  if (!MUTATION_TOOLS.has(name2) || record2 === void 0) return void 0;
   if (name2 === "str_replace_editor") {
-    if (!(/* @__PURE__ */ new Set(["create", "str_replace", "insert"])).has(String(record.command))) return void 0;
-    return typeof record.path === "string" ? record.path : void 0;
+    if (String(record2.command) !== "create") return void 0;
+    return typeof record2.path === "string" ? record2.path : void 0;
   }
-  return typeof record.file_path === "string" ? record.file_path : typeof record.path === "string" ? record.path : void 0;
+  return typeof record2.file_path === "string" ? record2.file_path : typeof record2.path === "string" ? record2.path : void 0;
 }
-function isNewProsePath(rel) {
-  const norm = rel.replace(/\\/g, "/");
-  if (norm === "正文.md" || norm.endsWith("/正文.md")) return true;
-  if (/\/正文\/第\d+章/.test("/" + norm) || /^正文\/第\d+章/.test(norm)) return true;
-  return false;
+function relativeToCwd(cwd, rawPath) {
+  const normCwd = resolve10(cwd);
+  const candidate = resolve10(normCwd, rawPath);
+  const rel = relative8(normCwd, candidate).replace(/\\/g, "/");
+  if (!rel || rel.startsWith("..")) return null;
+  return rel;
 }
-function hasUsableOutline(cwd) {
-  const outlineDir = join11(cwd, "大纲");
-  if (!existsSync6(outlineDir)) return false;
+function targetChapterOf(rel) {
+  if (rel === "正文.md" || rel.endsWith("/正文.md")) return 1;
+  if (/^正文\//.test(rel)) {
+    const base = rel.split("/")[1] || "";
+    const chapter = parseChapterFileName(base);
+    if (chapter !== null) return chapter;
+  }
+  return null;
+}
+function readOutlines(cwd) {
+  const dir = join18(cwd, "大纲");
+  if (!existsSync9(dir)) return [];
   let entries = [];
   try {
-    entries = readdirSync3(outlineDir);
+    entries = readdirSync4(dir);
   } catch {
-    return false;
+    return [];
   }
+  const out = [];
   for (const name2 of entries) {
-    if (!name2.endsWith(".md")) continue;
-    const full = join11(outlineDir, name2);
-    try {
-      const text = readFileSync6(full, "utf8");
-      const body = text.replace(/^#.+$/gm, "").replace(/由用户触发初始化写入/g, "").trim();
-      if (body.length >= 40) return true;
-    } catch {
-    }
+    const chapter = parseOutlineChapter(name2);
+    if (chapter === null) continue;
+    out.push({ chapter, path: `大纲/${name2}`, name: name2 });
   }
-  return false;
+  return out;
 }
-function proseAlreadyExists(cwd, rel) {
-  const target = join11(cwd, rel);
-  return existsSync6(target);
+function inspectNovelPreconditions(cwd, chapter) {
+  const matches = readOutlines(cwd).filter((item) => item.chapter === chapter);
+  const expected = `大纲/细纲_第${String(chapter).padStart(3, "0")}章.md`;
+  if (matches.length === 0) {
+    return {
+      ok: false,
+      reason: `MyCreator 大纲守卫：第 ${chapter} 章缺少细纲。请先创建并填写 ${expected}（去标题与占位后不少于 40 字），再新建正文章节。`
+    };
+  }
+  if (matches.length > 1) {
+    return {
+      ok: false,
+      reason: `MyCreator 大纲守卫：第 ${chapter} 章存在多份细纲，无法确定唯一合同：${matches.map((item) => item.path).join("、")}。请只保留一份。`
+    };
+  }
+  const outline = matches[0];
+  let chars2 = 0;
+  try {
+    chars2 = outlineBodyChars(readFileSync11(join18(cwd, outline.path), "utf8"));
+  } catch {
+    return { ok: false, reason: `MyCreator 大纲守卫：无法读取 ${outline.path}，请确认文件可读且已填写第 ${chapter} 章细纲。` };
+  }
+  if (chars2 < 40) {
+    return {
+      ok: false,
+      reason: `MyCreator 大纲守卫：${outline.path} 仍为空壳（去标题与占位后 ${chars2} 字 < 40 字），请先补全第 ${chapter} 章细纲。`
+    };
+  }
+  const state = tryReadNovelState(cwd);
+  if (!state.exists) {
+    return {
+      ok: false,
+      reason: "MyCreator 大纲守卫：缺少 追踪/state.json。请先在小说工作台显式初始化/迁移小说目录，再新建正文章节。"
+    };
+  }
+  if (!state.state) {
+    return {
+      ok: false,
+      reason: `MyCreator 大纲守卫：追踪/state.json 不合法（${state.errors.slice(0, 3).join("；")}）。请修复或通过小说工作台重新初始化后再新建章节。`
+    };
+  }
+  return { ok: true };
 }
 function decideOutlineGuard(input) {
   const cwd = input.cwd;
   if (!cwd || !isNovelGuardWorkspace(cwd)) return { kind: "allow" };
+  if (input.toolName === "apply_patch") return { kind: "allow" };
   const path = mutationPath(input.toolName, input.args);
   if (!path) return { kind: "allow" };
-  const normCwd = cwd.replace(/\\/g, "/").replace(/\/$/, "");
-  const rel = path.replace(/\\/g, "/");
-  const under = rel.startsWith(normCwd + "/") ? rel.slice(normCwd.length + 1) : rel;
-  if (!isNewProsePath(under)) return { kind: "allow" };
-  if (proseAlreadyExists(cwd, under) && input.toolName !== "write") return { kind: "allow" };
-  if (proseAlreadyExists(cwd, under)) return { kind: "allow" };
-  if (hasUsableOutline(cwd)) return { kind: "allow" };
-  return {
-    kind: "deny",
-    reason: "MyCreator 大纲守卫：检测到小说工作区（含 大纲/ 或 追踪/），但大纲尚无可用正文（需非空大纲稿）。请先完善 大纲/ 再新建章节。此守卫仅对该匹配工作区生效，不影响其他模式。"
-  };
+  const rel = relativeToCwd(cwd, path);
+  if (!rel) return { kind: "allow" };
+  const chapter = targetChapterOf(rel);
+  if (chapter === null) return { kind: "allow" };
+  if (existsSync9(join18(cwd, rel))) return { kind: "allow" };
+  const preconditions = inspectNovelPreconditions(cwd, chapter);
+  if (!preconditions.ok) return { kind: "deny", reason: preconditions.reason };
+  return { kind: "allow" };
 }
 function registerOutlineGuard(ctx) {
   if (typeof ctx?.on !== "function") {
@@ -6562,28 +9290,3008 @@ function registerOutlineGuard(ctx) {
       return next();
     });
     return { registered: true };
-  } catch (error) {
-    ctx.logger?.warn?.("[mycreator] outline guard registration failed: " + (error?.message || error));
-    return { registered: false, reason: error?.message || String(error) };
+  } catch (error3) {
+    ctx.logger?.warn?.("[mycreator] outline guard registration failed: " + (error3?.message || error3));
+    return { registered: false, reason: error3?.message || String(error3) };
   }
+}
+
+// src/host/novel/service.ts
+import { randomUUID as randomUUID13 } from "node:crypto";
+import { existsSync as existsSync14, readFileSync as readFileSync16 } from "node:fs";
+import { join as join23 } from "node:path";
+
+// src/host/novel/checks.ts
+import { existsSync as existsSync10 } from "node:fs";
+import { join as join19 } from "node:path";
+var SENTENCE_END = /[。！？!?…」』”’]$/u;
+var PLACEHOLDER_RE = /TODO|TBD|待补充|在此撰写|在此填写|占位|第\s*[XxNn]\s*章|待写|请填写|在此写作/gu;
+function countReadableChars(text) {
+  return normalizeText(text).replace(/\s+/g, "").length;
+}
+function lineAt(text, offset) {
+  let line = 1;
+  for (let i = 0; i < offset && i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) line += 1;
+  }
+  return line;
+}
+function evidenceFor(text, offset, path, span = 60) {
+  const normalized = normalizeText(text);
+  const start = Math.max(0, offset);
+  const excerpt = normalized.slice(start, start + span).replace(/\n/g, "⏎");
+  return {
+    ...path ? { path } : {},
+    line: lineAt(normalized, start),
+    offset: start,
+    excerpt
+  };
+}
+function addIssue(issues2, rule, message, evidence) {
+  issues2.push({ rule, message, evidence });
+}
+function checkTruncation(text, path) {
+  const normalized = normalizeText(text);
+  const trimmed = normalized.trimEnd();
+  const errors = [];
+  if (!trimmed) return errors;
+  const last = trimmed.slice(-1);
+  if (!SENTENCE_END.test(last)) {
+    addIssue(errors, "truncation", `结尾停在「${last}」，疑似截断（需要句末标点或闭合引号）`, [
+      { ...evidenceFor(normalized, Math.max(0, trimmed.length - 30), path, 30), offset: Math.max(0, trimmed.length - 1) }
+    ]);
+  }
+  const pairs = [["“", "”"], ["「", "」"], ["『", "』"], ["（", "）"], ["(", ")"], ["【", "】"]];
+  for (const [open3, close] of pairs) {
+    const openCount = [...normalized].filter((ch) => ch === open3).length;
+    const closeCount = [...normalized].filter((ch) => ch === close).length;
+    if (openCount !== closeCount) {
+      addIssue(errors, "truncation", `引号/括号未闭合：${open3} ${openCount} 个，${close} ${closeCount} 个`, [
+        { ...path ? { path } : {}, offset: 0, excerpt: `${open3}${openCount} / ${close}${closeCount}` }
+      ]);
+    }
+  }
+  const asciiQuotes = [...normalized].filter((ch) => ch === '"').length;
+  if (asciiQuotes % 2 !== 0) {
+    addIssue(errors, "truncation", "英文双引号未成对闭合", [{ ...path ? { path } : {}, offset: 0, excerpt: '"' }]);
+  }
+  return errors;
+}
+function countGram(text, size) {
+  const source = text.replace(/\s+/g, "");
+  if (source.length < size) return { total: 0, repeated: 0, ratio: 0, firstOffset: null };
+  const seen = /* @__PURE__ */ new Map();
+  let repeated = 0;
+  let firstOffset = null;
+  for (let i = 0; i + size <= source.length; i += 1) {
+    const gram = source.slice(i, i + size);
+    const hit = seen.get(gram);
+    if (hit !== void 0) {
+      repeated += 1;
+      if (firstOffset === null) firstOffset = i;
+    } else {
+      seen.set(gram, i);
+    }
+  }
+  const total = Math.max(0, source.length - size + 1);
+  return { total, repeated, ratio: total > 0 ? repeated / total : 0, firstOffset };
+}
+function checkRepetition(text, path) {
+  const normalized = normalizeText(text);
+  const issues2 = [];
+  const paragraphs = normalized.split(/\n+/).map((p) => p.replace(/\s+/g, "").trim()).filter((p) => p.length > 0);
+  const seen = /* @__PURE__ */ new Map();
+  for (const paragraph of paragraphs) {
+    if (paragraph.length < 20) continue;
+    const count = (seen.get(paragraph) || 0) + 1;
+    seen.set(paragraph, count);
+    if (count === 2) {
+      const offset = normalized.indexOf(paragraph);
+      issues2.push({
+        rule: "repetition",
+        message: `重复段落（≥20 字）出现多次：${paragraph.slice(0, 24)}…`,
+        evidence: [{ ...evidenceFor(normalized, Math.max(0, offset), path), offset: Math.max(0, offset) }]
+      });
+    }
+  }
+  const grams = countGram(normalized, 12);
+  if (grams.ratio > 0.15) {
+    issues2.push({
+      rule: "repetition",
+      message: `12-gram 重复率 ${(grams.ratio * 100).toFixed(1)}% 超过 15%，疑似退化`,
+      evidence: [{
+        ...evidenceFor(normalized, grams.firstOffset ?? 0, path),
+        ...grams.firstOffset === null ? {} : { offset: grams.firstOffset }
+      }]
+    });
+  }
+  return { issues: issues2, ratio: grams.ratio, paragraphs: paragraphs.length };
+}
+function checkPlaceholders(text, path) {
+  const normalized = normalizeText(text);
+  const issues2 = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const match of normalized.matchAll(PLACEHOLDER_RE)) {
+    const hit = match[0];
+    if (seen.has(hit)) continue;
+    seen.add(hit);
+    const offset = match.index ?? 0;
+    issues2.push({
+      rule: "placeholder_leak",
+      message: `草稿残留模板/工程词「${hit}」`,
+      evidence: [evidenceFor(normalized, offset, path)]
+    });
+  }
+  return issues2;
+}
+function collectStateDriftWarnings(rootDir, state) {
+  const warnings = [];
+  for (const summary2 of state.chapter_summaries) {
+    if (!summary2.content_hash) continue;
+    const body = readBodyChapterText(rootDir, summary2.chapter);
+    if (!body) {
+      warnings.push({
+        rule: "state_drift",
+        message: `第 ${summary2.chapter} 章在 state.chapter_summaries 中有摘要，但正文文件缺失`,
+        evidence: []
+      });
+      continue;
+    }
+    if (contentHash(body.text) !== summary2.content_hash) {
+      warnings.push({
+        rule: "state_drift",
+        message: `正文/${summary2.chapter} 章与 state.json content_hash 不一致（手改正文后状态可能过期）`,
+        evidence: [{ path: body.path, offset: 0, excerpt: summary2.content_hash }]
+      });
+    }
+  }
+  return warnings;
+}
+function runDeterministicChecks(input) {
+  const normalized = normalizeText(input.text);
+  const state = input.state ?? (input.rootDir && existsSync10(join19(input.rootDir, "追踪", "state.json")) ? tryReadNovelState(input.rootDir).state : null);
+  const path = input.path || input.target || "draft.md";
+  const errors = [];
+  const warnings = [];
+  const minWords = state?.book?.min_words_per_chapter && Number(state.book.min_words_per_chapter) > 0 ? Number(state.book.min_words_per_chapter) : 2e3;
+  const chars2 = countReadableChars(normalized);
+  if (chars2 < minWords) {
+    addIssue(errors, "length", `去空白字数 ${chars2} 低于下限 ${minWords}`, [{
+      path,
+      offset: 0,
+      excerpt: `chars=${chars2}<${minWords}`
+    }]);
+  }
+  errors.push(...checkTruncation(normalized, path));
+  const repetition = checkRepetition(normalized, path);
+  errors.push(...repetition.issues);
+  errors.push(...checkPlaceholders(normalized, path));
+  if (input.briefIssue) {
+    addIssue(errors, "brief_contract", input.briefIssue, [{ path: input.briefIssue }]);
+  }
+  if (input.tamperChanges && input.tamperChanges.length > 0) {
+    addIssue(errors, "file_tamper", `阶段期间受保护文件发生变化：${input.tamperChanges.join("、")}`, [{
+      path: input.tamperChanges[0],
+      offset: 0,
+      excerpt: input.tamperChanges.join(", ")
+    }]);
+  }
+  if (input.rootDir && state) {
+    warnings.push(...collectStateDriftWarnings(input.rootDir, state));
+  }
+  return {
+    schema_version: 1,
+    ...input.runId ? { runId: input.runId } : {},
+    ...input.chapter !== void 0 ? { chapter: input.chapter } : {},
+    target: input.target || path,
+    checkedAt: input.checkedAt || (/* @__PURE__ */ new Date()).toISOString(),
+    errors,
+    warnings,
+    stats: {
+      chars: chars2,
+      paragraphs: repetition.paragraphs,
+      repetitionRatio: Number(repetition.ratio.toFixed(4))
+    }
+  };
+}
+function summarizeChecks(report) {
+  const rules = {};
+  for (const issue of [...report.errors, ...report.warnings]) {
+    rules[issue.rule] = (rules[issue.rule] || 0) + 1;
+  }
+  return { errors: report.errors.length, warnings: report.warnings.length, rules };
+}
+
+// src/host/novel/context-pack.ts
+import { existsSync as existsSync11, readdirSync as readdirSync5, readFileSync as readFileSync13 } from "node:fs";
+import { join as join20 } from "node:path";
+function chars(text) {
+  return normalizeText(text).replace(/\s+/g, "").length;
+}
+function clipByParagraphs(text, limit) {
+  const normalized = normalizeText(text).trim();
+  if (chars(normalized) <= limit) return { text: normalized, truncated: false };
+  const paragraphs = normalized.split(/\n{2,}/);
+  const out = [];
+  let used = 0;
+  for (const paragraph of paragraphs) {
+    const c = chars(paragraph);
+    if (used + c > limit) {
+      if (out.length === 0) {
+        const hard = normalized.replace(/\s+/g, "").slice(0, limit);
+        return { text: hard, truncated: true };
+      }
+      break;
+    }
+    out.push(paragraph);
+    used += c;
+  }
+  return { text: out.join("\n\n"), truncated: true };
+}
+function readOptionalText(path) {
+  if (!existsSync11(path)) return null;
+  try {
+    return readFileSync13(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+function renderStateFacts(state) {
+  const lines = [];
+  const snapshots = Object.entries(state.character_snapshots || {});
+  if (snapshots.length > 0) {
+    lines.push("### 角色快照");
+    for (const [name2, snapshot] of snapshots) {
+      const bits = [`- ${name2}（截至第 ${snapshot.as_of_chapter} 章）`];
+      for (const [key, label] of [
+        ["identity", "身份"],
+        ["location", "位置"],
+        ["goal", "目标"],
+        ["state", "状态"],
+        ["abilities_resources", "能力/资源"]
+      ]) {
+        const value = snapshot[key];
+        if (typeof value === "string" && value.trim()) bits.push(`${label}：${value}`);
+      }
+      if (snapshot.knowledge && snapshot.knowledge.length > 0) bits.push(`knows：${snapshot.knowledge.join("；")}`);
+      if (snapshot.open_threads && snapshot.open_threads.length > 0) bits.push(`未结线索：${snapshot.open_threads.join("；")}`);
+      if (snapshot.relationships && Object.keys(snapshot.relationships).length > 0) {
+        bits.push(`关系：${Object.entries(snapshot.relationships).map(([who, what]) => `${who}→${what}`).join("；")}`);
+      }
+      lines.push(bits.join("；"));
+    }
+  }
+  if (state.constraints?.length) {
+    lines.push("### 硬约束");
+    for (const item of state.constraints) lines.push(`- ${item}`);
+  }
+  const openForeshadows = (state.foreshadows || []).filter((item) => item.status !== "resolved" && item.status !== "superseded");
+  if (openForeshadows.length) {
+    lines.push("### 未回收伏笔");
+    for (const item of openForeshadows) {
+      lines.push(`- ${item.id} ${item.title}（${item.status}${item.planned_payoff_chapter ? `，预计第 ${item.planned_payoff_chapter} 章回收` : ""}${item.importance ? `，${item.importance}` : ""}）${item.notes ? `：${item.notes}` : ""}`);
+    }
+  }
+  if (state.next_chapter_commitments?.length) {
+    lines.push("### 下一章承诺");
+    for (const item of state.next_chapter_commitments) lines.push(`- ${item}`);
+  }
+  return lines.join("\n");
+}
+function renderRecentSummaries(state, chapter) {
+  const rows = (state.chapter_summaries || []).filter((item) => item.chapter < chapter).sort((a, b) => a.chapter - b.chapter).slice(-5);
+  return rows.map((item) => `- 第 ${item.chapter} 章：${item.summary}`).join("\n");
+}
+function buildContextPack(input) {
+  const { rootDir, state, chapter, runId } = input;
+  const totalBudget = Number.isFinite(Number(state.book?.context_budget_chars)) && Number(state.book?.context_budget_chars) > 0 ? Number(state.book.context_budget_chars) : 12e3;
+  const generatedAt = input.generatedAt || (/* @__PURE__ */ new Date()).toISOString();
+  const drafts = [];
+  const missing = [];
+  const warnings = [];
+  const omitted = [];
+  const pushOptionalText = (meta, file, opts) => {
+    const text = readOptionalText(file);
+    if (text === null || !text.trim()) {
+      if (opts.missingKey) missing.push(opts.missingKey);
+      drafts.push({
+        source: { ...meta, hash: contentHash("") },
+        text: "",
+        mandatory: false,
+        cap: opts.cap,
+        absentReason: opts.emptyReason || "missing"
+      });
+      return;
+    }
+    drafts.push({
+      source: { ...meta, hash: contentHash(text) },
+      text: normalizeText(text),
+      mandatory: opts.mandatory,
+      cap: opts.cap
+    });
+  };
+  const instruction = normalizeText(input.instruction || "").trim();
+  drafts.push({
+    source: {
+      id: "instruction",
+      kind: "user_instruction",
+      path: "(user)",
+      priority: "P0",
+      hash: contentHash(instruction),
+      title: "用户写作要求",
+      section: "instruction"
+    },
+    text: instruction,
+    mandatory: instruction.length > 0,
+    cap: 1500,
+    ...instruction.length === 0 ? { absentReason: "not_provided" } : {}
+  });
+  const outlineMatches = findOutlineCandidates(rootDir, chapter);
+  if (outlineMatches.length === 0) {
+    throw new NovelError("novel_outline_missing", `缺少第 ${chapter} 章细纲（大纲/细纲_第${String(chapter).padStart(3, "0")}章.md）`);
+  }
+  if (outlineMatches.length > 1) {
+    throw new NovelError("novel_outline_ambiguous", `第 ${chapter} 章存在多份细纲，存在歧义：${outlineMatches.map((item) => item.path).join("、")}`, outlineMatches);
+  }
+  const outlinePath = outlineMatches[0].path;
+  const outlineText = normalizeText(readFileSync13(join20(rootDir, outlinePath), "utf8"));
+  drafts.push({
+    source: {
+      id: "brief",
+      kind: "outline_brief",
+      path: outlinePath,
+      priority: "P1",
+      hash: contentHash(outlineText),
+      title: "本章细纲",
+      section: "brief"
+    },
+    text: outlineText,
+    mandatory: true,
+    cap: 8e3
+  });
+  const stylePath = "设定/文风基准.md";
+  pushOptionalText(
+    { id: "style", kind: "style_baseline", path: stylePath, priority: "P2", title: "文风基准", section: "style" },
+    join20(rootDir, stylePath),
+    { mandatory: true, cap: 2500, missingKey: stylePath, emptyReason: "missing" }
+  );
+  const stateText = `state_revision=${state.state_revision} · last_chapter=${state.last_chapter}
+${renderStateFacts(state)}`;
+  drafts.push({
+    source: {
+      id: "state-facts",
+      kind: "state_facts",
+      path: "追踪/state.json",
+      priority: "P2",
+      hash: contentHash(stateFileExists(rootDir) ? readOptionalText(stateFile(rootDir)) || "" : stateText),
+      title: "追踪状态硬事实",
+      section: "state"
+    },
+    text: stateText,
+    mandatory: true,
+    cap: 4500
+  });
+  pushOptionalText(
+    { id: "world", kind: "world_settings", path: "设定/世界观.md", priority: "P2", title: "世界观设定", section: "settings" },
+    join20(rootDir, "设定/世界观.md"),
+    { mandatory: false, cap: 1500, missingKey: "设定/世界观.md" }
+  );
+  pushOptionalText(
+    { id: "characters", kind: "character_settings", path: "设定/人物卡.md", priority: "P2", title: "人物设定", section: "settings" },
+    join20(rootDir, "设定/人物卡.md"),
+    { mandatory: false, cap: 1500, missingKey: "设定/人物卡.md" }
+  );
+  let prevTail = "";
+  let prevPath = "";
+  if (chapter > 1) {
+    const prev = readBodyChapterText(rootDir, chapter - 1);
+    if (prev && prev.text.trim()) {
+      prevPath = prev.path;
+      const compact2 = normalizeText(prev.text).trim();
+      prevTail = compact2.length > 800 ? compact2.slice(-800) : compact2;
+    } else {
+      missing.push(`正文/第${String(chapter - 1).padStart(3, "0")}章.md`);
+    }
+  }
+  drafts.push({
+    source: {
+      id: "prev-tail",
+      kind: "chapter_tail",
+      path: prevPath || `正文/第${String(Math.max(0, chapter - 1)).padStart(3, "0")}章.md`,
+      priority: "P3",
+      hash: contentHash(prevTail),
+      title: "上一章结尾",
+      section: "prev"
+    },
+    text: prevTail,
+    mandatory: prevTail.length > 0,
+    cap: 800,
+    ...!prevTail ? { absentReason: chapter <= 1 ? "no_previous_chapter" : "missing" } : {}
+  });
+  const summaries = renderRecentSummaries(state, chapter);
+  drafts.push({
+    source: {
+      id: "recent-summaries",
+      kind: "chapter_summaries",
+      path: "追踪/state.json",
+      priority: "P3",
+      hash: contentHash(summaries),
+      title: "最近章节摘要",
+      section: "summaries"
+    },
+    text: summaries,
+    mandatory: summaries.length > 0,
+    cap: 2500,
+    ...!summaries ? { absentReason: "empty" } : {}
+  });
+  const masterPath = "大纲/总纲.md";
+  const masterText = readOptionalText(join20(rootDir, masterPath));
+  if (masterText === null || !masterText.trim()) {
+    if (masterText === null) missing.push(masterPath);
+    drafts.push({
+      source: {
+        id: "master-outline",
+        kind: "master_outline_excerpt",
+        path: masterPath,
+        priority: "P4",
+        hash: contentHash(""),
+        title: "总纲片段",
+        section: "master"
+      },
+      text: "",
+      mandatory: false,
+      cap: 0,
+      absentReason: "missing"
+    });
+  } else {
+    drafts.push({
+      source: {
+        id: "master-outline",
+        kind: "master_outline_excerpt",
+        path: masterPath,
+        priority: "P4",
+        hash: contentHash(masterText),
+        title: "总纲片段",
+        section: "master"
+      },
+      text: normalizeText(masterText),
+      mandatory: false,
+      cap: Number.POSITIVE_INFINITY
+    });
+  }
+  try {
+    const outlineDir = join20(rootDir, "大纲");
+    for (const name2 of readdirSync5(outlineDir)) {
+      if (/^卷纲/.test(name2) && name2.endsWith(".md")) {
+        omitted.push({ path: `大纲/${name2}`, reason: "volume_outline_not_read_whole" });
+      }
+    }
+  } catch {
+  }
+  const sources = [];
+  let used = 0;
+  for (const draft of drafts) {
+    const base = {
+      ...draft.source,
+      chars: 0,
+      included: false,
+      reason: draft.absentReason || "not_included"
+    };
+    if (!draft.text.trim()) {
+      sources.push(base);
+      continue;
+    }
+    const originalChars = chars(draft.text);
+    if (draft.mandatory) {
+      const clip2 = clipByParagraphs(draft.text, draft.cap);
+      const includedChars2 = chars(clip2.text);
+      sources.push({
+        ...base,
+        chars: includedChars2,
+        included: true,
+        reason: clip2.truncated ? `truncated:${draft.cap}` : "full",
+        ...clip2.truncated ? { truncated: true } : {}
+      });
+      used += includedChars2;
+      if (clip2.truncated) {
+        omitted.push({ path: draft.source.path, section: draft.source.section, reason: `truncated:${draft.cap}` });
+        warnings.push(`context_truncated: ${draft.source.path} 超过 ${draft.cap} 字，已按段落截断（原 ${originalChars} 字）`);
+      }
+      draft.text = clip2.text;
+      continue;
+    }
+    const remaining = Math.max(0, totalBudget - used);
+    if (remaining <= 0) {
+      sources.push({ ...base, included: false, reason: "budget_exceeded" });
+      omitted.push({ path: draft.source.path, ...draft.source.section ? { section: draft.source.section } : {}, reason: "budget_exceeded" });
+      continue;
+    }
+    const clip = clipByParagraphs(draft.text, Math.min(draft.cap, remaining));
+    const includedChars = chars(clip.text);
+    if (includedChars === 0) {
+      sources.push({ ...base, included: false, reason: "budget_exceeded" });
+      omitted.push({ path: draft.source.path, ...draft.source.section ? { section: draft.source.section } : {}, reason: "budget_exceeded" });
+      continue;
+    }
+    sources.push({
+      ...base,
+      chars: includedChars,
+      included: true,
+      reason: clip.truncated ? "budget_excerpt" : "full",
+      ...clip.truncated ? { truncated: true } : {}
+    });
+    used += includedChars;
+    if (clip.truncated) {
+      omitted.push({ path: draft.source.path, ...draft.source.section ? { section: draft.source.section } : {}, reason: "budget_excerpt" });
+    }
+    draft.text = clip.text;
+  }
+  for (const warning of collectStateDriftWarnings(rootDir, state)) {
+    warnings.push(`state_drift: ${warning.message}`);
+  }
+  for (const item of state.chapter_summaries || []) {
+    void item;
+  }
+  const manifest = {
+    schema_version: 1,
+    runId,
+    chapter,
+    stateRevision: state.state_revision,
+    generatedAt,
+    budget: { unit: "chars", total: totalBudget, used },
+    sources,
+    missing,
+    omitted,
+    warnings
+  };
+  const included = drafts.filter((draft) => draft.text.trim().length > 0);
+  const parts = [
+    `# 第 ${chapter} 章上下文包`,
+    "",
+    `> runId: ${runId} · state_revision: ${state.state_revision} · 预算 ${used}/${totalBudget} 字（去空白字符）`,
+    "> 本文件由 Host 确定性组装；来源、hash 与省略原因见 context-pack.json。",
+    ""
+  ];
+  for (const priority of ["P0", "P1", "P2", "P3", "P4"]) {
+    const group = drafts.filter((draft) => draft.source.priority === priority && draft.text.trim().length > 0);
+    for (const draft of group) {
+      parts.push(`## ${priority} · ${draft.source.title || draft.source.id}`);
+      parts.push("");
+      parts.push(`> 来源：${draft.source.path} · hash ${draft.source.hash}`);
+      parts.push("");
+      parts.push(draft.text.trim());
+      parts.push("");
+    }
+  }
+  return { manifest, markdown: `${parts.join("\n")}
+` };
+}
+function stateFileExists(rootDir) {
+  return existsSync11(stateFile(rootDir));
+}
+
+// src/host/novel/commit.ts
+import { randomBytes as randomBytes4 } from "node:crypto";
+import { existsSync as existsSync13, mkdirSync as mkdirSync9, readdirSync as readdirSync7, readFileSync as readFileSync15, renameSync as renameSync7, rmSync as rmSync4, writeFileSync as writeFileSync10 } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import { dirname as dirname6, join as join22 } from "node:path";
+
+// src/host/novel/ledger.ts
+import { randomBytes as randomBytes3 } from "node:crypto";
+import { existsSync as existsSync12, readdirSync as readdirSync6, readFileSync as readFileSync14 } from "node:fs";
+import { join as join21 } from "node:path";
+function isSafeRunId(runId) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(runId) && !runId.includes("..");
+}
+function newRunId(now = /* @__PURE__ */ new Date()) {
+  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  return `r-${stamp}-${randomBytes3(3).toString("hex")}`;
+}
+function runDirectory(rootDir, runId) {
+  if (!isSafeRunId(runId)) throw new NovelError("novel_run_id_invalid", `非法 runId：${runId}`);
+  return join21(rootDir, ".novel", "runs", runId);
+}
+function runFile(rootDir, runId) {
+  return join21(runDirectory(rootDir, runId), "run.json");
+}
+function stageRecord(status = "pending") {
+  return { status };
+}
+function createRun(input) {
+  const at = (input.now || /* @__PURE__ */ new Date()).toISOString();
+  const stages = Object.fromEntries(NOVEL_STAGE_ORDER.map((stage) => [stage, stageRecord()]));
+  return {
+    schema_version: 1,
+    runId: input.runId || newRunId(input.now),
+    action: input.action,
+    chapter: input.chapter,
+    instruction: input.instruction || "",
+    status: "queued",
+    currentStage: "brief",
+    sessionId: input.sessionId,
+    stateRevisionAtStart: input.stateRevisionAtStart,
+    startedAt: at,
+    updatedAt: at,
+    stages,
+    artifacts: [],
+    history: [{ at, event: "created" }]
+  };
+}
+function validateRunRecord(value) {
+  const errors = [];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return { ok: false, errors: ["run.json 必须是对象"] };
+  const record2 = value;
+  if (record2.schema_version !== 1) errors.push("run.schema_version 必须为 1");
+  if (typeof record2.runId !== "string" || !isSafeRunId(record2.runId)) errors.push("run.runId 非法");
+  if (!RUN_ACTIONS.includes(record2.action)) errors.push("run.action 非法");
+  if (!Number.isInteger(record2.chapter) || record2.chapter < 1) errors.push("run.chapter 必须为正整数");
+  if (!RUN_STATUSES.includes(record2.status)) errors.push("run.status 非法");
+  if (!NOVEL_STAGE_ORDER.includes(record2.currentStage)) errors.push("run.currentStage 非法");
+  if (typeof record2.sessionId !== "string") errors.push("run.sessionId 必须是字符串");
+  if (!Number.isInteger(record2.stateRevisionAtStart) || record2.stateRevisionAtStart < 0) errors.push("run.stateRevisionAtStart 必须是非负整数");
+  if (typeof record2.stages !== "object" || record2.stages === null) errors.push("run.stages 必须是对象");
+  else {
+    for (const stage of NOVEL_STAGE_ORDER) {
+      const item = record2.stages[stage];
+      if (!item || !STAGE_STATUSES.includes(item.status)) errors.push(`run.stages.${stage}.status 非法`);
+    }
+  }
+  if (!Array.isArray(record2.artifacts)) errors.push("run.artifacts 必须是数组");
+  return { ok: errors.length === 0, errors };
+}
+function readRun(rootDir, runId) {
+  const file = runFile(rootDir, runId);
+  if (!existsSync12(file)) throw new NovelError("novel_run_not_found", `未找到运行 ${runId}`);
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync14(file, "utf8"));
+  } catch (error3) {
+    throw new NovelError("novel_run_invalid", `run.json 不是合法 JSON：${error3 instanceof Error ? error3.message : String(error3)}`);
+  }
+  const validation = validateRunRecord(parsed);
+  if (!validation.ok) throw new NovelError("novel_run_invalid", `run.json 校验失败：${validation.errors.slice(0, 5).join("；")}`);
+  return parsed;
+}
+function listRunIds(rootDir) {
+  const dir = join21(rootDir, ".novel", "runs");
+  if (!existsSync12(dir)) return [];
+  try {
+    return readdirSync6(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && isSafeRunId(entry.name)).map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+}
+function listRuns(rootDir) {
+  const out = [];
+  for (const runId of listRunIds(rootDir)) {
+    try {
+      out.push(readRun(rootDir, runId));
+    } catch {
+    }
+  }
+  return out.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)) || b.runId.localeCompare(a.runId));
+}
+function writeRun(rootDir, run, now = /* @__PURE__ */ new Date()) {
+  run.updatedAt = now.toISOString();
+  writeNovelFile(rootDir, `.novel/runs/${run.runId}/run.json`, `${JSON.stringify(run, null, 2)}
+`);
+  return run;
+}
+function touchRun(rootDir, run, event, detail) {
+  const at = (/* @__PURE__ */ new Date()).toISOString();
+  run.updatedAt = at;
+  run.history = [...run.history || [], { at, event, ...detail ? { detail } : {} }].slice(-80);
+  return writeRun(rootDir, run);
+}
+function addArtifact(run, name2) {
+  if (!run.artifacts.includes(name2)) run.artifacts.push(name2);
+}
+function markStage(run, stage, status, patch = {}) {
+  const current = run.stages[stage] || { status: "pending" };
+  run.stages[stage] = {
+    ...current,
+    ...patch,
+    status,
+    ...status === "running" ? { startedAt: patch.startedAt || (/* @__PURE__ */ new Date()).toISOString(), endedAt: void 0 } : {},
+    ...status === "failed" || status === "succeeded" || status === "skipped" ? { endedAt: patch.endedAt || (/* @__PURE__ */ new Date()).toISOString() } : {}
+  };
+}
+function resetStagesFrom(run, fromStage) {
+  const index = NOVEL_STAGE_ORDER.indexOf(fromStage);
+  NOVEL_STAGE_ORDER.forEach((stage, i) => {
+    if (i >= index) {
+      run.stages[stage] = { status: "pending" };
+    }
+  });
+}
+function firstIncompleteStage(run) {
+  for (const stage of NOVEL_STAGE_ORDER) {
+    const status = run.stages[stage]?.status;
+    if (status !== "succeeded" && status !== "skipped") return stage;
+  }
+  return null;
+}
+
+// src/host/novel/review.ts
+function stripJsonFence(text) {
+  const trimmed = normalizeText(text).trim();
+  if (trimmed.startsWith("```")) {
+    const withoutFirst = trimmed.replace(/^```[^\n]*\n?/, "");
+    const withoutLast = withoutFirst.replace(/\n?```\s*$/, "");
+    return withoutLast.trim();
+  }
+  return trimmed;
+}
+function validateDeltaFromValue(value) {
+  return validateDelta(value);
+}
+function parseJsonLoose(text) {
+  const candidate = stripJsonFence(text);
+  try {
+    return { ok: true, value: JSON.parse(candidate) };
+  } catch (first) {
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      try {
+        return { ok: true, value: JSON.parse(candidate.slice(start, end + 1)) };
+      } catch {
+      }
+    }
+    return { ok: false, error: first instanceof Error ? first.message : String(first) };
+  }
+}
+function validateReview(value) {
+  const errors = [];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { ok: false, errors: ["review.json 必须是 JSON 对象"] };
+  }
+  const record2 = value;
+  if (record2.schema_version !== void 0 && record2.schema_version !== 1) errors.push("review.schema_version 必须为 1");
+  if (!Array.isArray(record2.findings)) {
+    return { ok: false, errors: [...errors, "review.findings 必须是数组"] };
+  }
+  const seen = /* @__PURE__ */ new Set();
+  record2.findings.forEach((finding, index) => {
+    const where = `findings[${index}]`;
+    if (typeof finding !== "object" || finding === null || Array.isArray(finding)) {
+      errors.push(`${where} 必须是对象`);
+      return;
+    }
+    if (typeof finding.id !== "string" || !finding.id.trim()) errors.push(`${where}.id 必须是非空字符串`);
+    else if (seen.has(finding.id.trim())) errors.push(`${where}.id 重复：${finding.id}`);
+    else seen.add(finding.id.trim());
+    if (!REVIEW_SEVERITIES.includes(finding.severity)) errors.push(`${where}.severity 非法`);
+    if (!REVIEW_CATEGORIES.includes(finding.category)) errors.push(`${where}.category 非法`);
+    if (typeof finding.message !== "string" || !finding.message.trim()) errors.push(`${where}.message 必须是非空字符串`);
+    if (typeof finding.suggestion !== "string") errors.push(`${where}.suggestion 必须是字符串`);
+    if (typeof finding.evidence !== "object" || finding.evidence === null || Array.isArray(finding.evidence)) {
+      errors.push(`${where}.evidence 必须是对象`);
+    } else if (typeof finding.evidence.quote !== "string" || !finding.evidence.quote.trim()) {
+      errors.push(`${where}.evidence.quote 必须是非空字符串`);
+    }
+  });
+  return { ok: errors.length === 0, errors };
+}
+function verifyReviewFindings(review, targetText, options = {}) {
+  const normalized = normalizeText(targetText);
+  const findings = review.findings.map((finding) => {
+    const quote = normalizeText(finding.evidence?.quote || "").trim();
+    const offset = quote ? normalized.indexOf(quote) : -1;
+    const verified2 = offset >= 0;
+    let line;
+    if (verified2) {
+      let count = 1;
+      for (let i = 0; i < offset; i += 1) if (normalized.charCodeAt(i) === 10) count += 1;
+      line = count;
+    }
+    return {
+      ...finding,
+      verified: verified2,
+      source_mismatch: !verified2,
+      ...verified2 ? { source_line: line, source_offset: offset } : {}
+    };
+  });
+  const summary2 = {
+    blocker: findings.filter((item) => item.severity === "blocker" && item.verified).length,
+    major: findings.filter((item) => item.severity === "major" && item.verified).length,
+    minor: findings.filter((item) => item.severity === "minor" && item.verified).length,
+    source_mismatch: findings.filter((item) => item.source_mismatch).length,
+    findings: findings.length
+  };
+  return {
+    schema_version: 1,
+    ...options.runId !== void 0 ? { runId: options.runId } : {},
+    ...options.chapter !== void 0 ? { chapter: options.chapter } : {},
+    targetHash: contentHash(normalized),
+    verifiedAt: options.verifiedAt || (/* @__PURE__ */ new Date()).toISOString(),
+    summary: summary2,
+    findings
+  };
+}
+function validateRevisionNotes(value) {
+  const errors = [];
+  const notes = [];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { ok: false, errors: ["revision-notes.json 必须是 JSON 对象"], notes };
+  }
+  const record2 = value;
+  if (record2.schema_version !== void 0 && record2.schema_version !== 1) errors.push("revision-notes.schema_version 必须为 1");
+  if (!Array.isArray(record2.notes)) {
+    return { ok: false, errors: [...errors, "revision-notes.notes 必须是数组"], notes };
+  }
+  const seen = /* @__PURE__ */ new Set();
+  record2.notes.forEach((note, index) => {
+    const where = `notes[${index}]`;
+    if (typeof note !== "object" || note === null) {
+      errors.push(`${where} 必须是对象`);
+      return;
+    }
+    if (typeof note.findingId !== "string" || !note.findingId.trim()) errors.push(`${where}.findingId 必须是非空字符串`);
+    else if (seen.has(note.findingId)) errors.push(`${where}.findingId 重复`);
+    else seen.add(note.findingId);
+    if (!["applied", "not_applied", "waived"].includes(note.disposition)) errors.push(`${where}.disposition 非法`);
+    if (note.note !== void 0 && typeof note.note !== "string") errors.push(`${where}.note 必须是字符串`);
+    if (typeof note.findingId === "string" && typeof note.disposition === "string") {
+      notes.push({
+        findingId: note.findingId,
+        disposition: note.disposition,
+        ...typeof note.note === "string" ? { note: note.note } : {}
+      });
+    }
+  });
+  return { ok: errors.length === 0, errors, notes };
+}
+function validateWaivers(value) {
+  if (value === void 0) return { ok: true, errors: [], waivers: [] };
+  if (!Array.isArray(value)) return { ok: false, errors: ["waivers 必须是数组"], waivers: [] };
+  const errors = [];
+  const waivers = [];
+  value.forEach((item, index) => {
+    if (typeof item !== "object" || item === null) {
+      errors.push(`waivers[${index}] 必须是对象`);
+      return;
+    }
+    if (typeof item.findingId !== "string" || !item.findingId.trim()) errors.push(`waivers[${index}].findingId 必须是非空字符串`);
+    if (typeof item.reason !== "string" || !item.reason.trim()) errors.push(`waivers[${index}].reason 必须填写`);
+    if (typeof item.findingId === "string" && typeof item.reason === "string" && item.reason.trim()) {
+      waivers.push({
+        findingId: item.findingId,
+        reason: item.reason.trim(),
+        ...typeof item.note === "string" && item.note.trim() ? { note: item.note.trim() } : {},
+        ...typeof item.waivedAt === "string" ? { waivedAt: item.waivedAt } : {}
+      });
+    }
+  });
+  return { ok: errors.length === 0, errors, waivers };
+}
+function assessFindings(verified2, options) {
+  const waiverIds = new Set((options.waivers || []).map((item) => item.findingId));
+  const appliedIds = new Set(
+    options.acceptedArtifact === "revision.md" ? (options.revisionNotes?.notes || []).filter((note) => note.disposition === "applied").map((note) => note.findingId) : []
+  );
+  const knownIds = new Set(verified2.findings.map((item) => item.id));
+  const unknownWaiverIds = [...waiverIds].filter((id) => !knownIds.has(id));
+  const decisions = [];
+  const effectiveBlockers = [];
+  const waived = [];
+  const resolved = [];
+  for (const finding of verified2.findings) {
+    if (finding.severity !== "blocker") {
+      decisions.push({ findingId: finding.id, severity: finding.severity, status: "non_blocking" });
+      continue;
+    }
+    if (!finding.verified || finding.source_mismatch) {
+      decisions.push({ findingId: finding.id, severity: finding.severity, status: "source_mismatch" });
+      continue;
+    }
+    if (appliedIds.has(finding.id)) {
+      decisions.push({ findingId: finding.id, severity: finding.severity, status: "resolved" });
+      resolved.push(finding.id);
+      continue;
+    }
+    if (waiverIds.has(finding.id)) {
+      decisions.push({ findingId: finding.id, severity: finding.severity, status: "waived" });
+      waived.push(finding.id);
+      continue;
+    }
+    decisions.push({ findingId: finding.id, severity: finding.severity, status: "effective" });
+    effectiveBlockers.push(finding);
+  }
+  return { decisions, effectiveBlockers, waived, resolved, unknownWaiverIds };
+}
+
+// src/host/novel/commit.ts
+function listCommitRecords(rootDir) {
+  const dir = join22(rootDir, ".novel", "commits");
+  if (!existsSync13(dir)) return [];
+  const out = [];
+  for (const name2 of readdirSync7(dir)) {
+    if (!name2.endsWith(".json")) continue;
+    try {
+      const parsed = JSON.parse(readFileSync15(join22(dir, name2), "utf8"));
+      if (parsed && typeof parsed.runId === "string") out.push(parsed);
+    } catch {
+    }
+  }
+  return out.sort((a, b) => String(a.committedAt).localeCompare(String(b.committedAt)));
+}
+function findCommitByRun(rootDir, runId) {
+  return listCommitRecords(rootDir).find((record2) => record2.runId === runId) || null;
+}
+function validateCharacterChanges(value) {
+  if (!Array.isArray(value)) return;
+  for (const [index, item] of value.entries()) {
+    if (typeof item !== "object" || item === null) continue;
+    const changes = item.changes;
+    if (typeof changes !== "object" || changes === null) continue;
+    for (const field of ["identity", "location", "goal", "state", "abilities_resources"]) {
+      if (changes[field] !== void 0 && typeof changes[field] !== "string") {
+        throw new NovelError("novel_delta_invalid", `character_changes[${index}].changes.${field} 必须是字符串`);
+      }
+    }
+    if (changes.relationships !== void 0) {
+      if (typeof changes.relationships !== "object" || changes.relationships === null || Array.isArray(changes.relationships) || !Object.values(changes.relationships).every((v) => typeof v === "string")) {
+        throw new NovelError("novel_delta_invalid", `character_changes[${index}].changes.relationships 必须是字符串映射`);
+      }
+    }
+    for (const field of ["knowledge", "open_threads"]) {
+      if (changes[field] !== void 0) {
+        if (!Array.isArray(changes[field]) || !changes[field].every((v) => typeof v === "string")) {
+          throw new NovelError("novel_delta_invalid", `character_changes[${index}].changes.${field} 必须是字符串数组`);
+        }
+      }
+    }
+  }
+}
+function mergeDeltaIntoState(state, delta, chapter, hash, newRevision, options = {}) {
+  const next = JSON.parse(JSON.stringify(state));
+  if (typeof delta.chapter_summary !== "string" || !delta.chapter_summary.trim()) {
+    throw new NovelError("novel_delta_invalid", "delta.chapter_summary 不能为空");
+  }
+  validateCharacterChanges(delta.character_changes);
+  for (const [index, change] of (delta.character_changes || []).entries()) {
+    if (typeof change.name !== "string" || !change.name.trim()) {
+      throw new NovelError("novel_delta_invalid", `character_changes[${index}].name 必须是非空字符串`);
+    }
+    const previous = next.character_snapshots[change.name] || { as_of_chapter: chapter };
+    const merged = { ...previous };
+    for (const field of ["identity", "location", "goal", "state", "abilities_resources"]) {
+      if (change.changes[field] !== void 0) merged[field] = change.changes[field];
+    }
+    if (change.changes.relationships !== void 0) merged.relationships = { ...previous.relationships || {}, ...change.changes.relationships };
+    if (change.changes.knowledge !== void 0) merged.knowledge = change.changes.knowledge;
+    if (change.changes.open_threads !== void 0) merged.open_threads = change.changes.open_threads;
+    merged.as_of_chapter = chapter;
+    next.character_snapshots[change.name] = merged;
+  }
+  for (const [index, change] of (delta.foreshadow_changes || []).entries()) {
+    if (typeof change.id !== "string" || !change.id.trim()) {
+      throw new NovelError("novel_delta_invalid", `foreshadow_changes[${index}].id 必须是非空字符串`);
+    }
+    const existingIndex = next.foreshadows.findIndex((item) => item.id === change.id);
+    const patch = { ...change };
+    delete patch.action;
+    if (patch.status !== void 0 && !["open", "progressing", "deferred", "resolved", "superseded"].includes(patch.status)) {
+      throw new NovelError("novel_delta_invalid", `foreshadow_changes[${index}].status 非法`);
+    }
+    if (change.action === "upsert") {
+      if (existingIndex >= 0) {
+        next.foreshadows[existingIndex] = { ...next.foreshadows[existingIndex], ...patch };
+      } else {
+        if (typeof patch.title !== "string" || !patch.title.trim()) {
+          throw new NovelError("novel_delta_invalid", `foreshadow_changes[${index}] 新建伏笔必须提供 title`);
+        }
+        next.foreshadows.push({
+          id: change.id,
+          title: patch.title,
+          status: patch.status || "open",
+          ...patch
+        });
+      }
+      continue;
+    }
+    if (existingIndex < 0) {
+      throw new NovelError("novel_delta_invalid", `foreshadow_changes[${index}] 引用了不存在的伏笔 ${change.id}`);
+    }
+    const found = next.foreshadows[existingIndex];
+    if (change.action === "advance") {
+      next.foreshadows[existingIndex] = { ...found, ...patch, status: patch.status || "progressing" };
+    } else if (change.action === "resolve") {
+      next.foreshadows[existingIndex] = { ...found, ...patch, status: "resolved", resolved_chapter: chapter };
+    } else if (change.action === "abandon") {
+      next.foreshadows[existingIndex] = { ...found, ...patch, status: "superseded" };
+    }
+  }
+  const retcon = options.retconOfChapter !== void 0;
+  if (retcon) {
+    next.timeline_events = next.timeline_events.filter((event) => event.chapter !== chapter);
+  }
+  for (const [index, event] of (delta.timeline_events || []).entries()) {
+    if (typeof event.id !== "string" || !event.id.trim()) {
+      throw new NovelError("novel_delta_invalid", `timeline_events[${index}].id 必须是非空字符串`);
+    }
+    if (event.chapter !== void 0 && !Number.isInteger(event.chapter)) {
+      throw new NovelError("novel_delta_invalid", `timeline_events[${index}].chapter 必须是整数`);
+    }
+    if (event.chapter !== void 0 && event.chapter !== chapter) {
+      throw new NovelError("novel_delta_invalid", `timeline_events[${index}].chapter 必须等于目标章 ${chapter}`);
+    }
+    const normalizedEvent = {
+      ...event,
+      chapter,
+      reader_knowledge: typeof event.reader_knowledge === "string" ? event.reader_knowledge : ""
+    };
+    const existingIndex = next.timeline_events.findIndex((item) => item.id === event.id);
+    if (existingIndex >= 0) next.timeline_events[existingIndex] = normalizedEvent;
+    else next.timeline_events.push(normalizedEvent);
+  }
+  for (const constraint of delta.constraints || []) {
+    if (typeof constraint !== "string") {
+      throw new NovelError("novel_delta_invalid", "delta.constraints 必须是字符串数组");
+    }
+    if (constraint.trim() && !next.constraints.includes(constraint)) next.constraints.push(constraint);
+  }
+  next.next_chapter_commitments = [...delta.next_chapter_commitments || []];
+  next.chapter_summaries = next.chapter_summaries.filter((item) => item.chapter !== chapter);
+  next.chapter_summaries.push({
+    chapter,
+    summary: delta.chapter_summary,
+    content_hash: hash,
+    state_revision: newRevision
+  });
+  next.chapter_summaries.sort((a, b) => a.chapter - b.chapter);
+  next.state_revision = newRevision;
+  next.last_chapter = Math.max(next.last_chapter, chapter);
+  return next;
+}
+function validateDeltaStrict(value) {
+  const result = validateDeltaFromValue(value);
+  if (!result.ok) throw new NovelError("novel_delta_invalid", `delta.json 校验失败：${result.errors.slice(0, 6).join("；")}`, result.errors);
+  return value;
+}
+function readRunArtifact(rootDir, runId, name2) {
+  const file = join22(rootDir, ".novel", "runs", runId, name2);
+  if (!existsSync13(file)) throw new NovelError("novel_artifact_missing", `运行 ${runId} 缺少产物 ${name2}`);
+  return readFileSync15(file, "utf8");
+}
+function readOptionalRunArtifact(rootDir, runId, name2) {
+  const file = join22(rootDir, ".novel", "runs", runId, name2);
+  if (!existsSync13(file)) return null;
+  return readFileSync15(file, "utf8");
+}
+function parseVerifiedReview(text) {
+  const parsed = parseJsonLoose(text);
+  if (!parsed.ok) throw new NovelError("novel_review_invalid", `review-verified.json 不是合法 JSON：${parsed.error}`);
+  const value = parsed.value;
+  if (!value || typeof value !== "object" || !Array.isArray(value.findings)) {
+    throw new NovelError("novel_review_invalid", "review-verified.json 缺少 findings");
+  }
+  return value;
+}
+function commitNovelState(input) {
+  const { rootDir, runId } = input;
+  const run = readRun(rootDir, runId);
+  const state = readNovelState(rootDir);
+  const existing = findCommitByRun(rootDir, runId);
+  if (existing) {
+    const record3 = existing;
+    const draftText2 = readRunArtifact(rootDir, runId, "draft.md");
+    return {
+      idempotent: true,
+      record: record3,
+      state,
+      run,
+      checks: runDeterministicChecks({
+        rootDir,
+        text: draftText2,
+        chapter: run.chapter,
+        runId,
+        state,
+        target: record3.acceptedArtifact
+      }),
+      chapterPath: record3.chapterPath,
+      chapterText: (() => {
+        try {
+          return readFileSync15(resolveNovelPath(rootDir, record3.chapterPath), "utf8");
+        } catch {
+          return "";
+        }
+      })()
+    };
+  }
+  if (run.status !== "awaiting_commit") {
+    throw new NovelError("novel_run_not_awaiting_commit", `运行当前状态为 ${run.status}，不在等待作者裁决（awaiting_commit）`);
+  }
+  if (run.action === "review_chapter") {
+    throw new NovelError("novel_commit_not_applicable", "审校当前章节的运行不产生状态提交");
+  }
+  const expected = input.expectedStateRevision;
+  if (!Number.isInteger(expected) || expected < 0) {
+    throw new NovelError("novel_expected_revision_required", "expectedStateRevision 必须是非负整数");
+  }
+  if (expected !== state.state_revision || run.stateRevisionAtStart !== state.state_revision) {
+    throw new NovelError("state_revision_conflict", `状态版本冲突：提交期望 rev ${expected}，运行起始 rev ${run.stateRevisionAtStart}，当前 rev ${state.state_revision}`, {
+      expected,
+      runStart: run.stateRevisionAtStart,
+      current: state.state_revision
+    });
+  }
+  const acceptedArtifact = input.acceptedArtifact || run.acceptedArtifact || "draft.md";
+  if (acceptedArtifact !== "draft.md" && acceptedArtifact !== "revision.md") {
+    throw new NovelError("novel_artifact_invalid", `不支持的 acceptedArtifact：${String(acceptedArtifact)}`);
+  }
+  const draftText = readRunArtifact(rootDir, runId, "draft.md");
+  const acceptedText = acceptedArtifact === "draft.md" ? draftText : readRunArtifact(rootDir, runId, "revision.md");
+  if (!acceptedText.trim()) throw new NovelError("novel_artifact_empty", `${acceptedArtifact} 为空，不能提交`);
+  const acceptedHash = contentHash(acceptedText);
+  if (run.acceptedHashes && run.acceptedHashes[acceptedArtifact] && run.acceptedHashes[acceptedArtifact] !== acceptedHash) {
+    throw new NovelError("novel_artifact_stale", `${acceptedArtifact} 在审稿后发生变化，请重新运行审稿后再提交`);
+  }
+  const verifiedText = readOptionalRunArtifact(rootDir, runId, "review-verified.json");
+  if (!verifiedText) throw new NovelError("novel_review_missing", "缺少 review-verified.json，请先完成带证据审稿");
+  const verified2 = parseVerifiedReview(verifiedText);
+  if (verified2.targetHash !== contentHash(draftText)) {
+    throw new NovelError("novel_review_stale", "审稿证据对应的 draft.md 已变化，请重新运行审稿");
+  }
+  const revisionNotesText = readOptionalRunArtifact(rootDir, runId, "revision-notes.json");
+  let revisionNotes = null;
+  if (revisionNotesText) {
+    const parsed = parseJsonLoose(revisionNotesText);
+    if (!parsed.ok) throw new NovelError("novel_revision_notes_invalid", `revision-notes.json 不是合法 JSON：${parsed.error}`);
+    const notesValidation = validateRevisionNotes(parsed.value);
+    if (!notesValidation.ok) {
+      throw new NovelError("novel_revision_notes_invalid", `revision-notes.json 校验失败：${notesValidation.errors.slice(0, 4).join("；")}`);
+    }
+    revisionNotes = { schema_version: 1, notes: notesValidation.notes };
+  } else if (acceptedArtifact === "revision.md") {
+    throw new NovelError("novel_revision_notes_missing", "采纳 revision.md 时必须提供 revision-notes.json");
+  }
+  const waiversValidation = validateWaivers(input.waivers);
+  if (!waiversValidation.ok) {
+    throw new NovelError("novel_waiver_invalid", `豁免参数不合法：${waiversValidation.errors.slice(0, 4).join("；")}`);
+  }
+  const waivers = waiversValidation.waivers.map((item) => ({ ...item, waivedAt: item.waivedAt || input.now || (/* @__PURE__ */ new Date()).toISOString() }));
+  const assessment = assessFindings(verified2, { acceptedArtifact, revisionNotes, waivers });
+  if (assessment.unknownWaiverIds.length > 0) {
+    throw new NovelError("novel_waiver_unknown_finding", `豁免了不存在的 Finding：${assessment.unknownWaiverIds.join("、")}`);
+  }
+  if (assessment.effectiveBlockers.length > 0) {
+    throw new NovelError("novel_blocker_unwaived", `仍有 ${assessment.effectiveBlockers.length} 条未豁免的 blocker，不能提交`, {
+      blockers: assessment.effectiveBlockers.map((item) => ({ id: item.id, message: item.message }))
+    });
+  }
+  const checks = runDeterministicChecks({
+    rootDir,
+    text: acceptedText,
+    chapter: run.chapter,
+    runId,
+    state,
+    target: acceptedArtifact
+  });
+  if (checks.errors.length > 0) {
+    throw new NovelError("novel_commit_blocked", `确定性检查存在 ${checks.errors.length} 个 error，不能提交`, { errors: checks.errors });
+  }
+  const deltaText = readOptionalRunArtifact(rootDir, runId, "delta.json");
+  if (!deltaText) throw new NovelError("novel_delta_missing", "缺少 delta.json，无法合并状态");
+  const parsedDelta = parseJsonLoose(deltaText);
+  if (!parsedDelta.ok) throw new NovelError("novel_delta_invalid", `delta.json 不是合法 JSON：${parsedDelta.error}`);
+  if (input.delta !== void 0 && !isDeepStrictEqual(input.delta, parsedDelta.value)) {
+    throw new NovelError("novel_delta_mismatch", "请求中的 delta 与运行目录 delta.json 不一致，拒绝提交");
+  }
+  const delta = validateDeltaStrict(parsedDelta.value);
+  const existingBody = findBodyChapter(rootDir, run.chapter);
+  let retconOfChapter = input.retconOfChapter;
+  if (retconOfChapter !== void 0) {
+    if (retconOfChapter !== run.chapter || !existingBody) {
+      throw new NovelError("novel_retcon_invalid", "retconOfChapter 只能等于目标章，且该章必须已经存在");
+    }
+  } else if (existingBody) {
+    retconOfChapter = run.chapter;
+  }
+  const newRevision = state.state_revision + 1;
+  const newState = mergeDeltaIntoState(state, delta, run.chapter, acceptedHash, newRevision, { retconOfChapter });
+  const chapterPath = targetChapterPath(rootDir, run.chapter);
+  if (!(chapterPath.startsWith("正文/") || chapterPath === "正文.md")) {
+    throw new NovelError("novel_chapter_path_invalid", `正文章节路径必须在 正文/ 内：${chapterPath}`);
+  }
+  const chapterTarget = resolveNovelPath(rootDir, chapterPath);
+  const commitId = `c-${String(run.chapter).padStart(4, "0")}-rev${newRevision}-${shortHash(acceptedText).slice(0, 8)}`;
+  const now = input.now || (/* @__PURE__ */ new Date()).toISOString();
+  const record2 = {
+    schema_version: 1,
+    commitId,
+    runId,
+    chapter: run.chapter,
+    committedAt: now,
+    previousRevision: state.state_revision,
+    newRevision,
+    chapterPath,
+    acceptedArtifact,
+    draftHash: contentHash(draftText),
+    contentHash: acceptedHash,
+    delta,
+    waivers,
+    findingsSummary: {
+      ...verified2.summary,
+      waived: assessment.waived.length,
+      resolved: assessment.resolved.length,
+      effective_blocker: assessment.effectiveBlockers.length
+    },
+    ...retconOfChapter !== void 0 ? { retconOfChapter } : {}
+  };
+  const stateTarget = stateFile(rootDir);
+  const commitTarget = join22(rootDir, ".novel", "commits", `${commitId}.json`);
+  const previousChapter = existsSync13(chapterTarget) ? readFileSync15(chapterTarget) : null;
+  const previousState = existsSync13(stateTarget) ? readFileSync15(stateTarget) : null;
+  const tempChapter = `${chapterTarget}.tmp-commit-${randomBytes4(4).toString("hex")}`;
+  const tempState = `${stateTarget}.tmp-commit-${randomBytes4(4).toString("hex")}`;
+  const tempCommit = `${commitTarget}.tmp-commit-${randomBytes4(4).toString("hex")}`;
+  let chapterRenamed = false;
+  let stateRenamed = false;
+  let commitRenamed = false;
+  try {
+    mkdirSync9(join22(rootDir, ".novel", "commits"), { recursive: true });
+    mkdirSync9(dirname6(chapterTarget), { recursive: true });
+    writeFileSync10(tempChapter, acceptedText, "utf8");
+    writeFileSync10(tempState, `${JSON.stringify(newState, null, 2)}
+`, "utf8");
+    writeFileSync10(tempCommit, `${JSON.stringify(record2, null, 2)}
+`, "utf8");
+    if (input.faultAt === "chapter") throw new Error("fault injected at chapter");
+    renameSync7(tempChapter, chapterTarget);
+    chapterRenamed = true;
+    if (input.faultAt === "state") throw new Error("fault injected at state");
+    renameSync7(tempState, stateTarget);
+    stateRenamed = true;
+    if (input.faultAt === "commit") throw new Error("fault injected at commit record");
+    renameSync7(tempCommit, commitTarget);
+    commitRenamed = true;
+  } catch (error3) {
+    try {
+      if (chapterRenamed) {
+        if (previousChapter !== null) writeAtomic(chapterTarget, previousChapter);
+        else rmSync4(chapterTarget, { force: true });
+      }
+      if (stateRenamed && previousState !== null) writeAtomic(stateTarget, previousState);
+      if (commitRenamed) rmSync4(commitTarget, { force: true });
+    } finally {
+      for (const tmp of [tempChapter, tempState, tempCommit]) {
+        try {
+          rmSync4(tmp, { force: true });
+        } catch {
+        }
+      }
+    }
+    throw new NovelError("novel_commit_write_failed", `状态提交写入失败并已回滚：${error3 instanceof Error ? error3.message : String(error3)}`);
+  }
+  return {
+    idempotent: false,
+    record: record2,
+    state: newState,
+    run,
+    checks,
+    chapterPath,
+    chapterText: acceptedText
+  };
+}
+
+// src/host/novel/service.ts
+var SESSION_WAIT_TIMEOUT_MS2 = 12e4;
+function abortError() {
+  const error3 = new Error("aborted");
+  error3.name = "AbortError";
+  return error3;
+}
+function isAbortError(error3) {
+  return error3 instanceof Error && (error3.name === "AbortError" || /abort/i.test(error3.message));
+}
+function raceAbort(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    promise.catch(() => {
+    });
+    return Promise.reject(abortError());
+  }
+  return new Promise((resolve11, reject) => {
+    const onAbort = () => {
+      signal.removeEventListener("abort", onAbort);
+      promise.catch(() => {
+      });
+      reject(abortError());
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve11(value);
+      },
+      (error3) => {
+        signal.removeEventListener("abort", onAbort);
+        if (signal.aborted) reject(abortError());
+        else reject(error3);
+      }
+    );
+  });
+}
+function delay2(ms) {
+  return new Promise((resolve11) => setTimeout(resolve11, ms));
+}
+function extractAssistantText(output) {
+  const records = output?.records;
+  if (!Array.isArray(records) || records.length === 0) return "";
+  const texts = [];
+  for (const record2 of records) {
+    if (record2?.type !== "event" || record2?.event?.type !== "assistant/message") continue;
+    const content2 = record2.event.data?.message?.content;
+    if (!Array.isArray(content2)) continue;
+    const text = content2.filter((block) => block?.type === "text" && typeof block.text === "string").map((block) => block.text).join("").trim();
+    if (text) texts.push(text);
+  }
+  if (texts.length > 0) return texts.join("\n").trim();
+  const first = records[0];
+  if (first?.type === "event" && first?.event?.type === "assistant/message") {
+    const content2 = first.event.data?.message?.content;
+    if (Array.isArray(content2)) {
+      return content2.filter((block) => block?.type === "text" && typeof block.text === "string").map((block) => block.text).join("").trim();
+    }
+  }
+  return "";
+}
+function requireSessionController2(ctx) {
+  const controller = ctx.get?.("sessionController") ?? ctx.sessionController;
+  if (!controller || typeof controller.state !== "function" || typeof controller.prompt !== "function" || typeof controller.wait !== "function") {
+    throw new NovelError("session_controller_unavailable", "当前 DSH 环境未提供会话控制器（需要 state / prompt / wait）");
+  }
+  return controller;
+}
+async function dispatchSessionPhase(ctx, options) {
+  const controller = requireSessionController2(ctx);
+  const { sessionId, text, signal } = options;
+  let state;
+  try {
+    state = await raceAbort(Promise.resolve(controller.state({ sessionId }, signal)), signal);
+  } catch (error3) {
+    if (isAbortError(error3) || signal.aborted) throw abortError();
+    throw new NovelError("novel_session_state_failed", `无法读取会话状态：${error3?.message || error3}`);
+  }
+  const cursor = state?.cursor;
+  if (!Number.isSafeInteger(cursor)) {
+    throw new NovelError("novel_session_state_invalid", "会话状态未返回有效 cursor");
+  }
+  await options.beforePrompt?.();
+  signal.throwIfAborted();
+  const requestId = randomUUID13();
+  try {
+    await raceAbort(Promise.resolve(controller.prompt({
+      requestId,
+      sessionId,
+      mode: "queue",
+      content: [{ type: "text", text }]
+    }, signal)), signal);
+  } catch (error3) {
+    if (isAbortError(error3) || signal.aborted) throw abortError();
+    throw new NovelError("novel_session_prompt_failed", `会话投递失败：${error3?.message || error3}`);
+  }
+  let result;
+  try {
+    result = await raceAbort(Promise.resolve(controller.wait({
+      sessionId,
+      afterSeq: cursor,
+      timeoutMs: options.timeoutMs ?? SESSION_WAIT_TIMEOUT_MS2,
+      maxMessages: 1
+    }, signal)), signal);
+  } catch (error3) {
+    if (isAbortError(error3) || signal.aborted) throw abortError();
+    throw new NovelError("novel_session_wait_failed", `等待会话失败：${error3?.message || error3}`);
+  }
+  if (signal.aborted) throw abortError();
+  const reason = typeof result?.reason === "string" ? result.reason : "incomplete";
+  if (reason !== "idle") {
+    const code = reason === "input-required" ? "novel_session_input_required" : reason === "timeout" ? "novel_session_timeout" : "novel_session_incomplete";
+    const message = reason === "input-required" ? "AI 会话需要你确认或回答（input-required），请查看对话后从失败阶段重试" : reason === "timeout" ? "等待 AI 会话超时（120 秒），可从失败阶段重试" : `会话等待未完成（${reason}）`;
+    throw new NovelError(code, message, { reason });
+  }
+  const textResult = extractAssistantText(result?.output);
+  if (!textResult) {
+    throw new NovelError("novel_session_empty", "AI 会话没有返回可用文本，可从失败阶段重试");
+  }
+  return { text: textResult, requestId };
+}
+function stageErrorMessage(outline) {
+  if (outline.reason === "missing") {
+    return `缺少第 ${outline.chapter} 章细纲：请先创建 大纲/细纲_第${String(outline.chapter).padStart(3, "0")}章.md 并补全（去标题与占位后 ≥ 40 字）`;
+  }
+  if (outline.reason === "ambiguous") return `第 ${outline.chapter} 章存在多份细纲，存在歧义：${outline.candidates.join("、")}`;
+  if (outline.reason === "shell") return `${outline.path} 仍为空壳（去标题与占位后 ${outline.chars} 字 < 40 字）`;
+  if (outline.reason === "unreadable") return `无法读取第 ${outline.chapter} 章细纲 ${outline.path}`;
+  return `第 ${outline.chapter} 章细纲尚未就绪（${outline.reason}）`;
+}
+function buildDraftPrompt(input) {
+  const { rootDir, run } = input;
+  const relDir = `.novel/runs/${run.runId}`;
+  const absDir = join23(rootDir, relDir);
+  return [
+    `MyCreator 小说流水线 · 第 ${run.chapter} 章 · 起草（runId: ${run.runId}）`,
+    "",
+    `运行目录（绝对路径）：${absDir}`,
+    `运行目录（相对工作区）：${relDir}`,
+    "",
+    "请先读取运行目录中的 context-pack.md（全部上下文，含细纲、硬事实、上一章结尾与摘要）。",
+    "然后只在该运行目录写出完整的章节候选文件 draft.md（UTF-8，纯正文，不含解释性前后缀）。",
+    "",
+    `用户写作要求（可空）：${run.instruction ? run.instruction : "（未提供）"}`,
+    "",
+    "硬约束：",
+    "- 只允许在运行目录内写 draft.md；不得修改 正文/、追踪/、大纲/、设定/ 中任何文件。",
+    "- 不得修改 追踪/state.json 或跳过作者裁决直接提交。",
+    "- 遵守 context-pack.md 里的本章细纲、角色快照、约束、伏笔与文风基准。",
+    "- 字数不得低于细纲/状态配置要求（默认 2000 字，去空白）；结尾必须完整，不留 TODO/占位/工程词。",
+    "- 正文不得引用“第X章”“在此撰写”等模板占位表达。",
+    "",
+    "完成后用一两句话说明 draft.md 已写好，不要粘贴全文。"
+  ].join("\n");
+}
+function buildReviewPrompt(input) {
+  const { rootDir, run } = input;
+  const relDir = `.novel/runs/${run.runId}`;
+  const absDir = join23(rootDir, relDir);
+  const needsDelta = run.action !== "review_chapter";
+  const lines = [
+    `MyCreator 小说流水线 · 第 ${run.chapter} 章 · 带证据审稿（runId: ${run.runId}）`,
+    "",
+    `运行目录（绝对路径）：${absDir}`,
+    `运行目录（相对工作区）：${relDir}`,
+    "",
+    "请读取运行目录中的 context-pack.md、draft.md、checks.json，对 draft.md 做带原文证据的审稿。",
+    "",
+    "必须写出 review.json（只允许在运行目录写文件）：",
+    "{",
+    '  "schema_version": 1,',
+    `  "runId": "${run.runId}",`,
+    `  "chapter": ${run.chapter},`,
+    '  "findings": [',
+    '    { "id": "R-001", "severity": "blocker|major|minor",',
+    '      "category": "setting|timeline|continuity|character|logic|foreshadow|style",',
+    '      "message": "问题说明", "suggestion": "修改建议",',
+    '      "evidence": { "quote": "从 draft.md 逐字复制的原文片段" } }',
+    "  ]",
+    "}",
+    "",
+    "证据要求：evidence.quote 必须是 draft.md 中逐字存在的连续原文（不得同义改写、不得改标点）；找不到原文证据的判读会被 Host 标记 source_mismatch 且不作为阻断。",
+    "每个 Finding 必须有唯一 id；severity / category 只能取上述枚举；review.json 必须是合法 JSON（不要用代码围栏包裹）。",
+    ""
+  ];
+  if (needsDelta) {
+    lines.push(
+      "同时必须写出 delta.json（类型化状态增量，仅依据选定稿实际发生的事件）：",
+      "{",
+      '  "schema_version": 1,',
+      '  "chapter_summary": "本章摘要（必填）",',
+      '  "character_changes": [ { "name": "角色名", "changes": { "location": "…", "state": "…", "knowledge": ["…"] } } ],',
+      '  "foreshadow_changes": [ { "action": "upsert|advance|resolve|abandon", "id": "F001", "title": "…", "status": "open|progressing|deferred|resolved|superseded" } ],',
+      '  "timeline_events": [ { "id": "T001", "chapter": ' + run.chapter + ', "objective_fact": "…", "reader_knowledge": "…", "reveal_status": "hidden|partial|revealed" } ],',
+      '  "constraints": ["新增硬约束"],',
+      '  "next_chapter_commitments": ["下一章必须承接的事项"]',
+      "}",
+      ""
+    );
+  }
+  lines.push(
+    "按需修订（可选但推荐）：若有一个可信的修订方案，另写 revision.md（完整修订稿）与 revision-notes.json：",
+    '{ "schema_version": 1, "notes": [ { "findingId": "R-001", "disposition": "applied|not_applied|waived", "note": "…" } ] }',
+    "revision.md 必须是完整章节（字数、结尾、占位等规则与 draft.md 相同）；revision-notes.json 必须为每条已处理的 Finding 记录 disposition。",
+    "",
+    "硬约束：",
+    "- 不得修改 draft.md；不得修改 正文/、追踪/、大纲/、设定/ 中任何文件。",
+    "- 只诊断、不改稿：draft.md 保持原样；修订只能写入 revision.md。",
+    "- review.json、delta.json 等必须只使用运行目录路径。",
+    "",
+    "完成后用一两句话说明已写出的文件名，不要粘贴全文。"
+  );
+  return lines.join("\n");
+}
+function workspacePath(workspace) {
+  return String(workspace || "").trim();
+}
+function ensureWorkspaceDir(root) {
+  if (!root) throw new NovelError("workspace_required", "当前未选定工作区，请先选择工作区目录");
+  if (!existsSync14(root)) throw new NovelError("workspace_missing", `工作区不存在：${root}`);
+}
+function createNovelService(ctx, options = {}) {
+  const activeControllers = /* @__PURE__ */ new Map();
+  const activePromises = /* @__PURE__ */ new Map();
+  const locks = /* @__PURE__ */ new Map();
+  const activeKey = (root, runId) => `${root}\0${runId}`;
+  async function withLock(key, fn) {
+    const prev = locks.get(key) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    locks.set(key, next.catch(() => {
+    }));
+    return next;
+  }
+  function snapshotRun(root, run) {
+    return {
+      ...run,
+      active: activeControllers.has(activeKey(root, run.runId))
+    };
+  }
+  function currentRuns(root) {
+    return listRuns(root).map((run) => snapshotRun(root, run));
+  }
+  function readRunArtifactOrNull(root, runId, name2) {
+    const file = join23(root, ".novel", "runs", runId, name2);
+    if (!existsSync14(file)) return null;
+    try {
+      return readFileSync16(file, "utf8");
+    } catch {
+      return null;
+    }
+  }
+  function writeRunArtifact(root, runId, name2, content2) {
+    writeNovelFile(root, `.novel/runs/${runId}/${name2}`, content2);
+  }
+  function cancelRunRecord(root, runId, reason = "运行已取消") {
+    let run;
+    try {
+      run = readRun(root, runId);
+    } catch {
+      return;
+    }
+    const stage = firstIncompleteStage(run) || run.currentStage;
+    if (stage && run.stages[stage]?.status === "running") {
+      markStage(run, stage, "failed", { code: "novel_run_cancelled", error: reason });
+    }
+    run.status = "cancelled";
+    run.error = { code: "novel_run_cancelled", message: reason, stage };
+    touchRun(root, run, "cancelled", reason);
+  }
+  async function stageBrief(root, run) {
+    const state = readNovelState(root);
+    if (state.state_revision !== run.stateRevisionAtStart) {
+      throw new NovelError("state_revision_conflict", `状态版本已变化（运行起始 rev ${run.stateRevisionAtStart}，当前 rev ${state.state_revision}），请重新发起运行`);
+    }
+    if (run.action === "review_chapter" || run.action === "rewrite_chapter") {
+      if (!findBodyChapter(root, run.chapter)) {
+        throw new NovelError("novel_chapter_missing", `第 ${run.chapter} 章正文章节不存在，无法${run.action === "review_chapter" ? "审校" : "重写"}`);
+      }
+    }
+    const outline = readOutlineState(root, run.chapter);
+    if (!outline.ready) throw new NovelError("novel_brief_invalid", stageErrorMessage(outline), { outline });
+    run.outlinePath = outline.path || void 0;
+    return { stageStatus: "succeeded", summary: `第 ${run.chapter} 章 · ${outline.path} · ${outline.chars} 字` };
+  }
+  async function stageContextPack(root, run) {
+    const state = readNovelState(root);
+    const built = buildContextPack({
+      rootDir: root,
+      state,
+      chapter: run.chapter,
+      runId: run.runId,
+      instruction: run.instruction
+    });
+    writeRunArtifact(root, run.runId, "context-pack.json", `${JSON.stringify(built.manifest, null, 2)}
+`);
+    writeRunArtifact(root, run.runId, "context-pack.md", built.markdown);
+    addArtifact(run, "context-pack.json");
+    addArtifact(run, "context-pack.md");
+    const included = built.manifest.sources.filter((item) => item.included).length;
+    return { stageStatus: "succeeded", summary: `${included} 个来源 · ${built.manifest.budget.used}/${built.manifest.budget.total} 字 · 省略 ${built.manifest.omitted.length} 项` };
+  }
+  async function stageDraft(root, run, signal) {
+    const relDraft = `.novel/runs/${run.runId}/draft.md`;
+    if (run.action === "review_chapter") {
+      const body = readBodyChapterText(root, run.chapter);
+      if (!body) throw new NovelError("novel_chapter_missing", `第 ${run.chapter} 章正文不存在`);
+      writeRunArtifact(root, run.runId, "draft.md", body.text);
+      addArtifact(run, "draft.md");
+      return { stageStatus: "skipped", summary: "审校当前章：使用当前正文快照，不调用起草 AI" };
+    }
+    const protectedBefore = snapshotProtected(root);
+    const prompt = buildDraftPrompt({ rootDir: root, run });
+    const waited = await dispatchSessionPhase(ctx, {
+      sessionId: run.sessionId,
+      text: prompt,
+      signal,
+      beforePrompt: async () => {
+        await options.assertRunRoot?.(root);
+        await options.assertSession?.(root, run.sessionId, signal);
+      }
+    });
+    await options.assertRunRoot?.(root);
+    const changes = diffProtected(protectedBefore, root);
+    if (changes.length > 0) {
+      restoreProtected(protectedBefore, root);
+      throw new NovelError("file_tamper", `起草阶段模型越界修改了受保护文件：${changes.map((item) => item.path).join("、")}（已恢复原文件）`, { changes });
+    }
+    const draft = readRunArtifactOrNull(root, run.runId, "draft.md");
+    if (draft === null || !draft.trim()) {
+      throw new NovelError("novel_artifact_missing", "起草阶段未在运行目录写出非空 draft.md");
+    }
+    addArtifact(run, "draft.md");
+    return { stageStatus: "succeeded", summary: `已写出 draft.md（${countReadableChars(draft)} 字；响应 ${waited.text.slice(0, 30)}）` };
+  }
+  async function stageChecks(root, run) {
+    const draft = readRunArtifactOrNull(root, run.runId, "draft.md");
+    if (draft === null) throw new NovelError("novel_artifact_missing", "缺少 draft.md，无法执行确定性检查");
+    const state = readNovelState(root);
+    const report = runDeterministicChecks({
+      rootDir: root,
+      text: draft,
+      chapter: run.chapter,
+      runId: run.runId,
+      state,
+      target: "draft.md"
+    });
+    writeRunArtifact(root, run.runId, "checks.json", `${JSON.stringify(report, null, 2)}
+`);
+    addArtifact(run, "checks.json");
+    const summary2 = summarizeChecks(report);
+    return { stageStatus: "succeeded", summary: `${summary2.errors} error · ${summary2.warnings} warning` };
+  }
+  async function stageReview(root, run, signal) {
+    const draftText = readRunArtifactOrNull(root, run.runId, "draft.md");
+    if (draftText === null) throw new NovelError("novel_artifact_missing", "缺少 draft.md，无法审稿");
+    const protectedBefore = snapshotProtected(root);
+    const prompt = buildReviewPrompt({ rootDir: root, run });
+    await dispatchSessionPhase(ctx, {
+      sessionId: run.sessionId,
+      text: prompt,
+      signal,
+      beforePrompt: async () => {
+        await options.assertRunRoot?.(root);
+        await options.assertSession?.(root, run.sessionId, signal);
+      }
+    });
+    await options.assertRunRoot?.(root);
+    const changes = diffProtected(protectedBefore, root);
+    if (changes.length > 0) {
+      restoreProtected(protectedBefore, root);
+      throw new NovelError("file_tamper", `审稿阶段模型越界修改了受保护文件：${changes.map((item) => item.path).join("、")}（已恢复原文件）`, { changes });
+    }
+    const draftNow = readRunArtifactOrNull(root, run.runId, "draft.md");
+    if (draftNow !== null && contentHash(draftNow) !== contentHash(draftText)) {
+      writeRunArtifact(root, run.runId, "draft.md", draftText);
+      throw new NovelError("novel_draft_tampered", "审稿阶段不得修改 draft.md；已恢复原文，请重试审稿");
+    }
+    const reviewText = readRunArtifactOrNull(root, run.runId, "review.json");
+    if (reviewText === null) throw new NovelError("novel_review_missing", "审稿阶段未写出 review.json");
+    const parsed = parseJsonLoose(reviewText);
+    if (!parsed.ok) throw new NovelError("novel_review_invalid", `review.json 不是合法 JSON：${parsed.error}`);
+    const validation = validateReview(parsed.value);
+    if (!validation.ok) {
+      throw new NovelError("novel_review_invalid", `review.json 校验失败：${validation.errors.slice(0, 5).join("；")}`, validation.errors);
+    }
+    const review = parsed.value;
+    const verified2 = verifyReviewFindings(review, draftText, { runId: run.runId, chapter: run.chapter });
+    writeRunArtifact(root, run.runId, "review-verified.json", `${JSON.stringify(verified2, null, 2)}
+`);
+    addArtifact(run, "review.json");
+    addArtifact(run, "review-verified.json");
+    run.acceptedHashes = { "draft.md": contentHash(draftText) };
+    run.reviewSummary = { ...verified2.summary };
+    const revisionText = readRunArtifactOrNull(root, run.runId, "revision.md");
+    if (revisionText && revisionText.trim()) {
+      const notesText = readRunArtifactOrNull(root, run.runId, "revision-notes.json");
+      if (!notesText) throw new NovelError("novel_revision_notes_missing", "写入了 revision.md 但缺少 revision-notes.json");
+      const notesParsed = parseJsonLoose(notesText);
+      if (!notesParsed.ok) throw new NovelError("novel_revision_notes_invalid", `revision-notes.json 不是合法 JSON：${notesParsed.error}`);
+      const notesValidation = validateRevisionNotes(notesParsed.value);
+      if (!notesValidation.ok) {
+        throw new NovelError("novel_revision_notes_invalid", `revision-notes.json 校验失败：${notesValidation.errors.slice(0, 4).join("；")}`);
+      }
+      run.acceptedHashes["revision.md"] = contentHash(revisionText);
+      run.acceptedArtifact = "revision.md";
+      const revisionChecks = runDeterministicChecks({
+        rootDir: root,
+        text: revisionText,
+        chapter: run.chapter,
+        runId: run.runId,
+        state: readNovelState(root),
+        target: "revision.md"
+      });
+      writeRunArtifact(root, run.runId, "checks-revision.json", `${JSON.stringify(revisionChecks, null, 2)}
+`);
+      addArtifact(run, "revision.md");
+      addArtifact(run, "revision-notes.json");
+      addArtifact(run, "checks-revision.json");
+    } else {
+      run.acceptedArtifact = "draft.md";
+    }
+    const deltaText = readRunArtifactOrNull(root, run.runId, "delta.json");
+    if (run.action !== "review_chapter") {
+      if (!deltaText) throw new NovelError("novel_delta_missing", "审稿阶段未写出 delta.json（状态提交需要类型化状态增量）");
+      const deltaParsed = parseJsonLoose(deltaText);
+      if (!deltaParsed.ok) throw new NovelError("novel_delta_invalid", `delta.json 不是合法 JSON：${deltaParsed.error}`);
+      const deltaValidation = validateDeltaFromValue(deltaParsed.value);
+      if (!deltaValidation.ok) {
+        throw new NovelError("novel_delta_invalid", `delta.json 校验失败：${deltaValidation.errors.slice(0, 5).join("；")}`, deltaValidation.errors);
+      }
+      addArtifact(run, "delta.json");
+    } else if (deltaText) {
+      addArtifact(run, "delta.json");
+    }
+    const summary2 = `${verified2.summary.findings} 条 Finding · ${verified2.summary.blocker} blocker · ${verified2.summary.source_mismatch} 来源不匹配`;
+    if (run.action === "review_chapter") {
+      run.stages.commit = { status: "skipped", summary: "审校不提交状态" };
+      run.stages.projection = { status: "skipped", summary: "审校不触发投影" };
+      run.status = "succeeded";
+      run.currentStage = "review";
+      return { stageStatus: "succeeded", summary: summary2, halt: true };
+    }
+    run.status = "awaiting_commit";
+    run.currentStage = "commit";
+    run.stages.commit = { status: "waiting", summary: "等待作者查看证据并确认提交" };
+    return { stageStatus: "succeeded", summary: summary2, halt: true };
+  }
+  async function stageProjection(root, run) {
+    const state = readNovelState(root);
+    const result = writeProjection(root, state);
+    run.status = "succeeded";
+    run.currentStage = "projection";
+    run.error = void 0;
+    return { stageStatus: "succeeded", summary: `投影 ${result.written.length} 个文件 · state_revision=${state.state_revision}`, halt: true };
+  }
+  const stageRunners = {
+    brief: (root, run) => stageBrief(root, run),
+    context_pack: (root, run) => stageContextPack(root, run),
+    draft: (root, run, signal) => stageDraft(root, run, signal),
+    checks: (root, run) => stageChecks(root, run),
+    review: (root, run, signal) => stageReview(root, run, signal),
+    commit: async () => {
+      throw new NovelError("novel_commit_not_automatic", "commit 阶段只能由作者确认提交触发");
+    },
+    projection: (root, run) => stageProjection(root, run)
+  };
+  async function continueRun(root, runId, signal) {
+    let run;
+    try {
+      await options.assertRunRoot?.(root);
+      run = readRun(root, runId);
+    } catch {
+      return;
+    }
+    if (run.status === "awaiting_commit" || run.status === "succeeded" || run.status === "cancelled") return;
+    run.status = "running";
+    run.error = void 0;
+    touchRun(root, run, "running");
+    for (; ; ) {
+      await options.assertRunRoot?.(root);
+      if (signal.aborted) {
+        cancelRunRecord(root, runId);
+        return;
+      }
+      const stage = firstIncompleteStage(run);
+      if (!stage) break;
+      run.currentStage = stage;
+      markStage(run, stage, "running");
+      touchRun(root, run, "stage:start", stage);
+      try {
+        const outcome = await stageRunners[stage](root, run, signal);
+        markStage(run, stage, outcome.stageStatus, {
+          ...outcome.summary ? { summary: outcome.summary } : {}
+        });
+        if (outcome.runStatus) run.status = outcome.runStatus;
+        if (outcome.currentStage) run.currentStage = outcome.currentStage;
+        touchRun(root, run, "stage:end", stage);
+        if (outcome.halt || run.status !== "running") return;
+      } catch (error3) {
+        await options.assertRunRoot?.(root);
+        if (signal.aborted || isAbortError(error3)) {
+          run.stages[stage] = { ...run.stages[stage], status: "failed", code: "novel_run_cancelled", error: "运行已取消", endedAt: (/* @__PURE__ */ new Date()).toISOString() };
+          cancelRunRecord(root, runId);
+          return;
+        }
+        const info = novelErrorPayload(error3);
+        markStage(run, stage, "failed", { code: info.code, error: info.message });
+        run.status = stage === "projection" ? "projection_pending" : "failed";
+        run.error = { code: info.code, message: info.message, ...info.details === void 0 ? {} : { details: info.details }, stage };
+        touchRun(root, run, "stage:failed", info.message);
+        return;
+      }
+    }
+    if (run.status === "running") {
+      run.status = "succeeded";
+      touchRun(root, run, "completed");
+    }
+  }
+  function launch(root, runId) {
+    const key = activeKey(root, runId);
+    if (activeControllers.has(key)) return;
+    const controller = new AbortController();
+    activeControllers.set(key, controller);
+    let driver = null;
+    const startDriver = () => {
+      if (driver) return driver;
+      driver = (async () => {
+        try {
+          await continueRun(root, runId, controller.signal);
+        } catch (error3) {
+          try {
+            await options.assertRunRoot?.(root);
+            const failedRun = readRun(root, runId);
+            const info = novelErrorPayload(error3);
+            failedRun.status = "failed";
+            failedRun.error = {
+              code: info.code || "novel_runtime_error",
+              message: info.message || (error3 instanceof Error ? error3.message : String(error3)),
+              ...info.details === void 0 ? {} : { details: info.details }
+            };
+            touchRun(root, failedRun, "runtime:failed");
+          } catch {
+          }
+        } finally {
+          activeControllers.delete(key);
+          activePromises.delete(key);
+        }
+      })();
+      activePromises.set(key, driver);
+      return driver;
+    };
+    const jobs = ctx.get?.("jobs") ?? ctx.jobs;
+    if (jobs && typeof jobs.start === "function") {
+      try {
+        jobs.start({
+          kind: "mycreator-novel",
+          label: `MyCreator 小说 · ${runId}`,
+          run: () => {
+            const done = startDriver().then(() => {
+              let finalStatus = "completed";
+              try {
+                const finalRun = readRun(root, runId);
+                if (finalRun.status === "cancelled") finalStatus = "killed";
+                else if (finalRun.status === "failed" || finalRun.status === "projection_pending") finalStatus = "failed";
+              } catch {
+              }
+              return { status: finalStatus };
+            });
+            return {
+              cancel: (reason) => {
+                controller.abort(reason || "cancelled");
+              },
+              done
+            };
+          }
+        });
+        return;
+      } catch {
+      }
+    }
+    void startDriver();
+  }
+  function buildStatus(root) {
+    const exists = existsSync14(root);
+    if (!exists) {
+      return {
+        exists: false,
+        initialized: false,
+        workspace: root,
+        stateRevision: 0,
+        lastChapter: 0,
+        nextChapter: 1,
+        chapters: [],
+        outlines: [],
+        outline: null,
+        runs: [],
+        currentRun: null,
+        missing: ["追踪/state.json"],
+        missingDerived: [],
+        legacy: false,
+        pendingProjection: false,
+        counts: { chapterCount: 0, totalWords: 0 },
+        openForeshadows: 0
+      };
+    }
+    const stateInfo = tryReadNovelState(root);
+    const state = stateInfo.state;
+    const initialized = Boolean(state && stateInfo.exists);
+    const runs = currentRuns(root);
+    const nonTerminal = runs.filter((run) => ["running", "queued", "awaiting_commit", "projection_pending"].includes(run.status));
+    const currentRun = nonTerminal[0] || runs[0] || null;
+    const outlinesByChapter = /* @__PURE__ */ new Map();
+    for (const candidate of listOutlineCandidates(root)) {
+      if (!outlinesByChapter.has(candidate.chapter)) outlinesByChapter.set(candidate.chapter, readOutlineState(root, candidate.chapter));
+    }
+    const outlines = [...outlinesByChapter.values()].map((item) => ({
+      chapter: item.chapter,
+      found: item.found,
+      ready: item.ready,
+      path: item.path,
+      chars: item.chars,
+      ambiguous: item.ambiguous,
+      candidates: item.candidates,
+      reason: item.reason
+    }));
+    const body = listBodyChapters(root);
+    const summaryMap = new Map((state?.chapter_summaries || []).map((item) => [item.chapter, item]));
+    const chapters = body.map((entry) => {
+      let words = 0;
+      try {
+        words = countReadableChars(readFileSync16(join23(root, entry.path), "utf8"));
+      } catch {
+        words = 0;
+      }
+      const summary2 = summaryMap.get(entry.chapter);
+      return {
+        chapter: entry.chapter,
+        path: entry.path,
+        name: entry.fileName,
+        words,
+        state_revision: summary2?.state_revision,
+        summary: summary2?.summary
+      };
+    });
+    const lastChapter = state?.last_chapter ?? 0;
+    const nextChapter = lastChapter + 1;
+    const outline = readOutlineState(root, nextChapter);
+    const maxChapter = Math.max(
+      1,
+      lastChapter + 1,
+      ...outlines.map((item) => item.chapter),
+      ...chapters.map((item) => item.chapter)
+    );
+    const missing = [];
+    if (!stateInfo.exists) missing.push("追踪/state.json");
+    else if (!state) missing.push("追踪/state.json（校验失败）");
+    const missingDerived = state ? listDerivedMissing(root) : ["追踪/上下文.md", "追踪/伏笔.md", "追踪/时间线.md"];
+    if (state && missingDerived.length) missing.push(...missingDerived);
+    if (state && !existsSync14(join23(root, ".novel", "index.json"))) missing.push(".novel/index.json");
+    if (state && !outline.ready && !outlines.some((item) => item.chapter === nextChapter && item.ready)) {
+      if (outline.reason === "missing") missing.push(`大纲/细纲_第${String(nextChapter).padStart(3, "0")}章.md`);
+    }
+    const legacy = !initialized && ["大纲", "设定", "正文", "追踪", ".novel"].some((name2) => existsSync14(join23(root, name2)));
+    return {
+      exists: true,
+      initialized,
+      stateValid: Boolean(state),
+      stateError: state ? null : (stateInfo.errors || []).slice(0, 6).join("；"),
+      workspace: root,
+      book: state?.book || {},
+      stateRevision: state?.state_revision ?? 0,
+      state_revision: state?.state_revision ?? 0,
+      lastChapter,
+      last_chapter: lastChapter,
+      nextChapter,
+      maxChapter,
+      chapters,
+      outlines,
+      outline,
+      outlineReady: Boolean(outline.ready),
+      outlinePath: outline.path,
+      state: state ?? null,
+      openForeshadows: state ? state.foreshadows.filter((item) => item.status !== "resolved" && item.status !== "superseded").length : 0,
+      constraints: state?.constraints || [],
+      nextChapterCommitments: state?.next_chapter_commitments || [],
+      runs,
+      currentRun,
+      missing,
+      missingDerived,
+      legacy,
+      pendingProjection: runs.some((run) => run.status === "projection_pending"),
+      counts: {
+        chapterCount: chapters.length,
+        totalWords: chapters.reduce((sum, item) => sum + item.words, 0)
+      },
+      files: exists ? listFilePathsRecursive(join23(root, ".novel"), join23(root)).slice(0, 400) : []
+    };
+  }
+  function parseStartInput(input) {
+    const action = String(input?.action || "");
+    if (!RUN_ACTIONS.includes(action)) throw new NovelError("novel_action_invalid", `不支持的动作：${String(input?.action)}`);
+    const chapter = Number(input?.chapter);
+    if (!Number.isInteger(chapter) || chapter < 1) throw new NovelError("novel_chapter_invalid", "chapter 必须是正整数");
+    const instruction = typeof input?.instruction === "string" ? input.instruction.trim() : "";
+    if (instruction.length > 1500) throw new NovelError("novel_instruction_too_long", "写作要求不得超过 1500 字");
+    const sessionId = typeof input?.sessionId === "string" ? input.sessionId.trim() : "";
+    if (!sessionId) throw new NovelError("novel_session_required", "请先选择要使用的 DeepSeek 会话");
+    return { action, chapter, instruction, sessionId };
+  }
+  async function start(workspace, input) {
+    const root = workspacePath(workspace);
+    ensureWorkspaceDir(root);
+    const parsed = parseStartInput(input);
+    return withLock(`start:${root}`, async () => {
+      await options.assertSession?.(root, parsed.sessionId);
+      const state = readNovelState(root);
+      const runs = listRuns(root);
+      const busy = runs.find((run2) => ["queued", "running", "awaiting_commit"].includes(run2.status));
+      if (busy) {
+        throw new NovelError("novel_run_busy", `当前工作区已有未完成的运行（${busy.runId} · ${busy.status}），请先处理或取消`, { runId: busy.runId, status: busy.status });
+      }
+      const pendingProjection = runs.find((run2) => run2.status === "projection_pending");
+      if (pendingProjection) {
+        throw new NovelError("novel_projection_pending", `上一次提交的状态投影尚未完成（${pendingProjection.runId}），请先重建投影`, { runId: pendingProjection.runId });
+      }
+      if (parsed.action === "review_chapter" || parsed.action === "rewrite_chapter") {
+        if (!findBodyChapter(root, parsed.chapter)) {
+          throw new NovelError("novel_chapter_missing", `第 ${parsed.chapter} 章正文不存在`);
+        }
+      }
+      const outline = readOutlineState(root, parsed.chapter);
+      if (!outline.ready) throw new NovelError("novel_brief_invalid", stageErrorMessage(outline), { outline });
+      const now = /* @__PURE__ */ new Date();
+      const run = createRun({
+        runId: newRunId(now),
+        action: parsed.action,
+        chapter: parsed.chapter,
+        instruction: parsed.instruction,
+        sessionId: parsed.sessionId,
+        stateRevisionAtStart: state.state_revision,
+        now
+      });
+      writeRun(root, run, now);
+      launch(root, run.runId);
+      return {
+        run: snapshotRun(root, readRun(root, run.runId)),
+        runId: run.runId
+      };
+    });
+  }
+  async function resume(workspace, runId) {
+    const root = workspacePath(workspace);
+    ensureWorkspaceDir(root);
+    if (!runId) throw new NovelError("novel_run_id_required", "runId is required");
+    const run = readRun(root, runId);
+    const key = activeKey(root, runId);
+    if (activeControllers.has(key)) {
+      throw new NovelError("novel_run_active", `运行 ${runId} 仍在进行中`);
+    }
+    if (run.status === "awaiting_commit" || run.status === "succeeded") {
+      return { run: snapshotRun(root, run), runId: run.runId, resumed: false };
+    }
+    if (run.action !== "review_chapter" && !run.sessionId) {
+      throw new NovelError("novel_session_required", "运行缺少会话，无法恢复 AI 阶段");
+    }
+    if (run.status !== "projection_pending") await options.assertSession?.(root, run.sessionId);
+    if (run.stages.draft.status === "succeeded" && !existsSync14(join23(root, ".novel", "runs", runId, "draft.md"))) {
+      resetStagesFrom(run, "draft");
+    } else if (run.stages.checks.status === "succeeded" && !existsSync14(join23(root, ".novel", "runs", runId, "checks.json"))) {
+      resetStagesFrom(run, "checks");
+    } else if (run.stages.review.status === "succeeded" && !existsSync14(join23(root, ".novel", "runs", runId, "review-verified.json"))) {
+      resetStagesFrom(run, "review");
+    }
+    const first = firstIncompleteStage(run) || "brief";
+    if (run.status !== "projection_pending") {
+      resetStagesFrom(run, first);
+    }
+    run.status = "running";
+    run.error = void 0;
+    run.currentStage = first;
+    touchRun(root, run, "resume", `from ${first}`);
+    launch(root, runId);
+    return { run: snapshotRun(root, readRun(root, runId)), runId, resumed: true };
+  }
+  async function cancel(workspace, runId) {
+    const root = workspacePath(workspace);
+    ensureWorkspaceDir(root);
+    if (!runId) throw new NovelError("novel_run_id_required", "runId is required");
+    const run = readRun(root, runId);
+    const key = activeKey(root, runId);
+    const controller = activeControllers.get(key);
+    if (controller) {
+      controller.abort("user-cancelled");
+      const active = activePromises.get(key);
+      if (active) await Promise.race([active, delay2(400)]);
+    } else if (run.status === "queued" || run.status === "running") {
+      cancelRunRecord(root, runId);
+    } else if (["succeeded", "failed", "cancelled", "projection_pending", "awaiting_commit"].includes(run.status)) {
+      if (run.status === "awaiting_commit") {
+        throw new NovelError("novel_run_not_cancellable", "运行已进入等待作者裁决，不能取消；可直接关闭或等待处理");
+      }
+      return { run: snapshotRun(root, readRun(root, runId)), runId, cancelled: run.status === "cancelled" };
+    }
+    const after = readRun(root, runId);
+    return { run: snapshotRun(root, after), runId, cancelled: after.status === "cancelled" };
+  }
+  async function commit(workspace, input) {
+    const root = workspacePath(workspace);
+    ensureWorkspaceDir(root);
+    const runId = typeof input?.runId === "string" ? input.runId.trim() : "";
+    if (!runId) throw new NovelError("novel_run_id_required", "runId is required");
+    const expectedStateRevision = Number(input?.expectedStateRevision);
+    if (!Number.isInteger(expectedStateRevision)) throw new NovelError("novel_expected_revision_required", "expectedStateRevision 必须是非负整数");
+    const acceptedArtifact = input?.acceptedArtifact === "revision.md" ? "revision.md" : input?.acceptedArtifact === "draft.md" ? "draft.md" : void 0;
+    const retcon = input?.retconOfChapter === void 0 || input?.retconOfChapter === null ? void 0 : Number(input.retconOfChapter);
+    return withLock(`commit:${root}`, async () => {
+      const result = commitNovelState({
+        rootDir: root,
+        runId,
+        expectedStateRevision,
+        ...acceptedArtifact ? { acceptedArtifact } : {},
+        waivers: input?.waivers,
+        delta: input?.delta,
+        ...retcon !== void 0 ? { retconOfChapter: retcon } : {}
+      });
+      let run = readRun(root, runId);
+      const alreadyCommitted = run.commitId === result.record.commitId && run.stages.commit.status === "succeeded";
+      if (!alreadyCommitted) {
+        run.commitId = result.record.commitId;
+        run.acceptedArtifact = result.record.acceptedArtifact;
+        run.acceptedHashes = { ...run.acceptedHashes || {}, [result.record.acceptedArtifact]: result.record.contentHash };
+        run.waivers = result.record.waivers;
+        markStage(run, "commit", "succeeded", { summary: `commit ${result.record.commitId} · rev ${result.record.previousRevision} → ${result.record.newRevision}` });
+        run.currentStage = "projection";
+        run.status = "running";
+        run.error = void 0;
+        touchRun(root, run, "commit:ok", result.record.commitId);
+        await applyProjectionAfterCommit(root, run, result.state);
+      }
+      run = readRun(root, runId);
+      return {
+        run: snapshotRun(root, run),
+        commit: result.record,
+        idempotent: result.idempotent,
+        stateRevision: readNovelState(root).state_revision,
+        checks: result.checks
+      };
+    });
+  }
+  async function applyProjectionAfterCommit(root, run, state) {
+    markStage(run, "projection", "running");
+    touchRun(root, run, "stage:start", "projection");
+    try {
+      const result = writeProjection(root, state);
+      markStage(run, "projection", "succeeded", { summary: `投影 ${result.written.length} 个文件 · rev ${state.state_revision}` });
+      run.status = "succeeded";
+      run.currentStage = "projection";
+      run.error = void 0;
+      touchRun(root, run, "stage:end", "projection");
+    } catch (error3) {
+      const info = novelErrorPayload(error3);
+      markStage(run, "projection", "failed", { code: info.code, error: info.message });
+      run.status = "projection_pending";
+      run.error = { code: "novel_projection_failed", message: info.message, stage: "projection" };
+      touchRun(root, run, "stage:failed", info.message);
+    }
+  }
+  async function rebuild(workspace, runId) {
+    const root = workspacePath(workspace);
+    ensureWorkspaceDir(root);
+    const state = readNovelState(root);
+    let written = [];
+    try {
+      written = writeProjection(root, state).written;
+    } catch (error3) {
+      throw new NovelError("novel_projection_failed", `投影重建失败：${error3 instanceof Error ? error3.message : String(error3)}`);
+    }
+    let updatedRun = null;
+    const runs = listRuns(root);
+    const target = runId ? runs.find((run) => run.runId === runId) || null : runs.find((run) => run.status === "projection_pending") || null;
+    if (target && target.status === "projection_pending") {
+      target.stages.projection = { status: "succeeded", summary: `rebuild · rev ${state.state_revision}`, endedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      target.status = "succeeded";
+      target.currentStage = "projection";
+      target.error = void 0;
+      touchRun(root, target, "projection:rebuilt");
+      updatedRun = target;
+    }
+    return {
+      written,
+      stateRevision: state.state_revision,
+      run: updatedRun ? snapshotRun(root, updatedRun) : null
+    };
+  }
+  return {
+    status(workspace) {
+      return buildStatus(workspacePath(workspace));
+    },
+    runStatus(workspace, runId) {
+      const root = workspacePath(workspace);
+      ensureWorkspaceDir(root);
+      const runs = currentRuns(root);
+      let run = null;
+      if (runId) run = runs.find((item) => item.runId === runId) || snapshotRun(root, readRun(root, runId));
+      else run = runs[0] || null;
+      return { run, runs };
+    },
+    start,
+    resume,
+    cancel,
+    commit,
+    rebuild
+  };
+}
+
+// src/host/novel/library.ts
+import { createHash as createHash6, randomUUID as randomUUID14 } from "node:crypto";
+import { accessSync, constants as constants3, lstatSync as lstatSync3, mkdirSync as mkdirSync10, opendirSync as opendirSync2, realpathSync as realpathSync6 } from "node:fs";
+import { basename as basename3, dirname as dirname7, isAbsolute as isAbsolute11, join as join24, resolve as absolute2 } from "node:path";
+
+// src/shared/novel-cover.ts
+var MAX_NOVEL_COVER_BYTES = 3 * 1024 * 1024 - 1024;
+var MAX_NOVEL_COVER_EDGE = 4096;
+var MAX_NOVEL_COVER_PIXELS = 16e6;
+
+// src/host/novel/library-chapters.ts
+import { basename as basename2 } from "node:path";
+var MAX_CHAPTER_BYTES = 2 * 1024 * 1024;
+var MAX_METADATA_BYTES = 8 * 1024 * 1024;
+var HASH = /^sha256-12:[a-f\d]{12}$/u;
+function stateError() {
+  return new NovelError("novel_state_invalid", "无法核对已提交章节：小说状态无效或无法读取。");
+}
+async function committedChapters(root, signal) {
+  let state;
+  try {
+    const path = directPath(root, "追踪/state.json", "file");
+    const value = JSON.parse(utf8(await readRegular(path, MAX_METADATA_BYTES, signal)));
+    if (!validateNovelState(value).ok) throw stateError();
+    state = value;
+  } catch (error3) {
+    signal?.throwIfAborted();
+    if (fsCode(error3) === "ENOENT") throw new NovelError("novel_state_missing", "缺少小说状态，无法核对已提交章节。");
+    throw stateError();
+  }
+  const entries = [...state.chapter_summaries].sort((a, b) => a.chapter - b.chapter);
+  if (!Number.isSafeInteger(state.state_revision) || state.state_revision < entries.length || state.last_chapter !== (entries.at(-1)?.chapter ?? 0)) throw stateError();
+  const result = [];
+  const revisions = /* @__PURE__ */ new Set();
+  for (const { chapter, content_hash: hash, state_revision: revision } of entries) {
+    signal?.throwIfAborted();
+    if (!Number.isSafeInteger(chapter) || chapter <= 0 || result.at(-1)?.chapter === chapter || !revision || !Number.isSafeInteger(revision) || revision < 1 || revision > state.state_revision || revisions.has(revision) || !hash || !HASH.test(hash)) throw stateError();
+    revisions.add(revision);
+    const id = `c-${String(chapter).padStart(4, "0")}-rev${revision}-${hash.slice("sha256-12:".length, "sha256-12:".length + 8)}`;
+    let path;
+    try {
+      const file = directPath(root, `.novel/commits/${id}.json`, "file");
+      const record2 = JSON.parse(utf8(await readRegular(file, MAX_METADATA_BYTES, signal)));
+      if (record2?.schema_version !== 1 || record2.commitId !== id || record2.chapter !== chapter || record2.newRevision !== revision || record2.previousRevision !== revision - 1 || record2.contentHash !== hash || typeof record2.runId !== "string" || !record2.runId || !["draft.md", "revision.md"].includes(record2.acceptedArtifact)) throw new Error("Invalid commit record");
+      path = record2.chapterPath;
+      if (typeof path !== "string" || /[\\\0]/u.test(path) || !(path === "正文.md" || /^正文\/[^/]+\.md$/u.test(path)) || parseChapterFileName(path) !== chapter) throw new Error("Invalid chapter path");
+    } catch (error3) {
+      signal?.throwIfAborted();
+      const code = fsCode(error3) === "ENOENT" ? "novel_commit_record_missing" : "novel_commit_record_invalid";
+      throw new NovelError(code, `无法核对第 ${chapter} 章的提交记录。`);
+    }
+    const name2 = basename2(path, ".md");
+    const title = /^第\s*\d+\s*章$/u.test(name2) || name2 === "正文" ? `第 ${chapter} 章` : name2;
+    result.push({ chapter, title, path });
+  }
+  if (state.state_revision !== 0 && !revisions.has(state.state_revision)) throw stateError();
+  return result;
+}
+async function readCommittedBody(root, item, signal) {
+  try {
+    const path = directPath(root, item.path, "file");
+    return utf8(await readRegular(path, MAX_CHAPTER_BYTES, signal));
+  } catch (error3) {
+    signal?.throwIfAborted();
+    if (error3 instanceof FileLimitError) {
+      throw new NovelError("novel_chapter_too_large", `第 ${item.chapter} 章超过正文读取上限。`);
+    }
+    throw new NovelError("novel_chapter_unreadable", `第 ${item.chapter} 章的已提交正文缺失或无法读取。`);
+  }
+}
+async function countCommittedBody(root, signal) {
+  const chapters = await committedChapters(root, signal);
+  let totalWords = 0;
+  for (const item of chapters) totalWords += (await readCommittedBody(root, item, signal)).replace(/\s+/gu, "").length;
+  return { chapterCount: chapters.length, totalWords };
+}
+
+// src/host/novel/library-cover.ts
+var isCoverMime = (mime) => mime === "image/png" || mime === "image/jpeg" || mime === "image/webp";
+function invalid2() {
+  throw new NovelError("novel_cover_invalid", "封面必须是有效的本地 PNG、JPEG 或 WebP 图片。");
+}
+var PNG_CRC = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = value >>> 1 ^ 3988292384 & -(value & 1);
+  return value >>> 0;
+});
+function checkPng({ bytes, width, height }) {
+  const depth = bytes[24];
+  const color = bytes[25];
+  const depths = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+  if (!depths[color]?.includes(depth) || bytes[26] !== 0 || bytes[27] !== 0 || bytes[28] > 1) return invalid2();
+  let hasPalette = false;
+  for (let i = 8; i + 12 <= bytes.length; ) {
+    const n = bytes.readUInt32BE(i);
+    const end = i + 8 + n;
+    if (end + 4 > bytes.length) return invalid2();
+    const kind = bytes.toString("ascii", i + 4, i + 8);
+    if (kind === "IHDR" && i !== 8) return invalid2();
+    if (kind === "PLTE") hasPalette = true;
+    if (kind === "IDAT" && color === 3 && !hasPalette) return invalid2();
+    if (kind === "fcTL") {
+      if (n !== 26) return invalid2();
+      const w = bytes.readUInt32BE(i + 12);
+      const h = bytes.readUInt32BE(i + 16);
+      const x = bytes.readUInt32BE(i + 20);
+      const y = bytes.readUInt32BE(i + 24);
+      if (w < 1 || h < 1 || x + w > width || y + h > height) return invalid2();
+    }
+    let crc = 4294967295;
+    for (let j = i + 4; j < end; j++) crc = crc >>> 8 ^ PNG_CRC[(crc ^ bytes[j]) & 255];
+    if ((crc ^ 4294967295) >>> 0 !== bytes.readUInt32BE(end)) return invalid2();
+    i = end + 4;
+  }
+}
+function checkJpeg({ bytes, width, height }) {
+  let frame = false;
+  for (let i = 2; i + 4 <= bytes.length; ) {
+    if (bytes[i++] !== 255) return invalid2();
+    while (bytes[i] === 255 && i < bytes.length) i++;
+    const marker = bytes[i++];
+    if (i + 2 > bytes.length) return invalid2();
+    const len = bytes.readUInt16BE(i);
+    if (len < 2 || i + len > bytes.length) return invalid2();
+    if (marker >= 192 && marker <= 207 && ![196, 200, 204].includes(marker)) {
+      if (frame || len < 11 || len !== 8 + 3 * bytes[i + 7] || bytes.readUInt16BE(i + 3) !== height || bytes.readUInt16BE(i + 5) !== width) return invalid2();
+      frame = true;
+    } else if (marker === 218) {
+      if (!frame || len < 8 || len !== 6 + 2 * bytes[i + 2] || i + len >= bytes.length - 2) return invalid2();
+      return;
+    }
+    i += len;
+  }
+  return invalid2();
+}
+function checkWebP({ bytes, width, height }) {
+  function chunks(from, end) {
+    const result = [];
+    while (from < end) {
+      if (from + 8 > end) return invalid2();
+      const kind = bytes.toString("ascii", from, from + 4);
+      const size = bytes.readUInt32LE(from + 4);
+      const start = from + 8;
+      from = start + size + (size & 1);
+      if (from > end || result.length >= 1024) return invalid2();
+      result.push({ kind, start, size });
+    }
+    return result;
+  }
+  function checkRaster(parts2, w, h) {
+    const rasters = parts2.filter(({ kind: kind2 }) => kind2 === "VP8 " || kind2 === "VP8L");
+    if (rasters.length !== 1) return invalid2();
+    const { kind, start, size } = rasters[0];
+    if (kind === "VP8L") {
+      if (size <= 5 || bytes[start] !== 47) return invalid2();
+      const bits = bytes.readUInt32LE(start + 1);
+      if (bits >>> 29 !== 0 || (bits & 16383) + 1 !== w || (bits >>> 14 & 16383) + 1 !== h) return invalid2();
+    } else if (size <= 10 || bytes.readUIntBE(start + 3, 3) !== 10289450 || (bytes.readUInt16LE(start + 6) & 16383) !== w || (bytes.readUInt16LE(start + 8) & 16383) !== h) return invalid2();
+  }
+  const parts = chunks(12, bytes.length);
+  const first = parts[0];
+  if (!first) return invalid2();
+  if (first.kind !== "VP8X" || !(bytes[first.start] & 2)) {
+    if (parts.some(({ kind }) => kind === "ANMF" || kind === "ANIM")) return invalid2();
+    checkRaster(parts, width, height);
+    return;
+  }
+  const animation = parts.filter(({ kind }) => kind === "ANIM");
+  const frames = parts.filter(({ kind }) => kind === "ANMF");
+  if (animation.length !== 1 || animation[0].size !== 6 || !frames.length || parts.some(({ kind }) => kind === "VP8 " || kind === "VP8L")) return invalid2();
+  for (const { start, size } of frames) {
+    if (size <= 16) return invalid2();
+    const x = bytes.readUIntLE(start, 3) * 2;
+    const y = bytes.readUIntLE(start + 3, 3) * 2;
+    const w = bytes.readUIntLE(start + 6, 3) + 1;
+    const h = bytes.readUIntLE(start + 9, 3) + 1;
+    if (x + w > width || y + h > height) return invalid2();
+    checkRaster(chunks(start + 16, start + size), w, h);
+  }
+}
+function validateNovelCover(value) {
+  let image;
+  try {
+    image = imageFromDataUrl(value, MAX_NOVEL_COVER_BYTES);
+  } catch (error3) {
+    if (error3?.code === "reference_too_large") {
+      throw new NovelError("novel_cover_too_large", "封面文件或像素尺寸过大，请缩小后重试。");
+    }
+    return invalid2();
+  }
+  if (!isCoverMime(image.mime)) return invalid2();
+  if (image.width > MAX_NOVEL_COVER_EDGE || image.height > MAX_NOVEL_COVER_EDGE || image.width * image.height > MAX_NOVEL_COVER_PIXELS) {
+    throw new NovelError("novel_cover_too_large", "封面像素尺寸过大，请缩小后重试。");
+  }
+  if (image.mime === "image/png") checkPng(image);
+  else if (image.mime === "image/jpeg") checkJpeg(image);
+  else checkWebP(image);
+  return image;
+}
+
+// src/host/novel/library.ts
+var ID = /^[A-Za-z0-9_-]{1,128}$/u;
+var FILE_ID = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/u;
+var FILE_DIGEST = /^[a-f\d]{64}$/u;
+var FS_ID = /^-?\d+:\d+$/u;
+var STORE_LIMIT = 8 * 1024 * 1024;
+var MAX_TITLE = 200;
+var mutationQueues = /* @__PURE__ */ new Map();
+function error2(code, message) {
+  throw new NovelError(code, message);
+}
+function validId(value) {
+  return typeof value === "string" && ID.test(value);
+}
+function validTitle(value) {
+  return typeof value === "string" && !!value && value === value.trim() && value.length <= MAX_TITLE && !/[\x00-\x1f\x7f\u2028\u2029]/u.test(value);
+}
+function validPath(value) {
+  return typeof value === "string" && !value.includes("\0") && isAbsolute11(value);
+}
+function validFsId(value) {
+  return typeof value === "string" && FS_ID.test(value);
+}
+function object(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function validWorkspaceId(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+function validLibrary(value) {
+  if (!object(value) || value.version !== 1 || !Array.isArray(value.entries)) return false;
+  const ids = /* @__PURE__ */ new Set();
+  const workspaceIds = /* @__PURE__ */ new Set();
+  const paths = /* @__PURE__ */ new Set();
+  const roots = /* @__PURE__ */ new Set();
+  for (const item of value.entries) {
+    if (!object(item) || !validId(item.novelId) || !validTitle(item.title) || !validPath(item.path) || absolute2(item.path) !== item.path || !validFsId(item.rootId) || typeof item.createdAt !== "string" || !Number.isFinite(Date.parse(item.createdAt)) || ids.has(item.novelId.toLowerCase()) || paths.has(item.path) || roots.has(item.rootId)) return false;
+    ids.add(item.novelId.toLowerCase());
+    paths.add(item.path);
+    roots.add(item.rootId);
+    if (item.workspaceId !== void 0) {
+      if (!validWorkspaceId(item.workspaceId) || workspaceIds.has(item.workspaceId)) return false;
+      workspaceIds.add(item.workspaceId);
+    }
+    if (item.stage === "ready") {
+      if (!item.workspaceId) return false;
+      if (item.cover !== void 0 && (!object(item.cover) || typeof item.cover.key !== "string" || !FILE_ID.test(item.cover.key) || typeof item.cover.digest !== "string" || !FILE_DIGEST.test(item.cover.digest) || !isCoverMime(item.cover.mime))) return false;
+    } else if (item.stage === "pending") {
+      if (!object(item.receipts) || Object.values(item.receipts).some((receipt) => !validFsId(receipt))) return false;
+      if (!item.workspaceId && Object.keys(item.receipts).length) return false;
+    } else return false;
+  }
+  return true;
+}
+function checkedDirectory(path, write) {
+  try {
+    const actual = realpathSync6.native(path);
+    const stat2 = lstatSync3(actual, { bigint: true });
+    if (!stat2.isDirectory()) return error2("novel_directory_invalid", "小说目录不是文件夹，请选择专用空文件夹或恢复原绑定。");
+    accessSync(actual, constants3.R_OK | constants3.X_OK | (write ? constants3.W_OK : 0));
+    return { path: actual, rootId: identity(stat2) };
+  } catch (cause) {
+    if (cause instanceof NovelError) throw cause;
+    if (["ENOENT", "ENOTDIR"].includes(fsCode(cause) ?? "")) return error2("novel_directory_missing", "小说目录不存在或已移动，请恢复原目录或选择新的空文件夹。");
+    return error2("novel_directory_inaccessible", `小说目录无法${write ? "读写" : "读取"}，请检查目录权限。`);
+  }
+}
+function verifyDirectory(work, write) {
+  const actual = checkedDirectory(work.path, write);
+  if (actual.path !== work.path || actual.rootId !== work.rootId) {
+    return error2("novel_directory_changed", "绑定的小说目录已被替换或重定向；不会使用其他目录。");
+  }
+}
+function* directoryNames(path) {
+  const dir = opendirSync2(path);
+  try {
+    for (let entry = dir.readSync(); entry; entry = dir.readSync()) yield entry.name;
+  } finally {
+    dir.closeSync();
+  }
+}
+function isEmpty(path) {
+  for (const _ of directoryNames(path)) return false;
+  return true;
+}
+function ancestorIds(path) {
+  const out = /* @__PURE__ */ new Set();
+  for (let parent = path; ; parent = dirname7(parent)) {
+    try {
+      const stat2 = statMaybe(parent);
+      if (stat2?.isDirectory()) out.add(identity(stat2));
+    } catch {
+    }
+    if (parent === dirname7(parent)) return out;
+  }
+}
+function overlaps(path, other) {
+  return insideOrEqual(path, other) || insideOrEqual(other, path);
+}
+function canonicalCandidate(path) {
+  const suffix = [];
+  for (let current = path; ; current = dirname7(current)) {
+    try {
+      return join24(realpathSync6.native(current), ...suffix);
+    } catch (cause) {
+      if (current === dirname7(current) || !["ENOENT", "ENOTDIR"].includes(fsCode(cause) ?? "")) return path;
+      suffix.unshift(basename3(current));
+    }
+  }
+}
+function verified({ novelId, title, path, workspaceId, createdAt }) {
+  return { novelId, title, path, workspaceId, createdAt };
+}
+function summary({ novelId, title, workspaceId, createdAt, cover }) {
+  return { novelId, title, workspaceId, createdAt, available: true, hasCover: Boolean(cover) };
+}
+function userError(cause, fallback) {
+  return cause instanceof NovelError ? { code: cause.code, message: cause.message } : fallback;
+}
+function unknownScaffold() {
+  return error2("novel_creation_ownership_unknown", "无法确认未完成骨架的归属；不会覆盖或认领现有文件。请检查目录，或另选专用空文件夹。");
+}
+function skeleton(intent) {
+  const plan = /* @__PURE__ */ new Map();
+  for (const [path, body] of initialNovelSkeleton(intent.title, intent.createdAt)) {
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    if (!plan.has(parent)) plan.set(parent, null);
+    plan.set(path, body);
+  }
+  return plan;
+}
+function checkScaffold(intent, plan) {
+  const seen = /* @__PURE__ */ new Set();
+  function visit(rel) {
+    for (const name2 of directoryNames(rel ? join24(intent.path, rel) : intent.path)) {
+      const path = rel ? `${rel}/${name2}` : name2;
+      const expected = plan.get(path);
+      const stat2 = statMaybe(join24(intent.path, path));
+      if (expected === void 0 || !Object.hasOwn(intent.receipts, path) || !stat2 || identity(stat2) !== intent.receipts[path]) return unknownScaffold();
+      seen.add(path);
+      if (expected === null) {
+        if (!stat2.isDirectory()) return unknownScaffold();
+        visit(path);
+      } else if (!stat2.isFile() || !matchesOwnedText(join24(intent.path, path), intent.receipts[path], expected)) return unknownScaffold();
+    }
+  }
+  visit("");
+  if (Object.keys(intent.receipts).some((path) => !seen.has(path))) return unknownScaffold();
+}
+function createScaffoldEntry(intent, path, body) {
+  verifyDirectory(intent, true);
+  const target = join24(intent.path, path);
+  if (body === null) {
+    mkdirSync10(target);
+    return identity(lstatSync3(target, { bigint: true }));
+  }
+  const parent = path.slice(0, path.lastIndexOf("/"));
+  const stat2 = statMaybe(join24(intent.path, parent));
+  if (!stat2?.isDirectory() || identity(stat2) !== intent.receipts[parent]) return unknownScaffold();
+  return createRegular(target, body, 438);
+}
+function createNovelLibrary(options) {
+  const directory = absolute2(options.directory);
+  const indexName = "library.json";
+  const activeReads = /* @__PURE__ */ new Set();
+  let pendingReads = 0;
+  async function mutation(op) {
+    const prev = mutationQueues.get(directory) ?? Promise.resolve();
+    const task = prev.then(op);
+    const settled = task.then(() => {
+    }, () => {
+    });
+    mutationQueues.set(directory, settled);
+    try {
+      return await task;
+    } finally {
+      if (mutationQueues.get(directory) === settled) mutationQueues.delete(directory);
+    }
+  }
+  async function boundedRead(op, signal) {
+    signal?.throwIfAborted();
+    if (pendingReads >= 32) return error2("novel_library_busy", "小说书架正在处理多个读取请求，请稍后重试。");
+    pendingReads++;
+    try {
+      while (activeReads.size >= 4) await Promise.race(activeReads);
+      signal?.throwIfAborted();
+      const task = op();
+      const settled = task.then(() => {
+      }, () => {
+      });
+      activeReads.add(settled);
+      try {
+        return await task;
+      } finally {
+        activeReads.delete(settled);
+      }
+    } finally {
+      pendingReads--;
+    }
+  }
+  function storageRoot(create2 = false) {
+    if (create2) mkdirSync10(directory, { mode: 448, recursive: true });
+    const stat2 = statMaybe(directory);
+    if (!stat2) return;
+    if (!stat2.isDirectory()) throw new Error("Invalid library directory");
+    return realpathSync6.native(directory);
+  }
+  async function load(signal) {
+    signal?.throwIfAborted();
+    try {
+      const root = storageRoot();
+      if (!root || !statMaybe(join24(root, indexName))) return { version: 1, entries: [] };
+      const file = directPath(root, indexName, "file");
+      let bytes;
+      try {
+        bytes = await readRegular(file, STORE_LIMIT, signal);
+      } catch (cause) {
+        if (!(cause instanceof FileChangedError)) throw cause;
+        bytes = await readRegular(file, STORE_LIMIT, signal);
+      }
+      const value = JSON.parse(utf8(bytes));
+      if (!validLibrary(value)) throw new Error("Invalid novel library registry");
+      return value;
+    } catch {
+      signal?.throwIfAborted();
+      return error2("novel_library_unreadable", "无法读取当前 profile 的小说作品登记，可能是权限或登记数据损坏。");
+    }
+  }
+  function publish(data) {
+    try {
+      if (!validLibrary(data)) throw new Error("Invalid novel library registry");
+      const json3 = `${JSON.stringify(data, null, 2)}
+`;
+      if (Buffer.byteLength(json3) > STORE_LIMIT) throw new Error("Novel library registry exceeds limit");
+      const root = storageRoot(true);
+      const target = join24(root, indexName);
+      const current = statMaybe(target);
+      if (current && (!current.isFile() || current.nlink !== 1n)) throw new Error("Invalid novel library registry");
+      writeAtomicPrivate(target, json3);
+    } catch {
+      return error2("novel_library_write_failed", "无法保存当前 profile 的小说作品登记，请检查存储权限后重试。");
+    }
+  }
+  function registry() {
+    const value = options.workspaceRegistry();
+    if (typeof value?.get !== "function") return error2("novel_workspace_unavailable", "当前 DSH 不提供可用的空间登记服务。");
+    return value;
+  }
+  function verify(work, write = false) {
+    verifyDirectory(work, write);
+    const wsRegistry = registry();
+    let workspace;
+    try {
+      workspace = wsRegistry.get(work.workspaceId);
+    } catch {
+      return error2("novel_workspace_unavailable", "无法查询小说绑定的 DSH 空间，请稍后重试。");
+    }
+    if (!workspace || workspace.id !== work.workspaceId) return error2("novel_workspace_missing", "小说绑定的 DSH 空间不存在；不会重新注册或切换空间。");
+    try {
+      if (validPath(workspace.path) && realpathSync6.native(workspace.path) === work.path) return;
+    } catch {
+    }
+    return error2("novel_workspace_mismatch", "DSH 空间的目录与小说登记不一致；不会使用其他目录。");
+  }
+  async function getWork(novelId, signal) {
+    if (!validId(novelId)) return error2("novel_id_invalid", "小说作品 ID 无效。");
+    const found = (await load(signal)).entries.find((item) => item.stage === "ready" && item.novelId === novelId);
+    if (!found) return error2("novel_not_found", "当前 profile 中不存在这部已登记的小说。");
+    return found;
+  }
+  async function describe(work, signal) {
+    const base = summary(work);
+    const unavailable2 = (cause) => ({ ...base, available: false, error: userError(cause, { code: "novel_binding_unavailable", message: "无法验证小说的目录或空间绑定。" }) });
+    try {
+      verify(work);
+    } catch (cause) {
+      return unavailable2(cause);
+    }
+    let counts;
+    try {
+      counts = await countCommittedBody(work.path, signal);
+    } catch (cause) {
+      signal?.throwIfAborted();
+      return { ...base, error: userError(cause, { code: "novel_stats_unavailable", message: "暂时无法核对这部小说的已提交正文统计。" }) };
+    }
+    try {
+      verify(work);
+    } catch (cause) {
+      return unavailable2(cause);
+    }
+    return { ...base, ...counts };
+  }
+  async function list(signal) {
+    return boundedRead(async () => {
+      const data = await load(signal);
+      const works = [];
+      for (const work of data.entries) {
+        signal?.throwIfAborted();
+        if (work.stage === "ready") works.push(await describe(work, signal));
+      }
+      return works.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }, signal);
+  }
+  async function resolve11(novelId, { write = false } = {}) {
+    const work = await getWork(novelId);
+    verify(work, write);
+    return verified(work);
+  }
+  async function findByPath(path) {
+    if (!validPath(path)) return null;
+    const data = await load();
+    const works = data.entries.filter((item) => item.stage === "ready");
+    const exact = works.find((item) => item.path === absolute2(path));
+    if (exact) {
+      verify(exact);
+      return verified(exact);
+    }
+    let actual;
+    try {
+      actual = checkedDirectory(path, false);
+    } catch {
+      return null;
+    }
+    const found = works.find((item) => item.path === actual.path && item.rootId === actual.rootId);
+    if (!found) return null;
+    verify(found);
+    return verified(found);
+  }
+  async function containsPath(path) {
+    if (!validPath(path)) return false;
+    const logical = absolute2(path);
+    const actual = canonicalCandidate(logical);
+    const privateRoot = canonicalCandidate(directory);
+    const entries = (await load()).entries;
+    if (insideOrEqual(directory, logical) || insideOrEqual(privateRoot, actual) || entries.some((item) => insideOrEqual(item.path, logical) || insideOrEqual(item.path, actual))) return true;
+    const ancestors = ancestorIds(actual);
+    const stateRoot = statMaybe(privateRoot);
+    if (stateRoot?.isDirectory() && ancestors.has(identity(stateRoot))) return true;
+    const fold = (value) => value.normalize("NFC").toLowerCase();
+    return entries.some((item) => {
+      if (ancestors.has(item.rootId)) return true;
+      try {
+        const current = statMaybe(item.path);
+        return Boolean(current?.isDirectory() && ancestors.has(identity(current)) && fold(realpathSync6.native(item.path)) === fold(item.path));
+      } catch {
+        return false;
+      }
+    });
+  }
+  async function create(input, signal) {
+    const { novelId, path } = input ?? {};
+    const title = typeof input?.title === "string" ? input.title.trim() : input?.title;
+    signal?.throwIfAborted();
+    if (input?.confirm !== true) return error2("novel_create_confirmation_required", "请先确认将专用空文件夹用于这部小说。");
+    if (!validId(novelId) || !validTitle(title) || !validPath(path)) return error2("novel_create_invalid", "请填写有效书名并选择小说专用空文件夹。");
+    const result = await mutation(async () => {
+      signal?.throwIfAborted();
+      const data = await load(signal);
+      const directoryInfo = checkedDirectory(path, true);
+      const existing = data.entries.find((item) => item.novelId.toLowerCase() === novelId.toLowerCase());
+      if (existing && (existing.novelId !== novelId || existing.title !== title || existing.path !== directoryInfo.path || existing.rootId !== directoryInfo.rootId)) {
+        return error2("novel_create_id_conflict", "此创建标识已用于另一项小说创建，请重新发起创建。");
+      }
+      if (existing?.stage === "ready") {
+        verify(existing, true);
+        return { work: existing, created: false };
+      }
+      const { path: canonical2 } = directoryInfo;
+      const ancestors = ancestorIds(canonical2);
+      if (overlaps(canonical2, canonicalCandidate(directory)) || data.entries.some((item) => item !== existing && (overlaps(canonical2, item.path) || ancestors.has(item.rootId) || ancestorIds(item.path).has(directoryInfo.rootId)))) return error2("novel_directory_overlap", "选择的文件夹与已登记或创建中的小说目录重叠，请另选专用空文件夹。");
+      let intent = existing;
+      if (!intent?.workspaceId) {
+        const wsRegistry = registry();
+        const controller = options.workspaceController();
+        if (typeof wsRegistry.resolveByPath !== "function" || typeof controller?.create !== "function") {
+          return error2("novel_workspace_unavailable", "当前 DSH 不提供创建独立空间所需的服务。");
+        }
+        let occupied;
+        try {
+          occupied = await wsRegistry.resolveByPath(canonical2);
+        } catch {
+          return error2("novel_workspace_unavailable", "无法核对该目录是否已有 DSH 空间，请检查目录后重试。");
+        }
+        signal?.throwIfAborted();
+        if (occupied) {
+          if (intent) return error2("novel_creation_ownership_unknown", "已有 DSH 空间，但无法证明它属于本次未完成的创建；不会自动认领，请另选空文件夹。");
+          return error2("novel_workspace_occupied", "该目录已绑定 DSH 空间，请另选专用空文件夹。");
+        }
+        verifyDirectory({ novelId, title, ...directoryInfo, createdAt: "" }, true);
+        try {
+          if (!isEmpty(canonical2)) return error2("novel_directory_not_empty", "该文件夹非空，不能用于创建新小说。");
+        } catch (cause) {
+          if (cause instanceof NovelError) throw cause;
+          return error2("novel_directory_inaccessible", "无法检查小说目录内容，请检查目录权限。");
+        }
+        if (!intent) {
+          intent = { stage: "pending", novelId, title, ...directoryInfo, createdAt: (/* @__PURE__ */ new Date()).toISOString(), receipts: {} };
+          data.entries.push(intent);
+          publish(data);
+        }
+        let created;
+        try {
+          created = await controller.create({ path: canonical2 });
+        } catch {
+          return error2("novel_workspace_create_failed", "DSH 空间注册未确认，请重试；若空间归属无法确定，将不会自动认领。");
+        }
+        if (created?.created !== true || !validWorkspaceId(created.workspace?.workspaceId) || created.workspace.path !== canonical2) {
+          return error2("novel_creation_ownership_unknown", "DSH 未确认本次操作新建了对应空间；不会认领已有空间，请另选空文件夹。");
+        }
+        intent.workspaceId = created.workspace.workspaceId;
+        publish(data);
+      }
+      const workspaceId = intent.workspaceId;
+      verify({ ...intent, workspaceId }, true);
+      const plan = skeleton(intent);
+      try {
+        checkScaffold(intent, plan);
+        for (const [entry, body] of plan) {
+          if (Object.hasOwn(intent.receipts, entry)) continue;
+          intent.receipts[entry] = createScaffoldEntry(intent, entry, body);
+          publish(data);
+        }
+        checkScaffold(intent, plan);
+      } catch (cause) {
+        if (cause instanceof NovelError) throw cause;
+        if (fsCode(cause) === "EEXIST") return unknownScaffold();
+        return error2("novel_scaffold_write_failed", "无法完成小说目录初始化，请检查目录权限后用同一次创建重试。");
+      }
+      verify({ ...intent, workspaceId }, true);
+      const { path: boundPath, rootId, createdAt } = intent;
+      const work = { stage: "ready", novelId, title, path: boundPath, rootId, createdAt, workspaceId };
+      data.entries[data.entries.indexOf(intent)] = work;
+      publish(data);
+      return { work, created: true };
+    });
+    if (result.created) return { ...summary(result.work), chapterCount: 0, totalWords: 0 };
+    return boundedRead(() => describe(result.work, signal), signal);
+  }
+  async function read(novelId, chapter, signal) {
+    if (chapter !== void 0 && (typeof chapter !== "number" || !Number.isSafeInteger(chapter) || chapter < 1)) {
+      return error2("novel_chapter_invalid", "章号必须是正整数。");
+    }
+    return boundedRead(async () => {
+      const work = await getWork(novelId, signal);
+      verify(work);
+      const chapters = await committedChapters(work.path, signal);
+      verify(work);
+      if (chapter === void 0) return { chapters: chapters.map(({ chapter: chapter2, title }) => ({ chapter: chapter2, title })) };
+      const item = chapters.find((candidate) => candidate.chapter === chapter);
+      if (!item) return error2("novel_chapter_not_committed", "该章不在已提交的正文清单内。");
+      const content2 = await readCommittedBody(work.path, item, signal);
+      verify(work);
+      return { chapter: item.chapter, title: item.title, content: content2 };
+    }, signal);
+  }
+  const digest = (bytes) => createHash6("sha256").update(bytes).digest("hex");
+  const coverRel = (work) => `covers/${digest(work.novelId)}`;
+  async function cover(novelId, signal) {
+    return boundedRead(async () => {
+      const work = await getWork(novelId, signal);
+      verify(work);
+      if (!work.cover) return null;
+      try {
+        const file = directPath(storageRoot(), `${coverRel(work)}/${work.cover.key}`, "file");
+        const bytes = await readRegular(file, MAX_NOVEL_COVER_BYTES, signal);
+        return digest(bytes) === work.cover.digest ? `data:${work.cover.mime};base64,${bytes.toString("base64")}` : null;
+      } catch {
+        signal?.throwIfAborted();
+        return null;
+      }
+    }, signal);
+  }
+  async function saveCover(novelId, value) {
+    return mutation(async () => {
+      if (!validId(novelId)) return error2("novel_id_invalid", "小说作品 ID 无效。");
+      const data = await load();
+      const work = data.entries.find((item) => item.stage === "ready" && item.novelId === novelId);
+      if (!work) return error2("novel_not_found", "当前 profile 中不存在这部已登记的小说。");
+      verify(work);
+      const image = value === null ? null : validateNovelCover(value);
+      const previous = work.cover;
+      if (!image && !previous) return { cover: null };
+      const root = storageRoot();
+      let blob;
+      try {
+        if (image) {
+          for (const rel of ["covers", coverRel(work)]) {
+            const path2 = join24(root, rel);
+            try {
+              mkdirSync10(path2, { mode: 448 });
+            } catch (cause) {
+              if (fsCode(cause) !== "EEXIST") throw cause;
+            }
+            directPath(root, rel, "directory");
+          }
+          const key = randomUUID14();
+          const path = join24(root, coverRel(work), key);
+          blob = { path, id: createRegular(path, image.bytes, 384) };
+          work.cover = { key, digest: image.digest, mime: image.mime };
+        } else delete work.cover;
+        publish(data);
+      } catch {
+        if (blob) removeOwnedRegular(blob.path, blob.id);
+        return error2("novel_cover_write_failed", "无法保存小说封面；旧封面保持不变。");
+      }
+      if (previous) {
+        try {
+          const file = directPath(root, `${coverRel(work)}/${previous.key}`, "file");
+          removeOwnedRegular(file, identity(lstatSync3(file, { bigint: true })));
+        } catch {
+        }
+      }
+      return { cover: image ? `data:${image.mime};base64,${image.bytes.toString("base64")}` : null };
+    });
+  }
+  return { list, create, resolve: resolve11, findByPath, containsPath, read, cover, saveCover };
+}
+
+// src/host/novel/sessions.ts
+import { realpath as realpath2 } from "node:fs/promises";
+import { isAbsolute as isAbsolute12 } from "node:path";
+var unavailable = () => new NovelError("novel_session_unavailable", "当前 DSH 无法核对小说的会话与目录");
+var mismatch = () => new NovelError("novel_session_mismatch", "该会话不属于此作品、已归档，或实际工作目录已改变");
+function createNovelSessions(ctx) {
+  function members(work) {
+    const registry = ctx.get?.("workspaceRegistry");
+    if (typeof registry?.get !== "function") throw unavailable();
+    const workspace = registry.get(work.workspaceId);
+    if (!workspace || !Array.isArray(workspace.sessionIds)) throw unavailable();
+    const archived = registry.archivedSessionIds;
+    return Array.isArray(archived) && archived.length > 0 ? workspace.sessionIds.filter((id) => !archived.includes(id)) : workspace.sessionIds;
+  }
+  async function assert(work, sessionId, signal) {
+    if (typeof sessionId !== "string" || !sessionId.trim()) {
+      throw new NovelError("novel_session_required", "请先选择此作品的 DeepSeek 会话");
+    }
+    signal?.throwIfAborted();
+    if (!members(work).includes(sessionId)) throw mismatch();
+    const wd = ctx.get?.("workingDirectory");
+    const live = ctx.get?.("sessions")?.get?.(sessionId) ?? ctx.get?.("agents")?.get?.(sessionId)?.session;
+    let directory;
+    let executionHost;
+    if (live && typeof wd?.get === "function" && typeof wd?.host === "function") {
+      directory = wd.get(live);
+      executionHost = wd.host(live);
+    } else {
+      const controller = ctx.get?.("sessionController");
+      if (typeof controller?.projections !== "function") throw unavailable();
+      const value = await controller.projections({ sessionId }, signal ?? new AbortController().signal);
+      if (value?.kind !== "sequenced" || !value.values) throw mismatch();
+      directory = value.values.workingDirectory;
+      executionHost = value.values.workingDirectoryHost;
+    }
+    if (executionHost != null || typeof directory !== "string" || !isAbsolute12(directory)) throw mismatch();
+    if (await realpath2(directory).catch(() => null) !== work.path) throw mismatch();
+    signal?.throwIfAborted();
+  }
+  async function choices(work, signal) {
+    const offered = [];
+    for (const id of members(work)) {
+      try {
+        await assert(work, id, signal);
+        offered.push(id);
+      } catch (error3) {
+        signal?.throwIfAborted();
+        if (error3?.code === "novel_session_unavailable") throw error3;
+      }
+    }
+    return offered;
+  }
+  async function create(work, signal) {
+    signal?.throwIfAborted();
+    const controller = ctx.get?.("sessionController");
+    if (typeof controller?.create !== "function") throw unavailable();
+    const value = await controller.create({ workspaceId: work.workspaceId });
+    const sessionId = value?.sessionId;
+    if (typeof sessionId !== "string" || !sessionId) throw unavailable();
+    await assert(work, sessionId, signal);
+    return sessionId;
+  }
+  return { assert, choices, create };
 }
 
 // src/host/index.ts
 var name = "mycreator";
 var inject = ["tools"];
 function resolvePackageRoot() {
-  let cur = dirname2(fileURLToPath2(import.meta.url));
+  let cur = dirname8(fileURLToPath2(import.meta.url));
   for (let i = 0; i < 3; i += 1) {
-    if (existsSync7(join12(cur, "package.json"))) return cur;
-    cur = dirname2(cur);
+    if (existsSync15(join25(cur, "package.json"))) return cur;
+    cur = dirname8(cur);
   }
-  return dirname2(dirname2(fileURLToPath2(import.meta.url)));
+  return dirname8(dirname8(fileURLToPath2(import.meta.url)));
 }
 async function apply(ctx, rawConfig = {}) {
   assertValidConfig(rawConfig);
   const packageRoot = resolvePackageRoot();
   const configStore = createConfigStore(rawConfig.stateDir);
   const resolvedConfig = await configStore.resolveConfig(rawConfig, ctx);
+  const mediaStateDir = mediaProfileStateDir(configStore.stateDir, process.env, ctx.get?.("profileContext"));
+  const mediaPreferences = createMediaPreferencesStore(mediaStateDir);
   const getDefaultWorkspace = () => {
     try {
       const wsReg = ctx.get?.("workspaceRegistry");
@@ -6605,12 +12313,38 @@ async function apply(ctx, rawConfig = {}) {
     getDefaultWorkspace,
     (channelId) => configStore.isChannelVerified(channelId)
   );
-  const submissions = createSubmissionStore(configStore.submissionsDir, media);
+  const submissions = createSubmissionStore(join25(mediaStateDir, "submissions"), media, {
+    privateAssets: createPrivateAssetStore(join25(mediaStateDir, "references")),
+    legacyDirectory: configStore.submissionsDir
+  });
   const uiBridge = createUiBridge();
+  const host = ctx;
+  const novelLibrary = createNovelLibrary({
+    directory: join25(mediaStateDir, "novels"),
+    workspaceRegistry: () => host.get?.("workspaceRegistry"),
+    workspaceController: () => host.get?.("workspaceController")
+  });
+  const novelSessions = createNovelSessions(ctx);
+  const requireRegisteredRoot = async (root) => {
+    const work = await novelLibrary.findByPath(root);
+    if (!work) throw new NovelError("novel_library_required", "小说未登记，请从「我的作品」打开");
+    return work;
+  };
+  const novel = createNovelService(ctx, {
+    async assertSession(root, sessionId, signal) {
+      const work = await requireRegisteredRoot(root);
+      await novelSessions.assert(work, sessionId, signal);
+    },
+    async assertRunRoot(root) {
+      const work = await requireRegisteredRoot(root);
+      const current = await novelLibrary.resolve(work.novelId, { write: true });
+      assertNovelPipelineTree(current.path);
+    }
+  });
   registerBundledSkills(ctx, packageRoot);
   registerOutlineGuard(ctx);
-  registerTools({ ctx, media, submissions, uiBridge, getDefaultWorkspace });
-  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, getDefaultWorkspace, packageRoot });
+  registerTools({ ctx, media, submissions, uiBridge, novel, novelLibrary, novelSessions, getDefaultWorkspace });
+  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace, packageRoot });
 }
 var index_default = { name, inject, Config, apply };
 export {

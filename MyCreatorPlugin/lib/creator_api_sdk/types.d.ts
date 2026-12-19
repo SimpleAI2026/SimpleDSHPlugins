@@ -1,3 +1,4 @@
+import type { MediaContract } from './core/media-capabilities.ts';
 export type ProviderId = 'minimax' | 'minimax-cn' | 'metaso' | 'volcengine' | 'aliyun' | 'kling' | 'zhipu' | 'vidu' | 'tencent' | 'baidu' | 'openai' | 'google' | 'siliconflow';
 export type MediaKind = 'image' | 'video';
 export type MediaStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -19,6 +20,7 @@ export interface ModelSpec {
     }>;
     providerOptions: Record<string, any> | null;
     requiresAdvancedInput?: boolean;
+    mediaContract?: MediaContract;
 }
 export interface ConnectionProbeResult {
     provider: string;
@@ -119,6 +121,8 @@ export interface RequestOptions {
     timeoutMs?: number;
     retries?: number;
     signal?: AbortSignal;
+    maxBodyBytes?: number;
+    onDispatch?: () => void | Promise<void>;
 }
 export interface CreatorAdapter {
     catalog: (channel: SDKChannel) => ModelSpec[];
@@ -156,6 +160,7 @@ export interface CreatorClient {
     probeConnection(options?: {
         signal?: AbortSignal;
     }): Promise<ConnectionProbeResult>;
+    validateGeneration?(kind: MediaKind, input: GenerateInput): void;
     generateImage(input: GenerateInput): Promise<MediaTask>;
     generateVideo(input: GenerateInput): Promise<MediaTask>;
     getTask(taskId: string, options?: {

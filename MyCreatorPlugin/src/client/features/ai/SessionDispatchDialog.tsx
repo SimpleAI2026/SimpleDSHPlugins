@@ -17,6 +17,8 @@ interface Props {
   onSelect: (value: string) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  titleKey?: string;
+  hintKey?: string;
 }
 
 function sessionLabel(session: SessionOption): string {
@@ -33,6 +35,8 @@ export function SessionDispatchDialog({
   onSelect,
   onConfirm,
   onCancel,
+  titleKey = 'aiDispatchTitle',
+  hintKey = 'aiDispatchHint',
 }: Props) {
   const dialogRef = useDialogFocus(open, onCancel);
   if (!open) return null;
@@ -47,12 +51,12 @@ export function SessionDispatchDialog({
         if (event.target === event.currentTarget) onCancel();
       }}
     >
-      <div className="mc-modal mc-session-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('aiDispatchTitle')}>
+      <div className="mc-modal mc-session-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t(titleKey)}>
         <div className="mc-modal-head">
-          <span>{t('aiDispatchTitle')}</span>
+          <span>{t(titleKey)}</span>
         </div>
         <div className="mc-modal-body">
-          <p className="mc-meta">{t('aiDispatchHint')}</p>
+          <p className="mc-meta">{t(hintKey)}</p>
           {error ? <div className="mc-notice error" role="alert">{error}</div> : null}
           <div className="mc-session-list" role="radiogroup" aria-label={t('aiDispatchSessions')}>
             {sessions.length === 0 ? <p className="mc-meta">{t('aiDispatchNoSessions')}</p> : null}

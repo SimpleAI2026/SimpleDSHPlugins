@@ -1,30 +1,36 @@
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import type { CreatorMode } from '../types.ts';
 import { abortableSleep } from '../channels/request.ts';
+import { toReferences } from '../media/references.ts';
 import { PENDING_STATUSES } from '../media/tasks.ts';
 import { summarize, trimTask } from '../media/task-view.ts';
 import { runPreflight } from '../workspace/preflight.ts';
 import { buildGameHtml, scanWorkspace, scaffoldProject } from '../workspace/projects.ts';
 import { createImageWorkflow } from './image-workflow.ts';
 import { mediaPresentation, purePresentCall, purePresentResult, summarizePrompt, textContent } from './presenters.ts';
+import { registerNovelTools } from './novel.ts';
+import type { createNovelLibrary } from '../novel/library.ts';
+import type { createNovelSessions } from '../novel/sessions.ts';
 
 const asText = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value, null, 2));
-
-function asSource(value: string) {
-  return value.startsWith('http') ? { url: value } : { file_id: value };
-}
 
 export function registerTools({
   ctx,
   media,
   submissions,
   uiBridge,
+  novel,
+  novelLibrary,
+  novelSessions,
   getDefaultWorkspace,
 }: {
   ctx: any;
   media: any;
   submissions: any;
   uiBridge: any;
+  novel: any;
+  novelLibrary: ReturnType<typeof createNovelLibrary>;
+  novelSessions: ReturnType<typeof createNovelSessions>;
   getDefaultWorkspace: () => string | undefined;
 }) {
   async function maybeRequestApproval(summary: string, exec: any) {
@@ -58,7 +64,7 @@ export function registerTools({
       },
       workspace: {
         type: 'string',
-        description: 'Optional workspace directory path to focus in project modes.',
+        description: 'Optional workspace directory path for the game workbench; novel mode opens My Works.',
       },
     },
     output: {
@@ -92,7 +98,7 @@ export function registerTools({
     async execute(args: any) {
       const res = uiBridge.requestUiAction('open', {
         mode: args?.mode as CreatorMode | undefined,
-        workspace: typeof args?.workspace === 'string' ? args.workspace : undefined,
+        workspace: args?.mode !== 'novel' && typeof args?.workspace === 'string' ? args.workspace : undefined,
       });
       const hb = res.heartbeat;
       return {
@@ -221,7 +227,7 @@ export function registerTools({
       n: { type: 'integer', description: 'Number of independent tasks (1-15).' },
       output_format: { type: 'string', enum: ['jpeg', 'png'], description: 'Output format when supported.' },
       watermark: { type: 'boolean', description: 'Whether to include vendor AI watermark.' },
-      references: { type: 'array', items: { type: 'string' }, description: 'Reference image URLs or file IDs.' },
+      references: { type: 'array', items: { type: 'string' }, description: 'Reference image public URLs, supported Data URLs, or vendor file IDs/URIs.' },
       save: { type: 'boolean', description: 'Save completed images to outputDir (default true).' },
       wait_seconds: { type: 'integer', description: 'Wait budget in seconds (0-50).' },
     },
@@ -269,8 +275,8 @@ export function registerTools({
       aspect_ratio: { type: 'string', description: 'Aspect ratio e.g. 16:9, 9:16, 1:1.' },
       generate_audio: { type: 'boolean', description: 'Generate audio if supported.' },
       seed: { type: 'integer', description: 'Optional seed.' },
-      first_frame: { type: 'string', description: 'First frame URL or file ID.' },
-      last_frame: { type: 'string', description: 'Last frame URL or file ID.' },
+      first_frame: { type: 'string', description: 'First frame public URL, supported Data URL, or vendor file ID/URI.' },
+      last_frame: { type: 'string', description: 'Last frame public URL, supported Data URL, or vendor file ID/URI.' },
       references: { type: 'array', items: { type: 'json' }, description: 'Multimodal references.' },
       watermark: { type: 'boolean', description: 'Vendor watermark toggle.' },
       wait_seconds: { type: 'integer', description: 'Submit-side wait in seconds (default 0).' },
@@ -294,14 +300,14 @@ export function registerTools({
       const signal: AbortSignal | undefined = exec?.signal;
       signal?.throwIfAborted();
       try {
-        await maybeRequestApproval(`生成视频（模型：${args?.model || media.getConfig().videoModel}）`, exec);
-        const references = Array.isArray(args?.references) ? args.references.slice() : [];
+        const references = toReferences(args?.references, signal) || [];
         if (typeof args?.first_frame === 'string' && args.first_frame.trim()) {
-          references.push({ role: 'first_frame', type: 'image', ...asSource(args.first_frame.trim()) });
+          references.push({ ...toReferences([args.first_frame], signal)![0]!, role: 'first_frame' });
         }
         if (typeof args?.last_frame === 'string' && args.last_frame.trim()) {
-          references.push({ role: 'last_frame', type: 'image', ...asSource(args.last_frame.trim()) });
+          references.push({ ...toReferences([args.last_frame], signal)![0]!, role: 'last_frame' });
         }
+        await maybeRequestApproval(`生成视频（模型：${args?.model || media.getConfig().videoModel}）`, exec);
         const task = await media.generateVideo({
           prompt: args?.prompt,
           model: args?.model,
@@ -394,10 +400,10 @@ export function registerTools({
 
   register(defineTool({
     name: 'mycreator_project',
-    description: 'Inspect, preflight-check host binaries (playwright, gh, wechatide), scaffold on explicit request, or build single-file HTML5 games in the workspace for game and novel modes.',
+    description: 'Inspect, preflight-check host binaries (playwright, gh, wechatide), scaffold on explicit request, or build single-file HTML5 games. For novels use My Works and mycreator_novel.',
     parameters: {
       action: { type: 'string', required: true, enum: ['scan', 'preflight', 'scaffold', 'build_game'], description: 'Workspace project operation.' },
-      mode: { type: 'string', enum: ['game', 'novel'], description: 'Creator project mode.' },
+      mode: { type: 'string', enum: ['game'], description: 'Game project mode.' },
       workspace: { type: 'string', description: 'Optional workspace root directory; defaults to session workingDirectory.' },
       project: { type: 'string', description: 'Game project subdirectory (for build_game) or new project slug (for scaffold).' },
       title: { type: 'string', description: 'Optional title when scaffolding.' },
@@ -423,6 +429,9 @@ export function registerTools({
         if (args.action === 'preflight') {
           const report = await runPreflight({ refresh: true });
           return { ok: true, action: 'preflight', report };
+        }
+        if (args.mode === 'novel') {
+          return { ok: false, action: args.action, error: '请从「我的作品」创建小说，或用 mycreator_novel 查询已登记作品' };
         }
         let root = typeof args.workspace === 'string' && args.workspace.trim()
           ? args.workspace.trim()
@@ -469,4 +478,6 @@ export function registerTools({
       }
     },
   }));
+
+  if (novel) registerNovelTools({ ctx, novel, novelLibrary, novelSessions });
 }

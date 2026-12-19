@@ -128,3 +128,17 @@ cdp_port：{可选：Chrome 调试端口不是 9222 时写}
 
 - 启动或停止本地 Dashboard 工作台，以及检查/升级工具箱版本时，按需读取 [references/dashboard-and-update.md](references/dashboard-and-update.md) 执行。
 - Dashboard 默认只监听 `127.0.0.1`（不开启局域网监听）；版本更新须先报告版本，经用户同意后再安装。
+
+## MyCreator 小说流水线约定（DSH 工作台）
+
+> 以下为 MyCreatorPlugin 的本地补充约定，不改变上方 oh-story 摘录的 MIT 归属。
+
+用户在「小说 → 我的作品 → 创建小说」填写书名、选择专用空文件夹并确认，MyCreator 才注册 DSH 空间和初始化该书。旧目录、`.active-book` 和普通 DSH 空间不会被书架自动识别或导入；不要用 `/story-setup`、`/story-import` 或 `mycreator_project` 为 MyCreator 书架注册、迁移或重新绑定。用户需切书时，引导返回「我的作品」并点击指定作品。登记后的小说使用细化的目录契约与单章七阶段流水线：
+
+- `大纲/细纲_第NNN章.md` 是目标章写作合同（前导零可不同，但同章多份即歧义）；去 Markdown 标题与占位标记后不足 40 字的细纲视为空壳，禁止新建该章 `正文/`。
+- `追踪/state.json`（schema v1）是唯一权威状态：`schema_version`、`state_revision`、`last_chapter`、`book`、`character_snapshots`、`foreshadows`、`timeline_events`、`constraints`、`next_chapter_commitments`、`chapter_summaries`。`追踪/上下文.md`、`追踪/伏笔.md`、`追踪/时间线.md` 与 `.novel/index.json` 是派生投影，可被覆盖重建，**不得**从派生 Markdown 回写 state。
+- 每次「写下一章 / 重写指定章 / 审校当前章」生成 `.novel/runs/<runId>/run.json`，按 `brief → context_pack → draft → checks → review → commit → projection` 推进。AI 阶段必须通过工作台选定的 DSH 会话执行，阶段 prompt 会给出运行目录的绝对路径与产物契约。
+- 起草阶段只允许在运行目录写 `draft.md`；审稿阶段只允许写 `review.json`、`delta.json`（写下一章/重写需要）以及可选的 `revision.md` 与 `revision-notes.json`。**不得**修改 `draft.md`、`正文/`、`追踪/state.json`、`大纲/`、`设定/`；Host 会比对受保护文件 hash 并恢复/拒绝越界修改。
+- `review.json` 的每条 Finding 必须带可在 `draft.md` 逐字命中的 `evidence.quote`；未命中会被标记 `source_mismatch` 且不作为阻断。没有「总分」；`blocker` 与确定性检查 error 由作者在审稿面板处理/豁免后，才能 `novel_commit`。
+- 提交必须携带 `expectedStateRevision`（乐观并发）与运行目录已有的类型化 `delta.json`；提交成功才原子写入正文、递增 `state_revision` 并生成投影。失败或取消保留运行产物，可用 `novel_run_resume` 从失败阶段续跑，不得绕过提交流程手改状态。
+- 面向模型的工具为 `mycreator_novel`（`action`: `list` / `read` / `status` / `run_start` / `run_status` / `run_resume` / `run_cancel` / `rebuild_projection` / `commit`）。查询 `list` 可取得作品 `novelId`，`read` 只读已提交的章节；其他动作使用登记 ID 或受核对的当前作品会话，不接受裸路径。`run_start` 的 `sessionId` 必须来自用户选择的同书会话或在该书 DSH 空间中新建；不要替用户确认目录或会话，也不要自行绕过流水线。

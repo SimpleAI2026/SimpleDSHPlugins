@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSpec } from '../domain/model-capabilities.ts';
 import { emptyDraft, type MediaDraft } from '../domain/drafts.ts';
+import { createLocalImagePool } from '../domain/image-picker.ts';
+import { emptyMediaPreferences, mergeMediaPreference, normalizeMediaPreferences, type MediaPreferencePatch } from '../../shared/media-preferences.ts';
 import { composeAiDispatchPrompt, createDispatchRequestId, NEW_SESSION_TARGET, type AiDispatchIntent, type AiDispatchOutcome } from '../domain/ai-dispatch.ts';
 import type { Appearance } from '../storage/works-storage.ts';
 import { SessionDispatchDialog } from '../features/ai/SessionDispatchDialog.tsx';
@@ -8,6 +10,7 @@ import { SettingsDialog } from '../features/channels/SettingsDialog.tsx';
 import { GameWorkbench } from '../features/game/GameWorkbench.tsx';
 import { InspirationView, type InspirationMediaType } from '../features/inspiration/InspirationView.tsx';
 import { MediaStudio } from '../features/media/MediaStudio.tsx';
+import { NovelLibrary, type NovelWorkCard } from '../features/narrative/NovelLibrary.tsx';
 import { NovelWorkbench } from '../features/narrative/NovelWorkbench.tsx';
 import consoleCss from '../styles/style.css';
 import { CREATOR_MODES, DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, resolveVisibleMode, type CreatorMode, type ModeVisibility } from '../types.ts';
@@ -41,11 +44,24 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       handoff?.mode || bridge.storage.loadMode?.(),
       modeVisibility,
     ));
-    const [workspace, setWorkspace] = useState<string>(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || '');
-    const [workspaceInput, setWorkspaceInput] = useState<string>(() => handoff?.workspace || bridge.storage.loadWorkspace?.() || '');
+    const initialWorkspace = () => (handoff?.mode === 'novel' ? '' : handoff?.workspace) || bridge.storage.loadWorkspace?.() || '';
+    const [workspace, setWorkspace] = useState<string>(initialWorkspace);
+    const [workspaceInput, setWorkspaceInput] = useState<string>(initialWorkspace);
     const [workspaceRevision, setWorkspaceRevision] = useState(0);
+    const [novelWork, setNovelWork] = useState<NovelWorkCard | null>(null);
+    const [focusNovelLibrary, setFocusNovelLibrary] = useState(false);
+    const novelDetailHeading = useRef<HTMLHeadingElement>(null);
+    const novelHandoffAbort = useRef<AbortController | null>(null);
+    const pendingNovelHandoff = useRef<string | null | undefined>(undefined);
     const [state, setState] = useState<any>(null);
     const [models, setModels] = useState<{ image: ModelSpec[]; video: ModelSpec[] }>({ image: [], video: [] });
+    const [catalogStatus, setCatalogStatus] = useState<{ image: 'loading' | 'ready' | 'failed'; video: 'loading' | 'ready' | 'failed' }>({ image: 'loading', video: 'loading' });
+    const [preferences, setPreferences] = useState(emptyMediaPreferences);
+    const [preferencesReady, setPreferencesReady] = useState(false);
+    const [preferencesError, setPreferencesError] = useState(false);
+    const preferenceWrites = useRef<Promise<void>>(Promise.resolve());
+    const pendingPreferencePatches = useRef<MediaPreferencePatch[]>([]);
+    const [localImages] = useState(createLocalImagePool);
     const mediaDraftsRef = useRef<{ image: MediaDraft; video: MediaDraft } | null>(null);
     if (mediaDraftsRef.current === null) {
       mediaDraftsRef.current = { image: emptyDraft(), video: emptyDraft() };
@@ -61,6 +77,12 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const [dispatchError, setDispatchError] = useState('');
     const [dispatchSuccess, setDispatchSuccess] = useState<{ sessionId: string; label: string } | null>(null);
     const [dispatchIncomplete, setDispatchIncomplete] = useState<{ sessionId: string; label: string; reason: string } | null>(null);
+    const [novelPickerOpen, setNovelPickerOpen] = useState(false);
+    const [novelPickerRequested, setNovelPickerRequested] = useState('');
+    const [novelPickerBusy, setNovelPickerBusy] = useState(false);
+    const [novelPickerError, setNovelPickerError] = useState('');
+    const [novelPickerIds, setNovelPickerIds] = useState<string[]>([]);
+    const novelPickerAbort = useRef<AbortController | null>(null);
     const [toast, setToast] = useState('');
     const [layoutWarning, setLayoutWarning] = useState('');
     const toastTimer = useRef<number | null>(null);
@@ -74,6 +96,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const preparedImagePathsRef = useRef<string[] | null>(null);
     const createdSessionRef = useRef('');
     const dispatchRequestIdRef = useRef('');
+    const novelPickerResolveRef = useRef<((sessionId: string | null) => void) | null>(null);
 
     const themeBridge = useMemo(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? 'auto',
@@ -123,6 +146,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       mounted.current = true;
       return () => {
         mounted.current = false;
+        localImages.clear();
         dispatchAttemptRef.current += 1;
         const resolve = dispatchResolveRef.current;
         dispatchResolveRef.current = null;
@@ -130,8 +154,46 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         dispatchAbortRef.current?.abort();
         dispatchAbortRef.current = null;
         dispatchInFlightRef.current = false;
+        const pendingPicker = novelPickerResolveRef.current;
+        novelPickerResolveRef.current = null;
+        novelPickerAbort.current?.abort();
+        novelHandoffAbort.current?.abort();
+        pendingPicker?.(null);
         if (toastTimer.current) window.clearTimeout(toastTimer.current);
       };
+    }, [localImages]);
+
+    useEffect(() => {
+      const controller = new AbortController();
+      void bridge.call('media_preferences', undefined, controller.signal).then((result) => {
+        if (!controller.signal.aborted) setPreferences(normalizeMediaPreferences(result.preferences));
+      }).catch(() => {
+        if (!controller.signal.aborted) setPreferencesError(true);
+      }).finally(() => {
+        if (!controller.signal.aborted) setPreferencesReady(true);
+      });
+      return () => controller.abort();
+    }, []);
+
+    const saveMediaPreference = useCallback((patch: MediaPreferencePatch) => {
+      setPreferences((current) => mergeMediaPreference(current, patch));
+      pendingPreferencePatches.current.push(patch);
+      preferenceWrites.current = preferenceWrites.current.then(async () => {
+        while (pendingPreferencePatches.current.length) {
+          const pending = pendingPreferencePatches.current[0]!;
+          try {
+            await bridge.call('media_preferences_write', pending as unknown as Record<string, unknown>);
+            pendingPreferencePatches.current.shift();
+          } catch (cause: any) {
+            if (mounted.current) setPreferencesError(true);
+            // A bad schema value will not be fixed by replay; a transport/storage failure can be.
+            if (cause?.code !== 'media_preferences_invalid') return;
+            pendingPreferencePatches.current.shift();
+            return;
+          }
+        }
+        if (mounted.current) setPreferencesError(false);
+      });
     }, []);
 
     useEffect(() => {
@@ -157,6 +219,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
 
     const loadCatalog = useCallback(async () => {
       const gen = ++catalogGen.current;
+      setCatalogStatus({ image: 'loading', video: 'loading' });
       try {
         const res = await bridge.call('state');
         if (!mounted.current || gen !== catalogGen.current) return;
@@ -167,17 +230,23 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         }
         if (!res.configured) {
           setModels({ image: [], video: [] });
+          setCatalogStatus({ image: 'ready', video: 'ready' });
           return;
         }
-        const [img, vid] = await Promise.all([
-          bridge.call('models', { category: 'image' }).catch(() => ({ models: [] })),
-          bridge.call('models', { category: 'video' }).catch(() => ({ models: [] })),
-        ]);
-        if (!mounted.current || gen !== catalogGen.current) return;
-        setModels({ image: img.models || [], video: vid.models || [] });
+        await Promise.all((['image', 'video'] as const).map(async (category) => {
+          try {
+            const result = await bridge.call('models', { category });
+            if (!Array.isArray(result.models)) throw new Error('Invalid model catalogue');
+            if (!mounted.current || gen !== catalogGen.current) return;
+            setModels((current) => ({ ...current, [category]: result.models }));
+            setCatalogStatus((current) => ({ ...current, [category]: 'ready' }));
+          } catch {
+            if (mounted.current && gen === catalogGen.current) setCatalogStatus((current) => ({ ...current, [category]: 'failed' }));
+          }
+        }));
       } catch (err: any) {
         if (!mounted.current || gen !== catalogGen.current) return;
-        setState({ configured: false, channels: [] });
+        setCatalogStatus({ image: 'failed', video: 'failed' });
         say(err?.message || bridge.t('hostStateFailed'));
       }
     }, [say]);
@@ -204,8 +273,29 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     useEffect(() => {
       bridge.storage.saveMode?.(mode);
       bridge.storage.saveWorkspace?.(workspace);
-      bridge.reportActiveState(mode, workspace, handoffSessionId);
+      bridge.reportActiveState(mode, mode === 'novel' ? '' : workspace, handoffSessionId);
     }, [mode, workspace, handoffSessionId]);
+
+    useEffect(() => {
+      if (mode !== 'novel') return;
+      if (pendingNovelHandoff.current === undefined) pendingNovelHandoff.current = bridge.storage.takeNovelHandoff?.() || null;
+      const novelId = pendingNovelHandoff.current;
+      if (!novelId) return;
+      const controller = new AbortController();
+      novelHandoffAbort.current = controller;
+      void bridge.call('novel_library_list', undefined, controller.signal).then(({ works }) => {
+        if (!controller.signal.aborted && Array.isArray(works)) {
+          pendingNovelHandoff.current = null;
+          const work = works.find((item) => item.novelId === novelId && item.available);
+          if (work) setNovelWork((current) => current || work);
+        }
+      }).catch(() => { /* The library shows its own retryable status. */ });
+      return () => controller.abort();
+    }, [mode]);
+
+    useLayoutEffect(() => {
+      if (mode === 'novel' && novelWork) novelDetailHeading.current?.focus({ preventScroll: true });
+    }, [mode, novelWork]);
 
     /** 离开前确认：工作台登记守卫后，切模式/切工作区/关闭工作台都要先放行（P2） */
     const attemptSwitch = useCallback((reason: string, apply: () => void) => {
@@ -240,13 +330,21 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         return;
       }
       attemptSwitch('workspace', () => {
+        if (next !== workspaceRef.current) {
+          localImages.clear();
+          const current = mediaDraftsRef.current!;
+          mediaDraftsRef.current = {
+            image: { ...current.image, refs: [], frames: { first: null, last: null } },
+            video: { ...current.video, refs: [], frames: { first: null, last: null } },
+          };
+        }
         setWorkspace(next);
         setWorkspaceInput(next);
         setWorkspaceRevision((revision) => revision + 1);
         setLayoutWarning('');
         say(`${bridge.t('workspaceSwitched')}: ${next}`);
       });
-    }, [attemptSwitch, say]);
+    }, [attemptSwitch, localImages, say]);
 
     const registerGuard = useCallback((guard: ((reason: string) => boolean | Promise<boolean>) | null) => {
       guardRef.current = guard;
@@ -261,14 +359,22 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       return bridge.subscribeCommand((cmd) => {
         if (cmd.mode && CREATOR_MODES.some((m) => m.id === cmd.mode)) {
           const nextMode = resolveVisibleMode(cmd.mode, modeVisibility);
-          attemptSwitch('mode', () => setMode(nextMode));
+          attemptSwitch('mode', () => {
+            novelHandoffAbort.current?.abort();
+            if (cmd.mode === 'novel') {
+              pendingNovelHandoff.current = null;
+              bridge.storage.takeNovelHandoff?.();
+            }
+            setNovelWork(null);
+            setMode(nextMode);
+          });
         }
-        if (cmd.workspace) applyWorkspace(cmd.workspace);
+        if (cmd.workspace && cmd.mode !== 'novel' && (cmd.mode || mode !== 'novel')) applyWorkspace(cmd.workspace);
       });
-    }, [applyWorkspace, attemptSwitch, modeVisibility]);
+    }, [applyWorkspace, attemptSwitch, mode, modeVisibility]);
 
     const handleReturnToChat = () => attemptSwitch('close', () => {
-      const persisted = bridge.storage.saveHandoff?.({ mode, workspace, sessionId: handoffSessionId }) !== false;
+      const persisted = bridge.storage.saveHandoff?.({ mode, workspace: mode === 'novel' ? '' : workspace, sessionId: handoffSessionId }) !== false;
       const left = bridge.returnToChat();
       if (!left) {
         setLayoutWarning(bridge.t('layoutUnavailable'));
@@ -458,7 +564,85 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       setLayoutWarning(`${bridge.t(key)} ${sessionId}`);
     }, [bridge]);
 
-    const showWorkspaceBar = mode === 'game' || mode === 'novel';
+    const handleNovelConversation = (sessionId: string) => attemptSwitch('close', () => {
+      if (novelWork) {
+        bridge.storage.saveHandoff?.({ mode: 'novel', workspace: '', sessionId });
+        bridge.storage.saveNovelHandoff?.(novelWork.novelId);
+      }
+      handleOpenConversation(sessionId);
+    });
+
+    const pickNovelSession = useCallback(() => {
+      if (!novelWork) return Promise.resolve(null);
+      if (novelPickerResolveRef.current || novelPickerAbort.current) {
+        say(bridge.t('aiDispatchBusy'));
+        return Promise.resolve(null);
+      }
+      const controller = new AbortController();
+      novelPickerAbort.current = controller;
+      return bridge.call('novel_session_choices', { novelId: novelWork.novelId }, controller.signal).then(({ sessionIds }) => {
+        if (controller.signal.aborted) return null;
+        setNovelPickerIds(Array.isArray(sessionIds) ? sessionIds.filter((id): id is string => typeof id === 'string') : []);
+        return new Promise<string | null>((resolve) => {
+          novelPickerResolveRef.current = resolve;
+          setNovelPickerRequested('');
+          setNovelPickerBusy(false);
+          setNovelPickerError('');
+          setNovelPickerOpen(true);
+        });
+      }, (error) => {
+        if (!controller.signal.aborted) say(error?.message || bridge.t('aiDispatchFailed'));
+        return null;
+      }).finally(() => {
+        if (novelPickerAbort.current === controller) novelPickerAbort.current = null;
+      });
+    }, [novelWork, say]);
+
+    const cancelNovelSession = useCallback(() => {
+      novelPickerAbort.current?.abort();
+      novelPickerAbort.current = null;
+      const resolve = novelPickerResolveRef.current;
+      novelPickerResolveRef.current = null;
+      setNovelPickerOpen(false);
+      setNovelPickerRequested('');
+      setNovelPickerBusy(false);
+      setNovelPickerError('');
+      resolve?.(null);
+    }, []);
+
+    useEffect(() => {
+      if (mode !== 'novel' || !novelWork) cancelNovelSession();
+    }, [mode, novelWork, cancelNovelSession]);
+
+    const confirmNovelSession = useCallback(async () => {
+      if (!novelWork || !novelPickerRequested || novelPickerBusy) return;
+      const pending = novelPickerResolveRef.current;
+      if (!pending) return;
+      setNovelPickerBusy(true);
+      setNovelPickerError('');
+      try {
+        let sessionId = novelPickerRequested;
+        if (sessionId === NEW_SESSION_TARGET) {
+          const created = await bridge.call('novel_session_create', { novelId: novelWork.novelId });
+          sessionId = typeof created?.sessionId === 'string' ? created.sessionId.trim() : '';
+          if (!sessionId) throw new Error(bridge.t('aiDispatchFailed'));
+        }
+        if (novelPickerResolveRef.current !== pending) return;
+        novelPickerResolveRef.current = null;
+        setNovelPickerOpen(false);
+        setNovelPickerRequested('');
+        setNovelPickerBusy(false);
+        setNovelPickerError('');
+        setHandoffSessionId(sessionId);
+        pending(sessionId);
+      } catch (error: any) {
+        if (novelPickerResolveRef.current !== pending) return;
+        setNovelPickerError(error?.message || bridge.t('aiDispatchFailed'));
+        setNovelPickerBusy(false);
+      }
+    }, [novelWork, novelPickerRequested, novelPickerBusy]);
+
+    const showWorkspaceBar = mode === 'game';
 
     return (
       <div
@@ -483,7 +667,10 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 type="button"
                 className="mc-mode-pill"
                 aria-pressed={mode === m.id}
-                onClick={() => attemptSwitch('mode', () => setMode(m.id))}
+                onClick={() => attemptSwitch('mode', () => {
+                  if (m.id !== mode) setNovelWork(null);
+                  setMode(m.id);
+                })}
               >
                 <ModeIcon mode={m.id} size={13} />
                 <span>{bridge.t(m.labelKey)}</span>
@@ -622,12 +809,20 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           <main className="mc-scroll">
             {mode === 'image' || mode === 'video' ? (
               <MediaStudio
+                key={workspace}
                 t={bridge.t}
                 getIdeas={bridge.getIdeas}
                 kind={mode}
                 onKindChange={(next) => setMode(next)}
                 state={state}
                 models={models}
+                catalogStatus={catalogStatus[mode]}
+                onReloadCatalog={loadCatalog}
+                preferences={preferences}
+                preferencesReady={preferencesReady}
+                preferencesError={preferencesError}
+                onMediaPreference={saveMediaPreference}
+                localImages={localImages}
                 call={bridge.call}
                 storage={bridge.storage}
                 onOpenSettings={() => setSettingsOpen(true)}
@@ -656,18 +851,35 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 say={say}
                 onPickWorkspace={handlePickWorkspace}
               />
+            ) : novelWork ? (
+              <>
+                <div className="mc-wrap mc-novel-detail-head">
+                  <button type="button" className="mc-btn" onClick={() => attemptSwitch('works', () => {
+                    cancelNovelSession();
+                    novelHandoffAbort.current?.abort();
+                    setFocusNovelLibrary(true);
+                    setNovelWork(null);
+                  })}>← {bridge.t('novelLibraryTitle')}</button>
+                  <h1 ref={novelDetailHeading} tabIndex={-1}>{novelWork.title}</h1>
+                </div>
+                <NovelWorkbench
+                  key={novelWork.novelId}
+                  t={bridge.t}
+                  novelId={novelWork.novelId}
+                  title={novelWork.title}
+                  call={bridge.call}
+                  onPickSession={pickNovelSession}
+                  onOpenConversation={handleNovelConversation}
+                  say={say}
+                  onRegisterGuard={registerGuard}
+                />
+              </>
             ) : (
-              <NovelWorkbench
-                t={bridge.t}
-                workspace={workspace}
-                workspaceRevision={workspaceRevision}
-                call={bridge.call}
-                onAiDispatch={openAiDispatch}
-                onOpenConversation={handleOpenConversation}
-                say={say}
-                onRegisterGuard={registerGuard}
-                onPickWorkspace={handlePickWorkspace}
-              />
+              <NovelLibrary t={bridge.t} call={bridge.call} focusOnMount={focusNovelLibrary} onOpenWork={(work) => {
+                novelHandoffAbort.current?.abort();
+                setFocusNovelLibrary(false);
+                setNovelWork(work);
+              }} />
             )}
           </main>
         </div>
@@ -682,6 +894,20 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           onSelect={selectDispatchTarget}
           onConfirm={() => void confirmAiDispatch()}
           onCancel={cancelAiDispatch}
+        />
+
+        <SessionDispatchDialog
+          t={bridge.t}
+          open={novelPickerOpen}
+          sessions={novelPickerIds.map((id) => sessionList.find((session) => session.id === id) || { id })}
+          requested={novelPickerRequested}
+          busy={novelPickerBusy}
+          error={novelPickerError}
+          titleKey="novelSessionTitle"
+          hintKey="novelSessionHint"
+          onSelect={(value) => { if (!novelPickerBusy) { setNovelPickerRequested(value); setNovelPickerError(''); } }}
+          onConfirm={() => void confirmNovelSession()}
+          onCancel={cancelNovelSession}
         />
 
         {settingsOpen ? (

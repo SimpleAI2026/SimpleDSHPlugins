@@ -3,6 +3,9 @@ import { ROUTE_PATH, createRouteHandler } from './api.ts';
 import { serveAsset } from './assets.ts';
 import { createInspirationImageHandler, INSPIRATION_IMAGE_PATH } from './inspiration-image.ts';
 import { createInspirationStore } from '../inspiration/store.ts';
+import type { createMediaPreferencesStore } from '../config/media-preferences.ts';
+import type { createNovelLibrary } from '../novel/library.ts';
+import type { createNovelSessions } from '../novel/sessions.ts';
 
 export function registerRoutes({
   ctx,
@@ -11,6 +14,10 @@ export function registerRoutes({
   configStore,
   submissions,
   uiBridge,
+  novel,
+  novelLibrary,
+  novelSessions,
+  mediaPreferences,
   getDefaultWorkspace,
   packageRoot,
 }: {
@@ -20,6 +27,10 @@ export function registerRoutes({
   configStore: any;
   submissions: any;
   uiBridge: any;
+  novel: any;
+  novelLibrary: ReturnType<typeof createNovelLibrary>;
+  novelSessions: ReturnType<typeof createNovelSessions>;
+  mediaPreferences: ReturnType<typeof createMediaPreferencesStore>;
   getDefaultWorkspace: () => string | undefined;
   packageRoot: string;
 }) {
@@ -35,7 +46,7 @@ export function registerRoutes({
         path: ASSET_PATH,
         methods: ['GET'],
         requestBody: 'buffered',
-        fetch: (request: Request) => serveAsset(request, media, getDefaultWorkspace),
+        fetch: (request: Request) => serveAsset(request, media, getDefaultWorkspace, novelLibrary.containsPath),
       });
     } catch (error) {
       diag.error = error instanceof Error ? error.message : String(error);
@@ -67,11 +78,16 @@ export function registerRoutes({
     installInspiration(connection);
     if (diag.registered) return;
     try {
+      // DSH's exact Fetch handler admits only authenticated owner Peers.
+      // Do not mount this API as a standalone webServer route or hard-code
+      // trust from browser headers inside the registered callback.
       disposeRoute = connection.fetch.register({
         path: ROUTE_PATH,
         methods: ['GET', 'POST'],
         requestBody: 'buffered',
-        fetch: createRouteHandler({ media, ctx, diag, configStore, submissions, uiBridge, inspiration, getDefaultWorkspace }),
+        fetch: createRouteHandler({
+          media, ctx, diag, configStore, submissions, uiBridge, inspiration, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace,
+        }),
       });
       diag.registered = true;
       diag.error = null;

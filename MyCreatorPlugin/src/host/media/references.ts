@@ -1,41 +1,6 @@
-import { sniffMime } from './artifacts.ts';
-import { messageOf } from '../channels/request.ts';
+export { toReferences, inlineReferences, type MediaReference } from '../creator_api_sdk/core/references.ts';
 
-export interface MediaReference {
-  role: string;
-  type: string;
-  url?: string;
-  file_id?: string;
-  asset_id?: string;
-}
-
-export function toReferences(list: unknown): MediaReference[] | undefined {
-  if (!Array.isArray(list)) return undefined;
-  const out: MediaReference[] = [];
-  for (const item of list) {
-    if (typeof item === 'string' && item.trim() !== '') {
-      const value = item.trim();
-      out.push(
-        value.startsWith('http')
-          ? { role: 'reference', type: 'image', url: value }
-          : { role: 'reference', type: 'image', file_id: value },
-      );
-      continue;
-    }
-    if (item === null || typeof item !== 'object') continue;
-    const raw = item as Record<string, unknown>;
-    const role = typeof raw.role === 'string' ? raw.role : 'reference';
-    const type = typeof raw.type === 'string' ? raw.type : 'image';
-    const entry: MediaReference = { role, type };
-    if (typeof raw.url === 'string' && raw.url.trim() !== '') entry.url = raw.url.trim();
-    else if (typeof raw.file_id === 'string' && raw.file_id.trim() !== '') entry.file_id = raw.file_id.trim();
-    else if (typeof raw.asset_id === 'string' && raw.asset_id.trim() !== '') entry.asset_id = raw.asset_id.trim();
-    else continue;
-    out.push(entry);
-  }
-  return out.length > 0 ? out : undefined;
-}
-
+// Existing preview proxy opt-in allowlist; do not broaden it with the stricter SDK URL classifier.
 export function isNonPublicHost(hostname: string): boolean {
   const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
   if (host === '') return true;
@@ -68,53 +33,4 @@ export function isNonPublicUrl(value: string): boolean {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
   return isNonPublicHost(parsed.hostname);
-}
-
-async function fetchAsDataUrl(url: string, signal?: AbortSignal): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
-    });
-  } catch (error) {
-    signal?.throwIfAborted();
-    throw new Error(`局域网素材读取失败：${url} · ${messageOf(error)}`);
-  }
-  if (!response.ok) throw new Error(`局域网素材读取失败：HTTP ${response.status} · ${url}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.byteLength === 0) throw new Error(`局域网素材为空：${url}`);
-  if (bytes.byteLength > 2500000) {
-    throw new Error(
-      `局域网素材 ${(bytes.byteLength / 1048576).toFixed(1)} MB，内联后超过平台 4 MiB 请求上限，请压缩后重试`,
-    );
-  }
-  const header = String(response.headers.get('content-type') || '').split(';')[0]?.trim() || '';
-  const mime = header.startsWith('image/') ? header : sniffMime(bytes);
-  return `data:${mime};base64,${bytes.toString('base64')}`;
-}
-
-export async function inlineReferences(
-  references: MediaReference[] | undefined,
-  signal?: AbortSignal,
-): Promise<{ references: MediaReference[] | undefined; inlined: number }> {
-  if (!Array.isArray(references) || references.length === 0) return { references: undefined, inlined: 0 };
-  const out: MediaReference[] = [];
-  let budget = 3600000;
-  let inlined = 0;
-  for (const reference of references) {
-    signal?.throwIfAborted();
-    if (!reference || typeof reference.url !== 'string' || !isNonPublicUrl(reference.url)) {
-      out.push(reference);
-      continue;
-    }
-    if (reference.type !== 'image') {
-      throw new Error(`参考${reference.type === 'video' ? '视频' : '音频'}必须是公网可访问的 URL（内联 data: 只支持图片）`);
-    }
-    const dataUrl = await fetchAsDataUrl(reference.url, signal);
-    budget -= dataUrl.length;
-    if (budget < 0) throw new Error('参考图内联后超过平台 4 MiB 请求上限，请减少张数或压缩后重试');
-    inlined += 1;
-    out.push({ ...reference, url: dataUrl });
-  }
-  return { references: out, inlined };
 }

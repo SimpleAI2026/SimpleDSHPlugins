@@ -57,7 +57,9 @@ export function createHostClient({
         data = null;
       }
       if (data === null) {
-        lastError = new Error(`HTTP ${response.status} ${response.statusText || ''} @ ${url} · ${text.slice(0, 140)}`);
+        lastError = Object.assign(new Error(`HTTP ${response.status} ${response.statusText || ''} @ ${url} · ${text.slice(0, 140)}`), {
+          httpStatus: response.status,
+        });
         if (paid) throw unknown(lastError.message);
         if (response.status === 404) continue;
         throw lastError;
@@ -66,6 +68,7 @@ export function createHostClient({
       if (data.ok !== true) {
         throw Object.assign(new Error(data.error?.message || 'request failed'), {
           code: data.error?.code,
+          httpStatus: response.status,
           submissionUnknown: paid && data.error?.submissionUnknown === true,
         });
       }

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-16
+goal: 在 MyCreatorPlugin 小说模式上建立可验证、可恢复、作者主导的 AI 长篇小说写作闭环：文件为真源、确定性约束由 Host
+  承担、Agent 负责创作、UI 以对话输入与流水线进度为核心。

@@ -1,4 +1,5 @@
 import type { GenerateInput, MediaArtifact, MediaKind, MediaTask, ModelSpec, SDKChannel } from '../types.ts';
+import { type MediaReference } from '../core/references.ts';
 export declare function modelDefinition(channel: SDKChannel, definition: Partial<ModelSpec> & {
     id: string;
     type: 'image' | 'video';
@@ -8,18 +9,12 @@ export declare function catalogFrom(channel: SDKChannel, definitions: Array<Part
     type: 'image' | 'video';
 }>): ModelSpec[];
 export declare function prepareReferences(input: GenerateInput): Promise<{
-    references: import("../core/references.ts").MediaReference[] | undefined;
+    references: MediaReference[] | undefined;
     inlined: number;
 }>;
-export declare function referenceUrls(references: Array<{
-    role?: string;
-    type?: string;
-    url?: string;
-}> | undefined, role?: string): {
-    role?: string;
-    type?: string;
-    url?: string;
-}[];
+export declare function referenceUrls(references: MediaReference[] | undefined, role?: string): Array<MediaReference & {
+    url: string;
+}>;
 export declare function acceptTask({ task, input, channel, localTasks, }: {
     task: MediaTask;
     input: GenerateInput;

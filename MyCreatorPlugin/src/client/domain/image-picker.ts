@@ -1,8 +1,14 @@
-export const MAX_INPUT_IMAGE_BYTES = 2 * 1024 * 1024;
+import {
+  imagePreparationKey, inspectImageBlob, prepareInspectedImage, withImageProcessingSlot,
+  type ImageProcessingLimits, type PreparedImage,
+} from './image-processing.ts';
+
+export const MAX_LOCAL_CANDIDATES = 64;
+export const MAX_LOCAL_CANDIDATE_BYTES = 128 * 1024 * 1024;
+const MAX_DERIVED_CACHE_BYTES = 8 * 1024 * 1024;
 
 export type ImagePickerRole = 'reference' | 'first' | 'last';
 export type ImagePickerSource = 'work' | 'local';
-export type ImageUploadIssue = 'uploadImageOnly' | 'uploadTooLarge';
 
 export interface ImagePickerCandidate {
   key: string;
@@ -15,6 +21,8 @@ export interface ImagePickerCandidate {
 }
 
 export interface PickedImage {
+  key: string;
+  source: ImagePickerSource;
   url: string;
   name: string;
 }
@@ -23,11 +31,6 @@ const SUCCESS_STATUSES = new Set(['succeeded', 'success', 'completed']);
 
 export function makeWorkCandidateKey(id: string): string {
   return `work:${id}`;
-}
-
-/** 本地候选 key 只在同一次弹窗内需要唯一：序号由弹窗递增分配，避免同名文件冲突。 */
-export function makeLocalCandidateKey(ordinal: number, name: string): string {
-  return `local:${ordinal}:${name}`;
 }
 
 function isSuccessfulWork(item: any): boolean {
@@ -87,15 +90,8 @@ export function pickImageWorkCandidates(items: any[] | null | undefined): ImageP
   return out.sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export function imageUploadIssue(file: { type?: string; size?: number } | null | undefined): ImageUploadIssue | null {
-  if (!file || typeof file.type !== 'string' || !file.type.toLowerCase().startsWith('image/')) {
-    return 'uploadImageOnly';
-  }
-  if (Number(file.size) > MAX_INPUT_IMAGE_BYTES) return 'uploadTooLarge';
-  return null;
-}
-
-export function readImageFileAsDataUrl(file: Blob): Promise<string> {
+export function readImageFileAsDataUrl(file: Blob, signal?: AbortSignal): Promise<string> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
   return new Promise((resolve, reject) => {
     const Reader = (globalThis as any).FileReader;
     if (typeof Reader !== 'function') {
@@ -103,29 +99,162 @@ export function readImageFileAsDataUrl(file: Blob): Promise<string> {
       return;
     }
     const reader = new Reader();
+    const cleanup = () => {
+      signal?.removeEventListener('abort', abort);
+      reader.onload = null;
+      reader.onerror = null;
+      reader.onabort = null;
+    };
+    const abort = () => {
+      cleanup();
+      reader.abort?.();
+      reject(signal?.reason);
+    };
     reader.onload = () => {
+      cleanup();
       if (typeof reader.result === 'string' && reader.result) resolve(reader.result);
       else reject(new Error('readImageFailed'));
     };
-    reader.onerror = () => reject(new Error('readImageFailed'));
-    reader.onabort = () => reject(new Error('readImageFailed'));
-    reader.readAsDataURL(file);
+    reader.onerror = reader.onabort = () => {
+      cleanup();
+      reject(new Error('readImageFailed'));
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      reader.readAsDataURL(file);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
-export function createLocalImageCandidate(
-  file: { name?: string },
-  url: string,
-  ordinal: number,
-): ImagePickerCandidate {
-  const name = String(file?.name || 'image');
+export interface LocalImageCandidate extends ImagePickerCandidate, Omit<PreparedImage, 'compressed'> {
+  source: 'local';
+  /** 本地原始字节的 SHA-256；url 仅用于当前工作台预览。 */
+  id: string;
+}
+
+export function createLocalImagePool() {
+  let scope = new AbortController();
+  let snapshot: readonly LocalImageCandidate[] = [];
+  const candidates = new Map<string, LocalImageCandidate>();
+  const listeners = new Set<() => void>();
+  const derived = new Map<string, { limits: string; data: PreparedImage }>();
+  let sourceBytes = 0;
+  let derivedBytes = 0;
+
+  function publish() {
+    snapshot = Array.from(candidates.values());
+    for (const listener of listeners) listener();
+  }
+
+  function readCached(key: string, limits?: ImageProcessingLimits): PreparedImage | undefined {
+    const current = derived.get(key);
+    return current?.limits === imagePreparationKey(limits) ? current.data : undefined;
+  }
+
+  function dropCached(key: string) {
+    const current = derived.get(key);
+    if (!current) return;
+    derived.delete(key);
+    if (current.data.compressed) derivedBytes -= current.data.size;
+  }
+
+  function cache(key: string, limits: ImageProcessingLimits | undefined, data: PreparedImage) {
+    dropCached(key);
+    if (data.compressed && data.size > MAX_DERIVED_CACHE_BYTES) return;
+    const allowance = Math.min(MAX_DERIVED_CACHE_BYTES, MAX_LOCAL_CANDIDATE_BYTES - sourceBytes);
+    if (data.compressed && data.size > allowance) return;
+    for (const oldKey of derived.keys()) {
+      if (derivedBytes + (data.compressed ? data.size : 0) <= allowance) break;
+      dropCached(oldKey);
+    }
+    derived.set(key, { limits: imagePreparationKey(limits), data });
+    if (data.compressed) derivedBytes += data.size;
+  }
+
+  function signalFor(signal?: AbortSignal): AbortSignal {
+    return signal ? AbortSignal.any([scope.signal, signal]) : scope.signal;
+  }
+
+  async function prepare(key: string, limits?: ImageProcessingLimits, signal?: AbortSignal): Promise<PreparedImage> {
+    const scoped = signalFor(signal);
+    scoped.throwIfAborted();
+    const candidate = candidates.get(key);
+    if (!candidate) throw new Error('readImageFailed');
+    const hit = readCached(key, limits);
+    if (hit) return hit;
+    return withImageProcessingSlot(async () => {
+      const cached = readCached(key, limits);
+      if (cached) return cached;
+      const data = await prepareInspectedImage(candidate.blob, candidate, limits, scoped);
+      scoped.throwIfAborted();
+      cache(key, limits, data);
+      return data;
+    }, scoped);
+  }
+
+  async function importFile(file: File, limits?: ImageProcessingLimits, signal?: AbortSignal): Promise<LocalImageCandidate> {
+    const scoped = signalFor(signal);
+    return withImageProcessingSlot(async () => {
+      const { bytes, meta, blob: source } = await inspectImageBlob(file, scoped);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      scoped.throwIfAborted();
+      const id = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const key = `local:${id}`;
+      const previous = candidates.get(key);
+      if (!previous && (candidates.size >= MAX_LOCAL_CANDIDATES || sourceBytes + source.size > MAX_LOCAL_CANDIDATE_BYTES)) {
+        throw new Error('imagePickerPoolFull');
+      }
+      const blob = previous?.blob || source;
+      let preview = blob;
+      const data = readCached(key, limits) || await prepareInspectedImage(blob, meta, limits, scoped, !previous,
+        previous ? undefined : (value) => { preview = value; });
+      scoped.throwIfAborted();
+      // 并发导入可能处理了同一份文件；只创建一个候选及一个预览 URL。
+      const winner = candidates.get(key);
+      if (winner) {
+        cache(key, limits, data);
+        return winner;
+      }
+      const retainedBytes = blob.size + (preview === blob ? 0 : preview.size);
+      if (candidates.size >= MAX_LOCAL_CANDIDATES || sourceBytes + retainedBytes > MAX_LOCAL_CANDIDATE_BYTES) {
+        throw new Error('imagePickerPoolFull');
+      }
+      const candidate: LocalImageCandidate = {
+        id, key, blob, size: blob.size, ...meta, url: URL.createObjectURL(preview),
+        name: file.name || 'image', source: 'local', prompt: '', model: '', createdAt: Date.now(),
+      };
+      candidates.set(key, candidate);
+      sourceBytes += retainedBytes;
+      cache(key, limits, data);
+      publish();
+      return candidate;
+    }, scoped);
+  }
+
   return {
-    key: makeLocalCandidateKey(ordinal, name),
-    url,
-    name,
-    source: 'local',
-    prompt: '',
-    model: '',
-    createdAt: 0,
+    list: () => snapshot,
+    get: (key: string) => candidates.get(key),
+    getPrepared: readCached,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    importFile,
+    prepare,
+    clear() {
+      scope.abort();
+      scope = new AbortController();
+      for (const candidate of candidates.values()) URL.revokeObjectURL(candidate.url);
+      candidates.clear();
+      derived.clear();
+      sourceBytes = 0;
+      derivedBytes = 0;
+      publish();
+    },
   };
 }
+
+export type LocalImagePool = ReturnType<typeof createLocalImagePool>;

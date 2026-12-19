@@ -57,6 +57,7 @@ export function apply(ctx: Context) {
       }
     }
     if (snapshot?.mode) {
+      if (snapshot.mode === 'novel') snapshot = { mode: 'novel' };
       snapshot = { ...snapshot, mode: resolveVisibleMode(snapshot.mode, storage.loadModeVisibility()) };
     }
     if (snapshot && (snapshot.mode || snapshot.workspace)) {

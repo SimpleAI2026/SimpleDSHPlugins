@@ -19,7 +19,7 @@
 - [x] 3.1 实现 `JimengSelect` 自定义悬浮 Popover 下拉组件（分组/搜索/上下避让/键盘导航），全面替换原生 `<select>`
 - [x] 3.2 升级 `MediaStudio`、`SettingsDialog`、`AgentDrawer`、`ConsoleShell` 为即梦 AI 极光毛玻璃与胶囊交互风格
 - [x] 3.3 升级 `GameWorkbench`（`collector`/`arcade` 模板、设备视口模拟器、实时遥测、资产槽位缩略图、单文件 HTML & ZIP 导出）
-- [x] 3.4 实现 `NovelWorkbench` + `MarkdownReader`（`大纲`/`设定`/`正文`/`追踪` 四分组树、阅读排版、上下章切换、编辑保存与 DeepSeek 写作助手）
+- [x] 3.4 实现 `NovelWorkbench` + `MarkdownReader`（初版为目录树与编辑器；小说契约、对话框式工作台与流水线已由 `upgrade-mycreator-novel-pipeline` 重新实现，实施以该 change 为准）
 
 ## 4. 全量校验与收尾
 

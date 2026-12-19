@@ -13,7 +13,12 @@ function mimeForExt(path: string, bytes: Uint8Array): string {
   return sniffMime(bytes);
 }
 
-export async function serveAsset(request: Request, media: any, getDefaultWorkspace?: () => string | undefined): Promise<Response> {
+export async function serveAsset(
+  request: Request,
+  media: any,
+  getDefaultWorkspace?: () => string | undefined,
+  isPrivateNovelPath?: (path: string) => Promise<boolean>,
+): Promise<Response> {
   const url = new URL(request.url);
   const cfg = media.getConfig();
 
@@ -66,6 +71,9 @@ export async function serveAsset(request: Request, media: any, getDefaultWorkspa
     return new Response('forbidden', { status: 403 });
   }
   try {
+    if (isPrivateNovelPath && (await isPrivateNovelPath(target) || await isPrivateNovelPath(realTarget))) {
+      return new Response('forbidden', { status: 403 });
+    }
     const bytes = await readFile(realTarget);
     return new Response(bytes, {
       headers: {

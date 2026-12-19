@@ -5,13 +5,20 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { MyCreatorPluginConfig } from './types.ts';
 import { Config, assertValidConfig } from './config/schema.ts';
 import { createConfigStore } from './config/store.ts';
+import { createMediaPreferencesStore, mediaProfileStateDir } from './config/media-preferences.ts';
 import { createMediaService } from './media/service.ts';
 import { createSubmissionStore } from './media/submissions.ts';
+import { createPrivateAssetStore } from './media/private-assets.ts';
 import { createUiBridge } from './ui/bridge.ts';
 import { registerRoutes } from './routes/register.ts';
 import { registerTools } from './tools/register.ts';
 import { registerBundledSkills } from './skills/register.ts';
 import { registerOutlineGuard } from './hooks/outline-guard.ts';
+import { createNovelService } from './novel/service.ts';
+import { createNovelLibrary } from './novel/library.ts';
+import { createNovelSessions } from './novel/sessions.ts';
+import { NovelError } from './novel/errors.ts';
+import { assertNovelPipelineTree } from './novel/files.ts';
 
 export { Config };
 export const name = 'mycreator';
@@ -32,6 +39,8 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
   const packageRoot = resolvePackageRoot();
   const configStore = createConfigStore(rawConfig.stateDir);
   const resolvedConfig = await configStore.resolveConfig(rawConfig, ctx);
+  const mediaStateDir = mediaProfileStateDir(configStore.stateDir, process.env, (ctx as any).get?.('profileContext'));
+  const mediaPreferences = createMediaPreferencesStore(mediaStateDir);
 
   const getDefaultWorkspace = (): string | undefined => {
     try {
@@ -59,13 +68,39 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
     getDefaultWorkspace,
     (channelId: string) => configStore.isChannelVerified(channelId),
   );
-  const submissions = createSubmissionStore(configStore.submissionsDir, media);
+  const submissions = createSubmissionStore(join(mediaStateDir, 'submissions'), media, {
+    privateAssets: createPrivateAssetStore(join(mediaStateDir, 'references')),
+    legacyDirectory: configStore.submissionsDir,
+  });
   const uiBridge = createUiBridge();
+  const host = ctx as any;
+  const novelLibrary = createNovelLibrary({
+    directory: join(mediaStateDir, 'novels'),
+    workspaceRegistry: () => host.get?.('workspaceRegistry'),
+    workspaceController: () => host.get?.('workspaceController'),
+  });
+  const novelSessions = createNovelSessions(ctx);
+  const requireRegisteredRoot = async (root: string) => {
+    const work = await novelLibrary.findByPath(root);
+    if (!work) throw new NovelError('novel_library_required', '小说未登记，请从「我的作品」打开');
+    return work;
+  };
+  const novel = createNovelService(ctx, {
+    async assertSession(root, sessionId, signal) {
+      const work = await requireRegisteredRoot(root);
+      await novelSessions.assert(work, sessionId, signal);
+    },
+    async assertRunRoot(root) {
+      const work = await requireRegisteredRoot(root);
+      const current = await novelLibrary.resolve(work.novelId, { write: true });
+      assertNovelPipelineTree(current.path);
+    },
+  });
 
   registerBundledSkills(ctx, packageRoot);
   registerOutlineGuard(ctx);
-  registerTools({ ctx, media, submissions, uiBridge, getDefaultWorkspace });
-  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, getDefaultWorkspace, packageRoot });
+  registerTools({ ctx, media, submissions, uiBridge, novel, novelLibrary, novelSessions, getDefaultWorkspace });
+  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace, packageRoot });
 }
 
 export default { name, inject, Config, apply };

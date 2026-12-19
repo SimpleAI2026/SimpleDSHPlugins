@@ -44,17 +44,17 @@
 
 ### Requirement: 游戏双模板试玩、导出与小说工作区契约及作用域守卫
 
-游戏与小说工作区 MUST 明确目录契约（游戏：`<project>/game.json`、`game.js`、`assets/`、`build/`，显式初始化支持 `collector` 与 `arcade` 模板；小说：`大纲/`、`设定/`、`正文/`、`追踪/`），空工作区仅提供只读引导与用户显式初始化按钮（MUST NOT 自动写文件）。游戏试玩 MUST 运行在 `<iframe sandbox="allow-scripts">` 内并支持视口预设与 `postMessage` 遥测、单文件 HTML 构建与 ZIP 导出；小说 `outline-guard` 钩子 MUST 仅作用于含 `大纲/` 或 `追踪/` 的工作区，且仅当无可用大纲正文（不足 40 字）并试图**新建** `正文.md` 或 `正文/第N章...` 时拒绝，不得拦截已有章节编辑或非小说工作区。
+游戏与小说工作区 MUST 明确目录契约：游戏使用 `<project>/game.json`、`game.js`、`assets/`、`build/`（显式初始化支持 `collector`/`arcade` 双模板）；小说使用细化契约（`设定/`、逐章 `大纲/细纲_第NNN章.md`、`正文/`、`追踪/state.json` 权威状态与派生视图、`.novel/` 运行与提交产物，详见 `upgrade-mycreator-novel-pipeline`）。空工作区仅提供只读引导与显式初始化入口（MUST NOT 自动写文件）。游戏试玩 MUST 在 `<iframe sandbox="allow-scripts">` 内支持视口、遥测、单文件 HTML 构建与 ZIP 导出；小说 `outline-guard` MUST 仅在含 `大纲/`、`追踪/` 或 `.novel/` 的工作区，对新建正文要求目标章唯一的非空壳细纲（去标题与占位后 ≥ 40 字）与合法 `state.json`，不得拦截已有正文、`apply_patch` 或非小说工作区。
 
 #### Scenario: 空工作区不自动污染目录
 
 - **WHEN** 用户打开一个尚未初始化游戏或小说结构的空工作区
 - **THEN** 工作台显示只读引导与初始化入口，不静默创建空文档
 
-#### Scenario: 小说大纲守卫作用域化生效
+#### Scenario: 小说细纲与状态守卫作用域化生效
 
-- **WHEN** 代理在含 `大纲/` 目录但大纲正文不足 40 字的小说工作区调用 `write` 新建 `正文/第1章.md`
-- **THEN** `tools/pre-execute` 钩子返回 `deny` 并提示先完善大纲；而在非小说工作区或修改已有正文章节时允许放行
+- **WHEN** 代理在含 `大纲/`、`追踪/` 或 `.novel/` 的小说工作区调用 `write` 新建 `正文/第1章.md`，但目标章细纲缺失/空壳或 `追踪/state.json` 缺失/非法
+- **THEN** `tools/pre-execute` 钩子返回 `deny` 并提示先补全目标章细纲或显式初始化状态；前置齐备时放行，非小说工作区、已有正文章节编辑与 `apply_patch` 放行
 
 #### Scenario: 游戏构建导出与沙箱运行
 

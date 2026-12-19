@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import type { CreatorMode } from '../types.ts';
 import { classifyFiles } from './views.ts';
 import { buildZip, sha12 } from './zip.ts';
+import { countNovelWords } from '../novel/store.ts';
+import { parseChapterFileName } from '../novel/schema.ts';
+import { scaffoldNovel } from '../novel/scaffold.ts';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.next', 'dist', 'build', '.DS_Store', '__pycache__', '.studio', 'export']);
 
@@ -16,6 +19,9 @@ export interface WorkspaceFileItem {
   words?: number;
   view?: string;
   label?: string;
+  readonly?: boolean;
+  readonlyReason?: string;
+  counted?: boolean;
 }
 
 export interface GameSlotInfo {
@@ -109,7 +115,7 @@ function walkFiles(baseDir: string, rootDir: string, maxFiles = 600, depth = 0, 
   entries.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
   for (const entry of entries) {
     if (out.length >= maxFiles) break;
-    if (entry.name.startsWith('.') && entry.name !== '.story') continue;
+    if (entry.name.startsWith('.') && entry.name !== '.story' && entry.name !== '.novel') continue;
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = join(baseDir, entry.name);
     if (entry.isDirectory()) {
@@ -258,21 +264,30 @@ export function scanWorkspace(rootDir: string, mode: CreatorMode) {
 
   let modeFiles = allFiles;
   if (mode === 'novel') {
-    const filtered = allFiles.filter((f) => /^(大纲|设定|正文|追踪|人物|参考)/.test(f.path));
+    const filtered = allFiles.filter((f) => /^(大纲|设定|正文|追踪|人物|参考)/.test(f.path) || f.path.startsWith('.novel/'));
     if (filtered.length > 0) modeFiles = filtered;
   } else if (mode === 'game') {
     const filtered = allFiles.filter((f) => f.path.endsWith('game.json') || f.path.endsWith('game.js') || f.path.includes('/assets/') || f.path.endsWith('.html'));
     if (filtered.length > 0) modeFiles = filtered;
   }
 
-  const totalWords = modeFiles.reduce((acc, f) => acc + (f.words || 0), 0);
+  const isNovelBody = (rel: string) => rel === '正文.md' || (rel.startsWith('正文/') && parseChapterFileName(rel) !== null);
+  const totalWords = mode === 'novel'
+    ? countNovelWords(absRoot).totalWords
+    : modeFiles.reduce((acc, f) => acc + (f.words || 0), 0);
   const empty = mode === 'game' ? games.length === 0 : modeFiles.length === 0;
   const classified = classifyFiles(modeFiles.map((f) => ({ path: f.path, type: 'file' as const })));
-  const taggedFiles = modeFiles.map((f, idx) => ({
-    ...f,
-    view: classified[idx]?.view || 'other',
-    label: classified[idx]?.label || f.name,
-  }));
+  const taggedFiles = modeFiles.map((f, idx) => {
+    const counted = mode === 'novel' ? isNovelBody(f.path) : true;
+    return {
+      ...f,
+      words: mode !== 'novel' || counted ? f.words : undefined,
+      view: classified[idx]?.view || 'other',
+      label: classified[idx]?.label || f.name,
+      ...(classified[idx]?.readonly ? { readonly: true, readonlyReason: classified[idx]?.readonlyReason } : {}),
+      counted,
+    };
+  });
 
   return {
     exists: true,
@@ -284,6 +299,7 @@ export function scanWorkspace(rootDir: string, mode: CreatorMode) {
     summary: {
       fileCount: taggedFiles.length,
       totalWords,
+      chapterCount: mode === 'novel' ? countNovelWords(absRoot).chapterCount : 0,
       gameCount: games.length,
     },
   };
@@ -552,7 +568,7 @@ export function exportGameZip(rootDir: string, projectRel = '.'): { zipBase64: s
 export function scaffoldProject(
   rootDir: string,
   mode: CreatorMode,
-  options: { name?: string; title?: string; template?: string } = {},
+  options: { name?: string; title?: string; template?: string; confirm?: boolean } = {},
 ) {
   const absRoot = realpathSync(resolve(rootDir));
   const created: string[] = [];
@@ -595,23 +611,7 @@ export function scaffoldProject(
   }
 
   if (mode === 'novel') {
-    const title = options.title || '未命名小说';
-    const files: Array<[string, string]> = [
-      ['大纲/总纲.md', `# ${title} 总纲\n\n## 核心设定\n- 题材风格：\n- 主角核心目标：\n- 主线冲突：\n\n## 卷纲规划\n1. 第一卷：\n2. 第二卷：\n`],
-      ['设定/人物卡.md', `# 人物设定\n\n## 主角\n- 姓名：\n- 性格与执念：\n- 金手指/核心能力：\n`],
-      ['设定/世界观.md', `# 世界观设定\n\n## 力量体系 / 社会规则\n- 基础规则：\n- 关键势力：\n`],
-      ['正文/第001章.md', `# 第1章 开篇\n\n夜色沉沉，灯火初明。\n\n（在此撰写正文，或在 DeepSeek 对话中续写）\n`],
-      ['追踪/时间线.md', `# 剧情追踪与时间线\n\n- Day 1：主角登场，主线事件触发\n`],
-    ];
-    for (const [rel, body] of files) {
-      const target = resolveInsideRoot(absRoot, rel);
-      if (!existsSync(target)) {
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, body, 'utf8');
-        created.push(rel);
-      }
-    }
-    return { mode, project: '.', created };
+    return scaffoldNovel(absRoot, { title: options.title, confirm: options.confirm });
   }
 
   return { mode, created };

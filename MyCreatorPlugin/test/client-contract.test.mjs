@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { File } from 'node:buffer';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { deflateSync } from 'node:zlib';
 import { build as bundleSource } from 'esbuild';
 import { JSDOM } from 'jsdom';
 import React from 'react';
@@ -369,6 +371,13 @@ const TEST_PROVIDER_PRESETS = [
 
 const TEST_PROVIDER_PRESET_BY_ID = new Map(TEST_PROVIDER_PRESETS.map((preset) => [preset.id, preset]));
 
+const TEST_IMAGE_REFERENCES = [{ role: 'reference', type: 'image', max_items: 4 }];
+const TEST_VIDEO_REFERENCES = [
+  { role: 'reference', type: 'image', max_items: 3 },
+  { role: 'first_frame', type: 'image', max_items: 1 },
+  { role: 'last_frame', type: 'image', max_items: 1 },
+];
+
 function testChannel(id, overrides = {}) {
   const preset = TEST_PROVIDER_PRESET_BY_ID.get(id);
   return {
@@ -400,7 +409,9 @@ function testState(channels, overrides = {}) {
   };
 }
 
-async function loadClientHarness({ language = 'zh-CN', withLayout = true, withUiWorkspace = true, duplicateImage = false, duplicateOption = false, seed = {}, handlers = {}, innerWidth = 0, fakeTimers = false, matchMedia, theme } = {}) {
+const emptyMediaPreferences = () => ({ version: 1, image: { lastModelKey: '', byModel: {} }, video: { lastModelKey: '', byModel: {} } });
+
+async function loadClientHarness({ language = 'zh-CN', withLayout = true, withUiWorkspace = true, duplicateImage = false, duplicateOption = false, seed = {}, handlers = {}, innerWidth = 0, fakeTimers = false, matchMedia, theme, imageBrowser, mediaPreferences = emptyMediaPreferences() } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><div id="mount"></div></body></html>', {
     url: 'http://127.0.0.1:3080/',
     pretendToBeVisual: true,
@@ -448,11 +459,25 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, withUi
     if (body.action === 'models') {
       const cat = body.category || 'image';
       const models = cat === 'video'
-        ? [{ id: 'MiniMax-Hailuo-2.3', channelId: 'minimax', channelName: 'MiniMax', driver: 'minimax', type: 'video', parameters: { aspect_ratio: { enum: ['16:9', '9:16'] }, resolution: { enum: ['768P', '1080P'] }, duration: { enum: [6, 10] } } }]
-        : [{ id: 'image-01', channelId: 'minimax', channelName: 'MiniMax', driver: 'minimax', type: 'image', parameters: { aspect_ratio: { enum: ['1:1', '16:9', '9:16'] }, resolution: { enum: ['1K', '2K'] } } }];
+        ? [{ id: 'MiniMax-Hailuo-2.3', channelId: 'minimax', channelName: 'MiniMax', driver: 'minimax', type: 'video', parameters: { aspect_ratio: { enum: ['16:9', '9:16'] }, resolution: { enum: ['768P', '1080P'] }, duration: { enum: [6, 10] } }, references: TEST_VIDEO_REFERENCES,
+          mediaContract: { provider: 'test-media', status: 'verified', scenes: ['text', 'reference', 'first', 'pair'], carriers: ['public_url', 'data_url', 'bytes'] } }]
+        : [{ id: 'image-01', channelId: 'minimax', channelName: 'MiniMax', driver: 'minimax', type: 'image', parameters: { aspect_ratio: { enum: ['1:1', '16:9', '9:16'] }, resolution: { enum: ['1K', '2K'] } }, references: TEST_IMAGE_REFERENCES }];
       if (duplicateImage && cat === 'image') models.push({ ...models[0], channelId: 'second', channelName: 'MiniMax Second' });
       if (duplicateOption && cat === 'image') models.push({ ...models[0] });
       return new Response(JSON.stringify({ ok: true, models }), { status: 200 });
+    }
+    if (body.action === 'media_preferences' || body.action === 'media_preferences_write') {
+      if (body.action === 'media_preferences_write') {
+        const { kind, modelKey, select, scene, params } = body;
+        const stored = mediaPreferences[kind];
+        if (select === true) stored.lastModelKey = modelKey;
+        if (params) {
+          const entry = stored.byModel[modelKey] ??= { params: {}, scenes: {} };
+          if (scene) Object.assign(entry.scenes[scene] ??= {}, params);
+          else Object.assign(entry.params, params);
+        }
+      }
+      return new Response(JSON.stringify({ ok: true, preferences: mediaPreferences }), { status: 200 });
     }
     if (body.action === 'inspirations') {
       return new Response(JSON.stringify({ ok: true, catalog: TEST_INSPIRATION_CATALOG }), { status: 200 });
@@ -506,11 +531,16 @@ async function loadClientHarness({ language = 'zh-CN', withLayout = true, withUi
     clearInterval,
     URL,
     Blob,
+    crypto: globalThis.crypto,
+    TextEncoder,
+    TextDecoder,
     FileReader: dom.window.FileReader,
     fetch: dom.window.fetch,
     Response,
     Request,
     AbortController: dom.window.AbortController,
+    AbortSignal: dom.window.AbortSignal,
+    ...imageBrowser,
   };
   vm.runInNewContext(code, sandbox, { filename: 'lib/client.js' });
 
@@ -643,8 +673,13 @@ async function mountWorkbench(t, options = {}) {
       byId: Object.fromEntries(sessionRows.map((session) => [session.id, session])),
     }),
   } : {};
-  await act(async () => root.render(React.createElement(main.Component, sessionProps)));
-  return { ...h, container };
+  const render = () => act(async () => root.render(React.createElement(main.Component, sessionProps)));
+  await render();
+  const remount = async () => {
+    await act(async () => root.render(null));
+    await render();
+  };
+  return { ...h, container, remount };
 }
 
 test('默认展示图片、视频和灵感，外观开关缺省为关闭', async (t) => {
@@ -702,17 +737,19 @@ test('游戏和小说开关独立持久化，关闭当前模式立即回退且�
   assert.equal(reloaded.dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
 });
 
-test('交接快照中的隐藏模式回退图片并保留工作区', async (t) => {
-  const { container, dom } = await mountWorkbench(t, {
+test('交接快照中的隐藏小说模式回退图片且不覆盖游戏工作区', async (t) => {
+  const { container, dom, fetchCalls } = await mountWorkbench(t, {
     allModes: false,
     seed: {
+      'mycreator.active_workspace.v1': '/tmp/game',
       'mycreator.handoff.v1': JSON.stringify({ mode: 'novel', workspace: '/tmp/hidden-novel', sessionId: 'session-hidden' }),
     },
   });
   await flush();
   assert.equal(container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '图片');
   assert.equal(dom.window.localStorage.getItem('mycreator.active_mode.v1'), 'image');
-  assert.equal(dom.window.localStorage.getItem('mycreator.active_workspace.v1'), '/tmp/hidden-novel');
+  assert.equal(dom.window.localStorage.getItem('mycreator.active_workspace.v1'), '/tmp/game');
+  assert.equal(fetchCalls.some((body) => body.action.startsWith('novel_') || body.workspace === '/tmp/hidden-novel'), false);
 });
 
 test('外部打开命令指向隐藏模式时回退图片', async (t) => {
@@ -1176,7 +1213,7 @@ test('Video enum submission preserves lowercase capability literals', async (t) 
   assert.equal(requests[0].snapshot.params.resolution, '1080p');
 });
 
-test('Media draft resets model and parameters when the selected model disappears', async (t) => {
+test('Media draft displays fixed model options read-only and falls back when the model disappears', async (t) => {
   const first = { id: 'image-01', channelId: 'minimax', driver: 'minimax', type: 'image', parameters: { resolution: { enum: ['1K', '2K'], default: '2K' } } };
   const alternate = { ...first, id: 'image-alternate', parameters: { resolution: { enum: ['4K'], default: '4K' } } };
   let available = [first, alternate];
@@ -1184,10 +1221,11 @@ test('Media draft resets model and parameters when the selected model disappears
     ok: true, configured: true, canEditConfig: false, defaultWorkspace: '', imageModel: 'image-01', videoModel: '',
     channels: [{ id: 'minimax', name: 'MiniMax', driver: 'minimax', baseUrl: 'https://api.minimax.io', configured: true, enabled: true, verified: true }],
   };
-  const { container } = await mountWorkbench(t, {
+  const mounted = await mountWorkbench(t, {
     handlers: {
       state: () => currentState,
       models: (body) => ({ ok: true, models: body.category === 'image' ? available : [] }),
+      generate: acceptedMediaFixture,
       config: () => {
         available = [first];
         currentState = { ...currentState, imageModel: 'image-01' };
@@ -1195,14 +1233,248 @@ test('Media draft resets model and parameters when the selected model disappears
       },
     },
   });
+  const { container, fetchCalls } = mounted;
   const modelSelect = container.querySelector('.mc-composer-bar [aria-label="模型"]');
   await click(modelSelect);
   await click([...container.querySelectorAll('.mc-popover-item')].find((node) => node.textContent.includes('image-alternate')));
-  assert.equal(container.querySelector('.mc-composer-bar [aria-label="清晰度"] .mc-select-value').textContent, '4K');
+  assert.equal(container.querySelector('.mc-composer-bar [aria-label="清晰度"]'), null, '固定清晰度不是下拉选项');
+  assert.ok([...container.querySelectorAll('.mc-composer-bar span.mc-select-trigger')].some((node) => node.textContent === '4K'), '固定清晰度 4K 显示为只读值');
+  const [fixed] = await mediaSnapshot(mounted, '使用模型固定清晰度');
+  assert.deepEqual([fixed.model, fixed.params.resolution], ['image-alternate', '4K']);
+  const preferenceWrites = fetchCalls.filter((body) => body.action === 'media_preferences_write').length;
   await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
   await click([...container.querySelectorAll('[role="dialog"] button')].find((node) => node.textContent === '保存'));
   assert.equal(container.querySelector('.mc-composer-bar [aria-label="模型"] .mc-select-value').textContent, 'image-01');
   assert.equal(container.querySelector('.mc-composer-bar [aria-label="清晰度"] .mc-select-value').textContent, '2K');
+  const notices = [...container.querySelectorAll('.mc-composer [role="status"]')].map((notice) => notice.textContent);
+  assert.ok(notices.some((text) => /模型.*(?:不可用|切换)/.test(text)), '自动回退必须有可读状态提示');
+  const [fallback] = await mediaSnapshot(mounted, '回退后生成');
+  assert.deepEqual([fallback.model, fallback.params.resolution], ['image-01', '2K']);
+  assert.equal(fetchCalls.filter((body) => body.action === 'media_preferences_write').length, preferenceWrites, '自动回退未覆盖最近模型');
+});
+
+function mediaPreferenceCatalog() {
+  const image = {
+    id: 'same-image', type: 'image', driver: 'test-media', references: [],
+    parameters: { aspect_ratio: { enum: ['1:1', '16:9', '9:16'], default: '1:1' }, resolution: { enum: ['1K', '2K'], default: '1K' } },
+  };
+  const video = {
+    id: 'same-video', type: 'video', driver: 'test-media', references: [],
+    parameters: {
+      aspect_ratio: { enum: ['16:9', '9:16'], default: '16:9' },
+      resolution: { enum: ['720P', '1080P'], default: '720P' },
+      duration: { enum: [5, 8], default: 5 },
+      generate_audio: { default: true },
+    },
+  };
+  return {
+    image: [
+      { ...image, channelId: 'first', channelName: 'First provider' },
+      { ...image, channelId: 'second', channelName: 'Second provider' },
+      { ...image, id: 'fallback-image', channelId: 'first', channelName: 'First provider' },
+    ],
+    video: [
+      { ...video, channelId: 'first', channelName: 'First provider' },
+      { ...video, channelId: 'second', channelName: 'Second provider' },
+    ],
+  };
+}
+
+const mediaPreferenceState = () => testState([testChannel('first'), testChannel('second')], {
+  imageModel: 'fallback-image', videoModel: 'same-video', imageChannelId: 'first', videoChannelId: 'first',
+});
+
+const acceptedMediaFixture = (body) => ({ ok: true, submission: { id: body.submissionId, state: 'accepted', task: { id: `task-${body.submissionId}`, status: 'succeeded', artifacts: [] } } });
+
+async function chooseComposerOption(mounted, label, optionText, group) {
+  const trigger = mounted.container.querySelector(`.mc-composer-bar [aria-label="${label}"]`);
+  assert.ok(trigger, `缺少 ${label} 选择器`);
+  await click(trigger);
+  const option = [...mounted.container.querySelectorAll('.mc-popover-item')].find((node) => (
+    node.querySelector('.mc-popover-item-text > span')?.textContent === optionText
+    && (!group || node.closest('.mc-popover-group')?.querySelector('.mc-popover-head')?.textContent.trim() === group)
+  ));
+  assert.ok(option, `${label} 未显示 ${group ? `${group} / ` : ''}${optionText}`);
+  await click(option);
+}
+
+async function mediaSnapshot(mounted, prompt, expectedCount = 1) {
+  await act(async () => setInputValue(mounted.dom, mounted.container.querySelector('.mc-composer .mc-textarea'), prompt));
+  const trigger = mounted.container.querySelector('.mc-send-circle');
+  assert.ok(trigger && !trigger.disabled, '合法草稿可提交');
+  await click(trigger);
+  await flush();
+  const prepared = mounted.fetchCalls.filter((body) => body.action === 'prepare' && body.snapshot.prompt === prompt);
+  assert.equal(prepared.length, expectedCount, '提交次数与工作台张数一致');
+  assert.equal(new Set(prepared.map((body) => body.submissionId)).size, expectedCount, '每次准备都有独立 ID');
+  return prepared.map((body) => body.snapshot);
+}
+
+test('媒体参数偏好：图片和视频跨刷新分别恢复且生成使用恢复值', async (t) => {
+  const catalog = mediaPreferenceCatalog();
+  const mediaPreferences = emptyMediaPreferences();
+  const handlers = {
+    state: mediaPreferenceState,
+    models: (body) => ({ ok: true, models: catalog[body.category] }),
+    generate: acceptedMediaFixture,
+  };
+  const first = await mountWorkbench(t, { handlers, mediaPreferences });
+  await chooseComposerOption(first, '模型', 'same-image', 'Second provider');
+  await chooseComposerOption(first, '比例', '9:16');
+  await chooseComposerOption(first, '清晰度', '2K');
+  await chooseComposerOption(first, '张数', '2 张');
+  await click(btnByText(first.container, '视频'));
+  await chooseComposerOption(first, '模型', 'same-video', 'Second provider');
+  await chooseComposerOption(first, '比例', '9:16');
+  await chooseComposerOption(first, '清晰度', '1080P');
+  await chooseComposerOption(first, '时长', '8秒');
+  await click(btnByText(first.container.querySelector('.mc-composer-bar'), '开启配音'));
+  await flush();
+  assert.equal(first.fetchCalls.some((body) => ['prepare', 'generate', 'config'].includes(body.action)), false);
+
+  // 第二个 JSDOM 使用全新的页面存储，仅复用 Profile 对应的 Host 偏好。
+  const reopened = await mountWorkbench(t, { handlers, mediaPreferences });
+  const images = await mediaSnapshot(reopened, '刷新后图片生成', 2);
+  for (const snapshot of images) {
+    assert.equal(snapshot.channelId, 'second');
+    assert.equal(snapshot.model, 'same-image');
+    assert.equal(snapshot.params.aspect_ratio, '9:16');
+    assert.equal(snapshot.params.resolution, '2K');
+    assert.equal(snapshot.params.n, 1, '张数不作为单次厂商 n 发送');
+  }
+  await click(btnByText(reopened.container, '视频'));
+  const [video] = await mediaSnapshot(reopened, '刷新后视频生成');
+  assert.equal(video.channelId, 'second');
+  assert.equal(video.model, 'same-video');
+  assert.equal(video.params.aspect_ratio, '9:16');
+  assert.equal(video.params.resolution, '1080P');
+  assert.equal(video.params.duration, 8);
+  assert.equal(video.params.generateAudio, false);
+  assert.equal(reopened.fetchCalls.some((body) => ['config', 'media_preferences_write'].includes(body.action)), false, '恢复默认和提交不自动储存偏好');
+});
+
+test('媒体参数偏好：切回同名模型仍用原渠道的比例与清晰度', async (t) => {
+  const catalog = mediaPreferenceCatalog();
+  const mounted = await mountWorkbench(t, {
+    handlers: { state: mediaPreferenceState, models: (body) => ({ ok: true, models: catalog[body.category] }), generate: acceptedMediaFixture },
+  });
+  await chooseComposerOption(mounted, '模型', 'same-image', 'First provider');
+  await chooseComposerOption(mounted, '比例', '16:9');
+  await chooseComposerOption(mounted, '清晰度', '2K');
+  await chooseComposerOption(mounted, '模型', 'same-image', 'Second provider');
+  await chooseComposerOption(mounted, '比例', '9:16');
+  const [second] = await mediaSnapshot(mounted, '渠道二参数');
+  assert.deepEqual([second.channelId, second.model, second.params.aspect_ratio, second.params.resolution], ['second', 'same-image', '9:16', '1K']);
+
+  await chooseComposerOption(mounted, '模型', 'same-image', 'First provider');
+  const [restored] = await mediaSnapshot(mounted, '切回渠道一');
+  assert.deepEqual([restored.channelId, restored.model, restored.params.aspect_ratio, restored.params.resolution], ['first', 'same-image', '16:9', '2K']);
+});
+
+test('媒体参数偏好：一次保存失败后先重放原模型选择才保存后一项参数', async (t) => {
+  const catalog = mediaPreferenceCatalog();
+  const accepted = [];
+  let failOnce = true;
+  const mounted = await mountWorkbench(t, { handlers: {
+    state: mediaPreferenceState,
+    models: (body) => ({ ok: true, models: catalog[body.category] }),
+    media_preferences_write: (patch) => {
+      if (failOnce) { failOnce = false; return { ok: false, error: { code: 'media_preferences_unavailable', message: 'offline' } }; }
+      accepted.push(patch);
+      return { ok: true };
+    },
+  } });
+  await chooseComposerOption(mounted, '模型', 'same-image', 'Second provider');
+  await flush();
+  assert.match(mounted.container.querySelector('.mc-composer').textContent, /媒体偏好未能读取或保存/);
+  await chooseComposerOption(mounted, '比例', '9:16');
+  await flush();
+  assert.equal(accepted[0]?.modelKey, 'second::same-image');
+  assert.equal(accepted[0]?.select, true);
+  assert.equal(accepted[1]?.params?.aspectRatio, '9:16');
+  assert.doesNotMatch(mounted.container.querySelector('.mc-composer').textContent, /媒体偏好未能读取或保存/);
+});
+
+test('媒体参数偏好：临时目录失败或渠道缺席不覆盖记录也不按同名模型串选', async (t) => {
+  const catalog = mediaPreferenceCatalog();
+  const mediaPreferences = emptyMediaPreferences();
+  const handlers = {
+    state: mediaPreferenceState,
+    models: (body) => ({ ok: true, models: catalog[body.category] }),
+    generate: acceptedMediaFixture,
+  };
+  const first = await mountWorkbench(t, { handlers, mediaPreferences });
+  await chooseComposerOption(first, '模型', 'same-image', 'Second provider');
+  await chooseComposerOption(first, '清晰度', '2K');
+  await flush();
+  const expectedSaved = structuredClone(mediaPreferences);
+
+  let failedReads = 0;
+  let imageDirectoryDown = true;
+  const failure = await mountWorkbench(t, {
+    mediaPreferences,
+    handlers: { ...handlers, models: (body) => {
+      if (body.category === 'video' || !imageDirectoryDown) return handlers.models(body);
+      failedReads += 1;
+      return { ok: false, error: { message: 'temporary failure' } };
+    } },
+  });
+  await flush();
+  assert.ok(failedReads, '目录错误分支必须实际发生');
+  assert.equal(failure.fetchCalls.some((body) => body.action === 'media_preferences_write'), false);
+  assert.deepEqual(mediaPreferences, expectedSaved);
+  imageDirectoryDown = false;
+  const retry = btnByText(failure.container.querySelector('.mc-composer'), '重试');
+  assert.ok(retry, '目录请求失败后在原界面提供重试');
+  await click(retry);
+  const [restored] = await mediaSnapshot(failure, '目录重试成功后恢复');
+  assert.deepEqual([restored.channelId, restored.model, restored.params.resolution], ['second', 'same-image', '2K']);
+  assert.equal(failure.fetchCalls.some((body) => body.action === 'media_preferences_write'), false);
+
+  const missing = await mountWorkbench(t, {
+    mediaPreferences,
+    handlers: { ...handlers, models: (body) => ({ ok: true, models: catalog[body.category].filter((model) => model.channelId !== 'second') }) },
+  });
+  const [fallback] = await mediaSnapshot(missing, '渠道不可用时按设置回退');
+  assert.deepEqual([fallback.channelId, fallback.model], ['first', 'fallback-image'], '配置的有效默认优于裸模型 ID 匹配');
+  assert.equal(missing.fetchCalls.some((body) => body.action === 'media_preferences_write'), false);
+  assert.deepEqual(mediaPreferences, expectedSaved);
+});
+
+test('媒体参数能力：已不支持的自适应回退有效比例，缺失素材能力不推定支持', async (t) => {
+  const catalog = mediaPreferenceCatalog();
+  const model = {
+    ...catalog.video[0],
+    parameters: { aspect_ratio: { enum: ['1:1', '16:9'] } },
+    references: undefined,
+  };
+  const mediaPreferences = emptyMediaPreferences();
+  mediaPreferences.video = {
+    lastModelKey: 'first::same-video',
+    byModel: { 'first::same-video': { params: {}, scenes: { text: { aspectRatio: 'adaptive', resolution: '1080P', duration: 8 } } } },
+  };
+  const mounted = await mountWorkbench(t, {
+    mediaPreferences,
+    seed: { 'mycreator.active_mode.v1': 'video' },
+    handlers: {
+      state: mediaPreferenceState,
+      models: (body) => ({ ok: true, models: body.category === 'video' ? [model] : catalog.image }),
+      generate: acceptedMediaFixture,
+    },
+  });
+  const ratio = mounted.container.querySelector('.mc-composer-bar [aria-label="比例"]');
+  assert.equal(ratio.querySelector('.mc-select-value').textContent, '16:9');
+  await click(ratio);
+  assert.deepEqual([...mounted.container.querySelectorAll('.mc-popover-item')].map((node) => node.textContent), ['1:1', '16:9']);
+  await click(ratio);
+  for (const label of ['清晰度', '时长']) assert.equal(mounted.container.querySelector(`.mc-composer-bar [aria-label="${label}"]`), null);
+  assert.equal(mounted.container.querySelector('.mc-ref-add'), null, '目录缺失参考能力时不显示添加入口');
+  const [snapshot] = await mediaSnapshot(mounted, '降级的参数必须与界面一致');
+  assert.equal(snapshot.params.aspect_ratio, '16:9');
+  assert.equal('resolution' in snapshot.params, false);
+  assert.equal('duration' in snapshot.params, false);
+  assert.deepEqual(snapshot.references, []);
+  assert.equal(mounted.fetchCalls.some((body) => body.action === 'media_preferences_write'), false);
 });
 
 test('tool.call.toolview does NOT hijack main panel during history replay, only on live result', async (t) => {
@@ -1274,6 +1546,71 @@ const chooseImageFiles = async (dom, input, files) => {
 };
 const pickerCardByPrompt = (dialog, prompt) => [...dialog.querySelectorAll('.mc-image-picker-card')]
   .find((card) => card.querySelector('.mc-image-picker-prompt')?.textContent?.includes(prompt));
+
+// Valid, deterministic synthetic RGBA PNG. Large fixtures grow through an ancillary metadata
+// chunk rather than massive pixel allocations, so both byte limits and the real header parser run.
+function pngFixture(width = 512, height = width, targetBytes) {
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length);
+    out.write(type, 4, 'ascii');
+    data.copy(out, 8);
+    let crc = -1;
+    for (let i = 4; i < out.length - 4; i++) {
+      crc ^= out[i];
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    out.writeUInt32BE((crc ^ -1) >>> 0, out.length - 4);
+    return out;
+  };
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  const header = chunk('IHDR', ihdr);
+  const pixels = chunk('IDAT', deflateSync(Buffer.alloc((width * 4 + 1) * height)));
+  const end = chunk('IEND', Buffer.alloc(0));
+  const padding = [];
+  if (targetBytes !== undefined) {
+    const data = Buffer.alloc(targetBytes - signature.length - header.length - pixels.length - end.length - 12, 0x61);
+    data.write('Comment\0', 0, 'ascii');
+    padding.push(chunk('tEXt', data));
+  }
+  return Buffer.concat([signature, header, ...padding, pixels, end]);
+}
+
+function pngBrowserFixture() {
+  const encoded = [];
+  return {
+    encoded,
+    globals: {
+      async createImageBitmap(blob) {
+        const header = Buffer.from(await blob.slice(0, 24).arrayBuffer());
+        return { width: header.readUInt32BE(16), height: header.readUInt32BE(20), close() {} };
+      },
+      OffscreenCanvas: class {
+        constructor(width, height) { Object.assign(this, { width, height }); }
+        getContext() { return { drawImage() {} }; }
+        async convertToBlob({ type }) {
+          assert.equal(type, 'image/png', '带透明通道的 PNG 不应被展平为 JPEG');
+          encoded.push({ width: this.width, height: this.height });
+          return new Blob([pngFixture(this.width, this.height)], { type });
+        }
+      },
+      FileReader: class {
+        readAsDataURL(blob) {
+          void blob.arrayBuffer().then((buffer) => {
+            this.result = `data:${blob.type};base64,${Buffer.from(buffer).toString('base64')}`;
+            this.onload?.();
+          }, () => this.onerror?.());
+        }
+        abort() { this.onabort?.(); }
+      },
+    },
+  };
+}
 
 test('V4 repro: 顶栏在窄宽度下可换行、分档且不被根容器裁掉', async (t) => {
   const { container } = await mountWorkbench(t);
@@ -1510,24 +1847,18 @@ test('T16 重试二次确认：首次点击只进入确认态', async (t) => {
 });
 
 test('P1 repro: 打开章节不得触发重新扫描', async (t) => {
-  const { container, fetchCalls } = await mountWorkbench(t, {
-    seed: { 'mycreator.active_mode.v1': 'novel', 'mycreator.active_workspace.v1': '/tmp/novel' },
+  const { container, fetchCalls } = await mountNovelWorkbench(t, {
     handlers: {
-      workspace_scan: () => ({
-        ok: true,
-        files: [
-          { path: '正文/第1章.md', name: '第1章.md', view: 'body', ext: '.md', words: 120, size: 2048 },
-          { path: '正文/第2章.md', name: '第2章.md', view: 'body', ext: '.md', words: 90, size: 1536 },
-        ],
-        summary: { fileCount: 2, totalWords: 210 },
-      }),
-      workspace_read: (body) => ({ ok: true, content: `# ${body.path}\n\n正文内容` }),
+      novel_scan: () => novelScan([chapter(1, 120), chapter(2, 90)]),
+      novel_file_read: (body) => ({ ok: true, content: `# ${body.path}\n\n正文内容` }),
     },
   });
   await flush();
-  const scans = () => fetchCalls.filter((body) => body.action === 'workspace_scan').length;
+  const scans = () => fetchCalls.filter((body) => body.action === 'novel_scan').length;
   const before = scans();
-  assert.ok(before >= 1, '进入小说模式应完成一次扫描');
+  assert.ok(before >= 1, '进入作品详情应完成一次扫描');
+  await click(btnByText(container, '展开文件面板'));
+  await flush();
   const fileButtons = [...container.querySelectorAll('.mc-file-btn')];
   assert.equal(fileButtons.length, 2);
   await click(fileButtons[1]);
@@ -1671,8 +2002,18 @@ test('P6 repro: 新建游戏项目不得被旧扫描结果覆盖', async (t) => 
 
 /* ===== 阶段 4.11 小说与游戏工作台测试 T17–T22 ===== */
 
-const NOVEL_SEED = { 'mycreator.active_mode.v1': 'novel', 'mycreator.active_workspace.v1': '/tmp/novel' };
+const NOVEL_SEED = { 'mycreator.active_mode.v1': 'novel' };
 const GAME_SEED = { 'mycreator.active_mode.v1': 'game', 'mycreator.active_workspace.v1': '/tmp/game' };
+const NOVEL_A = {
+  novelId: '11111111-1111-4111-8111-111111111111',
+  workspaceId: 'workspace-a', title: '测试小说 A', available: true, hasCover: false,
+  createdAt: '2026-12-16T00:00:00.000Z', chapterCount: 1, totalWords: 100,
+};
+const NOVEL_B = {
+  ...NOVEL_A, novelId: '22222222-2222-4222-8222-222222222222', workspaceId: 'workspace-b', title: '测试小说 B',
+};
+const novelDraftKey = (work, path) => `mycreator.novel.draft.v1:${work.novelId}:${path}`;
+const novelPromptKey = (work) => `mycreator.novel.prompt.v1:${work.novelId}`;
 
 const chapter = (n, words = 100) => ({
   path: `正文/第${n}章.md`,
@@ -1683,30 +2024,107 @@ const chapter = (n, words = 100) => ({
   size: 2048,
 });
 
-const novelScan = (files) => ({
+const novelScan = (files, summary = {}) => ({
+  ok: true,
+  scan: {
+    ok: true,
+    exists: true,
+    files,
+    summary: { fileCount: files.length, totalWords: files.reduce((sum, f) => sum + (f.words || 0), 0), gameCount: 0, ...summary },
+  },
+});
+
+const initializedNovelStatus = (title = '测试小说', lastChapter = 1, overrides = {}) => ({
   ok: true,
   exists: true,
-  files,
-  summary: { fileCount: files.length, totalWords: files.reduce((sum, f) => sum + (f.words || 0), 0), gameCount: 0 },
+  initialized: true,
+  stateValid: true,
+  stateError: null,
+  book: { title },
+  stateRevision: lastChapter + 1,
+  lastChapter,
+  nextChapter: lastChapter + 1,
+  maxChapter: Math.max(1, lastChapter + 1),
+  chapters: [],
+  outlines: [],
+  outline: { chapter: lastChapter + 1, found: false, ready: false, path: null, chars: 0, ambiguous: false, candidates: [], reason: 'missing' },
+  openForeshadows: 0,
+  constraints: [],
+  nextChapterCommitments: [],
+  runs: [],
+  currentRun: null,
+  missing: [],
+  missingDerived: [],
+  legacy: false,
+  pendingProjection: false,
+  ...overrides,
 });
 
 const btnByText = (container, text) => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
 const dialogAction = (container, key) => container.querySelector(`[data-mc-action="${key}"]`);
 const editorOf = (container) => container.querySelector('.mc-editor');
 
+async function openNovelWork(container, work) {
+  const button = [...container.querySelectorAll('.mc-novel-library-open')].find((node) => (
+    (node.getAttribute('aria-label') ?? node.textContent.trim()) === work.title
+  ));
+  assert.ok(button, `书架必须提供作品主入口：${work.title}`);
+  assert.equal(button.disabled, false);
+  await click(button);
+  await flush();
+  const heading = container.querySelector('.mc-novel-detail-head h1');
+  assert.ok(heading, '创作详情显示作品标题');
+  assert.equal(heading.textContent.trim(), work.title);
+  assert.equal(container.ownerDocument.activeElement, heading, '从书架进入时焦点移至作品标题');
+}
+
+async function mountNovelWorkbench(t, { works = [NOVEL_A], work = NOVEL_A, sessionRows = [], handlers = {}, seed = {}, ...options } = {}) {
+  const mounted = await mountWorkbench(t, {
+    ...options,
+    seed: { ...NOVEL_SEED, ...seed },
+    sessionRows,
+    handlers: {
+      novel_library_list: () => ({ ok: true, works }),
+      novel_status: (body) => initializedNovelStatus(works.find((item) => item.novelId === body.novelId)?.title),
+      novel_session_choices: () => ({ ok: true, sessionIds: sessionRows.map(({ id }) => id) }),
+      ...handlers,
+    },
+  });
+  assert.equal(mounted.container.querySelector('.mc-workspace-bar'), null, '小说书架不显示全局工作区栏');
+  assert.equal(mounted.fetchCalls.some(({ action }) => ['novel_scan', 'novel_status', 'workspace_scan'].includes(action)), false, '点作品卡之前不得扫描目录');
+  if (work) {
+    await openNovelWork(mounted.container, work);
+    assert.equal(mounted.container.querySelector('.mc-workspace-bar'), null, '小说详情不显示全局工作区栏');
+    assert.ok(mounted.fetchCalls.some(({ action, novelId }) => action === 'novel_scan' && novelId === work.novelId), '仅按作品 ID 扫描');
+  }
+  t.after(() => {
+    for (const body of mounted.fetchCalls) {
+      assert.notEqual(body.action, 'workspace_scan', '小说不得走旧扫描路由');
+      assert.notEqual(body.action, 'workspace_read', '小说不得走旧读取路由');
+      assert.notEqual(body.action, 'workspace_write', '小说不得走旧写入路由');
+      assert.notEqual(body.action, 'workspace_scaffold', '小说不得走旧初始化路由');
+      if (!body.action?.startsWith('novel_') || body.action === 'novel_library_list') continue;
+      assert.ok(works.some(({ novelId }) => body.novelId === novelId), `作品操作必须携带已登记的 novelId：${body.action}`);
+      assert.equal(Object.hasOwn(body, 'workspace'), false, `作品操作不得携带裸目录：${body.action}`);
+    }
+  });
+  return mounted;
+}
+
 test('T17 小说：打开章节不重扫，未保存内容不被静默覆盖（P1）', async (t) => {
   const reads = [];
-  const { container, dom, fetchCalls } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
+  const { container, dom, fetchCalls } = await mountNovelWorkbench(t, {
     handlers: {
-      workspace_scan: () => novelScan([chapter(1), chapter(2)]),
-      workspace_read: (body) => { reads.push(body.path); return { ok: true, content: `# ${body.path}\n磁盘内容` }; },
+      novel_scan: () => novelScan([chapter(1), chapter(2)]),
+      novel_file_read: (body) => { reads.push(body.path); return { ok: true, content: `# ${body.path}\n磁盘内容` }; },
     },
   });
   await flush();
 
-  const scans = () => fetchCalls.filter((body) => body.action === 'workspace_scan').length;
-  assert.equal(scans(), 1, '进入小说模式只扫描一次');
+  const scans = () => fetchCalls.filter((body) => body.action === 'novel_scan').length;
+  assert.equal(scans(), 1, '进入作品详情只扫描一次');
+  await click(btnByText(container, '展开文件面板'));
+  await flush();
 
   await click(btnByText(container, '写作编辑'));
   await act(async () => { setInputValue(dom, editorOf(container), '未保存的正文修改'); });
@@ -1722,14 +2140,16 @@ test('T17 小说：打开章节不重扫，未保存内容不被静默覆盖（P
   assert.equal(editorOf(container).value, '未保存的正文修改', '未保存内容不得被磁盘内容静默覆盖');
 });
 
-test('T18 小说：切章节/切工作区/切模式/关闭前必须先处理未保存修改（P2）', async (t) => {
-  const { container, dom, fetchCalls, layoutCalls } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
+test('T18 小说：切章节、返回我的作品、切模式或关闭前必须处理未保存修改（P2）', async (t) => {
+  const { container, dom, fetchCalls, layoutCalls } = await mountNovelWorkbench(t, {
+    works: [NOVEL_A, NOVEL_B],
     handlers: {
-      workspace_scan: () => novelScan([chapter(1), chapter(2)]),
-      workspace_read: () => ({ ok: true, content: '正文' }),
+      novel_scan: () => novelScan([chapter(1), chapter(2)]),
+      novel_file_read: () => ({ ok: true, content: '正文' }),
     },
   });
+  await flush();
+  await click(btnByText(container, '展开文件面板'));
   await flush();
   await click(btnByText(container, '写作编辑'));
   await act(async () => { setInputValue(dom, editorOf(container), '未保存'); });
@@ -1742,13 +2162,16 @@ test('T18 小说：切章节/切工作区/切模式/关闭前必须先处理未�
   await flush();
   assert.equal(editorOf(container).value, '未保存', '取消后内容原样保留');
 
-  await act(async () => { setInputValue(dom, container.querySelector('.mc-workspace-bar .mc-input'), '/tmp/other'); });
-  await click(btnByText(container, '切换工作区'));
+  await click(btnByText(container, '我的作品'));
   await flush();
-  assert.ok(container.querySelector('.mc-modal'), '切换工作区前必须询问');
+  assert.ok(container.querySelector('.mc-modal'), '返回我的作品前必须询问');
+  assert.ok(dialogAction(container, 'save'), '允许先保存再返回');
+  assert.ok(dialogAction(container, 'discard'), '允许丢弃修改再返回');
   await click(dialogAction(container, 'cancel'));
   await flush();
-  assert.equal(fetchCalls.some((b) => b.action === 'workspace_scan' && b.workspace === '/tmp/other'), false, '取消后不得切换工作区');
+  assert.equal(container.querySelector('.mc-novel-library'), null, '取消后停留在作品 A');
+  assert.equal(editorOf(container).value, '未保存');
+  assert.equal(fetchCalls.filter(({ action }) => action === 'novel_library_list').length, 1, '取消后不重载书架');
 
   const pills = [...container.querySelectorAll('.mc-mode-pill')];
   await click(pills.find((node) => node.textContent === '游戏'));
@@ -1770,63 +2193,102 @@ test('T18 小说：切章节/切工作区/切模式/关闭前必须先处理未�
   await click(dialogAction(container, 'discard'));
   await flush();
   assert.deepEqual(layoutCalls, [null], '丢弃后允许返回对话');
+
+  // The layout stub records leaving without unmounting; edit again and return through the shelf guard.
+  await act(async () => { setInputValue(dom, editorOf(container), '仅属于 A 的修改'); });
+  await click(btnByText(container, '我的作品'));
+  await click(dialogAction(container, 'discard'));
+  await flush();
+  await openNovelWork(container, NOVEL_B);
+  await click(btnByText(container, '展开文件面板'));
+  await click(btnByText(container, '写作编辑'));
+  assert.equal(dialogAction(container, 'restore'), null, 'B 不提示恢复 A 的修改');
+  assert.equal(editorOf(container).value, '正文', '作品 B 的同名正文不得恢复 A 的修改');
 });
 
-test('T19 小说：代次守卫，连续打开只有最后一次生效，切工作区丢弃旧响应（P3）', async (t) => {
+test('T19 小说：代次守卫，连续打开只有最后一次生效；A → 书架 → B 不串正文或运行（P3）', async (t) => {
   const pending = new Map();
-  const { container, dom, fetchCalls } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
+  const runA = makeNovelRun({ status: 'running' });
+  const runB = makeNovelRun({ runId: 'r-20261216-xyz789', status: 'cancelled', active: false });
+  const { container, fetchCalls } = await mountNovelWorkbench(t, {
+    fakeTimers: true,
+    works: [NOVEL_A, NOVEL_B],
     handlers: {
-      workspace_scan: (body) => (body.workspace === '/tmp/other'
-        ? novelScan([chapter(9, 10)])
+      novel_status: (body) => {
+        const work = body.novelId === NOVEL_B.novelId ? NOVEL_B : NOVEL_A;
+        const run = work === NOVEL_B ? runB : runA;
+        return initializedNovelStatus(work.title, 1, { runs: [run], currentRun: run });
+      },
+      novel_scan: (body) => (body.novelId === NOVEL_B.novelId
+        ? novelScan([chapter(1, 10)])
         : novelScan([chapter(1), chapter(2), chapter(3)])),
-      workspace_read: (body) => {
-        if (body.workspace === '/tmp/other') return { ok: true, content: '# 第9章' };
+      novel_file_read: (body, init) => {
+        if (body.novelId === NOVEL_B.novelId) return { ok: true, content: '# B 的正文' };
         if (body.path === '正文/第1章.md') return { ok: true, content: '# 第1章 磁盘' };
-        return new Promise((resolve) => { pending.set(body.path, resolve); });
+        return new Promise((resolve) => { pending.set(body.path, { resolve, signal: init.signal }); });
       },
     },
   });
+  await flush();
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'running');
+  await click(btnByText(container, '展开文件面板'));
   await flush();
   await click(btnByText(container, '写作编辑'));
 
   const files = [...container.querySelectorAll('.mc-file-btn')];
   await click(files[1]);
   await click(files[2]);
-  await act(async () => { pending.get('正文/第3章.md')({ ok: true, content: '第三章内容' }); });
+  await act(async () => { pending.get('正文/第3章.md').resolve({ ok: true, content: '第三章内容' }); });
   await flush();
   assert.equal(editorOf(container).value, '第三章内容', '最后一次点击的章节生效');
 
-  await act(async () => { pending.get('正文/第2章.md')({ ok: true, content: '第二章内容' }); });
+  await act(async () => { pending.get('正文/第2章.md').resolve({ ok: true, content: '第二章内容' }); });
   await flush();
-  assert.equal(editorOf(container).value, '第三章内容', '先返回的响应不得覆盖后一次');
+  assert.equal(editorOf(container).value, '第三章内容', '先发出但后返回的响应不得覆盖后一次');
 
   await click(files[1]);
-  await act(async () => { setInputValue(dom, container.querySelector('.mc-workspace-bar .mc-input'), '/tmp/other'); });
-  await click(btnByText(container, '切换工作区'));
+  const lateRead = pending.get('正文/第2章.md');
+  assert.equal(lateRead.signal.aborted, false, 'A 的读取仍在途');
+  await click(btnByText(container, '我的作品'));
   await flush();
-  assert.ok(fetchCalls.some((b) => b.action === 'workspace_scan' && b.workspace === '/tmp/other'), '新工作区必须重新扫描');
+  assert.equal(lateRead.signal.aborted, true, '返回书架中止 A 的读取');
+  assert.equal(fetchCalls.filter(({ action }) => action === 'novel_library_list').length, 2, '返回书架重新请求作品摘要');
+  const shelfHeading = container.querySelector('.mc-novel-library > h1');
+  assert.equal(shelfHeading?.textContent, '我的作品');
+  assert.equal(container.ownerDocument.activeElement, shelfHeading, '返回时焦点移至书架标题');
+  await openNovelWork(container, NOVEL_B);
+  assert.ok(fetchCalls.some(({ action, novelId }) => action === 'novel_scan' && novelId === NOVEL_B.novelId), '进入 B 必须重新扫描');
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'cancelled', 'B 只显示自己的运行记录');
+  await click(btnByText(container, '展开文件面板'));
+  await click(btnByText(container, '写作编辑'));
+  assert.equal(editorOf(container).value, '# B 的正文');
 
-  await act(async () => { pending.get('正文/第2章.md')?.({ ok: true, content: '过期内容' }); });
+  await act(async () => { lateRead.resolve({ ok: true, content: 'A 的过期内容' }); });
   await flush();
-  assert.equal(container.textContent.includes('过期内容'), false, '切工作区后的旧响应必须被丢弃');
+  assert.equal(editorOf(container).value, '# B 的正文', '切换作品后即使旧响应送达也不能覆盖 B');
+  assert.equal(fetchCalls.some(({ action }) => action === 'novel_run_cancel'), false, '离开 A 不主动取消流水线');
+
+  await click(btnByText(container, '我的作品'));
+  await openNovelWork(container, NOVEL_A);
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'running', '重开 A 恢复其运行状态');
 });
 
 test('T20 小说：保存冲突三选，且无冲突时直接保存（P4）', async (t) => {
   let disk = '磁盘原文';
   const writes = [];
-  const { container, dom } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
+  const { container, dom } = await mountNovelWorkbench(t, {
     handlers: {
-      workspace_scan: () => novelScan([chapter(1)]),
-      workspace_read: () => ({ ok: true, content: disk }),
-      workspace_write: (body) => {
+      novel_scan: () => novelScan([chapter(1)]),
+      novel_file_read: () => ({ ok: true, content: disk }),
+      novel_file_write: (body) => {
         writes.push({ path: body.path, content: body.content });
         disk = body.content;
         return { ok: true, path: body.path, bytes: body.content.length };
       },
     },
   });
+  await flush();
+  await click(btnByText(container, '展开文件面板'));
   await flush();
   await click(btnByText(container, '写作编辑'));
 
@@ -2021,23 +2483,39 @@ test('T22 游戏：预览消息校验、错误去重、视口持久化与导出�
   assert.ok(active && active.textContent.includes('竖屏'), '重新进入必须恢复上次的视口预设');
 });
 
-test('P2 回归：草稿按「工作区+文件」键自动保存并提供恢复入口', async (t) => {
+test('P2 回归：草稿按「作品 ID + 文件」键自动保存且仅同一作品可恢复', async (t) => {
   const handlers = {
-    workspace_scan: () => novelScan([chapter(1)]),
-    workspace_read: () => ({ ok: true, content: '磁盘正文' }),
+    novel_scan: () => novelScan([chapter(1)]),
+    novel_file_read: () => ({ ok: true, content: '磁盘正文' }),
   };
-  const first = await mountWorkbench(t, { fakeTimers: true, seed: NOVEL_SEED, handlers });
+  const first = await mountNovelWorkbench(t, { fakeTimers: true, handlers });
+  await flush();
+  await click(btnByText(first.container, '展开文件面板'));
   await flush();
   await click(btnByText(first.container, '写作编辑'));
   await act(async () => { setInputValue(first.dom, editorOf(first.container), '草稿正文'); });
   await act(async () => { await first.runNextTimer((s) => s.ms === 400); });
 
-  const key = 'mycreator.novel.draft.v1:/tmp/novel:正文/第1章.md';
+  const key = novelDraftKey(NOVEL_A, '正文/第1章.md');
   const raw = first.dom.window.localStorage.getItem(key);
-  assert.ok(raw, '草稿必须写入以工作区与文件为键的本地存储');
+  assert.ok(raw, '草稿必须写入以作品 ID 与文件为键的本地存储');
   assert.equal(JSON.parse(raw).content, '草稿正文');
 
-  const second = await mountWorkbench(t, { seed: { ...NOVEL_SEED, [key]: raw }, handlers });
+  const legacyKey = 'mycreator.novel.draft.v1:/tmp/novel:正文/第1章.md';
+  const second = await mountNovelWorkbench(t, {
+    works: [NOVEL_A, NOVEL_B], work: NOVEL_B,
+    seed: { 'mycreator.active_workspace.v1': '/tmp/novel', [key]: raw, [legacyKey]: raw }, handlers,
+  });
+  await click(btnByText(second.container, '展开文件面板'));
+  await click(btnByText(second.container, '写作编辑'));
+  assert.equal(dialogAction(second.container, 'restore'), null, 'B 的同名文件不得读取 A 或旧路径草稿');
+  assert.equal(editorOf(second.container).value, '磁盘正文');
+  assert.equal(second.dom.window.localStorage.getItem(legacyKey), raw, '不清理旧路径草稿');
+
+  await click(btnByText(second.container, '我的作品'));
+  await openNovelWork(second.container, NOVEL_A);
+  await flush();
+  await click(btnByText(second.container, '展开文件面板'));
   await flush();
   assert.ok(second.container.querySelector('.mc-modal'), '重新打开同一文件时必须提示存在本地草稿');
   await click(dialogAction(second.container, 'restore'));
@@ -2055,13 +2533,14 @@ test('P5 回归：章节自然序、首末章禁用与统计口径同源', async
     { path: '正文/第2章.md', name: '第2章.md', view: 'body', ext: '.md', words: 200, size: 2048 },
     { path: '素材/封面.png', name: '封面.png', view: 'other', ext: '.png', size: 900000 },
   ];
-  const { container } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
+  const { container } = await mountNovelWorkbench(t, {
     handlers: {
-      workspace_scan: () => ({ ok: true, exists: true, files, summary: { fileCount: 4, totalWords: 600, gameCount: 0 } }),
-      workspace_read: (body) => { reads.push(body.path); return { ok: true, content: `# ${body.path}` }; },
+      novel_scan: () => novelScan(files),
+      novel_file_read: (body) => { reads.push(body.path); return { ok: true, content: `# ${body.path}` }; },
     },
   });
+  await flush();
+  await click(btnByText(container, '展开文件面板'));
   await flush();
 
   const chapterNames = [...container.querySelectorAll('.mc-file-btn .mc-ellipsis')]
@@ -2069,11 +2548,11 @@ test('P5 回归：章节自然序、首末章禁用与统计口径同源', async
     .filter((name) => name.endsWith('章.md'));
   assert.deepEqual(chapterNames, ['第1章.md', '第2章.md', '第10章.md'], '章节必须按自然序排列');
 
-  assert.match(container.querySelector('.mc-workbench-bar').textContent, /全书字数\s*600/, '全书字数来自同一次扫描');
-  assert.match(container.querySelector('.mc-notice.info').textContent, /1 个文件未计入字数/, '必须提示统计口径');
+  assert.match(container.querySelector('.mc-novel-files').textContent, /全书字数\s*600/, '全书字数来自同一次扫描');
+  assert.match(container.querySelector('.mc-novel-files').textContent, /仅正文章节计入字数/, '必须提示统计口径');
 
-  const prev = btnByText(container, '上一章');
-  const next = btnByText(container, '下一章');
+  const prev = btnByText(container.querySelector('.mc-novel-files'), '上一章');
+  const next = btnByText(container.querySelector('.mc-novel-files'), '下一章');
   assert.equal(prev.disabled, true, '首章禁用上一章');
   assert.equal(next.disabled, false, '首章可点下一章');
 
@@ -2090,37 +2569,73 @@ test('P5 回归：章节自然序、首末章禁用与统计口径同源', async
 
 /* ===== 阶段 5.9 对话交接测试 T23–T25 ===== */
 
-test('T23 返回对话：优先恢复 handoff，持久化后切主区；布局不可用时可见失败', async (t) => {
-  const handoff = { mode: 'novel', workspace: '/tmp/handoff-novel', sessionId: 'session-novel', savedAt: 1 };
+test('T23 游戏返回对话：优先恢复 handoff，持久化后切主区；布局不可用时可见失败', async (t) => {
+  const handoff = { mode: 'game', workspace: '/tmp/handoff-game', sessionId: 'session-game', savedAt: 1 };
   const restored = await mountWorkbench(t, {
     seed: {
       'mycreator.handoff.v1': JSON.stringify(handoff),
       'mycreator.active_mode.v1': 'image',
       'mycreator.active_workspace.v1': '/tmp/stale',
     },
-    handlers: { workspace_scan: () => novelScan([chapter(1)]) },
   });
   await flush();
-  assert.equal([...restored.container.querySelectorAll('.mc-mode-pill')].find((node) => node.textContent === '小说').getAttribute('aria-pressed'), 'true');
-  assert.equal(restored.container.querySelector('.mc-workspace-bar .mc-input').value, '/tmp/handoff-novel');
+  assert.equal(restored.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '游戏');
+  assert.equal(restored.container.querySelector('.mc-workspace-bar .mc-input').value, '/tmp/handoff-game');
   await click(btnByText(restored.container, '返回对话'));
   await flush();
   assert.deepEqual(restored.layoutCalls, [null]);
   const saved = JSON.parse(restored.dom.window.localStorage.getItem('mycreator.handoff.v1'));
-  assert.equal(saved.mode, 'novel');
-  assert.equal(saved.workspace, '/tmp/handoff-novel');
-  assert.equal(saved.sessionId, 'session-novel');
+  assert.equal(saved.mode, 'game');
+  assert.equal(saved.workspace, '/tmp/handoff-game');
+  assert.equal(saved.sessionId, 'session-game');
   assert.match(restored.container.querySelector('.mc-banner').textContent, /未找到该工作区的会话/);
 
   const unavailable = await mountWorkbench(t, {
     withLayout: false,
-    seed: { 'mycreator.handoff.v1': JSON.stringify({ ...handoff, mode: 'game' }) },
+    seed: { 'mycreator.handoff.v1': JSON.stringify(handoff) },
   });
   await flush();
   await click(btnByText(unavailable.container, '返回对话'));
   await flush();
   assert.deepEqual(unavailable.layoutCalls, []);
   assert.match(unavailable.container.querySelector('.mc-banner').textContent, /未挂载 layout/);
+});
+
+test('T23 小说旧路径交接与外部打开只进入书架，不改游戏目录', async (t) => {
+  const handoff = { mode: 'novel', workspace: '/tmp/legacy-novel', sessionId: 'legacy-session', savedAt: 1 };
+  const restored = await mountNovelWorkbench(t, {
+    work: null,
+    seed: {
+      'mycreator.handoff.v1': JSON.stringify(handoff),
+      'mycreator.active_mode.v1': 'image',
+      'mycreator.active_workspace.v1': '/tmp/game',
+    },
+  });
+  assert.equal(restored.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, '小说');
+  assert.ok(restored.container.querySelector('.mc-novel-library'));
+  assert.equal(restored.container.querySelector('.mc-novel-composer'), null);
+  assert.equal(restored.dom.window.localStorage.getItem('mycreator.active_workspace.v1'), '/tmp/game');
+
+  const command = { action: 'open', mode: 'novel', workspace: '/tmp/legacy-novel', seq: 1 };
+  for (const allModes of [true, false]) {
+    let heartbeats = 0;
+    const opened = await mountWorkbench(t, {
+      allModes,
+      seed: GAME_SEED,
+      handlers: {
+        novel_library_list: () => ({ ok: true, works: [NOVEL_A] }),
+        // The first two heartbeats register the Client before the shell subscribes.
+        heartbeat: () => ({ ok: true, heartbeat: {}, uiCommand: ++heartbeats === 3 ? command : null }),
+      },
+    });
+    assert.deepEqual(opened.layoutCalls, ['mycreator']);
+    assert.equal(opened.container.querySelector('.mc-mode-pill[aria-pressed="true"]').textContent, allModes ? '小说' : '图片');
+    assert.equal(Boolean(opened.container.querySelector('.mc-novel-library')), allModes);
+    assert.equal(opened.container.querySelector('.mc-workspace-bar'), null);
+    assert.equal(opened.container.querySelector('.mc-novel-composer'), null);
+    assert.equal(opened.dom.window.localStorage.getItem('mycreator.active_workspace.v1'), '/tmp/game');
+    assert.equal(opened.fetchCalls.some((body) => body.workspace === command.workspace || body.activeWorkspace === command.workspace || body.action === 'novel_scan'), false);
+  }
 });
 
 const aiWaitReply = (text = '优化后的提示词') => (body) => ({
@@ -2360,7 +2875,9 @@ test('媒体润色携带上传参考图与作品图，按落盘路径生成关�
   };
   let prepareRequest;
   const prompts = [];
+  const imageBrowser = pngBrowserFixture();
   const mounted = await mountWorkbench(t, {
+    imageBrowser: imageBrowser.globals,
     seed: {
       'mycreator.active_workspace.v1': '/tmp/ws',
       'mycreator.works.v1': JSON.stringify([work]),
@@ -2396,13 +2913,7 @@ test('媒体润色携带上传参考图与作品图，按落盘路径生成关�
   assert.ok(picker, '应打开图片选择弹窗');
   const fileInput = picker.querySelector('input[type="file"]');
   assert.ok(fileInput, '弹窗内应提供本地图片输入');
-  const file = new mounted.dom.window.File(
-    [new mounted.dom.window.Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-    'upload.png',
-    { type: 'image/png' },
-  );
-  Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
-  await act(async () => { fileInput.dispatchEvent(new mounted.dom.window.Event('change', { bubbles: true })); });
+  await chooseImageFiles(mounted.dom, fileInput, [new File([pngFixture()], 'upload.png', { type: 'image/png' })]);
   for (let waited = 0; waited < 20 && !picker.querySelector('.mc-image-picker-card[data-source="local"]'); waited += 1) {
     await flush();
   }
@@ -2966,13 +3477,35 @@ test('图片选择器只列可用图片作品，参考图按上限多选并标�
   assert.equal(container.querySelector('.mc-ref-add[data-slot-role="reference"]'), null, '达到上限后不再提供添加入口');
 });
 
-test('图片选择器空作品时仍可添加本地图片，候选不自动选中且不进入作品库', async (t) => {
-  const { container, dom } = await mountWorkbench(t, {
+test('本地图导入时即按 2 MiB 压缩，润色与生成复用同一版参考图', async (t) => {
+  const imageBrowser = pngBrowserFixture();
+  const staged = new Map();
+  let polishRequest;
+  const maxBytes = 2 * 1024 * 1024;
+  const mounted = await mountWorkbench(t, {
+    imageBrowser: imageBrowser.globals,
+    sessionRows: [{ id: 'session-a', title: '图片润色测试会话', cwd: '/tmp/ws' }],
     handlers: {
       chat_works: () => ({ ok: true, submissions: [] }),
       submissions: () => ({ ok: true, submissions: [] }),
+      session_prepare_images: (body) => {
+        polishRequest = body;
+        if (body.images.some(({ url }) => Buffer.from(url.split(',')[1], 'base64').length > maxBytes)) {
+          return { ok: false, error: { code: 'attachment_too_large', message: '上传图片超过 2 MiB 上限' } };
+        }
+        return { ok: true, images: body.images.map(({ role }, index) => ({ role, path: `/tmp/ws/ref-${index}.png` })) };
+      },
+      session_prompt: (body) => ({ ok: true, accepted: true, sessionId: body.sessionId, requestId: body.requestId, beforeSeq: 17 }),
+      session_wait: aiWaitReply('参考图润色成功'),
+      media_stage_reference: (body) => {
+        const assetId = `30000000-0000-4000-8000-${String(staged.size + 1).padStart(12, '0')}`;
+        staged.set(assetId, body);
+        return { ok: true, assetId };
+      },
+      generate: acceptedMediaFixture,
     },
   });
+  const { container, dom, fetchCalls } = mounted;
   await flush();
   await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
   const dialog = container.querySelector('.mc-image-picker');
@@ -2984,41 +3517,100 @@ test('图片选择器空作品时仍可添加本地图片，候选不自动选�
   const confirm = dialog.querySelector('.mc-image-picker-confirm');
   assert.equal(confirm.disabled, true);
 
-  const invalid = new dom.window.File(['not image'], 'notes.txt', { type: 'text/plain' });
-  await chooseImageFiles(dom, input, [invalid]);
-  await flush();
-  assert.match(dialog.querySelector('.mc-notice.error').textContent, /仅支持上传图片格式/);
-  assert.equal(dialog.querySelector('.mc-image-picker-card[data-source="local"]'), null);
-  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '非法图片不得修改草稿');
-
-  const oversized = { name: 'huge.png', type: 'image/png', size: 2 * 1024 * 1024 + 1 };
-  const valid = new dom.window.File(
-    [new dom.window.Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-    'upload.png',
-    { type: 'image/png' },
-  );
-  await chooseImageFiles(dom, input, [oversized, valid]);
-  for (let waited = 0; waited < 20 && !dialog.querySelector('.mc-image-picker-card[data-source="local"]'); waited += 1) {
+  const invalid = new File(['not image'], 'notes.txt', { type: 'text/plain' });
+  const edgeImage = pngFixture(512, 512, maxBytes + 1);
+  const largeImage = pngFixture(640, 640, 6 * 1024 * 1024);
+  const fitsImage = pngFixture(400, 400, maxBytes);
+  await chooseImageFiles(dom, input, [
+    invalid,
+    new File([edgeImage], 'edge.png', { type: 'image/png' }),
+    new File([largeImage], 'large.png', { type: 'image/png' }),
+    new File([fitsImage], 'fits.png', { type: 'image/png' }),
+  ]);
+  for (let waited = 0; waited < 30 && dialog.querySelectorAll('.mc-image-picker-card[data-source="local"]').length < 3; waited += 1) {
     await flush();
   }
-  const localCard = dialog.querySelector('.mc-image-picker-card[data-source="local"]');
-  assert.ok(localCard, '合法本地图片应成为候选');
-  assert.match(localCard.querySelector('.mc-image-picker-prompt').textContent, /upload\.png/);
-  assert.match(dialog.querySelector('.mc-notice.error').textContent, /单张参考图请小于 2 MiB/);
-  assert.equal(dialog.querySelectorAll('.mc-image-picker-card[data-source="local"]').length, 1, '超限文件不得新增候选');
-  assert.equal(localCard.getAttribute('aria-pressed'), 'false', '本地候选不得自动选中');
+  assert.match(dialog.querySelector('.mc-notice.error').textContent, /notes\.txt|仅支持上传图片格式/);
+  assert.equal(dialog.querySelectorAll('.mc-image-picker-card[data-source="local"]').length, 3, '同批错误不妨碍合法图片导入');
+  assert.match(pickerCardByPrompt(dialog, 'edge.png').textContent, /已按当前限制压缩/, '超过 2 MiB 一字节也在选图阶段压缩');
+  assert.match(pickerCardByPrompt(dialog, 'large.png').textContent, /已按当前限制压缩/);
+  assert.doesNotMatch(pickerCardByPrompt(dialog, 'fits.png').textContent, /已按当前限制压缩/);
+  assert.equal(pickerCardByPrompt(dialog, 'edge.png').getAttribute('aria-pressed'), 'false', '本地候选不得自动选中');
   assert.equal(confirm.disabled, true);
   assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '确认前不得写入草稿');
-  await click(localCard);
-  await click(confirm);
-  await flush();
-  assert.equal(container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"]').length, 1);
-  assert.equal(JSON.parse(dom.window.localStorage.getItem('mycreator.works.v1') || '[]').length, 0, '本地图片不得写入作品库');
+  await click(pickerCardByPrompt(dialog, 'large.png'));
+  await click(btnByText(dialog, '取消'));
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled').length, 0, '取消不修改角色绑定');
 
   await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
   const reopened = container.querySelector('.mc-image-picker');
-  assert.equal(reopened.querySelector('.mc-image-picker-card[data-source="local"]'), null, '重新打开不保留上次本地候选');
+  assert.equal(reopened.querySelectorAll('.mc-image-picker-card[data-source="local"]').length, 3, '同一工作台重开后可以复选');
   assert.match(reopened.querySelector('.mc-image-picker-empty').textContent, /暂无可选图片作品/);
+  assert.equal(pickerCardByPrompt(reopened, 'large.png').getAttribute('aria-pressed'), 'false', '取消仅丢弃本次勾选');
+  await click(pickerCardByPrompt(reopened, 'large.png'));
+  await click(pickerCardByPrompt(reopened, 'edge.png'));
+  await click(pickerCardByPrompt(reopened, 'fits.png'));
+  await click(reopened.querySelector('.mc-image-picker-confirm'));
+  await flush();
+  assert.equal(container.querySelectorAll('.mc-ref-slot.filled[data-slot-role="reference"]').length, 3);
+  assert.equal(JSON.parse(dom.window.localStorage.getItem('mycreator.works.v1') || '[]').length, 0, '本地图片不得写入作品库');
+  assert.equal(fetchCalls.some((body) => ['media_stage_reference', 'prepare', 'generate'].includes(body.action)), false, '仅选图不上传也不提交');
+
+  await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
+  const populated = container.querySelector('.mc-image-picker');
+  for (const name of ['large.png', 'edge.png', 'fits.png']) {
+    const card = pickerCardByPrompt(populated, name);
+    assert.equal(card.disabled, true, '已绑定的本地图可见且不可重复添加');
+    assert.match(card.textContent, /已添加/);
+  }
+  await click(btnByText(populated, '取消'));
+
+  const encodeCountAtConfirm = imageBrowser.encoded.length;
+  const [snapshot] = await mediaSnapshot(mounted, '生成时提交已确认的本地图');
+  assert.deepEqual(snapshot.references.map(({ role, type }) => [role, type]), Array.from({ length: 3 }, () => ['reference', 'image']));
+  assert.equal(staged.size, 3);
+  assert.ok(imageBrowser.encoded.some(({ width, height }) => width <= 640 && height <= 640), '超出实际预算的图应进入 Canvas 压缩');
+  assert.equal(snapshot.references.every((ref) => ref.leaseId && staged.get(ref.stagedId)?.leaseId === ref.leaseId && !ref.url), true, '快照只用私有引用，不带预览 URL');
+  const generationData = snapshot.references.map((ref) => staged.get(ref.stagedId).dataUrl);
+  const [compressed, boundaryCompressed, original] = generationData.map((dataUrl) => {
+    assert.match(dataUrl, /^data:image\/png;base64,/);
+    return Buffer.from(dataUrl.split(',')[1], 'base64');
+  });
+  assert.ok(compressed.length <= maxBytes && boundaryCompressed.length <= maxBytes);
+  assert.deepEqual(original, fitsImage, '正好 2 MiB 且已合规的图片必须保留原字节');
+
+  await click(btnByText(container, 'DeepSeek 润色'));
+  for (let waited = 0; waited < 20 && !container.querySelector('.mc-session-modal'); waited += 1) await flush();
+  const modal = container.querySelector('.mc-session-modal');
+  assert.ok(modal);
+  await click([...modal.querySelectorAll('.mc-session-option')].find((button) => button.textContent.includes('图片润色测试会话')));
+  await click(modal.querySelector('.mc-session-confirm'));
+  await flush();
+  assert.deepEqual(polishRequest.images.map(({ url }) => url), generationData, '润色附件必须与生成暂存使用同一份选图结果，顺序不变');
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, '参考图润色成功');
+  assert.equal(imageBrowser.encoded.length, encodeCountAtConfirm, '点击润色和生成不应重新编码确认时的压缩结果');
+});
+
+test('Host 拒绝暂存参考图时展示实际阶段和原因，不误报读取失败', async (t) => {
+  const { container, dom, fetchCalls } = await mountWorkbench(t, {
+    imageBrowser: pngBrowserFixture().globals,
+    handlers: {
+      media_stage_reference: () => ({ ok: false, error: { code: 'invalid_reference', message: '/private/path/fake-file.png' } }),
+    },
+  });
+  await click(container.querySelector('.mc-ref-add[data-slot-role="reference"]'));
+  const dialog = container.querySelector('.mc-image-picker');
+  await chooseImageFiles(dom, dialog.querySelector('input[type="file"]'), [new File([pngFixture(32)], 'local.png', { type: 'image/png' })]);
+  for (let i = 0; i < 20 && !pickerCardByPrompt(dialog, 'local.png'); i++) await flush();
+  await click(pickerCardByPrompt(dialog, 'local.png'));
+  await click(dialog.querySelector('.mc-image-picker-confirm'));
+  await act(async () => setInputValue(dom, container.querySelector('.mc-composer .mc-textarea'), '暂存格式失败'));
+  await click(container.querySelector('.mc-send-circle'));
+  for (let i = 0; i < 20 && !container.querySelector('.mc-composer .mc-notice.error'); i++) await flush();
+  const failure = container.querySelector('.mc-composer .mc-notice.error').textContent;
+  assert.match(failure, /第 1 张参考素材：.*暂存时未通过图片格式校验/);
+  assert.doesNotMatch(failure, /读取图片失败|\/private\/path/);
+  assert.equal(fetchCalls.some((call) => call.action === 'prepare' || call.action === 'generate'), false);
 });
 
 test('首帧与尾帧选择器单张选择、可替换且互不改写', async (t) => {
@@ -3355,16 +3947,16 @@ test('游戏和小说作品卡片可切换当前项目与章节', async (t) => {
   await flush();
 
   const reads = [];
-  const novel = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
+  const novel = await mountNovelWorkbench(t, {
     handlers: {
-      workspace_scan: () => novelScan([chapter(1), chapter(2)]),
-      workspace_read: (body) => { reads.push(body.path); return { ok: true, content: `# ${body.path}` }; },
+      novel_scan: () => novelScan([chapter(1), chapter(2)]),
+      novel_status: () => initializedNovelStatus('测试小说', 2),
+      novel_file_read: (body) => { reads.push(body.path); return { ok: true, content: `# ${body.path}` }; },
     },
   });
   await flush();
   const novelCards = novel.container.querySelectorAll('.mc-project-card.novel');
-  assert.equal(novelCards.length, 2, '正文章节必须呈现为我的作品卡片');
+  assert.equal(novelCards.length, 2, '作品详情保留正文章节卡片');
   await click(novelCards[1]);
   await flush();
   assert.equal(reads.at(-1), '正文/第2章.md');
@@ -3898,179 +4490,6 @@ test('游戏 AI 创建在会话选择弹窗取消时保留项目且不发送指�
   assert.equal(fetchCalls.some((body) => ['session_create', 'session_prompt'].includes(body.action)), false);
 });
 
-test('小说 AI 续写入口先打开会话选择弹窗，确认后投递提示词', async (t) => {
-  const prompts = [];
-  const { container, fetchCalls } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
-    sessionRows: [{ id: 'novel-session', title: 'Novel Session', cwd: '/tmp/novel' }],
-    handlers: {
-      workspace_scan: () => novelScan([chapter(1)]),
-      workspace_read: () => ({ ok: true, content: '# 第一章\n夜色沉沉' }),
-      session_prompt: (body) => {
-        prompts.push(body);
-        return { ok: true, accepted: true, sessionId: body.sessionId, requestId: body.requestId, beforeSeq: 77 };
-      },
-      session_wait: aiWaitReply('续写结果'),
-    },
-  });
-  await flush();
-  const fileButton = container.querySelector('.mc-file-btn');
-  assert.ok(fileButton, '小说正文应出现在文件列表中');
-  await click(fileButton);
-  await flush();
-  const aiButton = btnByText(container, '让 DeepSeek 续写/审校');
-  assert.ok(aiButton, '打开章节后应提供小说 AI 入口');
-  await click(aiButton);
-  await flush();
-
-  const modal = container.querySelector('.mc-session-modal');
-  assert.ok(modal, '小说 AI 入口必须打开会话选择弹窗');
-  assert.equal(fetchCalls.some((body) => body.action === 'session_prompt'), false, '未确认前不得投递');
-  await click(btnByText(modal, 'Novel Session'));
-  await click(modal.querySelector('.mc-session-confirm'));
-  await flush();
-
-  assert.equal(prompts.length, 1);
-  assert.equal(prompts[0].sessionId, 'novel-session');
-  assert.match(prompts[0].prompt, /请基于以下工作区与文件协助续写或润色/);
-  assert.match(prompts[0].prompt, /\/tmp\/novel \/ 正文\/第1章\.md/);
-  assert.match(prompts[0].prompt, /夜色沉沉/);
-  assert.equal(prompts[0].prompt.includes('最后只需要给出润色提示词'), false, '小说动作不得附加媒体润色输出约束');
-  await click(btnByText(container, '写作编辑'));
-  assert.equal(editorOf(container).value, '# 第一章\n夜色沉沉续写结果');
-});
-
-test('小说 AI 等待期间在章节内容区显示遮罩，完成后在光标处插入并标记未保存', async (t) => {
-  let finishWait;
-  const mounted = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
-    sessionRows: [{ id: 'novel-session', title: 'Novel Session', cwd: '/tmp/novel' }],
-    handlers: {
-      workspace_scan: () => novelScan([chapter(1)]),
-      workspace_read: () => ({ ok: true, content: '前面后面' }),
-      session_prompt: (body) => ({ ok: true, accepted: true, sessionId: body.sessionId, requestId: body.requestId, beforeSeq: 42 }),
-      session_wait: (_body, init) => {
-        const pending = pendingResponse(init);
-        finishWait = pending.resolve;
-        return pending.promise;
-      },
-    },
-  });
-  await flush();
-  await click(mounted.container.querySelector('.mc-file-btn'));
-  await flush();
-  await click(btnByText(mounted.container, '写作编辑'));
-  await flush();
-  const editor = editorOf(mounted.container);
-  assert.equal(editor.value, '前面后面');
-  await act(async () => { editor.focus(); editor.setSelectionRange(2, 2); });
-  await click(btnByText(mounted.container, '让 DeepSeek 续写/审校'));
-  await flush();
-  const modal = mounted.container.querySelector('.mc-session-modal');
-  assert.ok(modal);
-  await click(btnByText(modal, 'Novel Session'));
-  await click(modal.querySelector('.mc-session-confirm'));
-  await flush();
-
-  assert.equal(mounted.container.querySelector('.mc-session-modal'), null);
-  const novelAiButton = btnByText(mounted.container, '让 DeepSeek 续写/审校');
-  assert.ok(novelAiButton);
-  assert.equal(novelAiButton.disabled, true, 'AI 等待期间小说发起按钮必须禁用');
-  assert.equal(novelAiButton.getAttribute('aria-busy'), null, '小说 AI 发起按钮不得显示 loading 状态');
-  assert.equal(novelAiButton.querySelector('.mc-spinner'), null);
-  const paneVeil = mounted.container.querySelector('.mc-ai-host.fill .mc-ai-veil');
-  assert.ok(paneVeil, '小说 AI 等待期间必须用遮罩覆盖章节内容区');
-  assert.match(paneVeil.textContent, /正在等待「Novel Session」回复/);
-  assert.equal(editorOf(mounted.container).readOnly, true);
-  await click(btnByText(paneVeil, '打开 DeepSeek 对话'));
-  assert.deepEqual(mounted.openSessionCalls, ['novel-session'], '章节遮罩按钮必须跳到目标小说会话');
-  assert.equal(editorOf(mounted.container).value, '前面后面');
-  await act(async () => {
-    finishWait({ ok: true, completed: true, reason: 'idle', sessionId: 'novel-session', text: '【续写片段】' });
-  });
-  await flush();
-
-  assert.equal(editorOf(mounted.container).value, '前面【续写片段】后面');
-  assert.equal(mounted.container.querySelector('.mc-ai-veil'), null, '等待完成后移除章节遮罩');
-  assert.equal(editorOf(mounted.container).readOnly, false);
-  assert.equal(btnByText(mounted.container, '保存修改').disabled, false, '插入后应标记未保存');
-});
-
-test('小说保存进行期间禁用 AI 续写/审校入口，保存完成后恢复', async (t) => {
-  let finishWrite;
-  let writeRequest;
-  const { container, dom } = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
-    handlers: {
-      workspace_scan: () => novelScan([chapter(1)]),
-      workspace_read: () => ({ ok: true, content: '原始正文' }),
-      workspace_write: (body, init) => {
-        writeRequest = body;
-        const pending = pendingResponse(init);
-        finishWrite = pending.resolve;
-        return pending.promise;
-      },
-    },
-  });
-  await flush();
-  await click(btnByText(container, '写作编辑'));
-  await act(async () => { setInputValue(dom, editorOf(container), '已修改正文'); });
-  assert.equal(btnByText(container, '让 DeepSeek 续写/审校').disabled, false);
-  await click(btnByText(container, '保存修改'));
-  await flush();
-
-  assert.ok(writeRequest, '应已进入保存请求');
-  const aiButton = btnByText(container, '让 DeepSeek 续写/审校');
-  assert.equal(aiButton.disabled, true, '保存期间必须禁用 AI 入口');
-  await click(aiButton);
-  assert.equal(container.querySelector('.mc-session-modal'), null);
-  await act(async () => {
-    finishWrite({ ok: true, path: writeRequest.path, bytes: writeRequest.content.length });
-  });
-  await flush();
-  assert.equal(btnByText(container, '让 DeepSeek 续写/审校').disabled, false, '保存结束后恢复 AI 入口');
-});
-
-test('小说 AI 等待期间切换章节不写入新章节并提示未写入', async (t) => {
-  let finishWait;
-  const mounted = await mountWorkbench(t, {
-    seed: NOVEL_SEED,
-    sessionRows: [{ id: 'novel-session', title: 'Novel Session', cwd: '/tmp/novel' }],
-    handlers: {
-      workspace_scan: () => novelScan([chapter(1), chapter(2)]),
-      workspace_read: (body) => ({ ok: true, content: body.path === '正文/第2章.md' ? '第二章正文' : '第一章正文' }),
-      session_prompt: (body) => ({ ok: true, accepted: true, sessionId: body.sessionId, requestId: body.requestId, beforeSeq: 51 }),
-      session_wait: (_body, init) => {
-        const pending = pendingResponse(init);
-        finishWait = pending.resolve;
-        return pending.promise;
-      },
-    },
-  });
-  await flush();
-  await click(mounted.container.querySelectorAll('.mc-file-btn')[0]);
-  await flush();
-  await click(btnByText(mounted.container, '让 DeepSeek 续写/审校'));
-  await flush();
-  const modal = mounted.container.querySelector('.mc-session-modal');
-  assert.ok(modal);
-  await click(btnByText(modal, 'Novel Session'));
-  await click(modal.querySelector('.mc-session-confirm'));
-  await flush();
-  assert.ok(finishWait, '等待请求应已发出');
-  await click(mounted.container.querySelectorAll('.mc-file-btn')[1]);
-  await flush();
-  await act(async () => {
-    finishWait({ ok: true, completed: true, reason: 'idle', sessionId: 'novel-session', text: '不应写入新章节' });
-  });
-  await flush();
-
-  assert.match(mounted.container.querySelector('.mc-toast').textContent, /AI 结果未写入/);
-  await click(btnByText(mounted.container, '写作编辑'));
-  assert.equal(editorOf(mounted.container).value, '第二章正文');
-});
-
-
 test('媒体作品按当前模式过滤，紧凑卡片只显示状态粗点且清理不跨类型', async (t) => {
   const works = [
     { id: 'image-ok', submissionId: 'image-ok', type: 'image', status: 'succeeded', prompt: '成功图片', createdAt: 4, artifacts: [{ url: 'https://example.com/image-ok.png', state: 'available', kind: 'image' }] },
@@ -4464,6 +4883,22 @@ test('保存设置保留遗留自定义渠道的启用语义', async (t) => {
   const legacy = saved.patch.channels.find((channel) => channel.id === 'legacy-custom');
   assert.equal(legacy.enabled, true, '保存预置服务商不得禁用遗留自定义渠道');
   assert.equal(legacy.apiKey, '', 'Client 不得回传或清空既有密钥');
+});
+
+test('保存其他渠道时不覆盖已有百炼业务空间端点', async (t) => {
+  const preset = { id: 'aliyun', provider: 'aliyun', name: '百炼', baseUrl: 'https://dashscope.aliyuncs.com/api/v1', imageModel: 'qwen-image-3.0-pro', videoModel: 'wan3.0-video', models: [{ id: 'qwen-image-3.0-pro', type: 'image' }, { id: 'wan3.0-video', type: 'video' }] };
+  const stored = 'https://workspace-example.cn-beijing.maas.aliyuncs.com/api/v1';
+  const state = testState([testChannel('minimax'), testChannel('aliyun', { baseUrl: stored })], { providerPresets: [...TEST_PROVIDER_PRESETS, preset] });
+  let saved;
+  const { container } = await mountWorkbench(t, { handlers: {
+    state: () => state,
+    config: (body) => { saved = body.patch; return { ok: true, ...state }; },
+  } });
+  await flush();
+  await click(container.querySelector('button[aria-label="渠道与控制台设置"]'));
+  await click(btnByText(container.querySelector('[role="dialog"]'), '保存'));
+  await flush();
+  assert.equal(saved.channels.find((channel) => channel.id === 'aliyun').baseUrl, stored);
 });
 
 test('默认模型 Tab 支持键盘切换与 ARIA，初始优先 imageChannelId', async (t) => {
@@ -5303,4 +5738,521 @@ test('六个案例库预览使用缩略图，点击灯箱才加载原始远程 U
   await click(section.querySelector('.mc-insp-visual'));
   await flush();
   assert.equal(section.querySelector('.mc-insp-lightbox-image img').getAttribute('src'), original, '灯箱必须加载原始远程 URL');
+});
+
+/* ===== 小说流水线工作台契约 ===== */
+
+const readyNovelOutline = (chapter = 2) => ({
+  chapter,
+  found: true,
+  ready: true,
+  path: `大纲/细纲_第${String(chapter).padStart(3, '0')}章.md`,
+  chars: 120,
+  ambiguous: false,
+  candidates: [`大纲/细纲_第${String(chapter).padStart(3, '0')}章.md`],
+  reason: 'ready',
+});
+
+const makeNovelStages = (overrides = {}) => Object.fromEntries(
+  ['brief', 'context_pack', 'draft', 'checks', 'review', 'commit', 'projection'].map((stage) => [stage, { status: overrides[stage] || 'pending' }]),
+);
+
+const makeNovelRun = (overrides = {}) => ({
+  schema_version: 1,
+  runId: 'r-20261216-abc123',
+  action: 'write_next',
+  chapter: 2,
+  instruction: '测试要求',
+  status: 'running',
+  currentStage: 'draft',
+  sessionId: 'novel-session',
+  stateRevisionAtStart: 2,
+  startedAt: '2026-12-16T00:00:00.000Z',
+  updatedAt: '2026-12-16T00:00:00.000Z',
+  stages: makeNovelStages({ brief: 'succeeded', context_pack: 'succeeded', draft: 'running' }),
+  artifacts: ['context-pack.json', 'context-pack.md'],
+  active: true,
+  ...overrides,
+});
+
+function novelReviewReadHandler(run, draft, extra = {}) {
+  const base = `.novel/runs/${run.runId}`;
+  const files = {
+    [`${base}/review-verified.json`]: JSON.stringify({
+      schema_version: 1,
+      runId: run.runId,
+      chapter: run.chapter,
+      targetHash: 'sha256-12:test',
+      summary: { blocker: 1, major: 0, minor: 0, source_mismatch: 1, findings: 2 },
+      findings: extra.findings || [],
+    }),
+    [`${base}/checks.json`]: JSON.stringify({
+      schema_version: 1,
+      runId: run.runId,
+      chapter: run.chapter,
+      target: 'draft.md',
+      checkedAt: '2026-12-16T00:00:00.000Z',
+      errors: extra.errors || [],
+      warnings: extra.warnings || [],
+      stats: { chars: 2100, paragraphs: 5, repetitionRatio: 0 },
+    }),
+    [`${base}/draft.md`]: draft,
+  };
+  if (extra.revisionText) files[`${base}/revision.md`] = extra.revisionText;
+  if (extra.revisionNotes) files[`${base}/revision-notes.json`] = JSON.stringify({ schema_version: 1, notes: extra.revisionNotes });
+  if (extra.revisionErrors) files[`${base}/checks-revision.json`] = JSON.stringify({ schema_version: 1, errors: extra.revisionErrors, warnings: [], stats: {} });
+  return (body) => {
+    if (typeof files[body.path] === 'string') return { ok: true, content: files[body.path] };
+    return { ok: true, content: '' };
+  };
+}
+
+test('小说工作台：对话框式输入卡、上下文条、自定义选择器与键盘提交', async (t) => {
+  const runStarts = [];
+  let runs = [];
+  const outline = readyNovelOutline(2);
+  const work = { ...NOVEL_A, title: '长夜行舟' };
+  const baseStatus = initializedNovelStatus(work.title, 1, {
+    stateRevision: 2,
+    openForeshadows: 2,
+    outlines: [outline],
+    outline,
+    counts: { chapterCount: 1, totalWords: 2100 },
+  });
+  const mounted = await mountNovelWorkbench(t, {
+    works: [work, NOVEL_B], work,
+    sessionRows: [
+      { id: 'novel-session', title: 'Novel Session', cwd: '/tmp/novel', workspaceId: work.workspaceId },
+      { id: 'other-book-session', title: 'Other Book Session', cwd: '/tmp/novel-b', workspaceId: NOVEL_B.workspaceId },
+      { id: 'changed-cwd-session', title: 'Changed CWD Session', cwd: '/tmp/other', workspaceId: work.workspaceId },
+    ],
+    handlers: {
+      novel_status: () => ({ ...baseStatus, runs, currentRun: runs[0] || null }),
+      novel_scan: () => novelScan([chapter(1)]),
+      novel_file_read: () => ({ ok: true, content: '# 第1章\n\n正文' }),
+      novel_session_choices: () => ({ ok: true, sessionIds: ['novel-session'] }),
+      novel_run_start: (body) => {
+        runStarts.push(body);
+        const run = makeNovelRun({ chapter: body.chapter, sessionId: body.sessionId, status: 'running', stages: makeNovelStages({ brief: 'running' }) });
+        runs = [run];
+        return { ok: true, run };
+      },
+    },
+  });
+  await flush();
+  const { container, dom, fetchCalls } = mounted;
+  assert.equal(container.querySelectorAll('select').length, 0, '小说工作台不得出现原生 select');
+  assert.ok(container.querySelector('.mc-composer .mc-textarea'), '应有对话框式多行输入');
+  assert.ok(container.querySelector('.mc-send-circle'), '应有圆形提交按钮');
+  assert.ok(container.querySelectorAll('.mc-composer-bar .mc-select-trigger').length >= 2, '动作与章节应使用 JimengSelect');
+  const contextText = container.querySelector('.mc-novel-context').textContent;
+  assert.match(contextText, /长夜行舟/);
+  assert.match(contextText, /rev 2/);
+  assert.match(contextText, /未回收伏笔 2/);
+  assert.match(contextText, /细纲_第002章\.md/);
+  assert.equal(container.querySelector('.mc-send-circle').disabled, true, '空输入时主提交禁用');
+
+  const textarea = container.querySelector('.mc-composer .mc-textarea');
+  await act(async () => { setInputValue(dom, textarea, '请写第 2 章，收紧节奏'); });
+  assert.equal(container.querySelector('.mc-send-circle').disabled, false, '填写写作要求后可提交');
+  await act(async () => {
+    textarea.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }));
+  });
+  await flush();
+  const modal = container.querySelector('.mc-session-modal');
+  assert.ok(modal, '提交前必须打开统一会话选择弹窗');
+  assert.equal(runStarts.length, 0, '确认会话前不得调用 novel_run_start');
+  assert.match(modal.textContent, /选择小说流水线会话/);
+  assert.doesNotMatch(modal.textContent, /Other Book Session|Changed CWD Session/, '只呈现 Host 验证过的会话');
+  assert.deepEqual(fetchCalls.filter((body) => body.action === 'novel_session_choices'), [{ action: 'novel_session_choices', novelId: work.novelId }]);
+  await click(btnByText(modal, 'Novel Session'));
+  await click(modal.querySelector('.mc-session-confirm'));
+  await flush();
+  assert.equal(runStarts.length, 1);
+  assert.equal(runStarts[0].runAction, 'write_next');
+  assert.equal(runStarts[0].chapter, 2);
+  assert.equal(runStarts[0].instruction, '请写第 2 章，收紧节奏');
+  assert.equal(runStarts[0].sessionId, 'novel-session');
+  assert.equal(fetchCalls.some((body) => ['session_create', 'novel_session_create'].includes(body.action)), false, '选择已有会话不得创建新会话');
+  assert.equal(dom.window.localStorage.getItem(novelPromptKey(work)), null, '提交成功后清空写作要求草稿');
+  assert.ok(container.querySelector('.mc-novel-run-card'), '启动后应显示七阶段流水线卡片');
+});
+
+test('小说工作台：新建会话经 novel_session_create 后携带 sessionId 启动，取消零副作用', async (t) => {
+  const calls = [];
+  let runs = [];
+  const outline = readyNovelOutline(2);
+  const status = initializedNovelStatus('长夜行舟', 1, { stateRevision: 2, outlines: [outline], outline });
+  const mounted = await mountNovelWorkbench(t, {
+    handlers: {
+      novel_status: () => ({ ...status, runs, currentRun: runs[0] || null }),
+      novel_scan: () => novelScan([]),
+      novel_session_create: (body) => { calls.push(['create', body]); return { ok: true, sessionId: 'created-session' }; },
+      novel_run_start: (body) => {
+        calls.push(['start', body]);
+        const run = makeNovelRun({ sessionId: body.sessionId });
+        runs = [run];
+        return { ok: true, run };
+      },
+    },
+  });
+  await flush();
+  const { container, dom, fetchCalls } = mounted;
+  await act(async () => { setInputValue(dom, container.querySelector('.mc-composer .mc-textarea'), '写第二章'); });
+  await flush();
+  await click(container.querySelector('.mc-send-circle'));
+  await flush();
+  let modal = container.querySelector('.mc-session-modal');
+  assert.ok(modal);
+  await click(modal.querySelector('.mc-session-cancel'));
+  await flush();
+  assert.equal(calls.length, 0, '取消会话选择不得创建会话或启动运行');
+  assert.equal(fetchCalls.some((body) => body.action === 'session_create'), false, '小说不得使用通用新建会话路由');
+  assert.equal(container.querySelector('.mc-session-modal'), null);
+
+  await click(container.querySelector('.mc-send-circle'));
+  await flush();
+  modal = container.querySelector('.mc-session-modal');
+  await click(modal.querySelector('.mc-session-option-new'));
+  await click(modal.querySelector('.mc-session-confirm'));
+  await flush();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], ['create', { action: 'novel_session_create', novelId: NOVEL_A.novelId }]);
+  assert.equal(calls[1][0], 'start');
+  assert.equal(calls[1][1].sessionId, 'created-session');
+});
+
+test('小说工作台：七阶段顺序、查看对话按 ID 交接、取消与失败重试', async (t) => {
+  let current = makeNovelRun();
+  const cancelCalls = [];
+  const resumeCalls = [];
+  const outline = readyNovelOutline(2);
+  const baseStatus = initializedNovelStatus('长夜行舟', 1, { stateRevision: 2, outlines: [outline], outline });
+  const mounted = await mountNovelWorkbench(t, {
+    handlers: {
+      novel_status: () => ({ ...baseStatus, runs: [current], currentRun: current }),
+      novel_scan: () => novelScan([]),
+      novel_run_cancel: (body) => {
+        cancelCalls.push(body);
+        current = { ...current, status: 'cancelled', stages: makeNovelStages({ brief: 'succeeded', context_pack: 'succeeded', draft: 'failed' }), error: { code: 'novel_run_cancelled', message: '运行已取消' } };
+        return { ok: true, run: current, cancelled: true };
+      },
+      novel_run_resume: (body) => {
+        resumeCalls.push(body);
+        current = { ...current, status: 'running', error: undefined, stages: makeNovelStages({ brief: 'succeeded', context_pack: 'succeeded', draft: 'running' }) };
+        return { ok: true, run: current, resumed: true };
+      },
+    },
+  });
+  await flush();
+  const { container, dom, openSessionCalls, remount } = mounted;
+  const stages = [...container.querySelectorAll('.mc-novel-stage')];
+  assert.deepEqual(stages.map((node) => node.getAttribute('data-stage')), ['brief', 'context_pack', 'draft', 'checks', 'review', 'commit', 'projection']);
+  assert.equal(stages[2].getAttribute('data-stage-status'), 'running');
+  assert.match(container.querySelector('.mc-novel-stage.running .mc-novel-stage-state').textContent, /运行中/);
+  assert.ok(container.querySelector('.mc-novel-waiting'), 'AI 等待期间卡片应显示等待态');
+  await click(btnByText(container.querySelector('.mc-novel-waiting'), '查看对话'));
+  assert.deepEqual(openSessionCalls, ['novel-session']);
+  const handoff = JSON.parse(dom.window.localStorage.getItem('mycreator.handoff.v1'));
+  assert.equal(handoff.mode, 'novel');
+  assert.equal(handoff.workspace, '', '小说交接不持久化目录');
+  assert.equal(handoff.sessionId, 'novel-session');
+  assert.equal(dom.window.sessionStorage.getItem('mycreator.novel.handoff.v1'), NOVEL_A.novelId);
+
+  await remount();
+  await flush();
+  assert.match(container.querySelector('.mc-novel-context').textContent, new RegExp(NOVEL_A.title));
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'running');
+  assert.equal(dom.window.sessionStorage.getItem('mycreator.novel.handoff.v1'), null, '恢复只消费一次交接');
+
+  await click(btnByText(container.querySelector('.mc-novel-run-card'), '取消运行'));
+  await flush();
+  assert.equal(cancelCalls.length, 1);
+  assert.equal(cancelCalls[0].runId, current.runId);
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'cancelled');
+  assert.ok(btnByText(container.querySelector('.mc-novel-run-card'), '从失败阶段重试'));
+  await click(btnByText(container.querySelector('.mc-novel-run-card'), '从失败阶段重试'));
+  await flush();
+  assert.equal(resumeCalls.length, 1);
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'running');
+
+  await remount();
+  assert.ok(container.querySelector('.mc-novel-library'), '交接已消费后，普通打开回到书架');
+  assert.equal(container.querySelector('.mc-novel-run-card'), null);
+});
+
+test('小说工作台：轮询推进阶段状态并在终态停止', async (t) => {
+  let current = makeNovelRun();
+  let runStatusCalls = 0;
+  const baseStatus = initializedNovelStatus('长夜行舟', 1, { stateRevision: 2, outlines: [readyNovelOutline(2)], outline: readyNovelOutline(2) });
+  const mounted = await mountNovelWorkbench(t, {
+    fakeTimers: true,
+    handlers: {
+      novel_status: () => ({ ...baseStatus, runs: [current], currentRun: current }),
+      novel_scan: () => novelScan([]),
+      novel_run_status: () => {
+        runStatusCalls += 1;
+        current = {
+          ...current,
+          status: 'succeeded',
+          currentStage: 'projection',
+          stages: makeNovelStages({
+            brief: 'succeeded', context_pack: 'succeeded', draft: 'succeeded', checks: 'succeeded',
+            review: 'succeeded', commit: 'succeeded', projection: 'succeeded',
+          }),
+        };
+        return { ok: true, run: current, runs: [current] };
+      },
+    },
+  });
+  await flush();
+  assert.equal(runStatusCalls, 0, '挂载时只读 novel_status，不立即轮询');
+  assert.ok(mounted.scheduled.some((item) => item.ms === 1500 && !item.cleared && !item.used), '运行中应安排 1.5 秒轮询');
+  await act(async () => { await mounted.runNextTimer((item) => item.ms === 1500); });
+  await flush();
+  assert.equal(runStatusCalls, 1);
+  assert.equal(mounted.container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'succeeded');
+  const pendingPoll = mounted.scheduled.filter((item) => item.ms === 1500 && !item.cleared && !item.used);
+  assert.equal(pendingPoll.length, 0, '终态后不得继续调度轮询');
+});
+
+test('小说工作台：已提交章节的投影恢复仅针对当前作品和运行', async (t) => {
+  let run = makeNovelRun({ status: 'projection_pending', currentStage: 'projection', active: false });
+  const outline = readyNovelOutline(3);
+  const { container, dom, fetchCalls } = await mountNovelWorkbench(t, {
+    works: [NOVEL_A, NOVEL_B], work: NOVEL_B,
+    handlers: {
+      novel_status: () => initializedNovelStatus(NOVEL_B.title, 2, {
+        pendingProjection: run.status === 'projection_pending', runs: [run], currentRun: run, outlines: [outline], outline,
+      }),
+      novel_scan: () => novelScan([chapter(1), chapter(2)]),
+      novel_project_rebuild: () => {
+        run = { ...run, status: 'succeeded' };
+        return { ok: true, run };
+      },
+    },
+  });
+  const submit = container.querySelector('.mc-send-circle');
+  await act(async () => { setInputValue(dom, container.querySelector('.mc-novel-composer .mc-textarea'), '下一章的写作要求'); });
+  assert.equal(submit.disabled, true, '投影未完成时不得启动后续章节');
+  await click(btnByText(container.querySelector('.mc-novel-run-card'), '重建投影'));
+  await flush();
+  assert.deepEqual(fetchCalls.filter(({ action }) => action === 'novel_project_rebuild'), [
+    { action: 'novel_project_rebuild', novelId: NOVEL_B.novelId, runId: run.runId },
+  ]);
+  assert.equal(container.querySelector('.mc-novel-run-card').getAttribute('data-run-status'), 'succeeded');
+  assert.equal(submit.disabled, false, '投影恢复并重新读取状态后可继续创作');
+});
+
+test('小说工作台：审稿证据、豁免阻断、source_mismatch 与提交参数', async (t) => {
+  const outline = readyNovelOutline(2);
+  const draftText = '他握紧玉佩，把裂纹凑到灯下细看。\n\n夜色沉沉，灯火初明。';
+  const findings = [
+    {
+      id: 'R-001', severity: 'blocker', category: 'timeline',
+      message: '与第 2 章设定矛盾', suggestion: '改为只注意到裂纹',
+      evidence: { quote: '他握紧玉佩，把裂纹凑到灯下细看' }, verified: true, source_mismatch: false, source_line: 1, source_offset: 0,
+    },
+    {
+      id: 'R-003', severity: 'blocker', category: 'logic',
+      message: '引用不存在的原文', suggestion: '补充依据',
+      evidence: { quote: '不存在的句子' }, verified: false, source_mismatch: true,
+    },
+  ];
+  const run = makeNovelRun({
+    status: 'awaiting_commit', currentStage: 'commit',
+    stages: makeNovelStages({ brief: 'succeeded', context_pack: 'succeeded', draft: 'succeeded', checks: 'succeeded', review: 'succeeded', commit: 'waiting' }),
+    artifacts: ['draft.md', 'checks.json', 'review-verified.json'], acceptedArtifact: 'draft.md', active: false,
+  });
+  const commits = [];
+  const baseStatus = initializedNovelStatus('长夜行舟', 1, {
+    stateRevision: 2, outlines: [outline], outline, runs: [run], currentRun: run,
+  });
+  const readHandler = novelReviewReadHandler(run, draftText, {
+    findings,
+    warnings: [{ rule: 'state_drift', message: '正文与 state content_hash 不一致', evidence: [] }],
+  });
+  const mounted = await mountNovelWorkbench(t, {
+    handlers: {
+      novel_status: () => baseStatus,
+      novel_scan: () => novelScan([chapter(1)]),
+      novel_file_read: readHandler,
+      novel_commit: (body) => { commits.push(body); return { ok: true, run: { ...run, status: 'succeeded' }, commit: { commitId: 'c-0002-rev3-12345678' }, stateRevision: 3, idempotent: false }; },
+    },
+  });
+  await flush();
+  const { container, dom } = mounted;
+  assert.ok(container.querySelector('.mc-novel-review'));
+  assert.equal(container.querySelectorAll('.mc-novel-finding').length, 2);
+  const mismatch = container.querySelector('.mc-novel-finding[data-source-mismatch="true"]');
+  assert.ok(mismatch && mismatch.textContent.includes('来源不匹配'));
+  assert.equal(container.querySelector('.mc-novel-finding[data-finding-id="R-001"] mark, .mc-novel-draft-preview mark') !== null, true, '命中证据应在草稿中高亮');
+  const commitButton = container.querySelector('button.mc-novel-commit');
+  assert.equal(commitButton.disabled, true, '未豁免 blocker 时禁止提交');
+  await click(container.querySelector('input[aria-label*="R-001"]'));
+  await flush();
+  assert.equal(commitButton.disabled, true, '只勾选豁免但未填写原因仍禁止提交');
+  await act(async () => { setInputValue(dom, container.querySelector('input[aria-label*="豁免原因 R-001"]'), '作者确认此处可保留'); });
+  await flush();
+  assert.equal(commitButton.disabled, false, '填写豁免原因后应可提交（source_mismatch 不阻断）');
+  await click(commitButton);
+  await flush();
+  assert.equal(commits.length, 1);
+  assert.equal(commits[0].runId, run.runId);
+  assert.equal(commits[0].expectedStateRevision, 2);
+  assert.equal(commits[0].acceptedArtifact, 'draft.md');
+  assert.deepEqual(commits[0].waivers, [{ findingId: 'R-001', reason: '作者确认此处可保留' }]);
+});
+
+test('小说工作台：检查 error 禁用提交、采纳修订与丢弃修订候选', async (t) => {
+  const outline = readyNovelOutline(2);
+  const draftText = '他握紧玉佩，把裂纹凑到灯下细看。';
+  const findings = [{
+    id: 'R-001', severity: 'blocker', category: 'timeline', message: '矛盾', suggestion: '改',
+    evidence: { quote: '他握紧玉佩，把裂纹凑到灯下细看' }, verified: true, source_mismatch: false,
+  }];
+  const run = makeNovelRun({
+    status: 'awaiting_commit', currentStage: 'commit',
+    stages: makeNovelStages({ brief: 'succeeded', context_pack: 'succeeded', draft: 'succeeded', checks: 'succeeded', review: 'succeeded', commit: 'waiting' }),
+    artifacts: ['draft.md', 'checks.json', 'review-verified.json', 'revision.md', 'revision-notes.json', 'checks-revision.json'],
+    acceptedArtifact: 'revision.md', active: false,
+  });
+  const baseStatus = initializedNovelStatus('长夜行舟', 1, {
+    stateRevision: 2, outlines: [outline], outline, runs: [run], currentRun: run,
+  });
+  const readHandler = novelReviewReadHandler(run, draftText, {
+    findings,
+    errors: [{ rule: 'length', message: '字数不足' }],
+    revisionText: '他握紧玉佩，只注意到裂纹。',
+    revisionNotes: [{ findingId: 'R-001', disposition: 'applied', note: '已改' }],
+    revisionErrors: [],
+  });
+  const mounted = await mountNovelWorkbench(t, {
+    handlers: {
+      novel_status: () => baseStatus,
+      novel_scan: () => novelScan([chapter(1)]),
+      novel_file_read: readHandler,
+    },
+  });
+  await flush();
+  const { container } = mounted;
+  const commitButton = container.querySelector('button.mc-novel-commit');
+  assert.equal(container.querySelector('.mc-novel-artifact-choice button[aria-pressed="true"]').textContent.includes('revision'), true, '默认采纳 revision.md');
+  assert.equal(commitButton.disabled, false, '采用通过检查且消除 blocker 的修订稿后可提交');
+  await click(btnByText(container, '丢弃修订候选'));
+  await flush();
+  assert.ok(container.querySelector('[data-check-rule="length"]'), '采用 draft 后应显示确定性检查 error');
+  assert.equal(commitButton.disabled, true, '丢弃修订候选并回到 draft 后，未豁免 blocker 应阻断');
+  assert.equal(container.querySelector('.mc-novel-artifact-choice button[aria-pressed="true"]').textContent.includes('draft'), true, '丢弃后采用 draft.md');
+});
+
+test('小说工作台：提交冲突提示且不覆盖', async (t) => {
+  const outline = readyNovelOutline(2);
+  const run = makeNovelRun({
+    status: 'awaiting_commit', currentStage: 'commit',
+    stages: makeNovelStages({ brief: 'succeeded', context_pack: 'succeeded', draft: 'succeeded', checks: 'succeeded', review: 'succeeded', commit: 'waiting' }),
+    artifacts: ['draft.md', 'checks.json', 'review-verified.json'], active: false,
+  });
+  const status = initializedNovelStatus('长夜行舟', 1, { stateRevision: 2, outlines: [outline], outline, runs: [run], currentRun: run });
+  const conflictMount = await mountNovelWorkbench(t, {
+    handlers: {
+      novel_status: () => status,
+      novel_scan: () => novelScan([chapter(1)]),
+      novel_file_read: novelReviewReadHandler(run, '他握紧玉佩，把裂纹凑到灯下细看。', {
+        findings: [],
+        errors: [],
+      }),
+      novel_commit: () => ({ ok: false, error: { code: 'state_revision_conflict', message: '状态版本冲突：请刷新后重试' } }),
+    },
+  });
+  await flush();
+  await click(conflictMount.container.querySelector('button.mc-novel-commit'));
+  await flush();
+  assert.ok(conflictMount.container.querySelector('.mc-novel-review .mc-notice.error'), '提交失败必须展示原因');
+  assert.match(conflictMount.container.querySelector('.mc-novel-review .mc-notice.error').textContent, /状态版本冲突/);
+  assert.ok(conflictMount.container.querySelector('.mc-novel-review'), '失败后保留审稿面板');
+});
+
+test('小说工作台：异常登记仅允许重查，不从创作详情初始化目录', async (t) => {
+  const unavailableStatus = initializedNovelStatus(NOVEL_A.title, 0, {
+    initialized: false, stateValid: false, stateError: '缺少小说状态文件', missing: ['追踪/state.json'],
+  });
+  const recoveredStatus = initializedNovelStatus(NOVEL_A.title, 0, { outlines: [readyNovelOutline(1)], outline: readyNovelOutline(1) });
+  let recovered = false;
+  const { container, fetchCalls } = await mountNovelWorkbench(t, {
+    handlers: {
+      novel_status: () => (recovered ? recoveredStatus : unavailableStatus),
+      novel_scan: () => novelScan([]),
+    },
+  });
+  await flush();
+  assert.equal(container.querySelector('.mc-composer'), null, '状态异常不得显示可提交输入');
+  assert.equal(btnByText(container, '初始化小说目录'), undefined, '创建流程由书架专测覆盖，详情不直接初始化');
+  const notice = container.querySelector('.mc-novel-init');
+  assert.match(notice.textContent, /缺少小说状态文件/);
+  const refreshButton = btnByText(notice, '刷新');
+  assert.ok(refreshButton, '异常状态必须提供本地化的刷新入口');
+  recovered = true;
+  await click(refreshButton);
+  await flush();
+  assert.equal(fetchCalls.filter(({ action }) => action === 'novel_status').length, 2);
+  assert.ok(container.querySelector('.mc-composer .mc-textarea'), '状态修复后应显示写作输入卡');
+  assert.match(container.querySelector('.mc-novel-context').textContent, /细纲_第001章\.md/);
+});
+
+test('小说工作台：文件面板按细化契约分组并标记只读，提示词草稿按作品 ID 恢复', async (t) => {
+  const outline = readyNovelOutline(2);
+  const status = initializedNovelStatus('长夜行舟', 1, {
+    stateRevision: 2, outlines: [outline], outline,
+    counts: { chapterCount: 2, totalWords: 300 },
+  });
+  const files = [
+    { path: '设定/世界观.md', name: '世界观.md', view: 'settings', ext: '.md', words: 50, size: 200 },
+    { path: '大纲/总纲.md', name: '总纲.md', view: 'outline', ext: '.md', words: 60, size: 240 },
+    { path: '大纲/细纲_第002章.md', name: '细纲_第002章.md', view: 'outline', ext: '.md', words: 120, size: 360 },
+    { path: '正文/第001章.md', name: '第001章.md', view: 'body', ext: '.md', words: 100, size: 600 },
+    { path: '正文/第002章.md', name: '第002章.md', view: 'body', ext: '.md', words: 200, size: 800 },
+    { path: '追踪/state.json', name: 'state.json', view: 'tracking', ext: '.json', size: 500, readonly: true, readonlyReason: 'state' },
+    { path: '追踪/上下文.md', name: '上下文.md', view: 'tracking', ext: '.md', readonly: true, readonlyReason: 'projection' },
+    { path: '.novel/runs/r-20261216-abc123/run.json', name: 'run.json', view: 'runs', ext: '.json', size: 400, readonly: true, readonlyReason: 'run_artifact' },
+  ];
+  const mounted = await mountNovelWorkbench(t, {
+    works: [NOVEL_A, NOVEL_B], work: NOVEL_B,
+    seed: {
+      'mycreator.active_workspace.v1': '/tmp/novel',
+      'mycreator.novel.prompt.v1:/tmp/novel': '旧目录的写作要求',
+      [novelPromptKey(NOVEL_A)]: '恢复的写作要求',
+    },
+    handlers: {
+      novel_status: () => status,
+      novel_scan: () => novelScan(files, { totalWords: 300, chapterCount: 2 }),
+      novel_file_read: (body) => ({ ok: true, content: body.path.endsWith('.json') ? '{"schema_version":1}' : `# ${body.path}\n\n正文` }),
+    },
+  });
+  await flush();
+  const { container, dom } = mounted;
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, '', 'B 不恢复 A 或旧路径的提示词草稿');
+  assert.equal(dom.window.localStorage.getItem('mycreator.novel.prompt.v1:/tmp/novel'), '旧目录的写作要求', '不清理旧路径提示词');
+  await click(btnByText(container, '我的作品'));
+  await openNovelWork(container, NOVEL_A);
+  assert.equal(container.querySelector('.mc-composer .mc-textarea').value, '恢复的写作要求', '按作品 ID 恢复提示词草稿');
+  await click(btnByText(container, '展开文件面板'));
+  await flush();
+  const groups = [...container.querySelectorAll('.mc-file-group')].map((node) => node.getAttribute('data-view'));
+  assert.deepEqual(groups, ['settings', 'outline', 'body', 'tracking', 'runs']);
+  const filePanel = container.querySelector('.mc-novel-files');
+  assert.match(filePanel.textContent, /全书字数\s*300/);
+  assert.match(filePanel.textContent, /正文章节\s*2/);
+  const stateButton = [...container.querySelectorAll('.mc-file-btn')].find((node) => node.textContent.includes('state.json'));
+  await click(stateButton);
+  await flush();
+  assert.equal(btnByText(container, '写作编辑').disabled, true, 'state.json 必须只读');
+  assert.match(container.querySelector('.mc-pane').textContent, /权威状态|只读/);
+  const bodyButtons = [...container.querySelectorAll('.mc-file-btn')].filter((node) => node.textContent.includes('第002章.md') || node.textContent.includes('第001章.md'));
+  const bodyButton = bodyButtons.find((node) => node.textContent.includes('第001章.md'));
+  assert.ok(bodyButton);
+  await click(bodyButton);
+  await flush();
+  assert.equal(btnByText(container, '写作编辑').disabled, false, '正文章节可编辑');
+  assert.match(container.querySelector('.mc-editor')?.value || container.querySelector('.mc-novel-reader')?.textContent || '', /正文/);
 });

@@ -152,3 +152,36 @@ node cli/bin/motion.js serve 4321
 | [`awesome-tiktok-shop-video-prompts/`](./awesome-tiktok-shop-video-prompts) | `git@github.com:Clipcat-ai/awesome-tiktok-shop-video-prompts.git` | `6afd5abb040768c7cb41a70b835bb0711971941e` | 15 | CC BY 4.0 | 未接入：缺少预览图 |
 
 另：[`awesome-image-video-prompts/`](./awesome-image-video-prompts)（ai-boost，GPL-3.0）在上次图像案例库调研时已留档，本次未改动，视频部分同样不接入。
+
+---
+
+## AI 写作项目留档（2026-12-16 新增）
+
+用户要求把 AI 批量写作小说 / 剧本项目列表中 GitHub Stars 严格大于 1000 的项目放到 `thirdparty`。以下留档均为只读对照副本，不要修改其中内容。获取方式为 `git clone --depth 1`，并设置 `GIT_LFS_SKIP_SMUDGE=1`。项目介绍与完整表格见 `../docs/ai-novel-writing-projects.md` 与 `../docs/ai-novel-writing-projects.csv`。
+
+| 目录 | 来源 | 留档版本 | Stars（2026-12-16） | 许可证 | 备注 |
+| --- | --- | --- | --- | --- | --- |
+| [`Toonflow-app/`](./Toonflow-app) | `git@github.com:HBAI-Ltd/Toonflow-app.git` | `4c38a988cf15864603b322baa1cf23be2e4f1bad` | 24,618 | MIT |  |
+| [`huobao-drama/`](./huobao-drama) | `git@github.com:chatfire-AI/huobao-drama.git` | `07e748a7b2b27365491d572472704c491585524c` | 18,476 | CC BY-NC-SA 4.0（非商业） |  |
+| [`inkos/`](./inkos) | `git@github.com:Narcooo/inkos.git` | `9a46f831a14d9b1e18dfa88ad578b26a6f395241` | 11,774 | AGPL-3.0 |  |
+| [`oh-story-claudecode/`](./oh-story-claudecode) | `git@github.com:zenstory-ai/oh-story-claudecode.git` | `0a4ad741645db4bbb3de5ca6a0c5696894d97501` | 9,472 | MIT | 其 0.13.2 技能此前已打包在 `oh-story-dsh/packages/knowledge/oh-story` |
+| [`webnovel-writer/`](./webnovel-writer) | `git@github.com:lingfengQAQ/webnovel-writer.git` | `d7ec8037e2d7d048f4c2dcba0ad13cc10590371d` | 8,216 | GPL-3.0 |  |
+| [`shuohao-skills/`](./shuohao-skills) | `git@github.com:eternityspring/shuohao-skills.git` | `d40251d278d60b0e88c812685fb005e835334125` | 7,747 | Apache-2.0 |  |
+| [`chinese-novelist-skill/`](./chinese-novelist-skill) | `git@github.com:PenglongHuang/chinese-novelist-skill.git` | `15b6100ceb38b0cda3c0b8fc8934fa68da520cc7` | 6,430 | MIT |  |
+| [`drama-skills/`](./drama-skills) | `git@github.com:zenstory-ai/drama-skills.git` | `ee32e7be411934297ccdae0c3f28d590b8f7881a` | 5,863 | MIT | 其技能此前已打包在 `oh-story-dsh/packages/knowledge/drama` |
+| [`AI-Novel-Writing-Assistant/`](./AI-Novel-Writing-Assistant) | `git@github.com:ExplosiveCoderflome/AI-Novel-Writing-Assistant.git` | `9b0f796116d3b55440ac4d4403a5f47066e81b78` | 3,722 | AGPL-3.0 |  |
+| [`Pagekin/`](./Pagekin) | `git@github.com:EthanYoQ/Pagekin.git` | `6fe498679ad335864eb312e4b40fadf8bd306b79` | 3,353 | GPL-3.0 |  |
+| [`Seedance2-Storyboard-Generator/`](./Seedance2-Storyboard-Generator) | `git@github.com:liangdabiao/Seedance2-Storyboard-Generator.git` | `ab54d2ef4294bdb75cb353abbb56f7b22e31a376` | 3,084 | 未发现 LICENSE |  |
+| [`LocalMiniDrama/`](./LocalMiniDrama) | `git@github.com:xuanyustudio/LocalMiniDrama.git` | `41f1b6efc8d99d44a487ee02852cebf8c41a4428` | 2,691 | MIT | 4 个 LFS 文件仅保留指针 |
+| [`BigBanana-AI-Director/`](./BigBanana-AI-Director) | `git@github.com:shuyu-labs/BigBanana-AI-Director.git` | `6770a5f204be250b3ceff7028755f1dc576ed181` | 2,521 | BigBanana Community License 1.0（源码可见；README 徽章写 CC BY-NC-SA 4.0） |  |
+| [`screenwriting-skills/`](./screenwriting-skills) | `git@github.com:jtydhr88/screenwriting-skills.git` | `81110874ee98d4415f86efb8310e06b0e778e2d9` | 2,353 | MIT |  |
+| [`autonovel/`](./autonovel) | `git@github.com:NousResearch/autonovel.git` | `d165f267a0ffd34f3b0a70a8a72ac38cb8e4a542` | 1,736 | 未发现 LICENSE |  |
+| [`OpenFic/`](./OpenFic) | `git@github.com:syrizelink/OpenFic.git` | `f86e677c3c459999689da39535ecea8c925b14c9` | 1,343 | Apache-2.0 |  |
+| [`NovelForge/`](./NovelForge) | `git@github.com:RhythmicWave/NovelForge.git` | `a485814411546b3980df0a1696a0fb6a043d56ce` | 1,308 | AGPL-3.0 |  |
+| [`reveric/`](./reveric) | `git@github.com:looplj/reveric.git` | `d7d37832a7cc76c7c9d3add38bae62f333014ba5` | 1,191 | Reveric Source Available License 1.0（源码可用，非 OSI 开源） | 默认分支 `unstable` |
+| [`dramatron/`](./dramatron) | `git@github.com:google-deepmind/dramatron.git` | `2e7c36afadacf8321b77a468940024371b7a8c7a` | 1,158 | Apache-2.0 |  |
+| [`terminal-velocity/`](./terminal-velocity) | `git@github.com:mind-protocol/terminal-velocity.git` | `d62248be80fd64ad2f5c40c0602cc6c9fcd30a7b` | 1,112 | 未发现 LICENSE 文件（README 声明 MIT） |  |
+| [`denova/`](./denova) | `git@github.com:alfredxw/denova.git` | `ef43570ddfaa0d91d24fe9d0c48cf57cfee14e6b` | 1,094 | Apache-2.0 |  |
+| [`storyforge/`](./storyforge) | `git@github.com:yuanbw2025/storyforge.git` | `9f29cf2256809c31bcc2c4f18c1712f83bf4666b` | 1,094 | MIT | 浅克隆后约 2.8 GB（含测试数据与展示媒体） |
+
+另：`oh-story-dsh/`（zenstory-ai/oh-story-dsh，MIT）此前已留档，Stars 907，本次未改动。

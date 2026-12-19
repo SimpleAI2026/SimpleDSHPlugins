@@ -3,8 +3,8 @@ import { constants as fsConstants } from 'node:fs';
 import { copyFile, mkdir, open, realpath, stat, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { ASSET_PATH, extensionFor, sniffMime } from '../media/artifacts.ts';
+import { MAX_SESSION_UPLOAD_IMAGE_BYTES } from '../../shared/media-image-limits.ts';
 
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 const SUPPORTED_IMAGE_MIME = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const DATA_URL_PATTERN = /^data:([^;,]+)(?:;[^,]*)?;base64,(.*)$/s;
 
@@ -39,12 +39,12 @@ function decodeUpload(url: string): { bytes: Buffer; mime: string } {
   if (!match) throw fail('不支持的图片 data URL', 'attachment_invalid');
   const encoded = (match[2] || '').replace(/\s+/g, '');
   if (!encoded) throw fail('图片内容为空', 'attachment_empty');
-  if (encoded.length > Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 1024) {
+  if (encoded.length > Math.ceil(MAX_SESSION_UPLOAD_IMAGE_BYTES / 3) * 4 + 1024) {
     throw fail('上传图片超过 2 MiB 上限', 'attachment_too_large');
   }
   const bytes = Buffer.from(encoded, 'base64');
   if (bytes.byteLength === 0) throw fail('图片内容为空', 'attachment_empty');
-  if (bytes.byteLength > MAX_UPLOAD_BYTES) throw fail('上传图片超过 2 MiB 上限', 'attachment_too_large');
+  if (bytes.byteLength > MAX_SESSION_UPLOAD_IMAGE_BYTES) throw fail('上传图片超过 2 MiB 上限', 'attachment_too_large');
   const mime = sniffMime(bytes);
   if (!SUPPORTED_IMAGE_MIME.has(mime)) throw fail('上传内容不是受支持的图片', 'attachment_not_image');
   return { bytes, mime };

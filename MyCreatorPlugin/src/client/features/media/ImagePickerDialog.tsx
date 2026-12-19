@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import {
-  createLocalImageCandidate,
-  imageUploadIssue,
+  createLocalImagePool,
   pickImageWorkCandidates,
-  readImageFileAsDataUrl,
   type ImagePickerCandidate,
   type ImagePickerRole,
+  type LocalImagePool,
   type PickedImage,
 } from '../../domain/image-picker.ts';
+import {
+  imagePreparationKey, imageProcessingIssue, LOCAL_IMAGE_MIME_TYPES,
+  type ImageProcessingLimits,
+} from '../../domain/image-processing.ts';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 
 interface Props {
@@ -15,9 +18,15 @@ interface Props {
   role: ImagePickerRole;
   works: any[];
   existingUrls: string[];
+  existingKeys?: string[];
+  localPool?: LocalImagePool;
+  imageLimits?: ImageProcessingLimits;
+  allowLocal?: boolean;
+  contextKey?: string;
   remaining: number;
   onConfirm: (picked: PickedImage[]) => void;
   onCancel: () => void;
+  restoreFocus?: () => HTMLElement | null;
 }
 
 const TITLE_KEYS: Record<ImagePickerRole, string> = {
@@ -32,30 +41,45 @@ const CONFIRM_KEYS: Record<ImagePickerRole, string> = {
   last: 'imagePickerConfirmLast',
 };
 
-export function ImagePickerDialog({
+export function ImagePickerDialog(props: Props) {
+  const [fallbackPool] = useState(createLocalImagePool);
+  useEffect(() => () => fallbackPool.clear(), [fallbackPool]);
+  const localPool = props.localPool ?? fallbackPool;
+  return <ImagePickerContent
+    key={`${props.role}:${props.contextKey || ''}:${imagePreparationKey(props.imageLimits)}`}
+    {...props}
+    localPool={localPool}
+  />;
+}
+
+function ImagePickerContent({
   t,
   role,
   works,
   existingUrls,
+  existingKeys,
+  localPool,
+  imageLimits,
+  allowLocal = true,
   remaining,
   onConfirm,
   onCancel,
-}: Props) {
+  restoreFocus,
+}: Props & { localPool: LocalImagePool }) {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  const [localCandidates, setLocalCandidates] = useState<ImagePickerCandidate[]>([]);
-  const [error, setError] = useState('');
-  const localOrdinal = useRef(0);
-  const submitted = useRef(false);
-  const alive = useRef(true);
+  const localCandidates = useSyncExternalStore(localPool.subscribe, localPool.list, localPool.list);
+  const [errors, setErrors] = useState<Array<{ name: string; reason: string }>>([]);
+  const [activeFile, setActiveFile] = useState('');
+  const operation = useRef<AbortController | null>(null);
+  const committed = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useDialogFocus(true, onCancel);
+  const cancel = () => {
+    operation.current?.abort();
+    onCancel();
+  };
+  const dialogRef = useDialogFocus(true, cancel, restoreFocus);
 
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  useEffect(() => () => operation.current?.abort(), [localPool]);
 
   const title = t(TITLE_KEYS[role]);
   const confirmLabel = t(CONFIRM_KEYS[role]);
@@ -66,20 +90,35 @@ export function ImagePickerDialog({
     for (const candidate of localCandidates) map.set(candidate.key, candidate);
     return map;
   }, [workCandidates, localCandidates]);
-  const existingSet = useMemo(() => new Set(existingUrls), [existingUrls]);
+  const existingUrlSet = useMemo(() => new Set(existingUrls), [existingUrls]);
+  const existingKeySet = useMemo(() => new Set(existingKeys), [existingKeys]);
+  const alreadyAdded = (candidate: ImagePickerCandidate) => (
+    existingKeySet.has(candidate.key) || existingUrlSet.has(candidate.url)
+  );
+  const unsupported = (candidate: ImagePickerCandidate) => !allowLocal && (
+    candidate.source === 'local' || !/^https?:\/\//i.test(candidate.url)
+  );
+  const referenceLimit = Math.max(0, remaining);
   const picked = selectedKeys
     .map((key) => candidateByKey.get(key))
-    .filter((candidate): candidate is ImagePickerCandidate => Boolean(candidate));
-  const referenceLimit = Math.max(0, remaining);
+    .filter((candidate): candidate is ImagePickerCandidate => Boolean(candidate && !alreadyAdded(candidate) && !unsupported(candidate)))
+    .slice(0, role === 'reference' ? referenceLimit : 1);
+  const pickedNow = useRef(picked);
+  pickedNow.current = picked;
+  const confirmNow = useRef(onConfirm);
+  confirmNow.current = onConfirm;
   const selectedLabel = t('imagePickerSelectedCount').replace('{count}', String(picked.length));
   const remainingLabel = role === 'reference'
     ? t('imagePickerRemaining').replace('{count}', String(Math.max(0, referenceLimit - picked.length)))
     : '';
 
   const toggleCandidate = (candidate: ImagePickerCandidate) => {
-    if (existingSet.has(candidate.url)) return;
+    if (operation.current || alreadyAdded(candidate) || unsupported(candidate)) return;
     setSelectedKeys((prev) => {
-      const active = prev.filter((key) => candidateByKey.has(key));
+      const active = prev.filter((key) => {
+        const item = candidateByKey.get(key);
+        return item && !alreadyAdded(item) && !unsupported(item);
+      }).slice(0, role === 'reference' ? referenceLimit : 1);
       if (active.includes(candidate.key)) return active.filter((key) => key !== candidate.key);
       if (role !== 'reference') return [candidate.key];
       if (active.length >= referenceLimit) return active;
@@ -90,49 +129,74 @@ export function ImagePickerDialog({
   const addLocalFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
     event.target.value = '';
-    if (files.length === 0) return;
-    const accepted: ImagePickerCandidate[] = [];
-    const errors: string[] = [];
+    if (!allowLocal || operation.current || files.length === 0) return;
+    const current = new AbortController();
+    operation.current = current;
+    setErrors([]);
     const selectedFiles = role === 'reference' ? files : files.slice(0, 1);
-    for (const file of selectedFiles) {
-      const issue = imageUploadIssue(file);
-      if (issue) {
-        errors.push(t(issue));
-        continue;
+    try {
+      for (const file of selectedFiles) {
+        if (current.signal.aborted) return;
+        setActiveFile(file.name || t('imagePickerLocalBadge'));
+        try {
+          await localPool.importFile(file, imageLimits, current.signal);
+        } catch (cause) {
+          if (current.signal.aborted || (cause instanceof Error && cause.name === 'AbortError')) return;
+          setErrors((rows) => [...rows, { name: file.name, reason: imageProcessingIssue(cause) }]);
+        }
       }
-      try {
-        const url = await readImageFileAsDataUrl(file);
-        if (!alive.current) return;
-        localOrdinal.current += 1;
-        accepted.push(createLocalImageCandidate(file, url, localOrdinal.current));
-      } catch {
-        errors.push(t('readImageFailed'));
-      }
+    } finally {
+      if (operation.current === current) operation.current = null;
+      if (!current.signal.aborted) setActiveFile('');
     }
-    if (!alive.current) return;
-    if (accepted.length > 0) {
-      setLocalCandidates((prev) => [...prev, ...accepted]);
-    }
-    setError(Array.from(new Set(errors)).join(' · '));
   };
 
-  const confirm = () => {
-    if (submitted.current || picked.length === 0) return;
-    submitted.current = true;
-    onConfirm(picked.map(({ url, name }) => ({ url, name })));
+  const confirm = async () => {
+    if (operation.current || committed.current || picked.length === 0) return;
+    const current = new AbortController();
+    operation.current = current;
+    setErrors([]);
+    const rejected: Array<{ name: string; reason: string }> = [];
+    try {
+      for (const candidate of picked) {
+        if (current.signal.aborted) return;
+        if (candidate.source !== 'local') continue;
+        setActiveFile(candidate.name);
+        try {
+          await localPool.prepare(candidate.key, imageLimits, current.signal);
+        } catch (cause) {
+          if (current.signal.aborted || (cause instanceof Error && cause.name === 'AbortError')) return;
+          rejected.push({ name: candidate.name, reason: imageProcessingIssue(cause) });
+        }
+      }
+      if (current.signal.aborted) return;
+      if (rejected.length > 0) {
+        setErrors(rejected);
+        return;
+      }
+      // 名额、候选或已添加状态在压缩期间变化时不静默改写本次勾选。
+      if (picked.length !== pickedNow.current.length || picked.some((row, index) => row !== pickedNow.current[index])) return;
+      committed.current = true;
+      confirmNow.current(picked.map(({ key, source, url, name }) => ({ key, source, url, name })));
+    } finally {
+      if (operation.current === current) operation.current = null;
+      if (!current.signal.aborted) setActiveFile('');
+    }
   };
 
   const renderCard = (candidate: ImagePickerCandidate) => {
-    const isSelected = selectedKeys.includes(candidate.key);
-    const order = selectedKeys.indexOf(candidate.key);
-    const alreadyAdded = existingSet.has(candidate.url);
+    const order = picked.findIndex((item) => item.key === candidate.key);
+    const isSelected = order >= 0;
+    const isAlreadyAdded = alreadyAdded(candidate);
     const limitReached = role === 'reference' && !isSelected && picked.length >= referenceLimit;
-    const disabled = alreadyAdded || limitReached;
-    const stateLabel = alreadyAdded
+    const isUnsupported = unsupported(candidate);
+    const disabled = Boolean(activeFile) || isAlreadyAdded || limitReached || isUnsupported;
+    const compressed = candidate.source === 'local' && localPool.getPrepared(candidate.key, imageLimits)?.compressed;
+    const stateLabel = isAlreadyAdded
       ? t('imagePickerAlreadyAdded')
-      : limitReached
+      : isUnsupported ? t('imagePickerPublicOnly') : limitReached
         ? t('imagePickerLimitReached')
-        : '';
+        : compressed ? t('imagePickerCompressed') : '';
     const prompt = candidate.source === 'work'
       ? (candidate.prompt || t('imagePickerNoPrompt'))
       : candidate.name;
@@ -172,7 +236,7 @@ export function ImagePickerDialog({
       className="mc-modal-backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
+        if (event.target === event.currentTarget) cancel();
       }}
     >
       <div
@@ -187,16 +251,20 @@ export function ImagePickerDialog({
             <span>{title}</span>
             <span className="mc-image-picker-hint">{t('imagePickerHint')}</span>
           </div>
-          <button type="button" className="mc-btn" onClick={onCancel}>{t('close')}</button>
+          <button type="button" className="mc-btn" onClick={cancel}>{t('close')}</button>
         </div>
         <div className="mc-modal-body">
-          {error ? <div className="mc-notice error" role="alert">{error}</div> : null}
+          {activeFile ? <div className="mc-notice" role="status">{t('imagePickerProcessing')} · {activeFile} <progress aria-label={t('imagePickerProcessing')} /></div> : null}
+          {errors.length ? <div className="mc-notice error" role="alert">
+            {errors.map(({ name, reason }, index) => <div key={index}>{name ? `${name} · ` : ''}{t(reason)}</div>)}
+          </div> : null}
           <section className="mc-image-picker-section" aria-label={t('imagePickerWorksSection')}>
             <div className="mc-image-picker-toolbar">
               <strong>{t('imagePickerWorksSection')}</strong>
               <button
                 type="button"
                 className="mc-btn mc-image-picker-local-add"
+                disabled={!allowLocal || Boolean(activeFile)}
                 onClick={() => fileInputRef.current?.click()}
               >
                 + {t('imagePickerLocalAdd')}
@@ -204,12 +272,13 @@ export function ImagePickerDialog({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={LOCAL_IMAGE_MIME_TYPES.join(',')}
                 hidden
                 multiple={role === 'reference'}
                 onChange={(event) => void addLocalFiles(event)}
               />
             </div>
+            {!allowLocal ? <div className="mc-meta">{t('imagePickerPublicOnly')}</div> : null}
             {workCandidates.length === 0 ? (
               <div className="mc-image-picker-empty">{t('imagePickerEmptyWorks')}</div>
             ) : (
@@ -234,12 +303,12 @@ export function ImagePickerDialog({
             {selectedLabel}{remainingLabel ? ` · ${remainingLabel}` : ''}
           </span>
           <div className="mc-row">
-            <button type="button" className="mc-btn" onClick={onCancel}>{t('cancel')}</button>
+            <button type="button" className="mc-btn" onClick={cancel}>{t('cancel')}</button>
             <button
               type="button"
               className="mc-btn primary mc-image-picker-confirm"
-              disabled={picked.length === 0}
-              onClick={confirm}
+              disabled={picked.length === 0 || Boolean(activeFile)}
+              onClick={() => void confirm()}
             >
               {confirmLabel}
             </button>

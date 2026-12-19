@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { draftIssueOf, draftIssueText, emptyDraft, type MediaDraft } from '../../domain/drafts.ts';
-import type { ImagePickerRole, PickedImage } from '../../domain/image-picker.ts';
+import { draftIssueOf, draftIssueText, draftReferences, emptyDraft, type DraftImage, type MediaDraft } from '../../domain/drafts.ts';
+import type { ImagePickerRole, LocalImagePool, PickedImage } from '../../domain/image-picker.ts';
+import { CLIENT_STAGED_IMAGE_LIMIT, draftImageAsDataUrl, editableOwnedImage, referenceStageIssue } from '../../domain/media-reference-input.ts';
+import { imageProcessingIssue, type ImageProcessingLimits } from '../../domain/image-processing.ts';
+import { mediaContractFor, referenceControls, resolveMediaParameters, sceneOf, type MediaControl } from '../../../host/creator_api_sdk/core/media-capabilities.ts';
+import { savedMediaParameters, type MediaPreferencePatch, type MediaPreferences, type SavedMediaParameters } from '../../../shared/media-preferences.ts';
+import { MAX_SESSION_UPLOAD_IMAGE_BYTES } from '../../../shared/media-image-limits.ts';
 import {
-  capabilityOptions,
-  defaultParams,
   modelById,
   modelOptionValue,
-  paramsForModel,
-  referenceLimits,
-  resolveEnum,
+  resolveModelChoice,
   type ModelSpec,
 } from '../../domain/model-capabilities.ts';
 import { collectMediaPolishImages, type AiDispatchAdmission, type AiDispatchIntent, type AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
@@ -40,6 +41,13 @@ interface Props {
   onKindChange: (next: 'image' | 'video') => void;
   state: any;
   models: { image: ModelSpec[]; video: ModelSpec[] };
+  catalogStatus: 'loading' | 'ready' | 'failed';
+  onReloadCatalog: () => void;
+  preferences: MediaPreferences;
+  preferencesReady: boolean;
+  preferencesError: boolean;
+  onMediaPreference: (patch: MediaPreferencePatch) => void;
+  localImages: LocalImagePool;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   storage: any;
   onOpenSettings: () => void;
@@ -65,6 +73,13 @@ export function MediaStudio({
   onKindChange,
   state,
   models,
+  catalogStatus,
+  onReloadCatalog,
+  preferences,
+  preferencesReady,
+  preferencesError,
+  onMediaPreference,
+  localImages,
   call,
   storage,
   onOpenSettings,
@@ -82,6 +97,7 @@ export function MediaStudio({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'succeeded' | 'pending' | 'failed'>('all');
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [aiPending, setAiPending] = useState(false);
   const [aiSession, setAiSession] = useState<AiDispatchAdmission | null>(null);
   const [error, setError] = useState('');
@@ -102,6 +118,7 @@ export function MediaStudio({
   const mounted = useRef(true);
   const polling = useRef(false);
   const submitting = useRef(false);
+  const preparation = useRef<AbortController | null>(null);
   const saveTimer = useRef<number | null>(null);
   const hiddenChat = useRef<Set<string>>(new Set(storage.loadHiddenChat?.() || []));
   const chatSignature = useRef('');
@@ -112,6 +129,38 @@ export function MediaStudio({
   modelsRef.current = models;
 
   const draft = drafts[kind];
+  const selection = resolveModelChoice(models, kind, draft.modelId, preferences[kind].lastModelKey, state);
+  const activeModel = preferencesReady ? selection.model : null;
+  const modelKey = activeModel ? modelOptionValue(activeModel) : '';
+  const draftMedia = draftReferences(draft, kind);
+  const scene = sceneOf(draftMedia);
+  const desired = { ...savedMediaParameters(preferences, kind, modelKey, scene), ...(draft.modelId === modelKey ? draft.params : {}) };
+  const effective = resolveMediaParameters(activeModel, scene, desired);
+  const effectiveImageCount = desired.imageCount ?? draft.imageCount;
+  const limits = referenceControls(activeModel);
+  const currentContract = activeModel ? mediaContractFor(activeModel) : null;
+  const generationImageMaxBytes = Math.min(CLIENT_STAGED_IMAGE_LIMIT, limits.image?.maxBytes ?? CLIENT_STAGED_IMAGE_LIMIT);
+  const generationImageLimits: ImageProcessingLimits = {
+    ...limits.image,
+    maxBytes: generationImageMaxBytes,
+    ...(currentContract?.provider === 'aliyun' && kind === 'video' ? { allowAlpha: false } : {}),
+  };
+  // A local pick is shared by generation and DeepSeek polish. Prepare it once
+  // to the stricter route/model budget, and use the same pool cache key in both flows.
+  const pickerImageLimits: ImageProcessingLimits = {
+    ...generationImageLimits,
+    maxBytes: Math.min(MAX_SESSION_UPLOAD_IMAGE_BYTES, generationImageMaxBytes),
+  };
+
+  const changeParameter = (key: MediaControl | 'imageCount', value: string | number | boolean) => {
+    if (!modelKey) return;
+    if (draft.modelId) patchDraft(kind, (current) => {
+      const params = { ...current.params };
+      delete params[key];
+      return { params };
+    });
+    onMediaPreference({ kind, modelKey, scene, params: { [key]: value } });
+  };
 
   const patchDraft = useCallback((targetKind: 'image' | 'video', updater: Partial<MediaDraft> | ((d: MediaDraft) => Partial<MediaDraft>)) => {
     setDrafts((prev) => {
@@ -122,26 +171,30 @@ export function MediaStudio({
   }, []);
 
   const handleAiPolish = async () => {
-    if (busy || aiPending) return;
+    if (busy || aiPending || preparation.current) return;
     const targetKind = kind;
-    const intent: AiDispatchIntent = {
-      prompt: `${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${draft.prompt}`,
-      imagePrompt: draft.prompt,
-      images: collectMediaPolishImages(draft),
-      finalInstruction: t('polishOutputOnly'),
-      onAdmitted: (admission) => {
-        if (mounted.current) setAiSession(admission);
-      },
-    };
     setAiPending(true);
     setAiSession(null);
     try {
+      const images = collectMediaPolishImages(draft);
+      const controller = new AbortController();
+      for (const [index, ref] of draftMedia.entries()) {
+        if (ref.source === 'local' && images[index]) {
+          images[index]!.url = await draftImageAsDataUrl(ref, localImages, pickerImageLimits, controller.signal);
+        }
+      }
+      if (!mounted.current) return;
+      const intent: AiDispatchIntent = {
+        prompt: `${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${draft.prompt}`,
+        imagePrompt: draft.prompt, images, finalInstruction: t('polishOutputOnly'),
+        onAdmitted: (admission) => { if (mounted.current) setAiSession(admission); },
+      };
       const outcome = await onAiDispatch(intent);
       if (mounted.current && outcome.status === 'completed' && outcome.text) {
         patchDraft(targetKind, { prompt: outcome.text });
       }
-    } catch {
-      /* Host/controller errors are surfaced by ConsoleShell. */
+    } catch (cause) {
+      if (mounted.current && cause instanceof Error) setError(t(cause.message));
     } finally {
       if (mounted.current) {
         setAiPending(false);
@@ -150,29 +203,7 @@ export function MediaStudio({
     }
   };
 
-  useEffect(() => {
-    setDrafts((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const k of ['image', 'video'] as const) {
-        const currentModel = modelById(models, k, next[k].modelId);
-        if (next[k].modelId && !currentModel && models[k].length === 0) continue;
-        if (!next[k].modelId || (next[k].modelId && !currentModel)) {
-          if (models[k].length === 0) continue;
-          const preferredId = k === 'image' ? state?.imageModel : state?.videoModel;
-          const preferred = modelById(models, k, preferredId);
-          const picked = preferred || models[k][0]!;
-          next[k] = { ...next[k], modelId: modelOptionValue(picked), params: defaultParams(picked) };
-          changed = true;
-        } else if (currentModel && next[k].modelId !== modelOptionValue(currentModel)) {
-          // 旧草稿保存的是裸模型 id，升级为复合键
-          next[k] = { ...next[k], modelId: modelOptionValue(currentModel) };
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [models, state]);
+  useEffect(() => () => { preparation.current?.abort(); }, [kind, modelKey]);
 
   const commitWorks = useCallback((updater: (cur: any[]) => any[], durable = false) => {
     if (!mounted.current) return;
@@ -359,10 +390,9 @@ export function MediaStudio({
     };
   }, [call, commitWorks, syncChat]);
 
-  const activeModel = modelById(models, kind, draft.modelId);
   const blocked = Boolean(state && !state.configured);
   const draftIssue = draftIssueText(t, draftIssueOf(draft, activeModel, kind));
-  const generationLocked = busy || aiPending;
+  const generationLocked = busy || aiPending || preparing;
 
   const submitSnapshot = async (snapshot: any, resumeId?: string, count = 1) => {
     if (submitting.current) return;
@@ -443,39 +473,64 @@ export function MediaStudio({
   };
 
   const handleRun = async () => {
-    if (busy || aiPending) return;
-    const model = modelById(modelsRef.current, kind, draft.modelId);
+    if (busy || aiPending || preparation.current || catalogStatus !== 'ready') return;
+    const model = activeModel;
     if (!model || !draft.prompt.trim()) return;
     if (draftIssue) {
       setError(draftIssue);
       return;
     }
-    const references: any[] = [];
-    for (const ref of draft.refs) references.push({ role: 'reference', type: 'image', url: ref.url, name: ref.name });
-    if (kind === 'video') {
-      if (draft.frames.first) references.push({ role: 'first_frame', type: 'image', url: draft.frames.first.url, name: draft.frames.first.name });
-      if (draft.frames.last) references.push({ role: 'last_frame', type: 'image', url: draft.frames.last.url, name: draft.frames.last.name });
+    const controller = new AbortController();
+    preparation.current = controller;
+    const { signal } = controller;
+    let leaseId = '';
+    let staged = false;
+    let position = 0;
+    let stagingReference = false;
+    try {
+      setPreparing(true);
+      setError('');
+      const references: Record<string, unknown>[] = [];
+      let encodedBytes = 0;
+      for (const [index, ref] of draftMedia.entries()) {
+        position = index + 1;
+        stagingReference = false;
+        signal.throwIfAborted();
+        const entry = { role: ref.role, type: ref.type, name: ref.name };
+        if (ref.source !== 'local' && !editableOwnedImage(ref.url) && !ref.url.startsWith('data:')) {
+          references.push({ ...entry, url: ref.url });
+          encodedBytes += new TextEncoder().encode(ref.url).length;
+          continue;
+        }
+        const dataUrl = await draftImageAsDataUrl(ref, localImages,
+          ref.source === 'local' ? pickerImageLimits : generationImageLimits, signal);
+        encodedBytes += dataUrl.length;
+        if (limits.maxBodyBytes && encodedBytes > limits.maxBodyBytes) throw new Error('issueReferenceTotalSize');
+        if (!leaseId) leaseId = globalThis.crypto.randomUUID();
+        stagingReference = true;
+        staged = true;
+        const result = await call('media_stage_reference', { dataUrl, leaseId }, signal);
+        if (typeof result?.assetId !== 'string' || !result.assetId) {
+          throw Object.assign(new Error('Missing reference asset ID'), { code: 'reference_stage_invalid_response' });
+        }
+        references.push({ ...entry, stagedId: result.assetId, leaseId });
+      }
+      signal.throwIfAborted();
+      stagingReference = false;
+      setPreparing(false);
+      position = 0;
+      await submitSnapshot({ kind, channelId: model.channelId, model: model.id, prompt: draft.prompt.trim(), params: effective.params, references }, undefined, kind === 'image' ? effectiveImageCount : 1);
+    } catch (cause) {
+      if (!signal.aborted && mounted.current) {
+        const key = stagingReference ? referenceStageIssue(cause)
+          : cause instanceof Error && cause.message.startsWith('issueReference') ? cause.message : imageProcessingIssue(cause);
+        setError(`${position ? t('issueReferenceItem').replace('{n}', String(position)) + ' ' : ''}${t(key)}`);
+      }
+    } finally {
+      if (staged) void call('media_discard_reference_lease', { leaseId }).catch(() => {});
+      if (preparation.current === controller) preparation.current = null;
+      if (mounted.current) setPreparing(false);
     }
-    // 提交值必须是选项字面量：不支持的旧枚举值回落到模型支持的选项（3.10）
-    const { ratios, resolutions, durations } = capabilityOptions(model, kind);
-    const resolvedParams = {
-      ...draft.params,
-      aspectRatio: resolveEnum(ratios, draft.params.aspectRatio) || ratios[0],
-      resolution: resolveEnum(resolutions, draft.params.resolution) || resolutions[0],
-      duration: durations.find((d) => String(d) === String(draft.params.duration)) ?? durations[0],
-    };
-    await submitSnapshot(
-      {
-        kind,
-        channelId: model.channelId,
-        model: model.id,
-        prompt: draft.prompt.trim(),
-        params: paramsForModel(model, resolvedParams),
-        references,
-      },
-      undefined,
-      kind === 'image' ? draft.imageCount : 1,
-    );
   };
 
   const applyImagePicker = (picked: PickedImage[]) => {
@@ -490,7 +545,7 @@ export function MediaStudio({
     } else {
       const first = picked[0];
       if (!first) return;
-      const frame = { url: first.url, name: first.name };
+      const frame = { ...first };
       patchDraft('video', (cur) => ({
         frames: { ...cur.frames, [role === 'first' ? 'first' : 'last']: frame },
       }));
@@ -527,11 +582,45 @@ export function MediaStudio({
 
   const editOne = async (item: any) => {
     const targetKind = item.type === 'video' ? 'video' : 'image';
-    onKindChange(targetKind);
     const restored = modelById(modelsRef.current, targetKind, item.channelId ? `${item.channelId}::${item.model}` : item.model);
+    let snapshot: any = null;
+    let refs: MediaDraft['refs'] = [];
+    const frames: MediaDraft['frames'] = { first: null, last: null };
+    if (item.snapshotAvailable && item.submissionId) {
+      try {
+        const result = await call('submission', { submissionId: item.submissionId, includeSnapshot: true });
+        snapshot = result.submission?.snapshot;
+        for (const [index, row] of (snapshot?.references || []).entries()) {
+          let url = typeof row.url === 'string' ? row.url : '';
+          if (row.sourceSubmissionId) {
+            const result = await call('media_submission_reference', { submissionId: row.sourceSubmissionId, referenceIndex: row.referenceIndex });
+            url = typeof result.dataUrl === 'string' ? result.dataUrl : '';
+          }
+          if (!url || row.type !== 'image') throw new Error(t('issueReferenceExpired'));
+          const picked: DraftImage = { name: row.name || `${t('addRef')} ${index + 1}`, url, key: `submission:${item.submissionId}:${index}` };
+          if (row.role === 'first_frame') frames.first = picked;
+          else if (row.role === 'last_frame') frames.last = picked;
+          else refs.push({ ...picked, type: 'image' });
+        }
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : t('snapshotMissing'));
+        return;
+      }
+    }
+    if (!mounted.current) return;
+    onKindChange(targetKind);
+    const params = snapshot?.params;
+    const historyParams: SavedMediaParameters = params ? {
+      ...(params.aspect_ratio !== undefined && { aspectRatio: params.aspect_ratio }),
+      ...((params.resolution ?? params.size) !== undefined && { resolution: params.resolution ?? params.size }),
+      ...(params.duration !== undefined && { duration: params.duration }),
+      ...(params.generateAudio !== undefined && { generateAudio: params.generateAudio }),
+    } : {};
     patchDraft(targetKind, {
-      prompt: item.prompt || '',
-      ...(restored ? { modelId: modelOptionValue(restored), params: defaultParams(restored) } : {}),
+      prompt: snapshot?.prompt || item.prompt || '',
+      modelId: restored ? modelOptionValue(restored) : (item.channelId && item.model ? `${item.channelId}::${item.model}` : null),
+      params: historyParams,
+      ...(snapshot && { refs, frames }),
     });
     setPreview(null);
     textareaRef.current?.focus();
@@ -618,8 +707,9 @@ export function MediaStudio({
     return columns;
   }, [filteredItems, waterfallColumns]);
 
-  const limits = referenceLimits(activeModel, kind);
-  const { ratios, resolutions, durations } = capabilityOptions(activeModel, kind);
+  const ratios = (effective.controls.aspectRatio?.options || []).map(String);
+  const resolutions = (effective.controls.resolution?.options || []).map(String);
+  const durations = (effective.controls.duration?.options || []).map(Number);
   const hasWorks = items.some(matchesKind);
   const noModels = (models[kind] || []).length === 0;
   const previewItem = preview ? items.find((i) => i.id === preview.id) || preview : null;
@@ -630,9 +720,16 @@ export function MediaStudio({
       : imagePickerRole === 'last' && draft.frames.last
         ? [draft.frames.last.url]
         : [];
+  const pickerExistingKeys = (imagePickerRole === 'reference' ? draft.refs : [imagePickerRole === 'first' ? draft.frames.first : draft.frames.last])
+    .map((ref) => ref?.key).filter((key): key is string => Boolean(key));
+  const frameCount = Number(Boolean(draft.frames.first)) + Number(Boolean(draft.frames.last));
+  const maxRefs = Math.min(limits.maxRefs, (limits.maxImages ?? Infinity) - frameCount);
+  const frameSlotAvailable = limits.maxImages === undefined || draft.refs.length + frameCount < limits.maxImages;
   const pickerRemaining = imagePickerRole === 'reference'
-    ? Math.max(0, limits.maxRefs - draft.refs.length)
+    ? Math.max(0, maxRefs - draft.refs.length)
     : 1;
+  const pickerWillUsePair = (imagePickerRole === 'first' && Boolean(draft.frames.last)) || (imagePickerRole === 'last' && Boolean(draft.frames.first));
+  const pickerCarriers = pickerWillUsePair ? currentContract?.pairCarriers || currentContract?.carriers : currentContract?.carriers;
 
   // Build grouped options for JimengSelect
   const typeOptions: SelectOption[] = [
@@ -669,19 +766,17 @@ export function MediaStudio({
 
   const ratioOptions: SelectOption[] = ratios.map((r) => ({
     value: r,
-    label: r.toLowerCase() === 'adaptive' ? t('ratioAdaptive') : r,
+    label: /^(adaptive|auto)$/i.test(r) ? t('ratioAdaptive') : r,
     icon: <RatioBoxIcon ratio={r} />,
   }));
 
   const resolutionOptions: SelectOption[] = resolutions.map((r) => ({ value: r, label: r }));
   const countOptions: SelectOption[] = [1, 2, 4].map((n) => ({ value: String(n), label: `${n} ${t('countUnit')}` }));
-  const durationOptions: SelectOption[] = durations.map((sec) => ({ value: String(sec), label: `${sec}${t('durationUnit')}` }));
+  const durationOptions: SelectOption[] = durations.map((sec) => ({ value: String(sec), label: sec === -1 ? t('durationAuto') : `${sec}${t('durationUnit')}` }));
 
-  const selectedRatio = resolveEnum(ratios, draft.params.aspectRatio) || ratios[0] || '16:9';
-  const selectedResolution = resolveEnum(resolutions, draft.params.resolution) || resolutions[0] || (kind === 'video' ? '768P' : '2K');
-  const selectedDuration = String(
-    durations.find((d) => String(d) === String(draft.params.duration)) ?? durations[0] ?? 6,
-  );
+  const selectedRatio = String(effective.values.aspectRatio ?? '');
+  const selectedResolution = String(effective.values.resolution ?? '');
+  const selectedDuration = String(effective.values.duration ?? '');
 
   return (
     <div className="mc-wrap">
@@ -693,7 +788,7 @@ export function MediaStudio({
       <section className="mc-composer">
         <div className="mc-composer-top">
           <div className="mc-ref-strip">
-            {kind === 'video' && limits.supportsFrames ? (
+            {kind === 'video' ? (
               <>
                 {draft.frames.first ? (
                   <div className="mc-ref-slot filled" data-slot-role="first">
@@ -702,6 +797,7 @@ export function MediaStudio({
                       className="mc-ref-replace"
                       aria-label={t('replaceFirstFrame')}
                       title={t('replaceFirstFrame')}
+                      disabled={preparing || !limits.first}
                       onClick={() => setImagePickerRole('first')}
                     >
                       <img src={draft.frames.first.url} alt="" />
@@ -711,6 +807,7 @@ export function MediaStudio({
                       className="mc-ref-remove"
                       aria-label={t('removeFirstFrame')}
                       title={t('removeFirstFrame')}
+                      disabled={preparing}
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -718,16 +815,17 @@ export function MediaStudio({
                       }}
                     >×</button>
                   </div>
-                ) : (
+                ) : limits.first && frameSlotAvailable ? (
                   <button
                     type="button"
                     className="mc-ref-slot mc-ref-add"
                     data-slot-role="first"
+                    disabled={preparing}
                     onClick={() => setImagePickerRole('first')}
                   >
                     <span>+ {t('firstFrame')}</span>
                   </button>
-                )}
+                ) : null}
                 {draft.frames.last ? (
                   <div className="mc-ref-slot filled" data-slot-role="last">
                     <button
@@ -735,6 +833,7 @@ export function MediaStudio({
                       className="mc-ref-replace"
                       aria-label={t('replaceLastFrame')}
                       title={t('replaceLastFrame')}
+                      disabled={preparing || !limits.last}
                       onClick={() => setImagePickerRole('last')}
                     >
                       <img src={draft.frames.last.url} alt="" />
@@ -744,6 +843,7 @@ export function MediaStudio({
                       className="mc-ref-remove"
                       aria-label={t('removeLastFrame')}
                       title={t('removeLastFrame')}
+                      disabled={preparing}
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -751,27 +851,29 @@ export function MediaStudio({
                       }}
                     >×</button>
                   </div>
-                ) : (
+                ) : limits.last && frameSlotAvailable ? (
                   <button
                     type="button"
                     className="mc-ref-slot mc-ref-add"
                     data-slot-role="last"
+                    disabled={preparing}
                     onClick={() => setImagePickerRole('last')}
                   >
                     <span>+ {t('lastFrame')}</span>
                   </button>
-                )}
+                ) : null}
               </>
             ) : null}
 
             {draft.refs.map((ref, idx) => (
-              <div key={`${ref.url.slice(0, 48)}-${idx}`} className="mc-ref-slot filled" data-slot-role="reference">
+              <div key={ref.key || `${ref.url.slice(0, 48)}-${idx}`} className="mc-ref-slot filled" data-slot-role="reference">
                 <img src={ref.url} alt={ref.name} />
                 <button
                   type="button"
                   className="mc-ref-remove"
                   aria-label={`${t('removeReference')} ${idx + 1}`}
                   title={t('removeReference')}
+                  disabled={preparing}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -781,11 +883,12 @@ export function MediaStudio({
               </div>
             ))}
 
-            {limits.maxRefs > 0 && draft.refs.length < limits.maxRefs ? (
+            {maxRefs > 0 && draft.refs.length < maxRefs ? (
               <button
                 type="button"
                 className="mc-ref-slot mc-ref-add"
                 data-slot-role="reference"
+                disabled={preparing}
                 onClick={() => setImagePickerRole('reference')}
               >
                 <span>+ {t('addRef')}</span>
@@ -798,8 +901,8 @@ export function MediaStudio({
               ref={textareaRef}
               className="mc-textarea"
               value={draft.prompt}
-              readOnly={aiPending}
-              aria-busy={aiPending}
+              readOnly={aiPending || preparing}
+              aria-busy={aiPending || preparing}
               onChange={(e) => patchDraft(kind, { prompt: e.target.value })}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -817,10 +920,15 @@ export function MediaStudio({
 
         {error ? <div className="mc-notice error">{error}</div> : null}
         {draftIssue ? <div className="mc-notice warning">{draftIssue}</div> : null}
+        {catalogStatus === 'failed' ? <div className="mc-notice warning" role="status">{t('mediaCatalogFailed')} <button type="button" className="mc-btn" onClick={onReloadCatalog}>{t('retry')}</button></div> : null}
+        {catalogStatus === 'ready' && selection.fallback ? <div className="mc-notice warning" role="status">{t('mediaModelFallback')}</div> : null}
+        {preferencesError ? <div className="mc-notice warning" role="status">{t('mediaPreferencesUnavailable')}</div> : null}
+        {preparing ? <div className="mc-notice" role="status">{t('imagePickerProcessing')} <progress aria-label={t('imagePickerProcessing')} /> <button type="button" className="mc-btn" onClick={() => preparation.current?.abort()}>{t('cancel')}</button></div> : null}
 
         <div className="mc-composer-bar">
           <JimengSelect
             label={t('typeLabel')}
+            disabled={preparing}
             hideLabel
             value={kind}
             options={typeOptions}
@@ -829,7 +937,7 @@ export function MediaStudio({
             ariaLabel={t('typeLabel')}
           />
 
-          {noModels ? (
+          {!preferencesReady || catalogStatus === 'loading' ? <span role="status">{t('mediaCatalogLoading')}</span> : noModels ? (
             <button
               type="button"
               className="mc-select-trigger mc-select-trigger--unknown"
@@ -845,8 +953,9 @@ export function MediaStudio({
           ) : (
             <JimengSelect
               label={t('modelLabel')}
+              disabled={preparing}
               hideLabel
-              value={draft.modelId || ''}
+              value={modelKey}
               options={modelOptions}
               searchable
               collapsibleGroups
@@ -855,61 +964,69 @@ export function MediaStudio({
               width={260}
               onChange={(id) => {
                 const picked = modelById(models, kind, id);
-                patchDraft(kind, { modelId: id, params: defaultParams(picked) });
+                if (!picked) return;
+                onMediaPreference({ kind, modelKey: modelOptionValue(picked), select: true });
+                patchDraft(kind, { modelId: null, params: {} });
               }}
               ariaLabel={t('modelLabel')}
             />
           )}
 
-          <JimengSelect
+          {ratios.length > 1 ? <JimengSelect
             label={t('ratioLabel')}
+            disabled={preparing}
             hideLabel
             value={selectedRatio}
             options={ratioOptions}
             width={150}
             icon={<RatioBoxIcon ratio={selectedRatio} />}
-            onChange={(val) => patchDraft(kind, { params: { ...draft.params, aspectRatio: val } })}
+            onChange={(val) => changeParameter('aspectRatio', val)}
             ariaLabel={t('ratioLabel')}
-          />
+          /> : effective.controls.aspectRatio?.automatic ? <span className="mc-select-trigger">{t('ratioFollowsImage')}</span> : ratios.length === 1 ? <span className="mc-select-trigger">{ratioOptions[0]?.label}</span> : null}
 
-          <JimengSelect
+          {resolutions.length > 1 ? <JimengSelect
             label={t('qualityLabel')}
+            disabled={preparing}
             hideLabel
             value={selectedResolution}
             options={resolutionOptions}
             width={130}
-            onChange={(val) => patchDraft(kind, { params: { ...draft.params, resolution: val } })}
+            onChange={(val) => changeParameter('resolution', val)}
             ariaLabel={t('qualityLabel')}
-          />
+          /> : resolutions.length === 1 ? <span className="mc-select-trigger">{selectedResolution}</span> : null}
 
           {kind === 'image' ? (
             <JimengSelect
               label={t('countLabel')}
+              disabled={preparing}
               hideLabel
-              value={String(draft.imageCount)}
+              value={String(effectiveImageCount)}
               options={countOptions}
               width={120}
-              onChange={(val) => patchDraft('image', { imageCount: Number(val) || 1 })}
+              onChange={(val) => changeParameter('imageCount', Number(val) || 1)}
               ariaLabel={t('countLabel')}
             />
           ) : (
             <>
-              <JimengSelect
+              {durations.length > 1 ? <JimengSelect
                 label={t('durationLabel')}
+                disabled={preparing}
                 hideLabel
                 value={selectedDuration}
                 options={durationOptions}
                 width={120}
-                onChange={(val) => patchDraft('video', { params: { ...draft.params, duration: Number(val) || 6 } })}
+                onChange={(val) => changeParameter('duration', Number(val))}
                 ariaLabel={t('durationLabel')}
-              />
-              {activeModel?.parameters?.generate_audio !== undefined ? (
+              /> : durations.length === 1 ? <span className="mc-select-trigger">{durationOptions[0]?.label}</span> : null}
+              {effective.controls.generateAudio?.options.length === 2 ? (
                 <button
                   type="button"
-                  className={`mc-btn${draft.params.generateAudio ? ' active' : ''}`}
-                  onClick={() => patchDraft('video', { params: { ...draft.params, generateAudio: !draft.params.generateAudio } })}
+                  className={`mc-btn${effective.values.generateAudio ? ' active' : ''}`}
+                  disabled={preparing}
+                  aria-pressed={Boolean(effective.values.generateAudio)}
+                  onClick={() => changeParameter('generateAudio', !effective.values.generateAudio)}
                 >
-                  {draft.params.generateAudio ? t('audioOn') : t('audioOff')}
+                  {effective.values.generateAudio ? t('audioOn') : t('audioOff')}
                 </button>
               ) : null}
             </>
@@ -928,7 +1045,7 @@ export function MediaStudio({
           <button
             type="button"
             className="mc-send-circle"
-            disabled={generationLocked || Boolean(draftIssue) || !draft.prompt.trim()}
+            disabled={generationLocked || !activeModel || catalogStatus !== 'ready' || Boolean(draftIssue) || !draft.prompt.trim()}
             onClick={() => void handleRun()}
           >
             {busy ? t('generating') : t('generate')}
@@ -1123,9 +1240,15 @@ export function MediaStudio({
           role={imagePickerRole}
           works={items}
           existingUrls={pickerExistingUrls}
+          existingKeys={pickerExistingKeys}
+          localPool={localImages}
+          imageLimits={pickerImageLimits}
+          allowLocal={pickerCarriers?.includes('bytes') === true}
+          contextKey={`${kind}:${modelKey}`}
           remaining={pickerRemaining}
           onConfirm={applyImagePicker}
           onCancel={() => setImagePickerRole(null)}
+          restoreFocus={() => textareaRef.current}
         />
       ) : null}
 

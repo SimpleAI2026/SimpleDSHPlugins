@@ -5,14 +5,15 @@ import { inlineReferences, toReferences } from '../core/references.ts';
 
 export const MINIMAX_CN_BASE = 'https://api.minimaxi.com';
 export const MINIMAX_GLOBAL_BASE = 'https://api.minimax.io';
+const H3_IMAGE_MAX_BODY_BYTES = 64 * 1024 * 1024;
+const H3_VIDEO_MAX_BODY_BYTES = 64_000_000;
 
 export const MINIMAX_IMAGE_MODELS = [
   {
     id: 'image-01',
     type: 'image',
     parameters: {
-      aspect_ratio: { enum: ['1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16', '21:9'], default: '16:9' },
-      resolution: { enum: ['1K', '2K'], default: '2K' },
+      aspect_ratio: { enum: ['1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16', '21:9'], default: '1:1' },
     },
     references: [{ role: 'reference', type: 'image', max_items: 1 }],
   },
@@ -20,14 +21,13 @@ export const MINIMAX_IMAGE_MODELS = [
     id: 'image-01-live',
     type: 'image',
     parameters: {
-      aspect_ratio: { enum: ['1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16', '21:9'], default: '16:9' },
-      resolution: { enum: ['1K', '2K'], default: '2K' },
+      aspect_ratio: { enum: ['1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16'], default: '1:1' },
     },
     references: [{ role: 'reference', type: 'image', max_items: 1 }],
   },
 ];
 
-const H3_IMAGE_RATIOS = ['1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16', '21:9'];
+const H3_IMAGE_RATIOS = ['auto', '1:1', '16:9', '4:3', '3:2', '2:3', '3:4', '9:16', '21:9'];
 
 /** MiniMax-H3-Image：/v1/images/generations 与 /v1/images/edits */
 export const MINIMAX_H3_IMAGE_MODELS = [
@@ -35,7 +35,7 @@ export const MINIMAX_H3_IMAGE_MODELS = [
     id: 'MiniMax-H3-Image',
     type: 'image',
     parameters: {
-      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: '16:9' },
+      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: 'auto' },
       resolution: { enum: ['1K', '2K', '4K'], default: '2K' },
     },
     references: [{ role: 'reference', type: 'image', max_items: 16 }],
@@ -44,7 +44,7 @@ export const MINIMAX_H3_IMAGE_MODELS = [
     id: 'MiniMax-H3-Image-Highspeed',
     type: 'image',
     parameters: {
-      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: '16:9' },
+      aspect_ratio: { enum: H3_IMAGE_RATIOS, default: 'auto' },
       resolution: { enum: ['1K', '2K', '4K'], default: '2K' },
     },
     references: [{ role: 'reference', type: 'image', max_items: 16 }],
@@ -52,16 +52,16 @@ export const MINIMAX_H3_IMAGE_MODELS = [
 ];
 
 const H3_VIDEO_RATIOS = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
-const hourRange = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+const secondRange = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
 function h3VideoModel(id: string, resolutions: string[], durations: number[]) {
   return {
     id,
     type: 'video',
     parameters: {
-      aspect_ratio: { enum: H3_VIDEO_RATIOS, default: '16:9' },
-      resolution: { enum: resolutions, default: resolutions[0] },
-      duration: { enum: durations, default: durations[0] },
+      aspect_ratio: { enum: id === 'MiniMax-H3-Lite' ? H3_VIDEO_RATIOS : [...H3_VIDEO_RATIOS, 'adaptive'], default: '16:9' },
+      resolution: { enum: resolutions, default: '768P' },
+      duration: { enum: durations, default: 5 },
       generate_audio: { default: true },
     },
     references: [
@@ -74,10 +74,10 @@ function h3VideoModel(id: string, resolutions: string[], durations: number[]) {
 
 /** MiniMax-H3 视频：/v2/video_generation 与 /v2/query/video_generation/{task_id} */
 export const MINIMAX_H3_VIDEO_MODELS = [
-  h3VideoModel('MiniMax-H3', ['768P', '2K'], hourRange(4, 15)),
-  h3VideoModel('MiniMax-H3-Highspeed', ['480P', '768P'], hourRange(4, 15)),
-  h3VideoModel('MiniMax-H3-Lite', ['480P', '768P'], hourRange(4, 15)),
-  h3VideoModel('MiniMax-H3-Max', ['480P', '768P'], hourRange(5, 15)),
+  h3VideoModel('MiniMax-H3', ['768P', '2K'], secondRange(4, 15)),
+  h3VideoModel('MiniMax-H3-Highspeed', ['480P', '768P'], secondRange(4, 15)),
+  h3VideoModel('MiniMax-H3-Lite', ['480P', '768P'], secondRange(4, 15)),
+  h3VideoModel('MiniMax-H3-Max', ['480P', '768P'], secondRange(5, 15)),
 ];
 
 export const MINIMAX_VIDEO_MODELS = [
@@ -85,20 +85,17 @@ export const MINIMAX_VIDEO_MODELS = [
     id: 'MiniMax-Hailuo-2.3',
     type: 'video',
     parameters: {
-      aspect_ratio: { enum: ['16:9', '9:16', '1:1'], default: '16:9' },
       resolution: { enum: ['768P', '1080P'], default: '1080P' },
       duration: { enum: [6, 10], default: 6 },
     },
     references: [
       { role: 'first_frame', type: 'image', max_items: 1 },
-      { role: 'last_frame', type: 'image', max_items: 1 },
     ],
   },
   {
     id: 'MiniMax-Hailuo-2.3-Fast',
     type: 'video',
     parameters: {
-      aspect_ratio: { enum: ['16:9', '9:16', '1:1'], default: '16:9' },
       resolution: { enum: ['768P', '1080P'], default: '768P' },
       duration: { enum: [6, 10], default: 6 },
     },
@@ -110,7 +107,6 @@ export const MINIMAX_VIDEO_MODELS = [
     id: 'MiniMax-Hailuo-02',
     type: 'video',
     parameters: {
-      aspect_ratio: { enum: ['16:9', '9:16', '1:1'], default: '16:9' },
       resolution: { enum: ['512P', '768P', '1080P'], default: '768P' },
       duration: { enum: [6, 10], default: 6 },
     },
@@ -123,7 +119,6 @@ export const MINIMAX_VIDEO_MODELS = [
     id: 'T2V-01',
     type: 'video',
     parameters: {
-      aspect_ratio: { enum: ['16:9'], default: '16:9' },
       resolution: { enum: ['720P'], default: '720P' },
       duration: { enum: [6], default: 6 },
     },
@@ -133,7 +128,6 @@ export const MINIMAX_VIDEO_MODELS = [
     id: 'I2V-01',
     type: 'video',
     parameters: {
-      aspect_ratio: { enum: ['16:9'], default: '16:9' },
       resolution: { enum: ['720P'], default: '720P' },
       duration: { enum: [6], default: 6 },
     },
@@ -176,11 +170,18 @@ export function minimaxCatalog(channel: NormalizedChannel): ModelSpec[] {
   return [...builtins, ...extra];
 }
 
-function assertBaseResp(data: any, action: string) {
+// Known authentication, quota, validation or moderation rejections. Timeouts,
+// model-side processing errors and unrecognized business codes remain uncertain.
+const DEFINITE_REJECTION_CODES = new Set([1002, 1004, 1008, 1026, 1027, 1045, 1046, 2013, 2014, 2022, 2049, 2053, 2056, 2057, 2061, 2062, 2067, 2068, 2069]);
+
+function assertBaseResp(data: any, action: string, apiKey: string) {
   const code = data?.base_resp?.status_code;
   if (typeof code === 'number' && code !== 0) {
-    const msg = data?.base_resp?.status_msg || `status_code ${code}`;
-    throw Object.assign(new Error(`MiniMax ${action} 失败 (${code}): ${msg}`), { code: String(code) });
+    const raw = data?.base_resp?.status_msg;
+    const msg = typeof raw === 'string' ? redact(raw, apiKey).slice(0, 600) : `status_code ${code}`;
+    throw Object.assign(new Error(`MiniMax ${action} 失败 (${code}): ${msg}`), {
+      code: String(code), submissionUnknown: Boolean(data?.task_id || data?.task?.id) || !DEFINITE_REJECTION_CODES.has(code),
+    });
   }
 }
 
@@ -233,24 +234,51 @@ export function createMiniMaxDriver({
     return ['1K', '2K', '4K'].includes(raw) ? raw : '';
   }
 
+  function checkedReferenceUrl(ref: { url?: string; file_id?: string; type?: string }, acceptsFile: boolean): string {
+    const url = ref.url || (acceptsFile && ref.file_id ? `mm_file://${ref.file_id}` : '');
+    if (/^https?:\/\//i.test(url) || (ref.type === 'image' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(url))
+      || (acceptsFile && /^mm_file:\/\/[^/?#]+$/i.test(url))) return url;
+    throw Object.assign(new Error('MiniMax 当前模型不支持该素材来源，请选择适用的图片或厂商文件引用'), { code: 'reference_source_unsupported' });
+  }
+
   async function generateH3Image(channel: NormalizedChannel, input: any, prepared: { references?: any[]; inlined?: number }) {
-    const refs = (prepared.references || []).filter((r) => typeof r.url === 'string' && r.url);
+    const refs = prepared.references || [];
     if (refs.length > 16) throw new Error('MiniMax H3 图片编辑最多支持 16 张参考图');
+    const images = refs.map((ref) => {
+      if (ref.type !== 'image' || ref.role !== 'reference') throw new Error('MiniMax H3 图片编辑只接受普通参考图');
+      return { image_url: checkedReferenceUrl(ref, true) };
+    });
+    const size = input.size ?? 'auto';
+    const fixed = size !== 'auto';
+    const badParameter = (message: string) => Object.assign(new Error(message), { code: 'parameter_unsupported' });
+    if (fixed) {
+      const match = typeof size === 'string' ? /^([1-9]\d{0,7})x([1-9]\d{0,7})$/.exec(size) : null;
+      const width = Number(match?.[1]);
+      const height = Number(match?.[2]);
+      const area = width * height;
+      if (!match || area < 655_360 || area > 20_000_000 || width > 3 * height || height > 3 * width) {
+        throw badParameter('MiniMax H3 固定尺寸须用宽x高，总像素 655360–20000000，宽高比 1:3–3:1');
+      }
+      if (input.aspect_ratio !== undefined || input.resolution !== undefined) throw badParameter('MiniMax H3 固定尺寸不能同时指定比例或面积');
+    }
+    const area = normalizeArea(input.resolution);
+    if (input.resolution !== undefined && !area) throw badParameter('MiniMax H3 面积档位必须为 1K、2K 或 4K');
     const body: Record<string, unknown> = compact({
       model: input.model,
       prompt: input.prompt,
       n: Number.isFinite(input.n) ? input.n : 1,
-      size: 'auto',
-      aspect_ratio: input.aspect_ratio,
-      area: normalizeArea(input.resolution),
+      size,
+      aspect_ratio: fixed ? undefined : input.aspect_ratio ?? 'auto',
+      area: fixed ? undefined : area,
       response_format: 'url',
       aigc_watermark: typeof input.providerOptions?.watermark === 'boolean' ? input.providerOptions.watermark : undefined,
     });
-    if (refs.length > 0) body.images = refs.map((r) => ({ image_url: r.url }));
-    await input.onDispatch?.();
+    if (images.length > 0) body.images = images;
     const data = await request(channel, refs.length > 0 ? '/v1/images/edits' : '/v1/images/generations', {
       method: 'POST',
       body,
+      onDispatch: input.onDispatch,
+      maxBodyBytes: H3_IMAGE_MAX_BODY_BYTES,
       retries: 0,
       signal: input.signal,
       timeoutMs: 600000,
@@ -266,7 +294,7 @@ export function createMiniMaxDriver({
         warnings.push({
           index,
           code: item.error.code === undefined ? 'image_failed' : String(item.error.code),
-          message: typeof item.error.message === 'string' ? item.error.message : '图片生成失败',
+          message: typeof item.error.message === 'string' ? redact(item.error.message, channel.apiKey).slice(0, 600) : '图片生成失败',
         });
         return;
       }
@@ -282,7 +310,7 @@ export function createMiniMaxDriver({
       const first = warnings[0];
       throw Object.assign(
         new Error(`MiniMax 图片生成全部失败${first ? ` (${first.code}): ${first.message}` : ''}`),
-        { code: first?.code ? String(first.code) : undefined },
+        { code: first?.code ? String(first.code) : undefined, submissionUnknown: !warnings.length || !warnings.every((item) => DEFINITE_REJECTION_CODES.has(Number(item.code))) },
       );
     }
 
@@ -317,7 +345,11 @@ export function createMiniMaxDriver({
       return generateH3Image(channel, { ...input, model: modelId }, prepared);
     }
     const prepared = await inlineReferences(toReferences(input.references), input.signal);
-    const subjectRef = prepared.references?.find((r) => r.url);
+    const refs = prepared.references || [];
+    if (refs.length > 1 || refs.some((ref) => ref.type !== 'image' || ref.role !== 'reference')) {
+      throw new Error('MiniMax image-01 只接受一张普通人物参考图');
+    }
+    const subjectUrl = refs[0] ? checkedReferenceUrl(refs[0], false) : undefined;
     const body = compact({
       model: modelId,
       prompt: input.prompt,
@@ -326,19 +358,19 @@ export function createMiniMaxDriver({
       response_format: 'url',
       prompt_optimizer: true,
       aigc_watermark: typeof input.providerOptions?.watermark === 'boolean' ? input.providerOptions.watermark : undefined,
-      subject_reference: subjectRef?.url
-        ? [{ type: 'character', image_file: subjectRef.url }]
+      subject_reference: subjectUrl
+        ? [{ type: 'character', image_file: subjectUrl }]
         : undefined,
     });
-    await input.onDispatch?.();
     const data = await request(channel, '/v1/image_generation', {
       method: 'POST',
       body,
+      onDispatch: input.onDispatch,
       retries: 0,
       signal: input.signal,
       timeoutMs: 120000,
     });
-    assertBaseResp(data, 'image_generation');
+    assertBaseResp(data, 'image_generation', channel.apiKey);
 
     const urls: string[] = Array.isArray(data?.data?.image_urls)
       ? data.data.image_urls
@@ -455,7 +487,7 @@ export function createMiniMaxDriver({
     if (baseResp && typeof baseResp.status_code === 'number' && baseResp.status_code !== 0) {
       return videoTaskFromQuery(data?.task || data || {}, channel, taskId, {
         status: 'failed',
-        error: { code: baseResp.status_code, message: baseResp.status_msg || `status_code ${baseResp.status_code}` },
+        error: { code: baseResp.status_code, message: typeof baseResp.status_msg === 'string' ? redact(baseResp.status_msg, channel.apiKey).slice(0, 600) : `status_code ${baseResp.status_code}` },
       });
     }
     const task = data?.task || data || {};
@@ -476,7 +508,7 @@ export function createMiniMaxDriver({
       method: 'GET',
       signal,
     });
-    assertBaseResp(data, 'query/video_generation');
+    assertBaseResp(data, 'query/video_generation', channel.apiKey);
     const status = mapVideoStatus(String(data?.status || 'Processing'));
     let url: string | undefined;
     if (status === 'succeeded' && data?.file_id) {
@@ -484,7 +516,7 @@ export function createMiniMaxDriver({
         method: 'GET',
         signal,
       });
-      assertBaseResp(fileData, 'files/retrieve');
+      assertBaseResp(fileData, 'files/retrieve', channel.apiKey);
       url = typeof fileData?.file?.download_url === 'string' ? fileData.file.download_url : undefined;
     }
     return videoTaskFromQuery(data, channel, taskId, {
@@ -494,9 +526,9 @@ export function createMiniMaxDriver({
     });
   }
 
-  async function queryVideoTask(channel: NormalizedChannel, taskId: string, signal?: AbortSignal) {
+  async function queryVideoTask(channel: NormalizedChannel, taskId: string, signal?: AbortSignal, modelHint?: string) {
     // 登记模型直选版本，避免每次轮询先打错误版本再回落（A3）
-    const knownModel = localTasks.get(taskId)?.task?.model;
+    const knownModel = localTasks.get(taskId)?.task?.model || modelHint;
     if (typeof knownModel === 'string') {
       const version = H3_VIDEO_RE.test(knownModel) ? 'v2' : 'v1';
       rememberVersion(taskId, version);
@@ -519,43 +551,62 @@ export function createMiniMaxDriver({
     }
   }
 
-  function h3VideoContent(input: any, refs: any[]) {
+  function h3VideoContent(channel: NormalizedChannel, input: any, refs: any[]) {
     const text = typeof input.prompt === 'string' ? input.prompt.trim() : '';
     if (!text) throw new Error('MiniMax H3 视频需要非空 prompt');
-    const first = refs.find((r) => r.role === 'first_frame' && r.url)?.url;
-    const last = refs.find((r) => r.role === 'last_frame' && r.url)?.url;
-    const referenceImages = refs.filter((r) => r.role === 'reference' && r.url);
-    if (referenceImages.length > 0 && (first || last)) {
+    const first = refs.filter((r) => r.role === 'first_frame' && r.type === 'image');
+    const last = refs.filter((r) => r.role === 'last_frame' && r.type === 'image');
+    const ordinary = refs.filter((r) => r.role === 'reference' && ['image', 'video', 'audio'].includes(r.type));
+    if (first.length + last.length + ordinary.length !== refs.length) {
+      throw Object.assign(new Error('MiniMax H3 素材角色或类型不受支持'), { code: 'reference_role_unsupported' });
+    }
+    const hasFrames = first.length > 0 || last.length > 0;
+    if (ordinary.length > 0 && hasFrames) {
       throw new Error('图生视频与多模态参考生视频不能混用，请移除参考图或首尾帧');
     }
-    if (referenceImages.length > 9) throw new Error('MiniMax H3 参考图最多 9 张');
-    const content: any[] = [{ type: 'text', text }];
-    if (first) content.push({ type: 'image_url', image_url: { url: first }, role: 'first_frame' });
-    if (last) content.push({ type: 'image_url', image_url: { url: last }, role: 'last_frame' });
-    for (const ref of referenceImages) {
-      content.push({ type: 'image_url', image_url: { url: ref.url }, role: 'reference_image' });
+    if (first.length > 1 || last.length > 1) throw new Error('MiniMax H3 首帧与尾帧分别最多一张');
+    if (ordinary.filter((ref) => ref.type === 'image').length > 9 || ordinary.filter((ref) => ref.type === 'video').length > 3
+      || ordinary.filter((ref) => ref.type === 'audio').length > 3) {
+      throw Object.assign(new Error('MiniMax H3 最多支持 9 张参考图、3 个参考视频和 3 段参考音频'), { code: 'reference_count_exceeded' });
     }
-    return content;
+    const isCn = channel.id === 'minimax-cn' || channel.driver === 'minimax-cn' || /^https?:\/\/api\.(?:minimax\.cn|minimaxi\.com)(?:[/:]|$)/i.test(channel.baseUrl);
+    if (isCn && input.model === 'MiniMax-H3-Max' && last.length > 0 && first.length === 0) {
+      throw Object.assign(new Error('MiniMax 中国区 H3 Max 不支持单独尾帧，请添加首帧'), { code: 'reference_combination_invalid' });
+    }
+    const content: any[] = [{ type: 'text', text }];
+    for (const ref of [...first, ...last, ...ordinary]) {
+      const type = `${ref.type}_url`;
+      content.push({ type, [type]: { url: checkedReferenceUrl(ref, true) }, role: ref.role === 'reference' ? `reference_${ref.type}` : ref.role });
+    }
+    const adaptiveReferences = ordinary.length > 0 && !['MiniMax-H3-Lite', 'MiniMax-H3-NC'].includes(input.model);
+    const ratio = input.aspect_ratio ?? (hasFrames || adaptiveReferences ? 'adaptive' : '16:9');
+    if ((hasFrames && ratio !== 'adaptive') || (!hasFrames && !(H3_VIDEO_RATIOS.includes(ratio) || (adaptiveReferences && ratio === 'adaptive')))) {
+      throw Object.assign(new Error(hasFrames ? 'MiniMax H3 首尾帧比例自动跟随输入图' : 'MiniMax H3 当前模型与素材组合需要明确的宽高比'), { code: 'parameter_unsupported' });
+    }
+    return { content, ratio };
   }
 
   async function generateH3Video(channel: NormalizedChannel, input: any, prepared: { inlined?: number }, refs: any[]) {
+    const { content, ratio } = h3VideoContent(channel, input, refs);
     const body = compact({
       model: input.model,
-      content: h3VideoContent(input, refs),
+      content,
       resolution: typeof input.resolution === 'string' ? input.resolution.toUpperCase() : '768P',
       duration: Number.isFinite(input.duration) ? input.duration : 5,
-      ratio: typeof input.aspect_ratio === 'string' && input.aspect_ratio !== 'adaptive' ? input.aspect_ratio : '16:9',
+      ratio,
       generate_audio: typeof input.generateAudio === 'boolean' ? input.generateAudio : undefined,
       aigc_watermark: typeof input.providerOptions?.watermark === 'boolean' ? input.providerOptions.watermark : undefined,
     });
-    await input.onDispatch?.();
     const data = await request(channel, '/v2/video_generation', {
       method: 'POST',
       body,
+      onDispatch: input.onDispatch,
+      maxBodyBytes: H3_VIDEO_MAX_BODY_BYTES,
       retries: 0,
       signal: input.signal,
       timeoutMs: 90000,
     });
+    assertBaseResp(data, 'video_generation V2', channel.apiKey);
     const taskId = String(data?.task_id || data?.task?.id || '');
     if (!taskId) throw new Error('MiniMax H3 video_generation 未返回 task_id');
     const initialTask = {
@@ -586,29 +637,42 @@ export function createMiniMaxDriver({
     if (H3_VIDEO_RE.test(modelId)) {
       return generateH3Video(channel, { ...input, model: modelId }, prepared, refs);
     }
-    const firstFrame = refs.find((r) => r.role === 'first_frame')?.url;
-    const lastFrame = refs.find((r) => r.role === 'last_frame')?.url;
-    const subjectRef = refs.find((r) => r.role === 'reference')?.url;
+    const first = refs.filter((r) => r.role === 'first_frame' && r.type === 'image');
+    const last = refs.filter((r) => r.role === 'last_frame' && r.type === 'image');
+    const model = MINIMAX_VIDEO_MODELS.find((row) => row.id === modelId);
+    if (first.length + last.length !== refs.length || first.length > 1 || last.length > 1
+      || (last.length > 0 && modelId !== 'MiniMax-Hailuo-02')
+      || (first.length > 0 && model && !model.references.some((r) => r.role === 'first_frame'))) {
+      throw Object.assign(new Error('MiniMax Hailuo 当前型号不支持所选帧或参考图'), { code: 'reference_role_unsupported' });
+    }
+    if (['MiniMax-Hailuo-2.3-Fast', 'I2V-01', 'I2V-01-Director', 'I2V-01-live'].includes(modelId) && first.length === 0) {
+      throw Object.assign(new Error('该 MiniMax Hailuo 型号必须提供首帧'), { code: 'reference_combination_invalid' });
+    }
+    const firstFrame = first[0] ? checkedReferenceUrl(first[0], false) : undefined;
+    const lastFrame = last[0] ? checkedReferenceUrl(last[0], false) : undefined;
     const rawRes = typeof input.resolution === 'string' ? input.resolution.toUpperCase() : undefined;
+    const duration = Number.isFinite(input.duration) ? input.duration : 6;
+    if ((rawRes === '1080P' && duration !== 6) || (rawRes === '512P' && modelId === 'MiniMax-Hailuo-02' && (!firstFrame || lastFrame))) {
+      throw Object.assign(new Error('该 MiniMax Hailuo 输入组合不支持所选分辨率或时长'), { code: 'parameter_unsupported' });
+    }
     const body = compact({
       model: modelId,
       prompt: input.prompt,
-      duration: Number.isFinite(input.duration) ? input.duration : 6,
+      duration,
       resolution: rawRes,
       first_frame_image: firstFrame,
       last_frame_image: lastFrame,
-      subject_reference: subjectRef ? [{ type: 'character', image_file: subjectRef }] : undefined,
       prompt_optimizer: true,
     });
-    await input.onDispatch?.();
     const data = await request(channel, '/v1/video_generation', {
       method: 'POST',
       body,
+      onDispatch: input.onDispatch,
       retries: 0,
       signal: input.signal,
       timeoutMs: 90000,
     });
-    assertBaseResp(data, 'video_generation');
+    assertBaseResp(data, 'video_generation', channel.apiKey);
     const taskId = String(data?.task_id || '');
     if (!taskId) throw new Error('MiniMax video_generation 未返回 task_id');
     const initialTask = {

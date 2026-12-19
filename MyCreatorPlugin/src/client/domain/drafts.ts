@@ -1,21 +1,29 @@
-import { defaultParams, referenceLimits, type ModelSpec } from './model-capabilities.ts';
+import { mediaInputIssue, type ImageRole, type MediaIssue } from '../../host/creator_api_sdk/core/media-capabilities.ts';
+import type { ModelSpec } from './model-capabilities.ts';
+
+export interface DraftImage {
+  url: string;
+  name: string;
+  key?: string;
+  source?: 'local' | 'work';
+}
 
 export interface MediaDraft {
   modelId: string | null;
   params: Record<string, any>;
   imageCount: number;
   prompt: string;
-  refs: Array<{ url: string; name: string; type: string }>;
+  refs: Array<DraftImage & { type: string }>;
   frames: {
-    first: { url: string; name: string } | null;
-    last: { url: string; name: string } | null;
+    first: DraftImage | null;
+    last: DraftImage | null;
   };
 }
 
 export function emptyDraft(): MediaDraft {
   return {
     modelId: null,
-    params: defaultParams(null),
+    params: {},
     imageCount: 1,
     prompt: '',
     refs: [],
@@ -23,32 +31,23 @@ export function emptyDraft(): MediaDraft {
   };
 }
 
-export interface DraftIssue {
-  key: string;
-  count?: number;
+type DraftReference = DraftImage & { role: ImageRole; type: 'image' };
+
+export function draftReferences(draft: MediaDraft, type: 'image' | 'video'): DraftReference[] {
+  const refs: DraftReference[] = draft.refs.map((ref) => ({ ...ref, type: 'image', role: 'reference' }));
+  if (type === 'video' && draft.frames.first) refs.push({ ...draft.frames.first, role: 'first_frame', type: 'image' });
+  if (type === 'video' && draft.frames.last) refs.push({ ...draft.frames.last, role: 'last_frame', type: 'image' });
+  return refs;
 }
 
-/** 提交前能力校验：参考图上限、首尾帧支持与互斥（3.10） */
-export function draftIssueOf(draft: MediaDraft, model: ModelSpec | null, type: 'image' | 'video'): DraftIssue | null {
-  const limits = referenceLimits(model, type);
-  if (draft.refs.length > limits.maxRefs) {
-    return limits.maxRefs === 0 ? { key: 'issueRefsUnsupported' } : { key: 'issueRefsLimit', count: limits.maxRefs };
-  }
-  if (type === 'video' && (draft.frames.first || draft.frames.last) && !limits.supportsFrames) {
-    return { key: 'issueFramesUnsupported' };
-  }
-  if (type === 'video' && draft.frames.last && !draft.frames.first) {
-    return { key: 'issueLastFrameNeedsFirst' };
-  }
-  if (type === 'video' && (draft.frames.first || draft.frames.last) && draft.refs.length > 0) {
-    return { key: 'issueFramesAndRefs' };
-  }
-  return null;
+export function draftIssueOf(draft: MediaDraft, model: ModelSpec | null, type: 'image' | 'video'): MediaIssue | null {
+  return model ? mediaInputIssue(model, draftReferences(draft, type)) : null;
 }
 
-export function draftIssueText(t: (key: string) => string, issue: DraftIssue | null): string | null {
+export function draftIssueText(t: (key: string) => string, issue: MediaIssue | null): string | null {
   if (!issue) return null;
-  return issue.count === undefined ? t(issue.key) : `${t(issue.key)} (${issue.count})`;
+  const reason = issue.count === undefined ? t(issue.key) : `${t(issue.key)} (${issue.count})`;
+  return issue.index === undefined ? reason : `${t('issueReferenceItem').replace('{n}', String(issue.index + 1))} ${reason}`;
 }
 
 /** @deprecated 使用 draftIssueOf + draftIssueText */

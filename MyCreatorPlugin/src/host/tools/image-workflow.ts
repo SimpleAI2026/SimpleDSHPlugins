@@ -2,17 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { summarize, trimTask } from '../media/task-view.ts';
 import { PENDING_STATUSES } from '../media/tasks.ts';
 import { abortableSleep, messageOf } from '../channels/request.ts';
-
-function toReferences(args: Record<string, any>) {
-  if (!Array.isArray(args?.references)) return undefined;
-  return args.references
-    .filter((v: unknown) => typeof v === 'string' && v.trim() !== '')
-    .map((v: string) => ({
-      role: 'reference',
-      type: 'image',
-      ...(v.trim().startsWith('http') ? { url: v.trim() } : { file_id: v.trim() }),
-    }));
-}
+import { toReferences } from '../media/references.ts';
 
 async function resolveChannelAndModel(media: any, args: Record<string, any>, signal?: AbortSignal) {
   const catalog = await media.listModels({ category: 'image', signal });
@@ -32,6 +22,7 @@ export function createImageWorkflow(media: any, submissions: any, maybeRequestAp
     const signal: AbortSignal | undefined = exec?.signal;
     signal?.throwIfAborted();
     const count = Number.isInteger(args?.n) ? Math.min(15, Math.max(1, args.n)) : 1;
+    const references = toReferences(args?.references, signal) || [];
     const { model, channelId } = await resolveChannelAndModel(media, args, signal);
 
     if (maybeRequestApproval) {
@@ -57,7 +48,7 @@ export function createImageWorkflow(media: any, submissions: any, maybeRequestAp
         ...(typeof args.watermark === 'boolean' ? { providerOptions: { watermark: args.watermark } } : {}),
         waitSeconds,
       },
-      references: toReferences(args) || [],
+      references,
     };
 
     if (count === 1) {

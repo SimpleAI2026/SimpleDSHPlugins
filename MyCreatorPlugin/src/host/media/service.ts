@@ -6,7 +6,7 @@ import { createChannelRegistry } from '../channels/registry.ts';
 import { request } from '../channels/request.ts';
 import { createMoteDriver } from '../channels/mote.ts';
 import { createCreatorClient } from '../creator_api_sdk/index.ts';
-import type { CreatorClient, MediaTask } from '../creator_api_sdk/types.ts';
+import type { CreatorClient, MediaKind, MediaTask } from '../creator_api_sdk/types.ts';
 import { createModelCatalog } from './catalog.ts';
 import { createMediaTasks } from './tasks.ts';
 import { artifactUrlFor, downloadTaskArtifacts, extensionFor, sniffMime } from './artifacts.ts';
@@ -133,6 +133,11 @@ export function createMediaService(
     return clientForChannel(channel).generateVideo(sdkInput({ ...input, model: modelId }));
   }
 
+  function validateGeneration(input: any, kind: MediaKind) {
+    const channel = requireChannel(channelById(input.channelId));
+    if (channel.driver !== 'mote') clientForChannel(channel).validateGeneration?.(kind, input);
+  }
+
   return {
     configure,
     getConfig,
@@ -142,6 +147,7 @@ export function createMediaService(
     listModels,
     probeConnection,
     modelInfo,
+    validateGeneration,
     generateImage,
     generateVideo,
     getTask,

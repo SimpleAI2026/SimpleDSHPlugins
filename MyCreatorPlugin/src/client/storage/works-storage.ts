@@ -6,6 +6,7 @@ const MODE_KEY = 'mycreator.active_mode.v1';
 const WORKSPACE_KEY = 'mycreator.active_workspace.v1';
 const APPEARANCE_KEY = 'mycreator.appearance.v1';
 const HANDOFF_KEY = 'mycreator.handoff.v1';
+const NOVEL_HANDOFF_KEY = 'mycreator.novel.handoff.v1';
 const MODE_VISIBILITY_KEY = 'mycreator.mode_visibility.v1';
 const INSPIRATION_FAVORITES_KEY = 'mycreator.inspiration_favorites.v1';
 
@@ -147,6 +148,18 @@ export function createWorksStorage() {
     }
   }
 
+  function saveNovelHandoff(novelId: string): void {
+    try { window.sessionStorage.setItem(NOVEL_HANDOFF_KEY, novelId); } catch { /* optional */ }
+  }
+
+  function takeNovelHandoff(): string | null {
+    try {
+      const novelId = window.sessionStorage.getItem(NOVEL_HANDOFF_KEY);
+      window.sessionStorage.removeItem(NOVEL_HANDOFF_KEY);
+      return novelId;
+    } catch { return null; }
+  }
+
   function loadModeVisibility(): ModeVisibility {
     const raw = loadPref(MODE_VISIBILITY_KEY);
     if (!raw) return { ...DEFAULT_MODE_VISIBILITY };
@@ -165,6 +178,8 @@ export function createWorksStorage() {
     loadItems,
     loadHandoff,
     saveHandoff,
+    saveNovelHandoff,
+    takeNovelHandoff,
     saveItems,
     loadHiddenChat,
     saveHiddenChat,

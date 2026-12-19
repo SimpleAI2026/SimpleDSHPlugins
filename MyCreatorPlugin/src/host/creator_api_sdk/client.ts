@@ -12,6 +12,8 @@ import { createGoogleAdapter } from './providers/google.ts';
 import { getProviderPreset } from './presets.ts';
 import { abortableSleep, messageOf, redact, request, trimBase } from './core/request.ts';
 import { PENDING_STATUSES } from './core/tasks.ts';
+import { prepareGenerationInput } from './core/input.ts';
+import { mediaContractFor } from './core/media-capabilities.ts';
 import type { CreatorAdapter, CreatorClient, CreatorClientConfig, GenerateInput, MediaKind, MediaTask, ModelSpec, SDKChannel } from './types.ts';
 
 export function createCreatorClient(config: CreatorClientConfig): CreatorClient {
@@ -77,7 +79,7 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
       probeConnection: (current, signal) => probeMiniMaxConnection(current, signal),
       generateImage: async (current, input) => driver.generateImage(current, input) as Promise<MediaTask>,
       generateVideo: async (current, input) => driver.generateVideo(current, input) as Promise<MediaTask>,
-      getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal) as Promise<MediaTask>,
+      getTask: async (current, taskId, options) => driver.queryVideoTask(current, taskId, options?.signal, options?.model) as Promise<MediaTask>,
     };
   } else if (preset.provider === 'openai' || preset.provider === 'siliconflow') {
     adapter = createOpenAiAdapter(localTasks);
@@ -103,10 +105,23 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
     return models.map((model: any) => ({ ...model, channelId: channel.id, channelName: channel.name, driver: channel.driver }));
   }
 
+  function catalog(): ModelSpec[] {
+    return adapter.catalog(channel).map((model) => {
+      const mediaContract = mediaContractFor(model, { provider: preset.id, baseUrl: channel.baseUrl });
+      return { ...model, mediaContract, references: mediaContract.carriers.length ? model.references : [] };
+    });
+  }
+
+  function prepare(kind: MediaKind, input: GenerateInput): GenerateInput {
+    const id = input.model || (kind === 'image' ? preset.imageModel : preset.videoModel);
+    const model = catalog().find((item) => item.type === kind && item.id === id);
+    if (!model) throw Object.assign(new Error('当前渠道未提供所选媒体模型'), { code: 'model_unavailable', submissionUnknown: false });
+    return prepareGenerationInput(model, input);
+  }
+
   async function generateImage(input: GenerateInput): Promise<MediaTask> {
     if (!adapter.generateImage || !preset.imageModel) throw new Error(`${preset.name} 不支持图片生成`);
-    const model = input.model || preset.imageModel;
-    const task = await adapter.generateImage(channel, { ...input, model });
+    const task = await adapter.generateImage(channel, prepare('image', input));
     return preset.provider !== 'minimax' && (input.waitSeconds || 0) > 0
       ? settle(task, input.waitSeconds!, channel, input.signal)
       : task;
@@ -114,8 +129,7 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
 
   async function generateVideo(input: GenerateInput): Promise<MediaTask> {
     if (!adapter.generateVideo || !preset.videoModel) throw new Error(`${preset.name} 不支持视频生成，仅提供图片能力`);
-    const model = input.model || preset.videoModel;
-    const task = await adapter.generateVideo(channel, { ...input, model });
+    const task = await adapter.generateVideo(channel, prepare('video', input));
     return preset.provider !== 'minimax' && (input.waitSeconds || 0) > 0
       ? settle(task, input.waitSeconds!, channel, input.signal)
       : task;
@@ -126,7 +140,7 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
     preset,
     listModels(options = {}) {
       options.signal?.throwIfAborted();
-      const rows = adapter.catalog(channel);
+      const rows = catalog();
       return options.type ? rows.filter((model) => model.type === options.type) : rows;
     },
     async discoverModels(options = {}) {
@@ -142,6 +156,7 @@ export function createCreatorClient(config: CreatorClientConfig): CreatorClient 
       const result = await adapter.probeConnection(channel, options.signal);
       return { ...result, provider: preset.id };
     },
+    validateGeneration(kind, input) { prepare(kind, input); },
     generateImage,
     generateVideo,
     getTask,

@@ -28,6 +28,7 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
   const [busy, setBusy] = useState(true);
   const [selecting, setSelecting] = useState(false);
   const [error, setError] = useState('');
+  const [failedListing, setFailedListing] = useState<{ path?: string } | null>(null);
   const requestId = useRef(0);
   const dialogRef = useDialogFocus(true, onClose);
 
@@ -35,11 +36,15 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
     const id = ++requestId.current;
     setBusy(true);
     setError('');
+    setFailedListing(null);
     try {
       const result = await call('list_output_directory', path ? { path } : {});
       if (id === requestId.current) setListing(result);
     } catch (cause: any) {
-      if (id === requestId.current) setError(cause?.message || t('directoryLoadFailed'));
+      if (id === requestId.current) {
+        setError(cause?.message || t('directoryLoadFailed'));
+        setFailedListing({ path });
+      }
     } finally {
       if (id === requestId.current) setBusy(false);
     }
@@ -52,6 +57,7 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
     if (!listing || !name) return;
     setBusy(true);
     setError('');
+    setFailedListing(null);
     try {
       const result = await call('create_output_directory', { path: listing.path, name });
       setFolderName('');
@@ -66,6 +72,7 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
     if (!listing) return;
     setSelecting(true);
     setError('');
+    setFailedListing(null);
     try {
       await onSelect(listing.path);
     } catch (cause: any) {
@@ -84,7 +91,10 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
           <button type="button" className="mc-btn" disabled={selecting} onClick={onClose}>{t('close')}</button>
         </div>
         <div className="mc-modal-body">
-          {error ? <div className="mc-notice error">{error}</div> : null}
+          {error ? <div className="mc-notice error" role="alert">
+            <span>{error}</span>
+            {failedListing ? <button type="button" className="mc-btn mini" onClick={() => void load(failedListing.path)}>{t('retry')}</button> : null}
+          </div> : null}
           <div className="mc-directory-crumbs">
             {listing?.crumbs.map((crumb, index) => (
               <span key={crumb.path} className="mc-directory-crumb">
@@ -93,7 +103,7 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
               </span>
             ))}
           </div>
-          <div className="mc-directory-current" title={listing?.path || ''}>{listing?.path || t('workspaceLoading')}</div>
+          {listing ? <div className="mc-directory-current" title={listing.path}>{listing.path}</div> : null}
           <div className="mc-directory-list" aria-busy={busy}>
             {listing?.entries.map((entry) => (
               <button key={entry.path} type="button" className="mc-directory-entry" disabled={busy} onClick={() => void load(entry.path)}>
@@ -112,9 +122,9 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
               onChange={(e) => setFolderName(e.target.value)}
               placeholder={t('folderNamePlaceholder')}
               aria-label={t('newFolder')}
-              disabled={busy || selecting}
+              disabled={busy || selecting || !listing}
             />
-            <button type="button" className="mc-btn" disabled={busy || selecting || !folderName.trim()} onClick={() => void createFolder()}>
+            <button type="button" className="mc-btn" disabled={busy || selecting || !listing || !folderName.trim()} onClick={() => void createFolder()}>
               {t('createFolder')}
             </button>
           </div>

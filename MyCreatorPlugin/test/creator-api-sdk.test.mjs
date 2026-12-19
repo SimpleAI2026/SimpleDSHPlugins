@@ -206,6 +206,7 @@ const videoCases = [
   },
   {
     provider: 'aliyun', create: '/api/v1/services/aigc/video-generation/video-synthesis', query: '/api/v1/tasks/ali-vid',
+    baseUrl: 'https://llm-test.cn-beijing.maas.aliyuncs.com/api/v1',
     createResponse: { output: { task_id: 'ali-vid' } }, queryResponse: { output: { task_id: 'ali-vid', task_status: 'SUCCEEDED', video_url: 'https://cdn.example/ali.mp4' } },
   },
   {
@@ -227,14 +228,17 @@ const videoCases = [
   {
     provider: 'baidu', create: '/v2/mm/ernie/ernie-wizshot-me', query: '/v2/mm/ernie/tasks?task_id=b-vid',
     createResponse: { task_id: 'b-vid' }, queryResponse: { task_id: 'b-vid', status: 'succeeded', content: { video_url: 'https://cdn.example/b.mp4' } },
-    input: { providerOptions: { personas: [{ avatar_url: 'https://cdn.example/person.png', mid: 'https://cdn.example/voice.wav' }], fragments: [{ shots: [] }] } },
+    input: { providerOptions: {
+      personas: { Alice: { avatar_url: 'https://cdn.example/person.png', mid: 'https://cdn.example/voice.wav', identity: 'host', temperament: 'calm' } },
+      fragments: [{ shots: [{ camera_settings: { camera_movement: 'close-up', shot_image: 'https://cdn.example/scene.png' }, characters: 'Alice', segments: [{ character_speaker: 'Alice', production_elements: { dialog: 'Welcome to the show.' } }] }] }],
+    } },
   },
 ];
 
 for (const item of videoCases) {
   test(`SDK maps ${item.provider} video submission and query`, async () => {
     const stub = fetchStub((call) => new Response(JSON.stringify(call.init.method === 'POST' ? item.createResponse : item.queryResponse), { status: 200 }));
-    const client = sdk.createCreatorClient({ provider: item.provider, apiKey: 'secret-test', fetch: stub.fetch });
+    const client = sdk.createCreatorClient({ provider: item.provider, apiKey: 'secret-test', baseUrl: item.baseUrl, fetch: stub.fetch });
     const accepted = await client.generateVideo({ prompt: 'video', waitSeconds: 0, ...(item.input || {}) });
     assert.equal(accepted.status, 'queued');
     const task = await client.getTask(accepted.id, { type: 'video' });

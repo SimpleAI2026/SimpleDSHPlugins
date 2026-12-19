@@ -1549,3 +1549,201 @@ button:focus-visible {
 .mc-root[data-layout="narrow"] .mc-insp-grid,
 .mc-root[data-layout="compact"] .mc-insp-grid { grid-template-columns: 1fr; }
 .mc-root[data-layout="compact"] .mc-insp-toolbar > * { min-width: 0; }
+
+/* ===== 小说单章流水线工作台 ===== */
+.mc-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 25px;
+  padding: 3px 10px;
+  border-radius: var(--mc-radius-pill);
+  border: 1px solid var(--mc-border);
+  background: var(--mc-surface-2);
+  color: var(--mc-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-ref-chip.good { color: var(--mc-mint); border-color: var(--mc-focus); }
+.mc-ref-chip.warn { color: var(--mc-danger); border-color: var(--mc-danger); }
+.mc-novel-detail-head { align-items: flex-start; margin-bottom: var(--mc-space-3); gap: var(--mc-space-2); }
+.mc-novel-detail-head h1 { margin: 0; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+.mc-novel-context { width: 100%; }
+.mc-novel-run-panel { gap: 10px; }
+.mc-novel-run-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-lg);
+  background: var(--mc-surface);
+}
+.mc-novel-run-card h3 { margin: 0; font-size: 13.5px; }
+.mc-novel-run-card .mc-gallery-head h2 { font-size: 14px; }
+.mc-novel-stages {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.mc-root[data-layout="medium"] .mc-novel-stages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mc-root[data-layout="narrow"] .mc-novel-stages,
+.mc-root[data-layout="compact"] .mc-novel-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mc-novel-stage {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  background: var(--mc-surface-2);
+}
+.mc-novel-stage-index { font-size: 10.5px; color: var(--mc-muted); line-height: 1; }
+.mc-novel-stage-label { font-size: 12px; font-weight: 600; color: var(--mc-text); }
+.mc-novel-stage-state { font-size: 11px; color: var(--mc-muted); }
+.mc-novel-stage.running .mc-novel-stage-state { color: var(--mc-accent); font-weight: 600; }
+.mc-novel-stage.succeeded .mc-novel-stage-state { color: var(--mc-mint); }
+.mc-novel-stage.failed .mc-novel-stage-state { color: var(--mc-danger); font-weight: 600; }
+.mc-novel-stage.waiting .mc-novel-stage-state { color: var(--dsw-alias-state-warning-primary); font-weight: 600; }
+.mc-novel-stage.skipped { opacity: 0.62; }
+.mc-novel-stage-summary { font-size: 10.5px; line-height: 1.45; color: var(--mc-muted); overflow-wrap: anywhere; }
+.mc-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--mc-radius-pill);
+  border: 1px solid var(--mc-border);
+  background: var(--mc-surface-2);
+  color: var(--mc-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.mc-status-badge.running { color: var(--mc-accent); border-color: var(--mc-accent); }
+.mc-status-badge.awaiting_commit { color: var(--dsw-alias-state-warning-primary); border-color: var(--dsw-alias-state-warning-primary); }
+.mc-status-badge.succeeded { color: var(--mc-mint); border-color: var(--mc-mint); }
+.mc-status-badge.failed { color: var(--mc-danger); border-color: var(--mc-danger); }
+.mc-status-badge.projection_pending { color: var(--mc-danger); border-color: var(--mc-danger); }
+.mc-status-badge.cancelled { color: var(--mc-muted); }
+.mc-novel-artifacts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-novel-waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  background: var(--mc-active);
+  color: var(--mc-text);
+  font-size: 12.5px;
+}
+.mc-novel-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--mc-border);
+}
+.mc-novel-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  background: var(--mc-surface-2);
+}
+.mc-novel-check-list { margin: 2px 0 0; padding-left: 18px; font-size: 11.5px; line-height: 1.6; }
+.mc-novel-check-list .error { color: var(--mc-danger); }
+.mc-novel-check-list .warning { color: var(--mc-muted); }
+.mc-novel-check-list code { font-size: 10.5px; color: var(--mc-accent); }
+.mc-novel-artifact-choice { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-novel-findings { display: flex; flex-direction: column; gap: 8px; }
+.mc-novel-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  background: var(--mc-surface);
+}
+.mc-novel-finding.blocker { border-color: var(--mc-danger); }
+.mc-novel-finding.major { border-color: var(--dsw-alias-state-warning-primary); }
+.mc-novel-finding.source-mismatch { border-style: dashed; border-color: var(--mc-danger); }
+.mc-novel-finding header { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 11.5px; }
+.mc-finding-severity {
+  padding: 1px 7px;
+  border-radius: var(--mc-radius-pill);
+  border: 1px solid var(--mc-border);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.mc-finding-severity.blocker { color: var(--mc-danger); border-color: var(--mc-danger); }
+.mc-finding-severity.major { color: var(--dsw-alias-state-warning-primary); border-color: var(--dsw-alias-state-warning-primary); }
+.mc-finding-severity.minor { color: var(--mc-muted); }
+.mc-finding-category { color: var(--mc-muted); }
+.mc-finding-id { font-size: 11px; color: var(--mc-muted); }
+.mc-finding-flag { margin-left: auto; color: var(--mc-danger); font-size: 11px; font-weight: 600; }
+.mc-finding-flag.good { color: var(--mc-mint); }
+.mc-finding-quote {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--mc-muted);
+  border-radius: 0 var(--mc-radius-sm) var(--mc-radius-sm) 0;
+  background: var(--mc-surface-2);
+  color: var(--mc-text);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mc-finding-message { margin: 0; font-size: 12.5px; line-height: 1.6; }
+.mc-finding-suggestion { margin: 0; font-size: 12px; line-height: 1.6; color: var(--mc-muted); }
+.mc-finding-waiver { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.mc-finding-waiver .mc-input { width: 100%; border-radius: var(--mc-radius-sm); }
+.mc-check-line { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mc-text); }
+.mc-check-line input { accent-color: var(--mc-mint); }
+.mc-novel-draft-preview-wrap { display: flex; flex-direction: column; gap: 5px; }
+.mc-novel-draft-preview {
+  max-height: 300px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  background: var(--mc-surface-2);
+  color: var(--mc-text);
+  white-space: pre-wrap;
+  font-size: 12.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.mc-novel-draft-preview mark { background: var(--mc-active); color: var(--mc-text); border-bottom: 2px solid var(--mc-mint); }
+.mc-novel-commit-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-novel-run-history { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mc-novel-init { gap: 10px; }
+.mc-novel-init-files { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 760px; }
+.mc-novel-init-files code {
+  padding: 3px 8px;
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-sm);
+  background: var(--mc-surface-2);
+  color: var(--mc-text);
+  font-size: 11px;
+}
+.mc-readonly-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--mc-radius-pill);
+  border: 1px solid var(--mc-border);
+  color: var(--mc-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}

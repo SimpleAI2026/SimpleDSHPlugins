@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import type { CreatorMode } from '../types.ts';
+import { resolve as absolute } from 'node:path';
 import { trimTask } from '../media/task-view.ts';
 import { runPreflight } from '../workspace/preflight.ts';
 import { revealDirectory } from '../media/artifacts.ts';
-import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, scanWorkspace, scaffoldProject, writeWorkspaceText } from '../workspace/projects.ts';
+import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, resolveInsideRoot, scanWorkspace, scaffoldProject, writeWorkspaceText } from '../workspace/projects.ts';
 import { generateDirectText, listDirectTextModels } from '../llm/direct-text.ts';
 import type { InspirationStore } from '../inspiration/store.ts';
 import { materializeSessionImages } from '../session/attachments.ts';
+import type { createMediaPreferencesStore } from '../config/media-preferences.ts';
+import type { createNovelLibrary } from '../novel/library.ts';
+import type { createNovelSessions } from '../novel/sessions.ts';
+import { NovelError } from '../novel/errors.ts';
+import { assertNovelPipelineTree, readNovelEditorFile, writeNovelEditorFile } from '../novel/files.ts';
 
 
 export const ROUTE_PATH = '/api/mycreator';
@@ -25,6 +30,7 @@ const ACTION_FAILURE = (error: unknown) => ({
   error: {
     message: error instanceof Error ? error.message : String(error),
     code: (error as any)?.code,
+    ...((error as any)?.details === undefined ? {} : { details: (error as any).details }),
   },
 });
 
@@ -73,6 +79,10 @@ export function createRouteHandler({
   submissions,
   uiBridge,
   inspiration,
+  novel,
+  novelLibrary,
+  novelSessions,
+  mediaPreferences,
   getDefaultWorkspace,
 }: {
   media: any;
@@ -82,6 +92,10 @@ export function createRouteHandler({
   submissions: any;
   uiBridge: any;
   inspiration: InspirationStore;
+  novel: any;
+  novelLibrary: ReturnType<typeof createNovelLibrary>;
+  novelSessions: ReturnType<typeof createNovelSessions>;
+  mediaPreferences?: ReturnType<typeof createMediaPreferencesStore>;
   getDefaultWorkspace: () => string | undefined;
 }) {
   function resolveWorkspaceRoot(explicit?: unknown): string {
@@ -89,6 +103,19 @@ export function createRouteHandler({
     const fallback = getDefaultWorkspace();
     if (fallback && fallback.trim()) return fallback.trim();
     throw Object.assign(new Error('当前未选定工作区，请先选择工作区目录'), { code: 'workspace_required' });
+  }
+
+  async function resolveNovelRoot(id: unknown, write = false) {
+    const { path } = await novelLibrary.resolve(id, { write });
+    assertNovelPipelineTree(path);
+    return path;
+  }
+
+  async function assertNotNovelPath(workspace: string, path: string) {
+    const target = resolveInsideRoot(workspace, path);
+    if (await novelLibrary.containsPath(absolute(workspace, path)) || await novelLibrary.containsPath(target)) {
+      throw new NovelError('novel_library_required', '请通过已登记作品访问小说文件');
+    }
   }
 
   return async function handle(request: Request): Promise<Response> {
@@ -163,8 +190,24 @@ export function createRouteHandler({
           return json({ ok: true, ...await listDirectTextModels(ctx) });
         case 'llm_generate':
           return json({ ok: true, result: await generateDirectText(ctx, body, request.signal) });
+        case 'media_preferences':
+        case 'media_preferences_write': {
+          if (!mediaPreferences) throw Object.assign(new Error('媒体偏好存储不可用'), { code: 'media_preferences_unavailable' });
+          const preferences = action === 'media_preferences' ? mediaPreferences.read() : mediaPreferences.write(body);
+          return json({ ok: true, preferences });
+        }
+        case 'media_stage_reference':
+          request.signal.throwIfAborted();
+          if (Buffer.byteLength(JSON.stringify(body)) > 4 * 1024 * 1024) throw Object.assign(new Error('单图暂存请求超过 4 MiB'), { code: 'reference_too_large' });
+          return json({ ok: true, ...submissions.stageReference(body.dataUrl, body.leaseId, request.signal) });
+        case 'media_discard_reference_lease':
+          submissions.discardReferenceLease(body.leaseId);
+          return json({ ok: true });
+        case 'media_submission_reference':
+          request.signal.throwIfAborted();
+          return json({ ok: true, ...submissions.referenceForEdit(body.submissionId, body.referenceIndex, request.signal) });
         case 'prepare':
-          return json({ ok: true, submission: submissions.prepare(body.submissionId, body.snapshot) });
+          return json({ ok: true, submission: submissions.prepare(body.submissionId, body.snapshot, undefined, { signal: request.signal }) });
         case 'generate': {
           try {
             const submission = await submissions.generate(body.submissionId);
@@ -282,15 +325,17 @@ export function createRouteHandler({
           return json({ ok: true, report });
         }
         case 'workspace_scan': {
+          if (body.mode === 'novel') throw new NovelError('novel_library_required', '请在「我的作品」中打开小说');
           const rootDir = resolveWorkspaceRoot(body.workspace);
-          const mode = (body.mode === 'game' || body.mode === 'novel' ? body.mode : 'novel') as CreatorMode;
-          return json({ ok: true, ...scanWorkspace(rootDir, mode) });
+          if (await novelLibrary.containsPath(absolute(rootDir))) throw new NovelError('novel_library_required', '请在「我的作品」中打开小说');
+          return json({ ok: true, ...scanWorkspace(rootDir, 'game') });
         }
         case 'workspace_read': {
           const rootDir = resolveWorkspaceRoot(body.workspace);
           if (typeof body.path !== 'string' || !body.path.trim()) {
             return json({ ok: false, error: { message: 'path is required' } }, 400);
           }
+          await assertNotNovelPath(rootDir, body.path.trim());
           return json({ ok: true, ...readWorkspaceText(rootDir, body.path.trim()) });
         }
         case 'workspace_write': {
@@ -298,19 +343,99 @@ export function createRouteHandler({
           if (typeof body.path !== 'string' || !body.path.trim() || typeof body.content !== 'string') {
             return json({ ok: false, error: { message: 'path and content are required' } }, 400);
           }
+          await assertNotNovelPath(rootDir, body.path.trim());
           return json({ ok: true, ...writeWorkspaceText(rootDir, body.path.trim(), body.content) });
         }
         case 'workspace_scaffold': {
+          if (body.mode === 'novel') throw new NovelError('novel_create_from_library', '请从「我的作品」创建小说');
           const rootDir = resolveWorkspaceRoot(body.workspace);
-          const mode = (body.mode === 'novel' ? 'novel' : 'game') as CreatorMode;
           return json({
             ok: true,
-            ...scaffoldProject(rootDir, mode, {
+            ...scaffoldProject(rootDir, 'game', {
               name: typeof body.name === 'string' ? body.name : undefined,
               title: typeof body.title === 'string' ? body.title : undefined,
               template: typeof body.template === 'string' ? body.template : undefined,
+              confirm: body.confirm === true,
             }),
           });
+        }
+        case 'novel_library_list':
+          return json({ ok: true, works: await novelLibrary.list(request.signal) });
+        case 'novel_library_create':
+          return json({ ok: true, work: await novelLibrary.create(body, request.signal) });
+        case 'novel_library_read':
+          return json({ ok: true, ...await novelLibrary.read(body.novelId, body.chapter, request.signal) });
+        case 'novel_library_cover':
+          if (Object.hasOwn(body, 'cover')) {
+            return json({ ok: true, ...await novelLibrary.saveCover(body.novelId, body.cover) });
+          }
+          return json({ ok: true, cover: await novelLibrary.cover(body.novelId, request.signal) });
+        case 'novel_session_choices': {
+          const work = await novelLibrary.resolve(body.novelId);
+          return json({ ok: true, sessionIds: await novelSessions.choices(work, request.signal) });
+        }
+        case 'novel_session_create': {
+          const work = await novelLibrary.resolve(body.novelId);
+          return json({ ok: true, sessionId: await novelSessions.create(work, request.signal) });
+        }
+        case 'novel_file_read':
+        case 'novel_file_write': {
+          const write = action === 'novel_file_write';
+          const work = await novelLibrary.resolve(body.novelId, { write });
+          const response = write
+            ? writeNovelEditorFile(work.path, body.path, body.content, request.signal)
+            : await readNovelEditorFile(work.path, body.path, request.signal);
+          return json({ ok: true, ...response });
+        }
+        case 'novel_status': {
+          const rootDir = await resolveNovelRoot(body.novelId);
+          return json({ ok: true, ...novel.status(rootDir) });
+        }
+        case 'novel_scan': {
+          const rootDir = await resolveNovelRoot(body.novelId);
+          const novelStatus = novel.status(rootDir);
+          const scan = scanWorkspace(rootDir, 'novel');
+          return json({ ok: true, ...novelStatus, files: scan.files, summary: scan.summary, scan });
+        }
+        case 'novel_run_start': {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          const result = await novel.start(rootDir, {
+            action: body.runAction ?? body.run_action ?? body.novelAction,
+            chapter: body.chapter,
+            instruction: body.instruction,
+            sessionId: body.sessionId,
+          });
+          return json({ ok: true, ...result });
+        }
+        case 'novel_run_status': {
+          const rootDir = await resolveNovelRoot(body.novelId);
+          return json({ ok: true, ...novel.runStatus(rootDir, typeof body.runId === 'string' ? body.runId : undefined) });
+        }
+        case 'novel_run_resume': {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({ ok: true, ...await novel.resume(rootDir, typeof body.runId === 'string' ? body.runId : '') });
+        }
+        case 'novel_run_cancel': {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({ ok: true, ...await novel.cancel(rootDir, typeof body.runId === 'string' ? body.runId : '') });
+        }
+        case 'novel_commit': {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({
+            ok: true,
+            ...await novel.commit(rootDir, {
+              runId: body.runId,
+              expectedStateRevision: body.expectedStateRevision ?? body.expected_state_revision,
+              acceptedArtifact: body.acceptedArtifact ?? body.accepted_artifact,
+              waivers: body.waivers,
+              delta: body.delta,
+              retconOfChapter: body.retconOfChapter,
+            }),
+          });
+        }
+        case 'novel_project_rebuild': {
+          const rootDir = await resolveNovelRoot(body.novelId, true);
+          return json({ ok: true, ...await novel.rebuild(rootDir, typeof body.runId === 'string' ? body.runId : undefined) });
         }
         case 'game_import_assets': {
           const rootDir = resolveWorkspaceRoot(body.workspace);

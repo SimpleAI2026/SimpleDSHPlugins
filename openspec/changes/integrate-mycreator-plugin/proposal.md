@@ -19,7 +19,7 @@
   - **默认模式可见性与媒体输入区**：保留四种创作模式及既有数据，但在「渠道与控制台设置 → 外观」提供独立的游戏、小说开关且默认关闭；关闭时隐藏对应 Tab，保存模式、交接快照或外部命令指向隐藏模式时回退图片。图片与视频提示词输入框默认最小高度由 `74px` 增至 `111px`（增加 50%），不影响其他编辑区。
   - **Agent 单模式智能体控制台（BREAKING）**：协作抽屉移除「快速生成 / Agent 协作」Tab、快速生成模型选择和结果区，只保留目标 Session、只读镜像、创作快捷指令、发送/重试与完整对话入口；Client 不再调用 `llm_models` / `llm_generate`。
   - **冷 Session 发送修复**：`chat_send` 优先通过文档已公开的 `ctx.sessionController.prompt` 解析或恢复目标 Session 后受理提示词，保留已激活 Agent 的兼容路径；不再把 `ctx.agents.get(sessionId)` 中不存在直接等同于不可发送，真实失败仍保留草稿并显示原因。
-  - **游戏与小说深度工作台**：游戏模式接入 `collector` 与 `arcade` 双模板、自适应/16:9/9:16 视口模拟器、`<iframe sandbox="allow-scripts">` `postMessage` 实时遥测、资产槽位缩略图与单文件 HTML / ZIP 导出；小说模式提供 `大纲/`、`设定/`、`正文/`、`追踪/` 四分组目录、字数统计、`MarkdownReader` 阅读排版、上下章切换、编辑保存、AI 写作快捷指令及作用域化 `outline-guard` 写守卫。
+  - **游戏与小说深度工作台**：游戏模式接入 `collector` 与 `arcade` 双模板、自适应/16:9/9:16 视口模拟器、`<iframe sandbox="allow-scripts">` `postMessage` 实时遥测、资产槽位缩略图与单文件 HTML / ZIP 导出；小说模式采用对话框式工作台与七阶段单章流水线：细化目录契约（`设定/`、`大纲/细纲_第NNN章.md`、`正文/`、`追踪/state.json` 与派生视图、`.novel/` 运行产物），章节/流水线卡片画廊、审稿证据与作者裁决、显式初始化、`MarkdownReader` 阅读排版与上下章切换（可展开文件面板），以及按章细纲与状态前置校验的 `outline-guard` 写守卫（契约以 `upgrade-mycreator-novel-pipeline` 为准）。
   - **Host 工具与安全隔离**：7 个基于 `defineTool` 的 Host 工具（`mycreator_open`、`mycreator_close`、`mycreator_models`、`mycreator_image`、`mycreator_video`、`mycreator_task`、`mycreator_project`），支持 `exec.signal` 严格取消、`approval` 付费门禁、`$DSH_HOME/plugins/dsh-mycreator-plugin/` 状态隔离、`realpathSync` 防穿越与回环探针保护。
 
 ## Non-Goals（明确不做）
@@ -37,7 +37,7 @@
 ### New Capabilities
 
 - `mycreator-workbench-ui`：创作模式开关与布局契约（`main` 替代聊天、`ctx.layout.selectPanel(null)` 返回对话）、`root` 作用域工作区绑定与切换清理、即梦式自定义下拉组件（`JimengSelect`）、`MediaStudio` / `SettingsDialog` / `GameWorkbench` / `NovelWorkbench` / `AgentDrawer` 交互界面、`--dsw-alias-*` 主题、`ctx.locale` 与 `tool.call.toolview`。
-- `mycreator-creation-modes`：四大创作模式（图片、视频、游戏、小说）能力边界、三上游借鉴映射与缺陷剔除、Bundled Skills 四件套、游戏双模板/沙箱遥测/HTML&ZIP 导出，以及小说四分组/阅读排版/作用域化大纲守卫。
+- `mycreator-creation-modes`：四大创作模式（图片、视频、游戏、小说）能力边界、三上游借鉴映射与缺陷剔除、Bundled Skills 四件套、游戏双模板/沙箱遥测/HTML&ZIP 导出，以及小说细化目录契约、对话框式工作台、七阶段流水线与按章细纲/状态守卫（与 `upgrade-mycreator-novel-pipeline` 对齐）。
 - `mycreator-agent-tools`：面向模型的 Host 工具面（`defineTool`、`mycreator_open`/`close`/`models`/`image`/`video`/`task`/`project`）、MiniMax 与 OpenAI 兼容渠道驱动、幂等提交、`exec.signal` 取消、`confirmSpending` 审批门禁、纯函数展示与配置/密钥安全边界。
 - `mycreator-dsh-bundle`：`MyCreatorPlugin` 双端 Bundle 包装、`window.__ModuleLoader__.load` + 纯度门禁、`engines.dsh`、`$DSH_HOME` 状态隔离、Host↔Client 路由与回环探针安全、交付校验门禁及 CLI/桌面安装边界。
 

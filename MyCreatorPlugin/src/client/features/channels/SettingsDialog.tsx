@@ -273,7 +273,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
       const result = await call('probe', {
         channelId: preset.id,
         driver: driverForPreset(preset),
-        baseUrl: preset.baseUrl,
+        baseUrl: channelById.get(String(preset.id))?.baseUrl || preset.baseUrl,
         ...(nextKey ? { apiKey: nextKey } : {}),
       }, controller.signal);
       if (generation !== probeGeneration.current) return;
@@ -331,12 +331,13 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
       const channels = [
         ...presets.map((item: any) => {
           const existingChannel = existing.find((channel: any) => channel.id === item.id);
+          const driver = driverForPreset(item);
           const hasInputKey = item.id === preset.id && apiKey.trim() !== '';
           return {
             id: item.id,
             name: item.name,
-            driver: driverForPreset(item),
-            baseUrl: item.baseUrl,
+            driver,
+            baseUrl: existingChannel?.driver === driver && existingChannel.baseUrl ? existingChannel.baseUrl : item.baseUrl,
             apiKey: item.id === preset.id ? apiKey.trim() : '',
             models: [...new Set(item.models.map((model: any) => model.id))],
             enabled: Boolean(existingChannel?.configured) || hasInputKey,

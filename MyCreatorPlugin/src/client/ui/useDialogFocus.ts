@@ -7,10 +7,12 @@ const openDialogs: HTMLElement[] = [];
  * 对话框焦点契约：打开时把焦点移入、Tab 在内部循环、Escape 关闭、关闭后把焦点还给触发元素。
  * 会话选择弹窗、设置弹窗与灯箱共用；选择器浮层展开时 Escape 交给浮层处理。
  */
-export function useDialogFocus(open: boolean, onClose: () => void) {
+export function useDialogFocus(open: boolean, onClose: () => void, restoreFallback?: () => HTMLElement | null) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
+  const restoreFallbackRef = useRef(restoreFallback);
   closeRef.current = onClose;
+  restoreFallbackRef.current = restoreFallback;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -52,7 +54,8 @@ export function useDialogFocus(open: boolean, onClose: () => void) {
         const index = openDialogs.lastIndexOf(node);
         if (index >= 0) openDialogs.splice(index, 1);
       }
-      restore?.focus?.();
+      if (restore?.isConnected && !restore.matches(':disabled')) restore.focus();
+      else restoreFallbackRef.current?.()?.focus();
     };
   }, [open]);
 

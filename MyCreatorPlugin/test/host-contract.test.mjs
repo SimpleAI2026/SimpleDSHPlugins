@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import test from 'node:test';
@@ -26,6 +26,15 @@ const EXCLUDED_VIDEO_SOURCES = [
   'h3-prompt-journal',
   'awesome-image-video-prompts',
 ];
+
+function apiRequest(action, payload = {}, requestInit = {}) {
+  return new Request('http://127.0.0.1/api/mycreator', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action, ...payload }),
+    ...requestInit,
+  });
+}
 
 async function setupHost(t, rawConfig = {}, { delayedConnection = false, services = {}, workspaceDir } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), 'mc-state-'));
@@ -88,14 +97,17 @@ async function setupHost(t, rawConfig = {}, { delayedConnection = false, service
   };
   t.after(dispose);
 
+  // DSH applies trust/admission in the exact Fetch carrier, not the plugin's callback.
+  async function fetchExact(request, principal = { kind: 'owner' }) {
+    if (principal === null) return new Response('unauthorized', { status: 401 });
+    const route = routes.get(new URL(request.url).pathname);
+    if (!route?.methods.includes(request.method)) return new Response('not found', { status: 404 });
+    if (principal.kind !== 'owner') return new Response('forbidden', { status: 403 });
+    return route.fetch(request);
+  }
+
   async function callApi(action, payload = {}, requestInit = {}) {
-    const route = routes.get('/api/mycreator');
-    const res = await route.fetch(new Request('http://127.0.0.1/api/mycreator', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action, ...payload }),
-      ...requestInit,
-    }));
+    const res = await fetchExact(apiRequest(action, payload, requestInit));
     return { res, data: await res.json() };
   }
 
@@ -105,6 +117,7 @@ async function setupHost(t, rawConfig = {}, { delayedConnection = false, service
     outputDir,
     tools,
     routes,
+    fetchExact,
     dispose,
     connect() {
       connectionReady = true;
@@ -352,7 +365,6 @@ test('H3 video creates and queries through the V2 endpoints', async (t) => {
     prompt: '镜头推近',
     duration: 5,
     resolution: '768P',
-    aspect_ratio: '16:9',
     first_frame: 'https://example.com/first.png',
     last_frame: 'https://example.com/last.png',
     wait_seconds: 2,
@@ -367,7 +379,7 @@ test('H3 video creates and queries through the V2 endpoints', async (t) => {
   ]);
   assert.equal(create.body.resolution, '768P');
   assert.equal(create.body.duration, 5);
-  assert.equal(create.body.ratio, '16:9');
+  assert.equal(create.body.ratio, 'adaptive');
   assert.equal(res.task.status, 'succeeded');
   assert.equal(res.task.artifacts[0].url, 'https://cdn.minimax.cn/h3.mp4');
 });
@@ -489,15 +501,21 @@ test('mycreator_open reports clientReady: false when headless and succeeds when 
     activeMode: 'image',
   });
 
-  const liveRes = await openTool.execute({ mode: 'novel' }, {});
+  const gamePath = join(host.stateDir, 'game');
+  const liveRes = await openTool.execute({ mode: 'novel', workspace: gamePath }, {});
   assert.equal(liveRes.ok, true);
   assert.equal(liveRes.clientReady, true);
   assert.equal(liveRes.mode, 'novel');
   assert.equal(liveRes.seq, 1);
+  assert.equal((await host.callApi('state')).data.uiCommand.workspace, undefined, '旧小说目录不得随打开指令发给客户端');
 
   const closeRes = await closeTool.execute({}, {});
   assert.equal(closeRes.ok, true);
   assert.equal(closeRes.seq, 2);
+
+  const game = await openTool.execute({ mode: 'game', workspace: gamePath }, {});
+  assert.equal(game.ok, true);
+  assert.equal((await host.callApi('state')).data.uiCommand.workspace, gamePath);
 });
 
 test('mycreator_open 接受 inspiration 模式并回报活动模式', async (t) => {
@@ -675,21 +693,32 @@ test('Workspace scan stays non-destructive on empty dirs and scaffolds/builds ga
   const host = await setupHost(t, {}, { workspaceDir: ws });
 
   const projectTool = host.tools.get('mycreator_project');
-  const emptyScan = await projectTool.execute({ action: 'scan', mode: 'novel' }, {});
+  assert.deepEqual(projectTool.parameters.properties.mode.enum, ['game']);
+  const emptyScan = await projectTool.execute({ action: 'scan', mode: 'game' }, {});
   assert.equal(emptyScan.ok, true);
   assert.equal(emptyScan.empty, true);
 
-  // 路径不存在与无权限必须可区分，供界面给出可操作提示（4.10）
-  const missingScan = await host.callApi('workspace_scan', { workspace: join(ws, 'nope'), mode: 'novel' });
+  const missingScan = await host.callApi('workspace_scan', { workspace: join(ws, 'nope'), mode: 'game' });
   assert.equal(missingScan.data.ok, true);
   assert.equal(missingScan.data.exists, false);
   assert.equal(missingScan.data.reason, 'missing');
+
+  for (const action of ['scan', 'scaffold']) {
+    const args = { mode: 'novel', workspace: ws };
+    await assert.rejects(async () => projectTool.execute({ action, ...args }, {}), { code: 'INVALID_ARGS' });
+    assert.equal((await host.callApi(`workspace_${action}`, args)).data.ok, false);
+  }
+  assert.deepEqual(await readdir(ws), [], '旧小说入口不得向裸目录写入骨架');
 
   const scaffoldRes = await projectTool.execute({ action: 'scaffold', mode: 'game', project: 'demo-game', template: 'collector' }, {});
   assert.equal(scaffoldRes.ok, true);
   assert.equal(existsSync(join(ws, 'demo-game', 'game.json')), true);
   assert.equal(existsSync(join(ws, 'demo-game', 'build', 'index.html')), true);
 
+  const path = 'demo-game/notes.md';
+  const content = '游戏工作区仍可写入。';
+  assert.equal((await host.callApi('workspace_write', { workspace: ws, path, content })).data.ok, true);
+  assert.equal((await host.callApi('workspace_read', { workspace: ws, path })).data.content, content);
   const traversalRes = await host.callApi('workspace_read', { workspace: ws, path: '../etc/passwd' });
   assert.equal(traversalRes.data.ok, false);
 
@@ -700,6 +729,85 @@ test('Workspace scan stays non-destructive on empty dirs and scaffolds/builds ga
   assert.equal(zipBuf.readUInt32LE(0), 0x04034b50, 'exported ZIP must have valid PK header');
 });
 
+test('小说通过 DSH exact Fetch 访问，未获授权或未确认不创建，同一请求不重复注册', async (t) => {
+  const ws = await mkdtemp(join(tmpdir(), 'mc-novel-auth-'));
+  t.after(() => rm(ws, { recursive: true, force: true }));
+  const path = await realpath(ws);
+  const input = { novelId: 'auth-book', title: '潮声', path, confirm: true };
+  const spaces = new Map();
+  const creates = [];
+  const standaloneRoutes = [];
+  const services = {
+    webServer: { register(route) { standaloneRoutes.push(route.path); return () => {}; } },
+    workspaceRegistry: {
+      get: (id) => spaces.get(id),
+      async resolveByPath(path) { return [...spaces.values()].find((space) => space.path === path); },
+    },
+    workspaceController: {
+      async create(request) {
+        creates.push(request);
+        const id = `space-${creates.length}`;
+        spaces.set(id, { id, path: request.path, sessionIds: [] });
+        return { created: true, workspace: { workspaceId: id, path: request.path } };
+      },
+    },
+  };
+  const host = await setupHost(t, {}, { services });
+  assert.ok(host.routes.get('/api/mycreator')?.methods.includes('POST'));
+  assert.deepEqual(standaloneRoutes, ['/mycreator/status'], '作品接口不能绕开 DSH 传输授权');
+  const stateEntriesBefore = (await readdir(host.stateDir, { recursive: true })).sort();
+  const unauthenticated = await host.fetchExact(apiRequest('novel_library_create', input), null);
+  assert.equal(unauthenticated.status, 401);
+  const nonOwner = await host.fetchExact(apiRequest('novel_library_create', input), { kind: 'other' });
+  assert.equal(nonOwner.status, 403);
+
+  const noController = await setupHost(t, {}, { services: { workspaceRegistry: services.workspaceRegistry } });
+  const missing = await noController.callApi('novel_library_create', input);
+  assert.equal(missing.data.ok, false);
+  assert.equal(missing.data.error.code, 'novel_workspace_unavailable');
+  assert.deepEqual((await noController.callApi('novel_library_list')).data.works, []);
+
+  for (const [patch, code] of [
+    [{ confirm: false }, 'novel_create_confirmation_required'],
+    [{ novelId: '../unsafe' }, 'novel_create_invalid'],
+    [{ title: ' ' }, 'novel_create_invalid'],
+    [{ path: 'relative/directory' }, 'novel_create_invalid'],
+    [{ path: undefined, workspace: ws }, 'novel_create_invalid'],
+  ]) {
+    const invalid = await host.callApi('novel_library_create', { ...input, ...patch });
+    assert.equal(invalid.data.ok, false);
+    assert.equal(invalid.data.error.code, code);
+  }
+  assert.deepEqual(creates, []);
+  assert.deepEqual(await readdir(ws), []);
+  assert.deepEqual((await host.callApi('novel_library_list')).data.works, []);
+  assert.deepEqual((await readdir(host.stateDir, { recursive: true })).sort(), stateEntriesBefore, '无效请求不得落盘登记意图');
+
+  const [first, replay] = await Promise.all([
+    host.callApi('novel_library_create', input), host.callApi('novel_library_create', input),
+  ]);
+  assert.equal(first.data.ok, true, JSON.stringify(first.data.error));
+  assert.equal(replay.data.ok, true, JSON.stringify(replay.data.error));
+  assert.deepEqual(replay.data.work, first.data.work);
+  assert.deepEqual(creates, [{ path }]);
+  assert.deepEqual((await host.callApi('novel_library_list')).data.works, [first.data.work]);
+  const statePath = join(ws, '追踪', 'state.json');
+  const initialState = await readFile(statePath, 'utf8');
+  for (const [action, args] of [
+    ['novel_library_list', {}],
+    ['novel_library_read', {}],
+    ['novel_library_cover', {}],
+    ['novel_file_read', { path: '追踪/state.json' }],
+    ['novel_file_write', { path: '设定/未经授权.md', content: '不应写入' }],
+  ]) {
+    const request = apiRequest(action, { novelId: input.novelId, ...args });
+    const denied = await host.fetchExact(request, { kind: 'other' });
+    assert.equal(denied.status, 403, action);
+  }
+  assert.equal(existsSync(join(ws, '设定', '未经授权.md')), false);
+  assert.equal(await readFile(statePath, 'utf8'), initialState);
+});
+
 test('Scoped novel outline guard only blocks brand-new chapters without usable outline', async (t) => {
   const novelWs = await mkdtemp(join(tmpdir(), 'mc-novel-'));
   const gameWs = await mkdtemp(join(tmpdir(), 'mc-game-'));
@@ -708,11 +816,8 @@ test('Scoped novel outline guard only blocks brand-new chapters without usable o
     rm(gameWs, { recursive: true, force: true }),
   ]));
 
-  const host = await setupHost(t, {}, { workspaceDir: novelWs });
-  const projectTool = host.tools.get('mycreator_project');
-  await projectTool.execute({ action: 'scaffold', mode: 'novel', workspace: novelWs }, {});
-  // Replace outline with a stub shorter than 40 chars to verify the guard triggers cleanly.
-  await writeFile(join(novelWs, '大纲', '总纲.md'), '# 总纲\n待写', 'utf8');
+  await mkdir(join(novelWs, '大纲'));
+  await writeFile(join(novelWs, '大纲', '细纲_第002章.md'), '# 第2章\n待写', 'utf8');
 
   const guardUrl = pathToFileURL(new URL('../src/host/hooks/outline-guard.ts', import.meta.url).pathname).href;
   const { decideOutlineGuard } = await import(guardUrl);
@@ -1196,6 +1301,46 @@ test('Host 已配置预置服务商全部可用并进入模型目录', async (t)
 
 const SESSION_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const sessionDataUrl = (bytes = SESSION_PNG, mime = 'image/png') => `data:${mime};base64,${bytes.toString('base64')}`;
+
+test('Host media route stages privately, resumes after restart, and passes Tencent only the correct first-frame field', async (t) => {
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/wand/hunyuan-video/generation')) return new Response(JSON.stringify({ task_id: 'hunyuan-media-test' }));
+    if (call.url.endsWith('/v1/wand/hunyuan-video/tasks/hunyuan-media-test')) return new Response(JSON.stringify({ task_id: 'hunyuan-media-test', status: 'succeeded', videos: [{ url: 'https://fixtures.example/out.mp4' }] }));
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+  const channels = [{ id: 'tencent', driver: 'tencent', baseUrl: 'https://tokenhub.tencentmaas.com', enabled: true, apiKey: 'no-real-secret' }];
+  const first = await setupHost(t, { channels });
+  assert.equal(first.routes.get('/api/mycreator').requestBody, 'buffered');
+  const local = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=';
+  const leaseId = 'lease-very-long-example-id';
+  const stage = await first.callApi('media_stage_reference', { dataUrl: local, leaseId });
+  assert.equal(stage.res.headers.get('cache-control'), 'no-store');
+  assert.ok(stage.data.assetId);
+  const snapshot = { kind: 'video', channelId: 'tencent', model: 'hy-video-v1.5', prompt: 'fixture', params: { resolution: '720p', duration: 5 }, references: [{ type: 'image', role: 'first_frame', stagedId: stage.data.assetId, leaseId }] };
+  const submissionId = 'private-reference-integration';
+  const prepared = await first.callApi('prepare', { submissionId, snapshot });
+  assert.equal(prepared.data.submission.state, 'prepared');
+  assert.equal(stub.calls.length, 0);
+  await first.callApi('media_discard_reference_lease', { leaseId });
+  first.dispose();
+
+  const restarted = await setupHost(t, { channels, stateDir: first.stateDir });
+  const draft = await restarted.callApi('submission', { submissionId, includeSnapshot: true });
+  assert.deepEqual(draft.data.submission.snapshot.references, [{ type: 'image', role: 'first_frame', sourceSubmissionId: submissionId, referenceIndex: 0 }]);
+  const photo = await restarted.callApi('media_submission_reference', { submissionId, referenceIndex: 0 });
+  assert.equal(photo.data.dataUrl, local);
+  const generated = await restarted.callApi('generate', { submissionId });
+  assert.equal(generated.data.submission.state, 'accepted');
+  const request = stub.calls.find((item) => item.method === 'POST');
+  assert.equal(request.body.image, local);
+  assert.equal(Object.hasOwn(request.body, 'image_url'), false);
+  assert.equal(Object.hasOwn(request.body, 'aspect_ratio'), false);
+  const queried = await restarted.callApi('submission', { submissionId });
+  assert.equal(queried.data.submission.task.status, 'succeeded');
+  await restarted.callApi('generate', { submissionId });
+  assert.equal(stub.calls.filter((item) => item.method === 'POST').length, 1);
+});
 
 test('session_prepare_images 将上传图与作品图按角色落盘到工作区 attachments', async (t) => {
   const host = await setupHost(t);

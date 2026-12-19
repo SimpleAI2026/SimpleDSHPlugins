@@ -114,8 +114,8 @@ MyCreatorPlugin/
 |            + 灵感标签 + 1-4列作品瀑布流 & 详情灯箱(下载/复用提示词)       |
 | (游戏)     工作区选择 + JimengSelect项目切换 + 模板新建 + HTML/ZIP导出    |
 |            + 自适应/16:9/9:16 视口模拟器沙箱试玩 + 实时遥测 + 资产槽位    |
-| (小说)     工作区选择 + 大纲/设定/正文/追踪 四分组树 + 全书/单章字数       |
-|            + MarkdownReader阅读排版(上下章翻页) / 编辑保存 / AI快捷指令   |
+| (小说)     对话框输入卡 + 章节/七阶段流水线卡片 + 审稿证据与作者裁决        |
+|            + 可展开文件面板（设定/大纲/正文/追踪/运行产物，只读标注）       |
 +------------------------------------------------------------------------+
 ```
 
@@ -156,9 +156,9 @@ MyCreatorPlugin/
   - 用户显式触发初始化支持 `collector`（`templates/game/collector/`、`lantern-meadow`）与 `arcade`（`starlight-dodger`）双模板；支持构建自包含单文件 HTML（内联 JS/CSS/安全资源并注入 `mycreator-game` 遥测桥与错误捕获）及标准 ZIP 导出。
   - 试玩运行在 `<iframe sandbox="allow-scripts">` 内，支持自适应 / 16:9 横屏 / 9:16 竖屏切换。
 - **小说模式（`NovelWorkbench.tsx` + `hooks/outline-guard.ts`）**：
-  - 扫描工作区按 `大纲/`（`outline`）、`设定/`（`settings`）、`正文/`（`body`）、`追踪/`（`timeline`）分组统计字数。
-  - 阅读视图使用 `MarkdownReader` 渲染并支持上下章翻页；写作视图支持编辑保存；提供续写、润色、设定一致性检查快捷 AI 指令。
-  - `outline-guard.ts` 仅当 `exec.agent.session.header.cwd` 存在 `大纲/` 或 `追踪/` 目录、且调用新建写工具（`write`/`edit`/`str_replace_editor`）创建尚不存在的 `正文.md` 或 `正文/第N章...`、同时 `大纲/` 下有效文本不足 40 字时拦截拒绝；不拦截已有正文修改、非小说工作区或 `apply_patch`。
+  - 采用 `upgrade-mycreator-novel-pipeline` 的细化目录契约与七阶段单章流水线；主界面为对话框式输入卡 + 章节/流水线卡片画廊 + 审稿证据/作者裁决，文件面板按设定、大纲、正文、追踪、运行产物分组并保留阅读排版/上下章/编辑保存/草稿保护（详见新 change 的 `mycreator-novel-workbench`）。
+  - 字数统计仅计正文章节；`.novel/`、`追踪/state.json` 与派生视图只读且不计入。
+  - `outline-guard.ts` 仅当 cwd 存在 `大纲/`、`追踪/` 或 `.novel/` 时，对新建 `正文.md`/`正文/第N章...` 要求唯一的非空壳目标章细纲（去标题与占位后 ≥ 40 字）与合法 `追踪/state.json`；不拦截已有正文修改、非小说工作区或 `apply_patch`。
 - **Bundled Skills**：`skills/register.ts` 注册 `mycreator-image`、`mycreator-creator`、`game-build`、`story` 四个技能（已剔除 `drama`、`recap`）。
 
 ### D8. 创作交互与项目作品卡增强

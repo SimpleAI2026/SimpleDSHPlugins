@@ -1,0 +1,3 @@
+export const MAX_NOVEL_COVER_BYTES = 3 * 1024 * 1024 - 1024;
+export const MAX_NOVEL_COVER_EDGE = 4096;
+export const MAX_NOVEL_COVER_PIXELS = 16_000_000;

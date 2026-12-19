@@ -1,6 +1,6 @@
 import type { GenerateInput, MediaArtifact, MediaKind, MediaTask, ModelSpec, SDKChannel } from '../types.ts';
 import { createTask } from '../core/tasks.ts';
-import { inlineReferences, toReferences } from '../core/references.ts';
+import { inlineReferences, referenceError, type MediaReference } from '../core/references.ts';
 
 export function modelDefinition(channel: SDKChannel, definition: Partial<ModelSpec> & { id: string; type: 'image' | 'video' }): ModelSpec {
   return {
@@ -25,11 +25,17 @@ export function catalogFrom(channel: SDKChannel, definitions: Array<Partial<Mode
 }
 
 export async function prepareReferences(input: GenerateInput) {
-  return inlineReferences(toReferences(input.references), input.signal);
+  return inlineReferences(input.references, input.signal);
 }
 
-export function referenceUrls(references: Array<{ role?: string; type?: string; url?: string }> | undefined, role?: string) {
-  return (references || []).filter((reference) => reference.url && (!role || reference.role === role));
+export function referenceUrls(references: MediaReference[] | undefined, role?: string): Array<MediaReference & { url: string }> {
+  return (references || []).flatMap((reference, index) => {
+    if (role && reference.role !== role) return [];
+    if (!reference.url) {
+      throw referenceError('reference_source_unsupported', `参考素材 #${index + 1} 需要此模型支持的 URL；不接受当前文件或资产标识`);
+    }
+    return [{ ...reference, url: reference.url }];
+  });
 }
 
 export async function acceptTask({
