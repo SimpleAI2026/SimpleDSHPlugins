@@ -72,3 +72,20 @@ test('bundled src/data/curated.json matches the CSV', async () => {
   const actual = await readFile(join(root, 'src/data/curated.json'), 'utf8');
   assert.equal(actual, expected);
 });
+
+test('purpose catalog covers all curated entries and rejects invalid mappings', async () => {
+  const records = csvToRecords(await readFile(csvPath, 'utf8'));
+  const catalog = JSON.parse(await readFile(join(root, 'src/data/purposes.json'), 'utf8'));
+  const data = buildCurated(records, 'x', catalog);
+  const declared = new Set(data.purposes.map((purpose) => purpose.id));
+  assert.equal(data.plugins.length, 141);
+  assert.deepEqual(new Set(data.plugins.flatMap((plugin) => plugin.purposes)), declared);
+  assert.ok(data.plugins.every((plugin) => plugin.purposes.length && new Set(plugin.purposes).size === plugin.purposes.length));
+  const id = data.plugins[0].id;
+  for (const invalid of [undefined, [], ['unknown-purpose'], ['writing-knowledge', 'writing-knowledge']]) {
+    const byPlugin = { ...catalog.byPlugin, [id]: invalid };
+    assert.throws(() => buildCurated(records, 'x', { ...catalog, byPlugin }), /Missing, unknown or duplicate purpose tags/);
+  }
+  assert.throws(() => buildCurated(records, 'x', { ...catalog, byPlugin: { ...catalog.byPlugin, 'not-curated': ['writing-knowledge'] } }), /unknown curated plugin/);
+  assert.throws(() => buildCurated(records, 'x', { ...catalog, purposes: [...catalog.purposes, catalog.purposes[0]] }), /duplicate purpose/);
+});

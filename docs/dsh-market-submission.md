@@ -3,7 +3,7 @@
 对象：公开仓库 [SimpleAI2026/SimpleDSHPlugins](https://github.com/SimpleAI2026/SimpleDSHPlugins) 里的两个插件。
 
 - `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.7.0（小说改为独立作品书架，不导入或删除旧数据）
-- `Star500Plugin/`，包名 `dsh-star500-plugin`，版本 0.1.1
+- `Star500Plugin/`，包名 `dsh-star500-plugin`，当前待发布版本 0.2.0（瀑布流、列表与用途筛选）
 
 整理日期：2026-12-15（北京时间）。调研时的提交是 `de62018c516b09180e20b71652259ef61baa7394`。
 
@@ -225,9 +225,9 @@ Star500 的 Issue 草稿：
 
 - 插件地址：https://github.com/SimpleAI2026/SimpleDSHPlugins/tree/main/Star500Plugin
 - 子目录：`Star500Plugin`
-- 固定提交：调研时为 `de62018c516b09180e20b71652259ef61baa7394`，提交时改成当时的 HEAD
-- 版本：0.1.1，未发布 npm
-- 简短说明：「精选插件」面板，列出 GitHub Stars 大于 500 的 DeepSeek Harness 插件，支持分类筛选、搜索、详情弹窗和安装。
+- 固定提交：提交前填入实际包含 Star500 0.2.0 的 40 位 SHA；此前调研提交不对应此版本
+- 版本：0.2.0，未发布 npm
+- 简短说明：「精选插件」面板，列出 GitHub Stars 大于 500 的 DeepSeek Harness 插件，支持用途和市场分类筛选、搜索、瀑布流卡片与紧凑列表、详情和安装。
 - 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；`package.json` 声明 MIT，但目录里目前没有 LICENSE 文件
 
 ## 有阻碍的市场

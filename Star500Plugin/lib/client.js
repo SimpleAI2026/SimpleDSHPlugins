@@ -31,7 +31,7 @@ __export(index_exports, {
   name: () => name
 });
 module.exports = __toCommonJS(index_exports);
-var import_react2 = require("react");
+var import_react3 = require("react");
 
 // src/data/curated.json
 var curated_default = {
@@ -39,6 +39,48 @@ var curated_default = {
   rule: "GitHub Stars > 500",
   updatedAt: "2026-12-14 10:19",
   count: 141,
+  purposes: [
+    {
+      id: "writing-knowledge",
+      label: "写作与知识整理"
+    },
+    {
+      id: "development-debugging",
+      label: "开发与调试"
+    },
+    {
+      id: "image-video",
+      label: "图像与视频"
+    },
+    {
+      id: "automation-integration",
+      label: "自动化与集成"
+    },
+    {
+      id: "productivity-ui",
+      label: "效率与界面"
+    },
+    {
+      id: "research-data",
+      label: "资料检索与分析"
+    },
+    {
+      id: "model-access-budget",
+      label: "模型配置与用量管理"
+    },
+    {
+      id: "remote-collaboration",
+      label: "远程访问与协作"
+    },
+    {
+      id: "safety-audit",
+      label: "安全审计与防护"
+    },
+    {
+      id: "entertainment",
+      label: "休闲与陪伴"
+    }
+  ],
   plugins: [
     {
       rank: 1,
@@ -49,7 +91,11 @@ var curated_default = {
       category: "文档与渲染",
       stars: 109084,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/tt-a1i/archify--integrations-deepseek-harness/",
-      repoUrl: "https://github.com/tt-a1i/archify"
+      repoUrl: "https://github.com/tt-a1i/archify",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 2,
@@ -60,7 +106,10 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 97702,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Ebony-Vinyl/dsh-our-free-model/",
-      repoUrl: "https://github.com/Ebony-Vinyl/dsh-our-free-model"
+      repoUrl: "https://github.com/Ebony-Vinyl/dsh-our-free-model",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 3,
@@ -71,7 +120,10 @@ var curated_default = {
       category: "技能包",
       stars: 77979,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/tw93/Mole--plugins-mole/",
-      repoUrl: "https://github.com/tw93/Mole"
+      repoUrl: "https://github.com/tw93/Mole",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 4,
@@ -82,7 +134,11 @@ var curated_default = {
       category: "记忆",
       stars: 72043,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/vectorize-io/hindsight--hindsight-integrations-coding-agents/",
-      repoUrl: "https://github.com/vectorize-io/hindsight"
+      repoUrl: "https://github.com/vectorize-io/hindsight",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 5,
@@ -93,7 +149,11 @@ var curated_default = {
       category: "记忆",
       stars: 43590,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/volcengine/OpenViking--examples-dsh-memory-plugin/",
-      repoUrl: "https://github.com/volcengine/OpenViking"
+      repoUrl: "https://github.com/volcengine/OpenViking",
+      purposes: [
+        "writing-knowledge",
+        "automation-integration"
+      ]
     },
     {
       rank: 6,
@@ -104,7 +164,12 @@ var curated_default = {
       category: "工具与能力",
       stars: 39404,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Tencent/WeKnora--packages-dsh-weknora/",
-      repoUrl: "https://github.com/Tencent/WeKnora"
+      repoUrl: "https://github.com/Tencent/WeKnora",
+      purposes: [
+        "writing-knowledge",
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       rank: 7,
@@ -115,7 +180,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 37524,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/DayuanJiang/next-ai-draw-io--packages-dsh-plugin/",
-      repoUrl: "https://github.com/DayuanJiang/next-ai-draw-io"
+      repoUrl: "https://github.com/DayuanJiang/next-ai-draw-io",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 8,
@@ -126,7 +195,12 @@ var curated_default = {
       category: "工具与能力",
       stars: 29268,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/yikart/AiToEarn--skills-dsh-plugin-aitoearn/",
-      repoUrl: "https://github.com/yikart/AiToEarn"
+      repoUrl: "https://github.com/yikart/AiToEarn",
+      purposes: [
+        "writing-knowledge",
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       rank: 9,
@@ -137,7 +211,11 @@ var curated_default = {
       category: "身份与通信",
       stars: 17452,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/kingcharleslzy-ai/dsh-purge/",
-      repoUrl: "https://github.com/kingcharleslzy-ai/dsh-purge"
+      repoUrl: "https://github.com/kingcharleslzy-ai/dsh-purge",
+      purposes: [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       rank: 10,
@@ -148,7 +226,10 @@ var curated_default = {
       category: "插件市场与管理",
       stars: 14591,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/dsh-market/dsh-market/",
-      repoUrl: "https://github.com/dsh-market/dsh-market"
+      repoUrl: "https://github.com/dsh-market/dsh-market",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 11,
@@ -159,7 +240,10 @@ var curated_default = {
       category: "记忆",
       stars: 12625,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/MemTensor/MemOS--apps-memos-local-plugin/",
-      repoUrl: "https://github.com/MemTensor/MemOS"
+      repoUrl: "https://github.com/MemTensor/MemOS",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 12,
@@ -170,7 +254,10 @@ var curated_default = {
       category: "浏览器与网页",
       stars: 11061,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Tencent/BrowserSkill--packages-dsh-plugin-browserskill/",
-      repoUrl: "https://github.com/Tencent/BrowserSkill"
+      repoUrl: "https://github.com/Tencent/BrowserSkill",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 13,
@@ -181,7 +268,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 10808,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/superdesigndev/treg/",
-      repoUrl: "https://github.com/superdesigndev/treg"
+      repoUrl: "https://github.com/superdesigndev/treg",
+      purposes: [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       rank: 14,
@@ -192,7 +283,11 @@ var curated_default = {
       category: "技能包",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-skill-explorer/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       rank: 15,
@@ -203,7 +298,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-task-board/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       rank: 16,
@@ -214,7 +313,12 @@ var curated_default = {
       category: "远程与移动端",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-ssh/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "development-debugging",
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 17,
@@ -225,7 +329,12 @@ var curated_default = {
       category: "UI 增强",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-web-all/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "development-debugging",
+        "productivity-ui",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 18,
@@ -236,7 +345,10 @@ var curated_default = {
       category: "Git 与代码评审",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-git-graph/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "development-debugging"
+      ]
     },
     {
       rank: 19,
@@ -247,7 +359,10 @@ var curated_default = {
       category: "远程与移动端",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-remote-web-ui/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "remote-collaboration"
+      ]
     },
     {
       rank: 20,
@@ -258,7 +373,10 @@ var curated_default = {
       category: "插件市场与管理",
       stars: 10792,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-plugin-manager/",
-      repoUrl: "https://github.com/zhu1090093659/dsh-web"
+      repoUrl: "https://github.com/zhu1090093659/dsh-web",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 21,
@@ -269,7 +387,10 @@ var curated_default = {
       category: "主题与外观",
       stars: 9425,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/elysia395/dsh-wallpaper-engine/",
-      repoUrl: "https://github.com/elysia395/dsh-wallpaper-engine"
+      repoUrl: "https://github.com/elysia395/dsh-wallpaper-engine",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 22,
@@ -280,7 +401,10 @@ var curated_default = {
       category: "会话与消息",
       stars: 9333,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ranxianglei/billion-context/",
-      repoUrl: "https://github.com/ranxianglei/billion-context"
+      repoUrl: "https://github.com/ranxianglei/billion-context",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 23,
@@ -291,7 +415,10 @@ var curated_default = {
       category: "UI 增强",
       stars: 8956,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ccch1mneyyy/dsh-TUI/",
-      repoUrl: "https://github.com/ccch1mneyyy/dsh-TUI"
+      repoUrl: "https://github.com/ccch1mneyyy/dsh-TUI",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 24,
@@ -302,7 +429,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 7609,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/MeteorNOX/DeepSeek-Balance-Whale-Widget/",
-      repoUrl: "https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget"
+      repoUrl: "https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget",
+      purposes: [
+        "productivity-ui",
+        "model-access-budget"
+      ]
     },
     {
       rank: 25,
@@ -313,7 +444,11 @@ var curated_default = {
       category: "娱乐",
       stars: 7179,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/PC2005-cloud/dsh-pet--dsh-pet/",
-      repoUrl: "https://github.com/PC2005-cloud/dsh-pet"
+      repoUrl: "https://github.com/PC2005-cloud/dsh-pet",
+      purposes: [
+        "productivity-ui",
+        "entertainment"
+      ]
     },
     {
       rank: 26,
@@ -324,7 +459,11 @@ var curated_default = {
       category: "开发与运行时",
       stars: 6992,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/yjh051108/dsh-routing-suite/",
-      repoUrl: "https://github.com/yjh051108/dsh-routing-suite"
+      repoUrl: "https://github.com/yjh051108/dsh-routing-suite",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 27,
@@ -335,7 +474,10 @@ var curated_default = {
       category: "技能包",
       stars: 6946,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/QingYunA/answer-me-with-html/",
-      repoUrl: "https://github.com/QingYunA/answer-me-with-html"
+      repoUrl: "https://github.com/QingYunA/answer-me-with-html",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 28,
@@ -346,7 +488,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 6855,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/loopx-project/loopx--packages-dsh-loopx-plugin/",
-      repoUrl: "https://github.com/loopx-project/loopx"
+      repoUrl: "https://github.com/loopx-project/loopx",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 29,
@@ -357,7 +502,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 6433,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Q00/ouroboros--integrations-dsh-plugin/",
-      repoUrl: "https://github.com/Q00/ouroboros"
+      repoUrl: "https://github.com/Q00/ouroboros",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 30,
@@ -368,7 +516,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 6232,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/T-Auto/dsh-ops/",
-      repoUrl: "https://github.com/T-Auto/dsh-ops"
+      repoUrl: "https://github.com/T-Auto/dsh-ops",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 31,
@@ -379,7 +531,11 @@ var curated_default = {
       category: "用量与计费",
       stars: 5773,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/bowenliang123/dsh-context/",
-      repoUrl: "https://github.com/bowenliang123/dsh-context"
+      repoUrl: "https://github.com/bowenliang123/dsh-context",
+      purposes: [
+        "development-debugging",
+        "model-access-budget"
+      ]
     },
     {
       rank: 32,
@@ -390,7 +546,10 @@ var curated_default = {
       category: "技能包",
       stars: 5560,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/iflytek/skillhub--plugins-dsh/",
-      repoUrl: "https://github.com/iflytek/skillhub"
+      repoUrl: "https://github.com/iflytek/skillhub",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 33,
@@ -401,7 +560,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 5468,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/DSH-better-sidebar/",
-      repoUrl: "https://github.com/omdsh-dev/DSH-better-sidebar"
+      repoUrl: "https://github.com/omdsh-dev/DSH-better-sidebar",
+      purposes: [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       rank: 34,
@@ -412,7 +575,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 5270,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Hithink-Tech-Org/Financial-API--dsh-plugins-hithink-finance/",
-      repoUrl: "https://github.com/Hithink-Tech-Org/Financial-API"
+      repoUrl: "https://github.com/Hithink-Tech-Org/Financial-API",
+      purposes: [
+        "research-data"
+      ]
     },
     {
       rank: 35,
@@ -423,7 +589,11 @@ var curated_default = {
       category: "视觉与多模态",
       stars: 5167,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/liustack/modlens/",
-      repoUrl: "https://github.com/liustack/modlens"
+      repoUrl: "https://github.com/liustack/modlens",
+      purposes: [
+        "image-video",
+        "research-data"
+      ]
     },
     {
       rank: 36,
@@ -434,7 +604,10 @@ var curated_default = {
       category: "会话与消息",
       stars: 4980,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Minglink/dsh-infinite-gen-4/",
-      repoUrl: "https://github.com/Minglink/dsh-infinite-gen-4"
+      repoUrl: "https://github.com/Minglink/dsh-infinite-gen-4",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 37,
@@ -445,7 +618,11 @@ var curated_default = {
       category: "远程与移动端",
       stars: 4551,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/liguobao/ds-harness-remote/",
-      repoUrl: "https://github.com/liguobao/ds-harness-remote"
+      repoUrl: "https://github.com/liguobao/ds-harness-remote",
+      purposes: [
+        "development-debugging",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 38,
@@ -456,7 +633,11 @@ var curated_default = {
       category: "通知与集成",
       stars: 4064,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/xmanrui/dsh-im/",
-      repoUrl: "https://github.com/xmanrui/dsh-im"
+      repoUrl: "https://github.com/xmanrui/dsh-im",
+      purposes: [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 39,
@@ -467,7 +648,11 @@ var curated_default = {
       category: "开发与运行时",
       stars: 4039,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/strukto-ai/mirage--typescript-packages-dsh/",
-      repoUrl: "https://github.com/strukto-ai/mirage"
+      repoUrl: "https://github.com/strukto-ai/mirage",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 40,
@@ -478,7 +663,11 @@ var curated_default = {
       category: "记忆",
       stars: 3915,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/agentscope-ai/ReMe--integrations-dsh/",
-      repoUrl: "https://github.com/agentscope-ai/ReMe"
+      repoUrl: "https://github.com/agentscope-ai/ReMe",
+      purposes: [
+        "writing-knowledge",
+        "automation-integration"
+      ]
     },
     {
       rank: 41,
@@ -489,7 +678,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 3614,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/helloHub1212/dsh-windows-mcp/",
-      repoUrl: "https://github.com/helloHub1212/dsh-windows-mcp"
+      repoUrl: "https://github.com/helloHub1212/dsh-windows-mcp",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 42,
@@ -500,7 +692,11 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 3598,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/chuspeeism/dashi-taskboard--integrations-deepseek-harness/",
-      repoUrl: "https://github.com/chuspeeism/dashi-taskboard"
+      repoUrl: "https://github.com/chuspeeism/dashi-taskboard",
+      purposes: [
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       rank: 43,
@@ -511,7 +707,10 @@ var curated_default = {
       category: "通知与集成",
       stars: 3315,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/shaobeichen/dsh-pocket/",
-      repoUrl: "https://github.com/shaobeichen/dsh-pocket"
+      repoUrl: "https://github.com/shaobeichen/dsh-pocket",
+      purposes: [
+        "remote-collaboration"
+      ]
     },
     {
       rank: 44,
@@ -522,7 +721,11 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 3305,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/NanmiCoder/dsh-agent-teams/",
-      repoUrl: "https://github.com/NanmiCoder/dsh-agent-teams"
+      repoUrl: "https://github.com/NanmiCoder/dsh-agent-teams",
+      purposes: [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 45,
@@ -533,7 +736,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 3273,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/EthanYoQ/AI-Novel-Writer--plugins-dsh-ai-novel-writer/",
-      repoUrl: "https://github.com/EthanYoQ/AI-Novel-Writer"
+      repoUrl: "https://github.com/EthanYoQ/AI-Novel-Writer",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 46,
@@ -544,7 +750,10 @@ var curated_default = {
       category: "主题与外观",
       stars: 3189,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Small-tailqwq/dsh-deep-whale--maid-atelier/",
-      repoUrl: "https://github.com/Small-tailqwq/dsh-deep-whale"
+      repoUrl: "https://github.com/Small-tailqwq/dsh-deep-whale",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 47,
@@ -555,7 +764,12 @@ var curated_default = {
       category: "记忆",
       stars: 3045,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zilliztech/memsearch--plugins-dsh/",
-      repoUrl: "https://github.com/zilliztech/memsearch"
+      repoUrl: "https://github.com/zilliztech/memsearch",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 48,
@@ -566,7 +780,10 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 2490,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/dingminhua/dsh-connect-workbuddy/",
-      repoUrl: "https://github.com/dingminhua/dsh-connect-workbuddy"
+      repoUrl: "https://github.com/dingminhua/dsh-connect-workbuddy",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 49,
@@ -577,7 +794,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 2487,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/sixtysevenlf/dsh-blender-plugin/",
-      repoUrl: "https://github.com/sixtysevenlf/dsh-blender-plugin"
+      repoUrl: "https://github.com/sixtysevenlf/dsh-blender-plugin",
+      purposes: [
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       rank: 50,
@@ -588,7 +809,11 @@ var curated_default = {
       category: "安全与权限",
       stars: 2227,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/kenryu42/cc-safety-net/",
-      repoUrl: "https://github.com/kenryu42/cc-safety-net"
+      repoUrl: "https://github.com/kenryu42/cc-safety-net",
+      purposes: [
+        "development-debugging",
+        "safety-audit"
+      ]
     },
     {
       rank: 51,
@@ -599,7 +824,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 2095,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/shanliuling/dsh-image-gen/",
-      repoUrl: "https://github.com/shanliuling/dsh-image-gen"
+      repoUrl: "https://github.com/shanliuling/dsh-image-gen",
+      purposes: [
+        "image-video"
+      ]
     },
     {
       rank: 52,
@@ -610,7 +838,10 @@ var curated_default = {
       category: "浏览器与网页",
       stars: 2054,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/DDDMUC/dsh-free-search/",
-      repoUrl: "https://github.com/DDDMUC/dsh-free-search"
+      repoUrl: "https://github.com/DDDMUC/dsh-free-search",
+      purposes: [
+        "research-data"
+      ]
     },
     {
       rank: 53,
@@ -621,7 +852,10 @@ var curated_default = {
       category: "娱乐",
       stars: 1976,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/flizzywine/dsh-tavern--tavern-plugin-packages-dsh-tavern/",
-      repoUrl: "https://github.com/flizzywine/dsh-tavern"
+      repoUrl: "https://github.com/flizzywine/dsh-tavern",
+      purposes: [
+        "entertainment"
+      ]
     },
     {
       rank: 54,
@@ -632,7 +866,12 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 1922,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/woniuniuniu/dsh-media-desk/",
-      repoUrl: "https://github.com/woniuniuniu/dsh-media-desk"
+      repoUrl: "https://github.com/woniuniuniu/dsh-media-desk",
+      purposes: [
+        "writing-knowledge",
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       rank: 55,
@@ -643,7 +882,10 @@ var curated_default = {
       category: "安全与权限",
       stars: 1826,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ADWMC/helm-d--packages-helmd/",
-      repoUrl: "https://github.com/ADWMC/helm-d"
+      repoUrl: "https://github.com/ADWMC/helm-d",
+      purposes: [
+        "safety-audit"
+      ]
     },
     {
       rank: 56,
@@ -654,7 +896,11 @@ var curated_default = {
       category: "记忆",
       stars: 1819,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/vshulcz/deja-vu--extensions-dsh/",
-      repoUrl: "https://github.com/vshulcz/deja-vu"
+      repoUrl: "https://github.com/vshulcz/deja-vu",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 57,
@@ -665,7 +911,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 1659,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Miaotofu01/Study-Mate/",
-      repoUrl: "https://github.com/Miaotofu01/Study-Mate"
+      repoUrl: "https://github.com/Miaotofu01/Study-Mate",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 58,
@@ -676,7 +925,10 @@ var curated_default = {
       category: "技能包",
       stars: 1617,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/hyhmrright/brooks-lint/",
-      repoUrl: "https://github.com/hyhmrright/brooks-lint"
+      repoUrl: "https://github.com/hyhmrright/brooks-lint",
+      purposes: [
+        "development-debugging"
+      ]
     },
     {
       rank: 59,
@@ -687,7 +939,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 1520,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/zhoushoujianwork/easyeda-agent/",
-      repoUrl: "https://github.com/zhoushoujianwork/easyeda-agent"
+      repoUrl: "https://github.com/zhoushoujianwork/easyeda-agent",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 60,
@@ -698,7 +954,12 @@ var curated_default = {
       category: "通知与集成",
       stars: 1514,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/c1overzz/dsh-bili-scroll/",
-      repoUrl: "https://github.com/c1overzz/dsh-bili-scroll"
+      repoUrl: "https://github.com/c1overzz/dsh-bili-scroll",
+      purposes: [
+        "writing-knowledge",
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       rank: 61,
@@ -709,7 +970,11 @@ var curated_default = {
       category: "开发与运行时",
       stars: 1507,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/first-fluke/oh-my-agent--integrations-dsh/",
-      repoUrl: "https://github.com/first-fluke/oh-my-agent"
+      repoUrl: "https://github.com/first-fluke/oh-my-agent",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 62,
@@ -720,7 +985,10 @@ var curated_default = {
       category: "技能包",
       stars: 1476,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/GanyuanRan/Aegis/",
-      repoUrl: "https://github.com/GanyuanRan/Aegis"
+      repoUrl: "https://github.com/GanyuanRan/Aegis",
+      purposes: [
+        "development-debugging"
+      ]
     },
     {
       rank: 63,
@@ -731,7 +999,11 @@ var curated_default = {
       category: "通知与集成",
       stars: 1450,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/OpenPetsHQ/openpets--packages-dsh/",
-      repoUrl: "https://github.com/OpenPetsHQ/openpets"
+      repoUrl: "https://github.com/OpenPetsHQ/openpets",
+      purposes: [
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       rank: 64,
@@ -742,7 +1014,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 1437,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/yjl9903/AnimeGarden--plugins-dsh/",
-      repoUrl: "https://github.com/yjl9903/AnimeGarden"
+      repoUrl: "https://github.com/yjl9903/AnimeGarden",
+      purposes: [
+        "entertainment"
+      ]
     },
     {
       rank: 65,
@@ -753,7 +1028,11 @@ var curated_default = {
       category: "视觉与多模态",
       stars: 1316,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ysr666/dsh-vision-router/",
-      repoUrl: "https://github.com/ysr666/dsh-vision-router"
+      repoUrl: "https://github.com/ysr666/dsh-vision-router",
+      purposes: [
+        "image-video",
+        "model-access-budget"
+      ]
     },
     {
       rank: 66,
@@ -764,7 +1043,11 @@ var curated_default = {
       category: "记忆",
       stars: 1251,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/dsh-mnemon/",
-      repoUrl: "https://github.com/omdsh-dev/dsh-mnemon"
+      repoUrl: "https://github.com/omdsh-dev/dsh-mnemon",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 67,
@@ -775,7 +1058,12 @@ var curated_default = {
       category: "技能包",
       stars: 1250,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/op7418/dsh-guizang-design/",
-      repoUrl: "https://github.com/op7418/dsh-guizang-design"
+      repoUrl: "https://github.com/op7418/dsh-guizang-design",
+      purposes: [
+        "writing-knowledge",
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       rank: 68,
@@ -786,7 +1074,11 @@ var curated_default = {
       category: "会话与消息",
       stars: 1249,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/liangmianya/dsh-synapse/",
-      repoUrl: "https://github.com/liangmianya/dsh-synapse"
+      repoUrl: "https://github.com/liangmianya/dsh-synapse",
+      purposes: [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       rank: 69,
@@ -797,7 +1089,10 @@ var curated_default = {
       category: "浏览器与网页",
       stars: 1217,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/dsh-browser--packages-browser-bridge-browser/",
-      repoUrl: "https://github.com/omdsh-dev/dsh-browser"
+      repoUrl: "https://github.com/omdsh-dev/dsh-browser",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 70,
@@ -808,7 +1103,11 @@ var curated_default = {
       category: "娱乐",
       stars: 1195,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Alterssss/dsh-bili-whale/",
-      repoUrl: "https://github.com/Alterssss/dsh-bili-whale"
+      repoUrl: "https://github.com/Alterssss/dsh-bili-whale",
+      purposes: [
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       rank: 71,
@@ -819,7 +1118,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 1178,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/TencentCloudBase/CloudBase-AI-Toolkit--dsh-plugin/",
-      repoUrl: "https://github.com/TencentCloudBase/CloudBase-AI-Toolkit"
+      repoUrl: "https://github.com/TencentCloudBase/CloudBase-AI-Toolkit",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 72,
@@ -830,7 +1133,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 1143,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Yu-tao-Li/dsh-computer-use-win/",
-      repoUrl: "https://github.com/Yu-tao-Li/dsh-computer-use-win"
+      repoUrl: "https://github.com/Yu-tao-Li/dsh-computer-use-win",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 73,
@@ -841,7 +1147,11 @@ var curated_default = {
       category: "技能包",
       stars: 1140,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/superdesigndev/superdesign-skill/",
-      repoUrl: "https://github.com/superdesigndev/superdesign-skill"
+      repoUrl: "https://github.com/superdesigndev/superdesign-skill",
+      purposes: [
+        "development-debugging",
+        "image-video"
+      ]
     },
     {
       rank: 74,
@@ -852,7 +1162,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 1139,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/dsh-genui/",
-      repoUrl: "https://github.com/omdsh-dev/dsh-genui"
+      repoUrl: "https://github.com/omdsh-dev/dsh-genui",
+      purposes: [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       rank: 75,
@@ -863,7 +1177,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 1102,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/LiPu-jpg/Openwrite/",
-      repoUrl: "https://github.com/LiPu-jpg/Openwrite"
+      repoUrl: "https://github.com/LiPu-jpg/Openwrite",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 76,
@@ -874,7 +1191,11 @@ var curated_default = {
       category: "浏览器与网页",
       stars: 1100,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/liustack/modsearch/",
-      repoUrl: "https://github.com/liustack/modsearch"
+      repoUrl: "https://github.com/liustack/modsearch",
+      purposes: [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       rank: 77,
@@ -885,7 +1206,10 @@ var curated_default = {
       category: "远程与移动端",
       stars: 1096,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/saya-ch/dsh-mobile/",
-      repoUrl: "https://github.com/saya-ch/dsh-mobile"
+      repoUrl: "https://github.com/saya-ch/dsh-mobile",
+      purposes: [
+        "remote-collaboration"
+      ]
     },
     {
       rank: 78,
@@ -896,7 +1220,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 1059,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/fourzkw/dsh-drawai/",
-      repoUrl: "https://github.com/fourzkw/dsh-drawai"
+      repoUrl: "https://github.com/fourzkw/dsh-drawai",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 79,
@@ -907,7 +1235,11 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 1051,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/tong-io/tongflow--packages-dsh-tongflow/",
-      repoUrl: "https://github.com/tong-io/tongflow"
+      repoUrl: "https://github.com/tong-io/tongflow",
+      purposes: [
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       rank: 80,
@@ -918,7 +1250,11 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 1037,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Alice-Marx/dsh-model-router/",
-      repoUrl: "https://github.com/Alice-Marx/dsh-model-router"
+      repoUrl: "https://github.com/Alice-Marx/dsh-model-router",
+      purposes: [
+        "automation-integration",
+        "model-access-budget"
+      ]
     },
     {
       rank: 81,
@@ -929,7 +1265,10 @@ var curated_default = {
       category: "视觉与多模态",
       stars: 996,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/kingcharleslzy-ai/dsh-qwen-studio/",
-      repoUrl: "https://github.com/kingcharleslzy-ai/dsh-qwen-studio"
+      repoUrl: "https://github.com/kingcharleslzy-ai/dsh-qwen-studio",
+      purposes: [
+        "image-video"
+      ]
     },
     {
       rank: 82,
@@ -940,7 +1279,12 @@ var curated_default = {
       category: "记忆",
       stars: 980,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/csyangwen/dsh-memory-evolve/",
-      repoUrl: "https://github.com/csyangwen/dsh-memory-evolve"
+      repoUrl: "https://github.com/csyangwen/dsh-memory-evolve",
+      purposes: [
+        "writing-knowledge",
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       rank: 83,
@@ -951,7 +1295,10 @@ var curated_default = {
       category: "安全与权限",
       stars: 971,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/SeaOf0/dsh-redteam-model/",
-      repoUrl: "https://github.com/SeaOf0/dsh-redteam-model"
+      repoUrl: "https://github.com/SeaOf0/dsh-redteam-model",
+      purposes: [
+        "safety-audit"
+      ]
     },
     {
       rank: 84,
@@ -962,7 +1309,11 @@ var curated_default = {
       category: "视觉与多模态",
       stars: 959,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Anionex/dsh-vision-toolkit/",
-      repoUrl: "https://github.com/Anionex/dsh-vision-toolkit"
+      repoUrl: "https://github.com/Anionex/dsh-vision-toolkit",
+      purposes: [
+        "development-debugging",
+        "image-video"
+      ]
     },
     {
       rank: 85,
@@ -973,7 +1324,11 @@ var curated_default = {
       category: "安全与权限",
       stars: 942,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/toby-bridges/api-relay-audit/",
-      repoUrl: "https://github.com/toby-bridges/api-relay-audit"
+      repoUrl: "https://github.com/toby-bridges/api-relay-audit",
+      purposes: [
+        "model-access-budget",
+        "safety-audit"
+      ]
     },
     {
       rank: 86,
@@ -984,7 +1339,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 920,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Aisland-SJL/dsh-worktable--01_content/",
-      repoUrl: "https://github.com/Aisland-SJL/dsh-worktable"
+      repoUrl: "https://github.com/Aisland-SJL/dsh-worktable",
+      purposes: [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       rank: 87,
@@ -995,7 +1354,10 @@ var curated_default = {
       category: "UI 增强",
       stars: 916,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/6shenhonghong9/dsh-startup-screen/",
-      repoUrl: "https://github.com/6shenhonghong9/dsh-startup-screen"
+      repoUrl: "https://github.com/6shenhonghong9/dsh-startup-screen",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 88,
@@ -1006,7 +1368,10 @@ var curated_default = {
       category: "远程与移动端",
       stars: 912,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/WNLUO/dsh-mobile-plugin/",
-      repoUrl: "https://github.com/WNLUO/dsh-mobile-plugin"
+      repoUrl: "https://github.com/WNLUO/dsh-mobile-plugin",
+      purposes: [
+        "remote-collaboration"
+      ]
     },
     {
       rank: 89,
@@ -1017,7 +1382,10 @@ var curated_default = {
       category: "视觉与多模态",
       stars: 859,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/SAOS-3624/dsh-see-now/",
-      repoUrl: "https://github.com/SAOS-3624/dsh-see-now"
+      repoUrl: "https://github.com/SAOS-3624/dsh-see-now",
+      purposes: [
+        "image-video"
+      ]
     },
     {
       rank: 90,
@@ -1028,7 +1396,12 @@ var curated_default = {
       category: "身份与通信",
       stars: 853,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/aureth-labs/dsh-aurabot-qq/",
-      repoUrl: "https://github.com/aureth-labs/dsh-aurabot-qq"
+      repoUrl: "https://github.com/aureth-labs/dsh-aurabot-qq",
+      purposes: [
+        "automation-integration",
+        "remote-collaboration",
+        "entertainment"
+      ]
     },
     {
       rank: 91,
@@ -1039,7 +1412,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 841,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/chenxiachan/thoughtdag--dsh/",
-      repoUrl: "https://github.com/chenxiachan/thoughtdag"
+      repoUrl: "https://github.com/chenxiachan/thoughtdag",
+      purposes: [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       rank: 92,
@@ -1050,7 +1427,10 @@ var curated_default = {
       category: "主题与外观",
       stars: 835,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Nwflower/dsh-claude-style/",
-      repoUrl: "https://github.com/Nwflower/dsh-claude-style"
+      repoUrl: "https://github.com/Nwflower/dsh-claude-style",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 93,
@@ -1061,7 +1441,10 @@ var curated_default = {
       category: "用量与计费",
       stars: 822,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Han-1413141/dsh-cost-meter/",
-      repoUrl: "https://github.com/Han-1413141/dsh-cost-meter"
+      repoUrl: "https://github.com/Han-1413141/dsh-cost-meter",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 94,
@@ -1072,7 +1455,12 @@ var curated_default = {
       category: "文档与渲染",
       stars: 799,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/dream-num/dsh-univer-office/",
-      repoUrl: "https://github.com/dream-num/dsh-univer-office"
+      repoUrl: "https://github.com/dream-num/dsh-univer-office",
+      purposes: [
+        "writing-knowledge",
+        "research-data",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 95,
@@ -1083,7 +1471,11 @@ var curated_default = {
       category: "AGI 架构探索",
       stars: 794,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/FuRongJun-1999/dsh-memory/",
-      repoUrl: "https://github.com/FuRongJun-1999/dsh-memory"
+      repoUrl: "https://github.com/FuRongJun-1999/dsh-memory",
+      purposes: [
+        "development-debugging",
+        "research-data"
+      ]
     },
     {
       rank: 96,
@@ -1094,7 +1486,10 @@ var curated_default = {
       category: "娱乐",
       stars: 751,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Nagi-ovo/dsh-ads/",
-      repoUrl: "https://github.com/Nagi-ovo/dsh-ads"
+      repoUrl: "https://github.com/Nagi-ovo/dsh-ads",
+      purposes: [
+        "entertainment"
+      ]
     },
     {
       rank: 97,
@@ -1105,7 +1500,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 720,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/theBigGavin/marketingdashboard/",
-      repoUrl: "https://github.com/theBigGavin/marketingdashboard"
+      repoUrl: "https://github.com/theBigGavin/marketingdashboard",
+      purposes: [
+        "research-data"
+      ]
     },
     {
       rank: 98,
@@ -1116,7 +1514,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 716,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/anysearch-team/anysearch-dsh/",
-      repoUrl: "https://github.com/anysearch-team/anysearch-dsh"
+      repoUrl: "https://github.com/anysearch-team/anysearch-dsh",
+      purposes: [
+        "research-data"
+      ]
     },
     {
       rank: 99,
@@ -1127,7 +1528,10 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 705,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/XDTrees/dsh-xdpool/",
-      repoUrl: "https://github.com/XDTrees/dsh-xdpool"
+      repoUrl: "https://github.com/XDTrees/dsh-xdpool",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 100,
@@ -1138,7 +1542,10 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 705,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/XDTrees/dsh-workbuddy-xdpool/",
-      repoUrl: "https://github.com/XDTrees/dsh-workbuddy-xdpool"
+      repoUrl: "https://github.com/XDTrees/dsh-workbuddy-xdpool",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 101,
@@ -1149,7 +1556,11 @@ var curated_default = {
       category: "AGI 架构探索",
       stars: 702,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Clearailhc/clearai-dsh/",
-      repoUrl: "https://github.com/Clearailhc/clearai-dsh"
+      repoUrl: "https://github.com/Clearailhc/clearai-dsh",
+      purposes: [
+        "writing-knowledge",
+        "research-data"
+      ]
     },
     {
       rank: 102,
@@ -1160,7 +1571,10 @@ var curated_default = {
       category: "记忆",
       stars: 683,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/adoresever/graph-memory/",
-      repoUrl: "https://github.com/adoresever/graph-memory"
+      repoUrl: "https://github.com/adoresever/graph-memory",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 103,
@@ -1171,7 +1585,11 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 672,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/V1ki/dsh-plugin-subscriptions/",
-      repoUrl: "https://github.com/V1ki/dsh-plugin-subscriptions"
+      repoUrl: "https://github.com/V1ki/dsh-plugin-subscriptions",
+      purposes: [
+        "image-video",
+        "model-access-budget"
+      ]
     },
     {
       rank: 104,
@@ -1182,7 +1600,11 @@ var curated_default = {
       category: "远程与移动端",
       stars: 669,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/tencent-connect/dsh-qqbot/",
-      repoUrl: "https://github.com/tencent-connect/dsh-qqbot"
+      repoUrl: "https://github.com/tencent-connect/dsh-qqbot",
+      purposes: [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 105,
@@ -1193,7 +1615,10 @@ var curated_default = {
       category: "开发与运行时",
       stars: 668,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/MichengAI/dsh-skills-manager/",
-      repoUrl: "https://github.com/MichengAI/dsh-skills-manager"
+      repoUrl: "https://github.com/MichengAI/dsh-skills-manager",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 106,
@@ -1204,7 +1629,10 @@ var curated_default = {
       category: "插件市场与管理",
       stars: 667,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/LivXue/dsh-plugin-shop--packages-dsh-plugin-shop/",
-      repoUrl: "https://github.com/LivXue/dsh-plugin-shop"
+      repoUrl: "https://github.com/LivXue/dsh-plugin-shop",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 107,
@@ -1215,7 +1643,10 @@ var curated_default = {
       category: "视觉与多模态",
       stars: 646,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/SAOS-3624/dsh-video-storyboard/",
-      repoUrl: "https://github.com/SAOS-3624/dsh-video-storyboard"
+      repoUrl: "https://github.com/SAOS-3624/dsh-video-storyboard",
+      purposes: [
+        "image-video"
+      ]
     },
     {
       rank: 108,
@@ -1226,7 +1657,10 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 643,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/sandbaseai/sandbase-harness/",
-      repoUrl: "https://github.com/sandbaseai/sandbase-harness"
+      repoUrl: "https://github.com/sandbaseai/sandbase-harness",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 109,
@@ -1237,7 +1671,11 @@ var curated_default = {
       category: "AGI 架构探索",
       stars: 640,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/chenkezhen480/dsh-world/",
-      repoUrl: "https://github.com/chenkezhen480/dsh-world"
+      repoUrl: "https://github.com/chenkezhen480/dsh-world",
+      purposes: [
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       rank: 110,
@@ -1248,7 +1686,10 @@ var curated_default = {
       category: "文档与渲染",
       stars: 637,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Roland0511/dsh-marktext/",
-      repoUrl: "https://github.com/Roland0511/dsh-marktext"
+      repoUrl: "https://github.com/Roland0511/dsh-marktext",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 111,
@@ -1259,7 +1700,10 @@ var curated_default = {
       category: "浏览器与网页",
       stars: 637,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Fisfzy/dsh-ego-browser/",
-      repoUrl: "https://github.com/Fisfzy/dsh-ego-browser"
+      repoUrl: "https://github.com/Fisfzy/dsh-ego-browser",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 112,
@@ -1270,7 +1714,10 @@ var curated_default = {
       category: "安全与权限",
       stars: 627,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/howmp/dsh-pentest/",
-      repoUrl: "https://github.com/howmp/dsh-pentest"
+      repoUrl: "https://github.com/howmp/dsh-pentest",
+      purposes: [
+        "safety-audit"
+      ]
     },
     {
       rank: 113,
@@ -1281,7 +1728,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 625,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Jestions-dev/dsh-download-server/",
-      repoUrl: "https://github.com/Jestions-dev/dsh-download-server"
+      repoUrl: "https://github.com/Jestions-dev/dsh-download-server",
+      purposes: [
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       rank: 114,
@@ -1292,7 +1743,10 @@ var curated_default = {
       category: "娱乐",
       stars: 620,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/yyh-001/dsh-meme/",
-      repoUrl: "https://github.com/yyh-001/dsh-meme"
+      repoUrl: "https://github.com/yyh-001/dsh-meme",
+      purposes: [
+        "entertainment"
+      ]
     },
     {
       rank: 115,
@@ -1303,7 +1757,11 @@ var curated_default = {
       category: "通知与集成",
       stars: 616,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/inclusionAI/Avernet--apps-bcs-crates-plugins-deepseek-harness-channel-bcn/",
-      repoUrl: "https://github.com/inclusionAI/Avernet"
+      repoUrl: "https://github.com/inclusionAI/Avernet",
+      purposes: [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 116,
@@ -1314,7 +1772,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 615,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/gitroomhq/postiz-agent--plugins-dsh-postiz/",
-      repoUrl: "https://github.com/gitroomhq/postiz-agent"
+      repoUrl: "https://github.com/gitroomhq/postiz-agent",
+      purposes: [
+        "automation-integration"
+      ]
     },
     {
       rank: 117,
@@ -1325,7 +1786,11 @@ var curated_default = {
       category: "技能包",
       stars: 594,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/dhicoc/dsh-reverse-skill/",
-      repoUrl: "https://github.com/dhicoc/dsh-reverse-skill"
+      repoUrl: "https://github.com/dhicoc/dsh-reverse-skill",
+      purposes: [
+        "development-debugging",
+        "safety-audit"
+      ]
     },
     {
       rank: 118,
@@ -1336,7 +1801,11 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 591,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/WSL043/dsh-codex-subscription/",
-      repoUrl: "https://github.com/WSL043/dsh-codex-subscription"
+      repoUrl: "https://github.com/WSL043/dsh-codex-subscription",
+      purposes: [
+        "image-video",
+        "model-access-budget"
+      ]
     },
     {
       rank: 119,
@@ -1347,7 +1816,11 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 583,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/lijiaqi-AI-Product-Manager/dsh-agent-compare/",
-      repoUrl: "https://github.com/lijiaqi-AI-Product-Manager/dsh-agent-compare"
+      repoUrl: "https://github.com/lijiaqi-AI-Product-Manager/dsh-agent-compare",
+      purposes: [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       rank: 120,
@@ -1358,7 +1831,10 @@ var curated_default = {
       category: "工具与能力",
       stars: 580,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/meka-im/google-trends-for-agent/",
-      repoUrl: "https://github.com/meka-im/google-trends-for-agent"
+      repoUrl: "https://github.com/meka-im/google-trends-for-agent",
+      purposes: [
+        "research-data"
+      ]
     },
     {
       rank: 121,
@@ -1369,7 +1845,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 578,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/FSMargoo/dsh-at-file/",
-      repoUrl: "https://github.com/FSMargoo/dsh-at-file"
+      repoUrl: "https://github.com/FSMargoo/dsh-at-file",
+      purposes: [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       rank: 122,
@@ -1380,7 +1860,11 @@ var curated_default = {
       category: "记忆",
       stars: 570,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Ikalus1988/MisakaNet/",
-      repoUrl: "https://github.com/Ikalus1988/MisakaNet"
+      repoUrl: "https://github.com/Ikalus1988/MisakaNet",
+      purposes: [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       rank: 123,
@@ -1391,7 +1875,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 570,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/EthanYoQ/Invoice-Downloader--plugins-dsh-invoice-downloader/",
-      repoUrl: "https://github.com/EthanYoQ/Invoice-Downloader"
+      repoUrl: "https://github.com/EthanYoQ/Invoice-Downloader",
+      purposes: [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       rank: 124,
@@ -1402,7 +1890,10 @@ var curated_default = {
       category: "记忆",
       stars: 566,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Yuuyuko-uu/dsh-fish-memory/",
-      repoUrl: "https://github.com/Yuuyuko-uu/dsh-fish-memory"
+      repoUrl: "https://github.com/Yuuyuko-uu/dsh-fish-memory",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 125,
@@ -1413,7 +1904,10 @@ var curated_default = {
       category: "远程与移动端",
       stars: 538,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/uumit-ai/dsh-uumit-remote/",
-      repoUrl: "https://github.com/uumit-ai/dsh-uumit-remote"
+      repoUrl: "https://github.com/uumit-ai/dsh-uumit-remote",
+      purposes: [
+        "remote-collaboration"
+      ]
     },
     {
       rank: 126,
@@ -1424,7 +1918,11 @@ var curated_default = {
       category: "记忆",
       stars: 530,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/text2future/flowix--dsh-flowix-memory/",
-      repoUrl: "https://github.com/text2future/flowix"
+      repoUrl: "https://github.com/text2future/flowix",
+      purposes: [
+        "writing-knowledge",
+        "automation-integration"
+      ]
     },
     {
       rank: 127,
@@ -1435,7 +1933,11 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 521,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/xqpsec/dsh-jailbreak/",
-      repoUrl: "https://github.com/xqpsec/dsh-jailbreak"
+      repoUrl: "https://github.com/xqpsec/dsh-jailbreak",
+      purposes: [
+        "development-debugging",
+        "model-access-budget"
+      ]
     },
     {
       rank: 128,
@@ -1446,7 +1948,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 507,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/tianacloud/dsh-tiana/",
-      repoUrl: "https://github.com/tianacloud/dsh-tiana"
+      repoUrl: "https://github.com/tianacloud/dsh-tiana",
+      purposes: [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       rank: 129,
@@ -1457,7 +1963,10 @@ var curated_default = {
       category: "模型与账号接入",
       stars: 505,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/Mars-Sea/dsh-commandcode-provider/",
-      repoUrl: "https://github.com/Mars-Sea/dsh-commandcode-provider"
+      repoUrl: "https://github.com/Mars-Sea/dsh-commandcode-provider",
+      purposes: [
+        "model-access-budget"
+      ]
     },
     {
       rank: 130,
@@ -1468,7 +1977,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-literature/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "writing-knowledge",
+        "research-data"
+      ]
     },
     {
       rank: 131,
@@ -1479,7 +1992,12 @@ var curated_default = {
       category: "身份与通信",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-oidc/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "automation-integration",
+        "model-access-budget",
+        "safety-audit"
+      ]
     },
     {
       rank: 132,
@@ -1490,7 +2008,11 @@ var curated_default = {
       category: "文档与渲染",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-knowledge-studio/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "writing-knowledge",
+        "image-video"
+      ]
     },
     {
       rank: 133,
@@ -1501,7 +2023,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-mail/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       rank: 134,
@@ -1512,7 +2038,10 @@ var curated_default = {
       category: "记忆",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-memory/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "writing-knowledge"
+      ]
     },
     {
       rank: 135,
@@ -1523,7 +2052,11 @@ var curated_default = {
       category: "UI 增强",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-annotation/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       rank: 136,
@@ -1534,7 +2067,10 @@ var curated_default = {
       category: "远程与移动端",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-remote-access/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "remote-collaboration"
+      ]
     },
     {
       rank: 137,
@@ -1545,7 +2081,11 @@ var curated_default = {
       category: "工具与能力",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-decision/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       rank: 138,
@@ -1556,7 +2096,10 @@ var curated_default = {
       category: "会话与消息",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-side-chat/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 139,
@@ -1567,7 +2110,11 @@ var curated_default = {
       category: "工作流与自动化",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-verymath/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "writing-knowledge",
+        "research-data"
+      ]
     },
     {
       rank: 140,
@@ -1578,7 +2125,10 @@ var curated_default = {
       category: "会话与消息",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-message-edit/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "productivity-ui"
+      ]
     },
     {
       rank: 141,
@@ -1589,13 +2139,17 @@ var curated_default = {
       category: "安全与权限",
       stars: 502,
       marketUrl: "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-auto-approval/",
-      repoUrl: "https://github.com/ECNU/EduWork"
+      repoUrl: "https://github.com/ECNU/EduWork",
+      purposes: [
+        "automation-integration",
+        "safety-audit"
+      ]
     }
   ]
 };
 
 // src/client/CuratedMarket.tsx
-var import_react = require("react");
+var import_react2 = require("react");
 
 // src/client/filter.ts
 var ALL_CATEGORY = "";
@@ -1613,10 +2167,10 @@ function normalize(text) {
 function filterPlugins(plugins, options) {
   const category = options.category ?? ALL_CATEGORY;
   const query = normalize(options.query ?? "");
-  return plugins.filter((p) => category === ALL_CATEGORY ? true : p.category === category).filter((p) => {
+  return plugins.filter((p) => category === ALL_CATEGORY ? true : p.category === category).filter((p) => !options.purpose || p.purposes.includes(options.purpose)).filter((p) => {
     if (!query) return true;
     return normalize(p.name).includes(query) || normalize(p.description).includes(query);
-  }).slice().sort((a, b) => a.rank - b.rank);
+  }).sort((a, b) => a.rank - b.rank);
 }
 function formatStars(stars) {
   if (!Number.isFinite(stars)) return "";
@@ -2932,12 +3486,124 @@ async function runInstall(manager, spec) {
   if (v.application === "cancelled") {
     return { kind: "cancelled", message: "安装已取消，未安装。" };
   }
+  if (v.application !== "applied" && v.application !== "restart-required") {
+    return { kind: "failed", message: "当前配置覆盖了安装变更，插件未生效。" };
+  }
   return {
     kind: "installed",
     bundle: v.bundle,
     version: v.version,
     restartRequired: v.application === "restart-required"
   };
+}
+
+// src/client/layout.ts
+var import_react = require("react");
+var CARD_MIN_WIDTH = 280;
+var CARD_GAP = 12;
+function columnCount(width) {
+  return Math.max(1, Math.floor((width + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)));
+}
+function masonryPositions(heights, columns, width) {
+  const bottoms = Array(columns).fill(0);
+  const items = heights.map((height) => {
+    let column = 0;
+    for (let i = 1; i < columns; i++) if (bottoms[i] < bottoms[column]) column = i;
+    const top = bottoms[column];
+    bottoms[column] = top + height + CARD_GAP;
+    return { left: column * (width + CARD_GAP), top };
+  });
+  return { items, height: Math.max(0, ...bottoms) - (items.length ? CARD_GAP : 0) };
+}
+function readingTop(root, toolbar) {
+  return Math.max(root.getBoundingClientRect().top + root.clientTop, toolbar?.getBoundingClientRect().bottom ?? -Infinity);
+}
+function setProperty(element, name2, value) {
+  if (element.style.getPropertyValue(name2) !== value) element.style.setProperty(name2, value);
+}
+function useMarketLayout(mode, results, filterTab, root, grid, toolbar) {
+  const anchor = (0, import_react.useRef)(void 0);
+  const capture = () => {
+    const host = root.current;
+    const content = grid.current;
+    if (!host || !content) return;
+    const top = readingTop(host, toolbar.current);
+    if (content.getBoundingClientRect().top > top || host.scrollTop === 0) return;
+    const item = Array.from(content.children).find((el) => el.getBoundingClientRect().bottom > top);
+    anchor.current = { id: item?.dataset.pluginId, offset: item ? item.getBoundingClientRect().top - top : 0 };
+  };
+  (0, import_react.useLayoutEffect)(() => {
+    const host = root.current;
+    const content = grid.current;
+    if (!host || !content) return;
+    const cards = Array.from(content.children);
+    const view = content.ownerDocument.defaultView;
+    const clear = () => {
+      delete content.dataset.masonry;
+      content.style.removeProperty("--s500-card-width");
+      content.style.removeProperty("--s500-grid-height");
+    };
+    const layout = () => {
+      const available = content.clientWidth;
+      const columns = columnCount(available);
+      if (columns === 1 || cards.length === 0) {
+        clear();
+        return;
+      }
+      const width = (available - (columns - 1) * CARD_GAP) / columns;
+      setProperty(content, "--s500-card-width", `${width}px`);
+      const sizes = cards.map((card) => card.getBoundingClientRect().height);
+      const positions = masonryPositions(sizes, columns, width);
+      for (const [i, { left, top }] of positions.items.entries()) {
+        setProperty(cards[i], "--s500-card-left", `${left}px`);
+        setProperty(cards[i], "--s500-card-top", `${top}px`);
+      }
+      setProperty(content, "--s500-grid-height", `${positions.height}px`);
+      if (content.dataset.masonry !== "ready") content.dataset.masonry = "ready";
+    };
+    const updateToolbarPadding = () => {
+      const height = toolbar.current?.getBoundingClientRect().height ?? 0;
+      if (height) setProperty(host, "--s500-scroll-padding", `${Math.ceil(height) + 6}px`);
+    };
+    updateToolbarPadding();
+    if (mode === "card") layout();
+    else clear();
+    if (!view?.ResizeObserver) return;
+    let frame;
+    const observer = new view.ResizeObserver(() => {
+      if (frame !== void 0) return;
+      frame = view.requestAnimationFrame(() => {
+        frame = void 0;
+        updateToolbarPadding();
+        if (mode === "card") layout();
+      });
+    });
+    if (toolbar.current) observer.observe(toolbar.current, { box: "border-box" });
+    if (mode === "card") {
+      observer.observe(content);
+      for (const card of cards) observer.observe(card, { box: "border-box" });
+    }
+    return () => {
+      observer.disconnect();
+      if (frame !== void 0) view.cancelAnimationFrame(frame);
+    };
+  }, [mode, results, root, grid, toolbar]);
+  (0, import_react.useLayoutEffect)(() => {
+    const host = root.current;
+    const content = grid.current;
+    const saved = anchor.current;
+    anchor.current = void 0;
+    if (!host || !content || !saved) return;
+    const { id, offset } = saved;
+    const card = id === void 0 ? void 0 : Array.from(content.children).find((item) => item.dataset.pluginId === id);
+    const rect = (card ?? content).getBoundingClientRect();
+    const max = Math.max(0, host.scrollHeight - host.clientHeight);
+    const top = readingTop(host, toolbar.current);
+    const minReadable = Math.min(rect.height, 24);
+    const keepVisible = card && offset >= minReadable - rect.height && offset < host.clientHeight - (top - host.getBoundingClientRect().top) ? offset : 0;
+    host.scrollTop = Math.max(0, Math.min(max, host.scrollTop + rect.top - top - keepVisible));
+  }, [mode, results, filterTab, root, grid, toolbar]);
+  return capture;
 }
 
 // src/client/CuratedMarket.tsx
@@ -2949,6 +3615,7 @@ function ExternalLink({ href, label, name: name2 }) {
     " ↗"
   ] });
 }
+var IDLE = { phase: "idle" };
 function InstallPanel({
   plugin,
   state,
@@ -2957,7 +3624,7 @@ function InstallPanel({
   onCancel
 }) {
   const info = installInfoFor(plugin.id);
-  const [copied, setCopied] = (0, import_react.useState)(null);
+  const [copied, setCopied] = (0, import_react2.useState)(null);
   const copy = async (cmd) => {
     try {
       await navigator.clipboard.writeText(cmd);
@@ -3016,12 +3683,12 @@ function PluginDetailModal({
   returnFocusTo,
   onClose
 }) {
-  const dialogRef = (0, import_react.useRef)(null);
-  const closeRef = (0, import_react.useRef)(null);
-  const [copied, setCopied] = (0, import_react.useState)(null);
+  const dialogRef = (0, import_react2.useRef)(null);
+  const closeRef = (0, import_react2.useRef)(null);
+  const [copied, setCopied] = (0, import_react2.useState)(null);
   const info = installInfoFor(plugin.id);
   const titleId = "s500-modal-title";
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     closeRef.current?.focus();
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -3153,30 +3820,21 @@ function PluginDetailModal({
 }
 function PluginCard({
   plugin,
-  getPluginManager,
+  purposeNames,
+  state,
+  managerAvailable,
+  onState,
+  onConfirm,
   onOpenDetail
 }) {
-  const [state, setState] = (0, import_react.useState)({ phase: "idle" });
-  const manager = () => {
-    try {
-      return getPluginManager?.();
-    } catch {
-      return void 0;
-    }
-  };
-  const managerAvailable = Boolean(manager());
-  const info = installInfoFor(plugin.id);
+  const installed = state.phase === "done" && state.outcome.kind === "installed";
+  const expanded = state.phase !== "idle" && !(state.phase === "done" && state.collapsed);
+  const closeInstall = () => onState(installed ? { ...state, collapsed: true } : IDLE);
   const onInstallClick = () => {
     if (state.phase === "running") return;
-    setState(state.phase === "idle" ? { phase: "confirm" } : { phase: "idle" });
+    if (expanded) closeInstall();
+    else onState(installed ? { ...state, collapsed: false } : { phase: "confirm" });
   };
-  const onConfirm = async () => {
-    if (!info) return;
-    setState({ phase: "running" });
-    const outcome = await runInstall(manager(), info.installSpec);
-    setState({ phase: "done", outcome });
-  };
-  const installed = state.phase === "done" && state.outcome.kind === "installed";
   const onCardClick = (e) => {
     const target = e.target;
     if (target?.closest(CARD_INTERACTIVE_SELECTOR)) return;
@@ -3214,23 +3872,26 @@ function PluginCard({
               type: "button",
               className: `s500-install${installed ? " is-installed" : ""}`,
               "aria-label": `${installed ? "已安装" : "安装"} ${plugin.name}`,
-              "aria-expanded": state.phase !== "idle",
+              "aria-expanded": expanded,
               disabled: state.phase === "running",
               onClick: onInstallClick,
               children: installed ? "已安装" : state.phase === "running" ? "安装中…" : "安装"
             }
           )
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-meta", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "s500-tag", children: plugin.category }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-meta", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "s500-tag", children: plugin.category }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "s500-purposes", "aria-label": "用途", children: plugin.purposes.map((id) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: purposeNames.get(id) }, id)) })
+        ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-desc", title: plugin.description, children: plugin.description }),
-        state.phase !== "idle" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        expanded ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
           InstallPanel,
           {
             plugin,
             state,
             managerAvailable,
             onConfirm,
-            onCancel: () => setState({ phase: "idle" })
+            onCancel: closeInstall
           }
         ) : null,
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", { className: "s500-card-foot", children: [
@@ -3245,14 +3906,138 @@ function PluginCard({
     }
   );
 }
-function CuratedMarket({ plugins, source, updatedAt, canReturn, onReturn, getPluginManager }) {
-  const [category, setCategory] = (0, import_react.useState)(ALL_CATEGORY);
-  const [query, setQuery] = (0, import_react.useState)("");
-  const [detail, setDetail] = (0, import_react.useState)(null);
-  const detailOpener = (0, import_react.useRef)(null);
-  const categories = (0, import_react.useMemo)(() => categoryCounts(plugins), [plugins]);
-  const visible = (0, import_react.useMemo)(() => filterPlugins(plugins, { category, query }), [plugins, category, query]);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-root", children: [
+var FILTER_TABS = [["purpose", "用途"], ["category", "市场分类"]];
+var VIEW_MODES = [["card", "卡片视图"], ["list", "列表视图"]];
+function ViewIcon({ mode }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    "svg",
+    {
+      width: "18",
+      height: "18",
+      viewBox: "0 0 16 16",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: "1.25",
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true",
+      focusable: "false",
+      children: mode === "card" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M2 2h4.5v4.5H2zm7.5 0H14v4.5H9.5zM2 9.5h4.5V14H2zm7.5 0H14V14H9.5z" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M2.25 3.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5" })
+    }
+  );
+}
+function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn, onReturn, getPluginManager }) {
+  const [category, setCategory] = (0, import_react2.useState)(ALL_CATEGORY);
+  const [purpose, setPurpose] = (0, import_react2.useState)("");
+  const [query, setQuery] = (0, import_react2.useState)("");
+  const [filterTab, setFilterTab] = (0, import_react2.useState)("purpose");
+  const [mode, setMode] = (0, import_react2.useState)("card");
+  const [dismissViewTip, setDismissViewTip] = (0, import_react2.useState)(false);
+  const [detail, setDetail] = (0, import_react2.useState)(null);
+  const [installs, setInstalls] = (0, import_react2.useState)(() => /* @__PURE__ */ new Map());
+  const latestInstalls = (0, import_react2.useRef)(installs);
+  const inFlight = (0, import_react2.useRef)(/* @__PURE__ */ new Set());
+  const mounted = (0, import_react2.useRef)(false);
+  const detailOpener = (0, import_react2.useRef)(null);
+  const root = (0, import_react2.useRef)(null);
+  const toolbar = (0, import_react2.useRef)(null);
+  const viewSwitch = (0, import_react2.useRef)(null);
+  const grid = (0, import_react2.useRef)(null);
+  const search = (0, import_react2.useRef)(null);
+  const resultCount = (0, import_react2.useRef)(null);
+  const filterId = (0, import_react2.useId)();
+  const categories = (0, import_react2.useMemo)(() => categoryCounts(plugins), [plugins]);
+  const purposeNames = (0, import_react2.useMemo)(() => new Map(purposes.map(({ id, label }) => [id, label])), [purposes]);
+  const visible = (0, import_react2.useMemo)(() => filterPlugins(plugins, { category, purpose, query }), [plugins, category, purpose, query]);
+  const capture = useMarketLayout(mode, visible, filterTab, root, grid, toolbar);
+  (0, import_react2.useEffect)(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  (0, import_react2.useEffect)(() => {
+    const controls = viewSwitch.current;
+    if (!controls) return;
+    const dismiss = (event) => {
+      if (event.key === "Escape" && controls.querySelector("button:is(:hover, :focus-visible)")) setDismissViewTip(true);
+    };
+    controls.ownerDocument.addEventListener("keydown", dismiss);
+    return () => controls.ownerDocument.removeEventListener("keydown", dismiss);
+  }, []);
+  const manager = () => {
+    try {
+      return getPluginManager?.();
+    } catch {
+      return void 0;
+    }
+  };
+  const managerAvailable = Boolean(manager());
+  const recordInstall = (id, state) => {
+    const next = new Map(latestInstalls.current);
+    if (state.phase === "idle") next.delete(id);
+    else next.set(id, state);
+    latestInstalls.current = next;
+    setInstalls(next);
+  };
+  const confirmInstall = async (id, expected) => {
+    const spec = installInfoFor(id)?.installSpec;
+    if (!spec || inFlight.current.has(id) || latestInstalls.current.get(id) !== expected) return;
+    inFlight.current.add(id);
+    recordInstall(id, { phase: "running" });
+    try {
+      const outcome = await runInstall(manager(), spec);
+      if (mounted.current) recordInstall(id, { phase: "done", outcome });
+    } finally {
+      inFlight.current.delete(id);
+    }
+  };
+  const selectCategory = (value) => {
+    if (value === category) return;
+    capture();
+    setCategory(value);
+  };
+  const selectPurpose = (value) => {
+    if (value === purpose) return;
+    capture();
+    setPurpose(value);
+  };
+  const selectFilterTab = (tab) => {
+    if (tab === filterTab) return;
+    capture();
+    setFilterTab(tab);
+  };
+  const onFilterKey = (event, tab) => {
+    let next;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        next = tab === "purpose" ? "category" : "purpose";
+        break;
+      case "Home":
+        next = "purpose";
+        break;
+      case "End":
+        next = "category";
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    selectFilterTab(next);
+    event.currentTarget.ownerDocument.getElementById(`${filterId}-tab-${next}`)?.focus({ preventScroll: true });
+  };
+  const keepResultFocus = (event) => {
+    if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+      resultCount.current?.focus({ preventScroll: true });
+    }
+  };
+  const selectMode = (value) => {
+    if (value === mode) return;
+    capture();
+    setMode(value);
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-root", ref: root, children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-header", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-title-block", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "s500-title", children: "精选插件" }),
@@ -3266,66 +4051,170 @@ function CuratedMarket({ plugins, source, updatedAt, canReturn, onReturn, getPlu
       ] }),
       canReturn ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "s500-back", onClick: onReturn, children: "返回对话" }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-toolbar", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-      "input",
-      {
-        type: "search",
-        className: "s500-search",
-        placeholder: "搜索插件，按名称或描述…",
-        "aria-label": "搜索插件，按名称或描述",
-        value: query,
-        onChange: (e) => setQuery(e.target.value)
-      }
-    ) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-categories", role: "group", "aria-label": "分类筛选", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-toolbar", ref: toolbar, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "input",
+        {
+          type: "search",
+          ref: search,
+          className: "s500-search",
+          placeholder: "搜索插件，按名称或描述…",
+          "aria-label": "搜索插件，按名称或描述",
+          value: query,
+          onChange: (e) => {
+            capture();
+            setQuery(e.currentTarget.value);
+          }
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-view-switch", ref: viewSwitch, role: "group", "aria-label": "显示方式", "data-tip-dismissed": dismissViewTip || void 0, children: VIEW_MODES.map(([viewMode, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
         "button",
         {
           type: "button",
-          className: `s500-chip${category === ALL_CATEGORY ? " is-active" : ""}`,
-          "aria-pressed": category === ALL_CATEGORY,
-          onClick: () => setCategory(ALL_CATEGORY),
+          "aria-label": label,
+          "data-tooltip": label,
+          "aria-pressed": mode === viewMode,
+          onClick: () => selectMode(viewMode),
+          onMouseEnter: () => setDismissViewTip(false),
+          onFocus: () => setDismissViewTip(false),
+          children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ViewIcon, { mode: viewMode })
+        },
+        viewMode
+      )) })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-filters", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-filter-tabs", role: "tablist", "aria-label": "插件筛选", children: FILTER_TABS.map(([tab, label]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          id: `${filterId}-tab-${tab}`,
+          "aria-controls": `${filterId}-panel-${tab}`,
+          "aria-selected": filterTab === tab,
+          tabIndex: filterTab === tab ? 0 : -1,
+          onClick: () => selectFilterTab(tab),
+          onKeyDown: (event) => onFilterKey(event, tab),
+          children: label
+        },
+        tab
+      )) }),
+      FILTER_TABS.map(([tab]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "div",
+        {
+          role: "tabpanel",
+          id: `${filterId}-panel-${tab}`,
+          "aria-labelledby": `${filterId}-tab-${tab}`,
+          hidden: filterTab !== tab,
+          children: filterTab === tab && (tab === "purpose" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-filter-options", children: [{ id: "", label: "全部用途" }, ...purposes].map(({ id, label }) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "s500-chip",
+              "data-purpose": id,
+              "aria-pressed": purpose === id,
+              onClick: () => selectPurpose(id),
+              children: label
+            },
+            id
+          )) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-filter-note", children: "括号内为榜单总数" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-filter-options", children: [{ category: ALL_CATEGORY, count: plugins.length }, ...categories].map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "s500-chip",
+                "aria-pressed": category === c.category,
+                onClick: () => selectCategory(c.category),
+                children: [
+                  c.category || "全部",
+                  "（",
+                  c.count,
+                  "）"
+                ]
+              },
+              c.category
+            )) })
+          ] }))
+        },
+        tab
+      ))
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-results-summary", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-count", ref: resultCount, tabIndex: -1, "aria-live": "polite", "aria-atomic": "true", children: [
+        "当前显示 ",
+        visible.length,
+        " 个精选插件"
+      ] }),
+      purpose && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "button",
+        {
+          type: "button",
+          className: "s500-clear-filter",
+          "aria-label": `移除用途：${purposeNames.get(purpose)}`,
+          onClick: (event) => {
+            keepResultFocus(event);
+            selectPurpose("");
+          },
           children: [
-            "全部（",
-            plugins.length,
-            "）"
+            "用途：",
+            purposeNames.get(purpose),
+            " ",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "×" })
           ]
         }
       ),
-      categories.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+      category && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
         "button",
         {
           type: "button",
-          className: `s500-chip${category === c.category ? " is-active" : ""}`,
-          "aria-pressed": category === c.category,
-          onClick: () => setCategory(c.category),
+          className: "s500-clear-filter",
+          "aria-label": `移除市场分类：${category}`,
+          onClick: (event) => {
+            keepResultFocus(event);
+            selectCategory(ALL_CATEGORY);
+          },
           children: [
-            c.category,
-            "（",
-            c.count,
-            "）"
+            "市场分类：",
+            category,
+            " ",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "×" })
           ]
-        },
-        c.category
-      ))
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-count", "aria-live": "polite", children: [
-      "当前显示 ",
-      visible.length,
-      " 个精选插件"
-    ] }),
-    visible.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-empty", role: "status", children: "没有匹配的插件" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-grid", children: visible.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-      PluginCard,
-      {
-        plugin: p,
-        getPluginManager,
-        onOpenDetail: (plugin, card) => {
-          detailOpener.current = card;
-          setDetail(plugin);
         }
-      },
-      p.id || `${p.rank}-${p.name}`
-    )) }),
+      )
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-grid", "data-view": mode, ref: grid, children: visible.map((p) => {
+      const state = installs.get(p.id) ?? IDLE;
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        PluginCard,
+        {
+          plugin: p,
+          purposeNames,
+          state,
+          managerAvailable,
+          onState: (next) => {
+            if (!inFlight.current.has(p.id)) recordInstall(p.id, next);
+          },
+          onConfirm: () => void confirmInstall(p.id, state),
+          onOpenDetail: (plugin, card) => {
+            detailOpener.current = card;
+            setDetail(plugin);
+          }
+        },
+        p.id
+      );
+    }) }),
+    visible.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "没有匹配的插件" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "s500-clear-filter", onClick: (event) => {
+        if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+          search.current?.focus({ preventScroll: true });
+        }
+        capture();
+        setQuery("");
+        setPurpose("");
+        setCategory(ALL_CATEGORY);
+      }, children: "清除搜索与筛选" })
+    ] }) : null,
     detail ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PluginDetailModal, { plugin: detail, returnFocusTo: detailOpener.current, onClose: () => setDetail(null) }) : null
   ] });
 }
@@ -3352,7 +4241,10 @@ var CURATED_CSS = `
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 24px 28px 32px;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  scroll-padding-top: var(--s500-scroll-padding, 72px);
+  padding: 24px clamp(12px, 3vw, 28px) 32px;
   background: var(--s500-bg);
   color: var(--s500-text);
   font-size: 13px;
@@ -3376,6 +4268,7 @@ var CURATED_CSS = `
   font-weight: 600;
   line-height: 1.3;
 }
+.s500-title-block { min-width: 0; overflow-wrap: anywhere; }
 .s500-subtitle {
   margin: 4px 0 0;
   color: var(--s500-text-2);
@@ -3395,10 +4288,20 @@ var CURATED_CSS = `
   background: var(--s500-surface-2);
 }
 .s500-toolbar {
-  margin-bottom: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  margin-bottom: 6px;
+  background: var(--s500-bg);
 }
 .s500-search {
-  width: 100%;
+  flex: 1 1 9rem;
+  min-width: 0;
   border: 1px solid var(--s500-border);
   background: var(--s500-surface);
   color: var(--s500-text);
@@ -3407,15 +4310,81 @@ var CURATED_CSS = `
   font: inherit;
   outline: none;
 }
-.s500-search:focus {
+.s500-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.s500-view-switch button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--s500-border);
+  border-radius: 8px;
+  background: var(--s500-surface);
+  color: var(--s500-text);
+  font: inherit;
+  cursor: pointer;
+}
+.s500-view-switch button:hover { background: var(--s500-surface-2); }
+.s500-view-switch button[aria-pressed='true'] {
+  border-color: var(--s500-accent);
+  color: var(--s500-accent);
+  background: color-mix(in srgb, var(--s500-accent) 10%, var(--s500-surface));
+  box-shadow: inset 0 0 0 1px var(--s500-accent);
+}
+.s500-view-switch:not([data-tip-dismissed]) button:is(:hover, :focus-visible)::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 1;
+  padding: 3px 6px;
+  border: 1px solid var(--s500-border);
+  border-radius: 6px;
+  background: var(--s500-surface);
+  color: var(--s500-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.s500-search:focus-visible, .s500-view-switch button:focus-visible,
+.s500-filter-tabs button:focus-visible, .s500-chip:focus-visible,
+.s500-clear-filter:focus-visible, .s500-count:focus-visible {
+  outline: 2px solid var(--s500-accent);
+  outline-offset: 2px;
   border-color: var(--s500-accent);
 }
-.s500-categories {
+.s500-filter-tabs, .s500-filter-options, .s500-results-summary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.s500-filter-tabs {
+  border-bottom: 1px solid var(--s500-border);
+  margin-bottom: 8px;
+}
+.s500-filter-tabs button {
+  padding: 5px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--s500-text-2);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.s500-filter-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--s500-accent);
+  color: var(--s500-text);
+  font-weight: 600;
+}
+.s500-filter-options, .s500-results-summary {
   margin-bottom: 12px;
 }
+.s500-filter-note { margin: 0 0 5px; color: var(--s500-text-2); font-size: 12px; }
 .s500-chip {
   border: 1px solid var(--s500-border);
   background: var(--s500-surface);
@@ -3425,25 +4394,56 @@ var CURATED_CSS = `
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .s500-chip:hover {
   background: var(--s500-surface-2);
 }
-.s500-chip.is-active {
+.s500-chip[aria-pressed='true'] {
   border-color: var(--s500-accent);
   color: var(--s500-accent);
   background: color-mix(in srgb, var(--s500-accent) 10%, transparent);
 }
+.s500-results-summary { align-items: center; }
 .s500-count {
   color: var(--s500-text-3);
   font-size: 12px;
-  margin-bottom: 10px;
 }
+.s500-clear-filter {
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--s500-border);
+  border-radius: 6px;
+  color: var(--s500-text-2);
+  background: var(--s500-surface-2);
+  font: inherit;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.s500-clear-filter:hover { color: var(--s500-accent); border-color: var(--s500-accent); }
 .s500-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.s500-grid[data-view='card'] > .s500-card {
+  width: var(--s500-card-width, 100%);
+}
+.s500-grid[data-view='card'][data-masonry='ready'] {
+  display: block;
+  position: relative;
+  height: var(--s500-grid-height);
+}
+.s500-grid[data-view='card'][data-masonry='ready'] > .s500-card {
+  position: absolute;
+  left: var(--s500-card-left);
+  top: var(--s500-card-top);
+}
+.s500-grid[data-view='list'] { gap: 6px; }
+.s500-grid[data-view='list'] > .s500-card { padding: 8px 12px; gap: 4px; border-radius: 8px; }
+.s500-grid[data-view='list'] .s500-card-foot { padding-top: 0; }
 .s500-card {
   display: flex;
   flex-direction: column;
@@ -3495,7 +4495,17 @@ var CURATED_CSS = `
 }
 .s500-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+.s500-purposes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--s500-text-2);
 }
 .s500-tag {
   font-size: 11px;
@@ -3508,11 +4518,10 @@ var CURATED_CSS = `
   margin: 0;
   color: var(--s500-text-2);
   min-width: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+.s500-grid[data-view='list'] .s500-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s500-install {
   flex: none;
   border: 1px solid var(--s500-accent);
@@ -3584,6 +4593,7 @@ var CURATED_CSS = `
 }
 .s500-install-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .s500-install-confirm,
@@ -3790,10 +4800,10 @@ function installStyle() {
 }
 function StarIcon({ size }) {
   const px = size ?? 16;
-  return (0, import_react2.createElement)(
+  return (0, import_react3.createElement)(
     "svg",
     { width: px, height: px, viewBox: "0 0 16 16", fill: "none", "aria-hidden": true, focusable: false },
-    (0, import_react2.createElement)("path", {
+    (0, import_react3.createElement)("path", {
       d: "M8 1.6l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.4l-3.8 2 .7-4.3-3.1-3 4.3-.6L8 1.6z",
       stroke: "currentColor",
       strokeWidth: 1.3,
@@ -3826,11 +4836,12 @@ function apply(ctx) {
     }
   };
   function Panel() {
-    return (0, import_react2.createElement)(
+    return (0, import_react3.createElement)(
       "div",
       { className: "s500-panel-host" },
-      (0, import_react2.createElement)(CuratedMarket, {
+      (0, import_react3.createElement)(CuratedMarket, {
         plugins: data.plugins,
+        purposes: data.purposes,
         source: data.source,
         updatedAt: data.updatedAt,
         getPluginManager,

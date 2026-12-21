@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const docsDir = resolve(root, '..', 'docs');
+const purposeCatalog = JSON.parse(await readFile(join(root, 'src/data/purposes.json'), 'utf8'));
 
 export const MIN_STARS = 500;
 
@@ -92,7 +93,14 @@ export function csvToRecords(text) {
   });
 }
 
-export function buildCurated(records, sourceFile) {
+export function buildCurated(records, sourceFile, catalog = purposeCatalog) {
+  const known = new Set();
+  for (const { id, label } of catalog.purposes) {
+    if (!/^[a-z]+(?:-[a-z]+)*$/.test(id) || typeof label !== 'string' || !label.trim() || known.has(id)) {
+      throw new Error(`Invalid or duplicate purpose: ${id}`);
+    }
+    known.add(id);
+  }
   const plugins = records
     .filter((r) => r[COLUMNS.stars] !== '' && Number(r[COLUMNS.stars]) > MIN_STARS)
     .map((r) => ({
@@ -108,12 +116,24 @@ export function buildCurated(records, sourceFile) {
       repoUrl: r[COLUMNS.repoUrl],
     }))
     .sort((a, b) => a.rank - b.rank);
+  const selected = new Set(plugins.map(({ id }) => id));
+  for (const id of Object.keys(catalog.byPlugin)) {
+    if (!selected.has(id)) throw new Error(`Purpose mapping for unknown curated plugin: ${id}`);
+  }
+  for (const plugin of plugins) {
+    const tags = Object.hasOwn(catalog.byPlugin, plugin.id) && catalog.byPlugin[plugin.id];
+    if (!Array.isArray(tags) || tags.length === 0 || new Set(tags).size !== tags.length || tags.some((tag) => !known.has(tag))) {
+      throw new Error(`Missing, unknown or duplicate purpose tags: ${plugin.id}`);
+    }
+    plugin.purposes = tags;
+  }
   return {
     source: sourceFile,
     rule: `GitHub Stars > ${MIN_STARS}`,
     // 更新时间：CSV 与 curated.json 都没有记录快照时间，取 CSV 文件的修改时间（Asia/Shanghai，精确到分钟）。
     updatedAt: UPDATED_AT[sourceFile] ?? null,
     count: plugins.length,
+    purposes: catalog.purposes,
     plugins,
   };
 }

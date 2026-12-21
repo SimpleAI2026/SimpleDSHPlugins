@@ -5,6 +5,7 @@ export interface CuratedPlugin {
   feature: string;
   description: string;
   category: string;
+  purposes: readonly string[];
   stars: number;
   marketUrl: string;
   repoUrl: string;
@@ -16,6 +17,10 @@ export interface CategoryCount {
 }
 
 export const ALL_CATEGORY = '';
+export interface Purpose {
+  id: string;
+  label: string;
+}
 
 /** 统计各分类数量：数量降序，同数量按分类名排序。 */
 export function categoryCounts(plugins: readonly CuratedPlugin[]): CategoryCount[] {
@@ -33,20 +38,20 @@ function normalize(text: string): string {
   return text.trim().toLocaleLowerCase();
 }
 
-/** 分类筛选与名称/描述（简介）搜索可叠加；结果按 star 排名升序。 */
+/** 市场分类、用途及名称/简介搜索可叠加；结果按 star 排名升序。 */
 export function filterPlugins(
   plugins: readonly CuratedPlugin[],
-  options: { category?: string; query?: string },
+  options: { category?: string; purpose?: string; query?: string },
 ): CuratedPlugin[] {
   const category = options.category ?? ALL_CATEGORY;
   const query = normalize(options.query ?? '');
   return plugins
     .filter((p) => (category === ALL_CATEGORY ? true : p.category === category))
+    .filter((p) => !options.purpose || p.purposes.includes(options.purpose))
     .filter((p) => {
       if (!query) return true;
       return normalize(p.name).includes(query) || normalize(p.description).includes(query);
     })
-    .slice()
     .sort((a, b) => a.rank - b.rank);
 }
 

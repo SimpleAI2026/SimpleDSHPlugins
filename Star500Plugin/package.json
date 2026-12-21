@@ -1,6 +1,6 @@
 {
   "name": "dsh-star500-plugin",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Star500Plugin: 「精选插件」— curated DeepSeek Harness plugin market listing plugins with GitHub Stars > 500.",

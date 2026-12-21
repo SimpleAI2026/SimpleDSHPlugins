@@ -12,12 +12,22 @@ const requireFromNode = createRequire(import.meta.url);
 const data = JSON.parse(await readFile(join(root, 'src/data/curated.json'), 'utf8'));
 const installData = JSON.parse(await readFile(join(root, 'src/data/install-commands.json'), 'utf8'));
 
-async function mount({ pluginManager } = {}) {
+async function mount({ pluginManager, observeNetwork = false, setupWindow } = {}) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="app"></div></body></html>', {
     url: 'http://127.0.0.1/',
     pretendToBeVisual: true, runScripts: 'outside-only',
   });
   const { window } = dom;
+  setupWindow?.(window);
+  const network = [];
+  if (observeNetwork) {
+    for (const transport of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource']) {
+      window[transport] = function () {
+        network.push(transport);
+        throw new Error(`Unexpected ${transport} in curated panel`);
+      };
+    }
+  }
   for (const k of ['window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'Event', 'Node', 'getComputedStyle', 'MutationObserver']) {
     if (globalThis[k] === undefined && window[k] !== undefined) globalThis[k] = window[k];
   }
@@ -62,10 +72,22 @@ async function mount({ pluginManager } = {}) {
     rootHandle = ReactDOMClient.createRoot(window.document.getElementById('app'));
     rootHandle.render(React.createElement(panel.component, {}));
   });
-  return { window, document: window.document, registrations, selected, act, React };
+  const rerender = () => act(async () => rootHandle.render(React.createElement(panel.component, {})));
+  const unmount = () => act(async () => rootHandle.unmount());
+  return { window, document: window.document, registrations, selected, act, React, network, rerender, unmount };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const setSearch = (document, value) => {
+  const input = document.querySelector('.s500-search');
+  Object.getOwnPropertyDescriptor(document.defaultView.HTMLInputElement.prototype, 'value').set.call(input, value);
+  input.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
+};
+const setPurpose = (document, value) => {
+  document.querySelector(`.s500-chip[data-purpose="${value}"]`).click();
+};
+const filterTab = (document, label) => [...document.querySelectorAll('.s500-filter-tabs [role="tab"]')].find((tab) => tab.textContent === label);
+const viewButton = (document, mode) => document.querySelector(`.s500-view-switch button:${mode === 'card' ? 'first' : 'last'}-child`);
 
 test('client registers 精选插件 sidebar entry and main panel', async () => {
   const { registrations, document } = await mount();
@@ -216,6 +238,7 @@ test('with pluginManager, a rejected remote call is shown as failure', async () 
 
 test('category filter, search, combined filtering and empty state', async () => {
   const { document, act } = await mount();
+  await act(async () => { filterTab(document, '市场分类').click(); });
   const chips = [...document.querySelectorAll('.s500-chip')];
   assert.equal(chips[0].textContent, '全部（141）');
   assert.equal(chips.length, 22);
@@ -245,7 +268,7 @@ test('category filter, search, combined filtering and empty state', async () => 
     await tick();
   });
   assert.equal(document.querySelectorAll('.s500-card').length, 0);
-  assert.equal(document.querySelector('.s500-empty').textContent, '没有匹配的插件');
+  assert.equal(document.querySelector('.s500-empty p').textContent, '没有匹配的插件');
 });
 
 test('return button switches main panel back to conversation', async () => {
@@ -356,4 +379,280 @@ test('clicking 安装, its confirmation UI, or the GitHub link does not open the
   await act(async () => { card.querySelector('.s500-name').click(); await tick(); });
   assert.equal(document.querySelector('.s500-modal')?.dataset.pluginId, data.plugins[1].id);
   assert.equal(calls.length, 1);
+});
+
+test('browsing, parent rerender and combined filtering never initiate network or Remote calls', async () => {
+  const remote = [];
+  const pluginManager = new Proxy({}, { get: (_, method) => (...args) => { remote.push([method, args]); } });
+  const { window, document, act, rerender, unmount, network } = await mount({ pluginManager, observeNetwork: true });
+  const witness = data.plugins.find((p) => p.id === 'yikart/AiToEarn--skills-dsh-plugin-aitoearn');
+  const purposeTab = filterTab(document, '用途');
+  const categoryTab = filterTab(document, '市场分类');
+  const categoryChip = () => [...document.querySelectorAll('.s500-chip')].find((chip) => chip.textContent.startsWith(`${witness.category}（`));
+  const selectByKey = (tab, key) => act(async () => {
+    tab.focus();
+    tab.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  });
+  const grid = document.querySelector('.s500-grid');
+  const shown = () => Array.from(grid.children, (card) => card.dataset.pluginId);
+  const initial = shown();
+  assert.equal(purposeTab.getAttribute('aria-selected'), 'true');
+  assert.ok(document.getElementById(categoryTab.getAttribute('aria-controls')).hidden);
+  assert.equal(categoryChip(), undefined);
+  assert.equal(document.querySelector('.s500-toolbar select'), null);
+  assert.equal(viewButton(document, 'card').getAttribute('aria-pressed'), 'true');
+  await act(async () => { viewButton(document, 'list').click(); });
+  assert.equal(grid.dataset.view, 'list');
+  assert.deepEqual(shown(), initial);
+  await selectByKey(purposeTab, 'ArrowRight');
+  assert.equal(document.activeElement, categoryTab);
+  assert.equal(categoryTab.getAttribute('aria-selected'), 'true');
+  assert.equal(purposeTab.tabIndex, -1);
+  assert.ok(document.getElementById(purposeTab.getAttribute('aria-controls')).hidden);
+  assert.equal(document.querySelector('.s500-chip[data-purpose]'), null);
+  assert.deepEqual(shown(), initial);
+  await act(async () => { categoryChip().click(); });
+  await act(async () => { setSearch(document, witness.name); });
+  const combined = shown();
+  await selectByKey(categoryTab, 'ArrowLeft');
+  assert.equal(document.activeElement, purposeTab);
+  assert.deepEqual(shown(), combined);
+  for (const purpose of ['writing-knowledge', 'automation-integration']) {
+    await act(async () => { setPurpose(document, purpose); });
+    assert.ok(shown().includes(witness.id));
+  }
+  const criteria = () => [...document.querySelectorAll('.s500-results-summary button')].map((item) => item.getAttribute('aria-label'));
+  assert.deepEqual(criteria(), ['移除用途：自动化与集成', `移除市场分类：${witness.category}`]);
+  const beforePureSwitch = shown();
+  await selectByKey(purposeTab, 'ArrowRight');
+  assert.deepEqual(shown(), beforePureSwitch);
+  assert.deepEqual(criteria(), ['移除用途：自动化与集成', `移除市场分类：${witness.category}`]);
+  await act(async () => { document.querySelector('.s500-results-summary button').click(); });
+  assert.deepEqual(criteria(), [`移除市场分类：${witness.category}`]);
+  assert.deepEqual(shown(), combined);
+  await selectByKey(categoryTab, 'ArrowLeft');
+  await act(async () => { setPurpose(document, 'safety-audit'); });
+  assert.deepEqual(shown(), []);
+  assert.ok(document.querySelector('.s500-empty'));
+  await act(async () => { setPurpose(document, ''); });
+  assert.deepEqual(shown(), combined);
+  await act(async () => { setPurpose(document, 'automation-integration'); });
+  await act(async () => { document.querySelector('.s500-results-summary button[aria-label^="移除市场分类"]').click(); });
+  assert.deepEqual(criteria(), ['移除用途：自动化与集成']);
+  assert.equal(document.querySelector('.s500-search').value, witness.name);
+  await act(async () => { setSearch(document, 'zzz-no-match-zzz'); });
+  await act(async () => {
+    const reset = document.querySelector('.s500-empty button');
+    reset.focus();
+    reset.click();
+  });
+  assert.equal(document.activeElement, document.querySelector('.s500-search'));
+  assert.equal(document.querySelector('.s500-search').value, '');
+  assert.deepEqual(criteria(), []);
+  assert.deepEqual(shown(), initial);
+  assert.equal(purposeTab.getAttribute('aria-selected'), 'true');
+  assert.equal(grid.dataset.view, 'list');
+  const row = grid.firstElementChild;
+  assert.ok(row.querySelector('.s500-card-foot a[href]'));
+  await act(async () => { row.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  assert.equal(document.querySelector('.s500-modal').dataset.pluginId, row.dataset.pluginId);
+  await act(async () => { document.querySelector('.s500-modal-close').click(); });
+  await act(async () => { viewButton(document, 'card').click(); });
+  assert.equal(grid.dataset.view, 'card');
+  assert.equal(grid.firstElementChild, row);
+  await rerender();
+  document.querySelector('.s500-root').dispatchEvent(new window.Event('scroll'));
+  assert.deepEqual(shown(), initial);
+  assert.deepEqual(network, []);
+  assert.deepEqual(remote, []);
+  await unmount();
+});
+
+test('one in-flight install survives both layouts and filtering; a cancelled install can be retried', async () => {
+  const calls = [];
+  let finish;
+  const pluginManager = { installBundle: (spec) => new Promise((resolve) => { calls.push(spec); finish = resolve; }) };
+  const { document, act, unmount } = await mount({ pluginManager });
+  const card = () => document.querySelector('.s500-card[data-rank="1"]');
+  await act(async () => { card().querySelector('.s500-install').click(); });
+  await act(async () => {
+    const confirm = card().querySelector('.s500-install-confirm');
+    confirm.click();
+    confirm.click();
+  });
+  await act(async () => { viewButton(document, 'list').click(); });
+  assert.equal(card().querySelector('.s500-install').textContent, '安装中…');
+  await act(async () => { setSearch(document, 'no-such-plugin-zz'); });
+  assert.equal(card(), null);
+  await act(async () => { setSearch(document, ''); });
+  assert.equal(card().querySelector('.s500-install').disabled, true);
+  assert.equal(calls.length, 1);
+  await act(async () => { finish({ ok: true, value: { application: 'cancelled' } }); });
+  assert.match(card().querySelector('[role="alert"]').textContent, /已取消/);
+  await act(async () => { card().querySelector('.s500-install-confirm').click(); });
+  assert.equal(calls.length, 2);
+  await act(async () => { finish({ ok: true, value: { application: 'applied' } }); });
+  await act(async () => { card().querySelector('.s500-install-cancel').click(); });
+  await act(async () => { viewButton(document, 'card').click(); });
+  assert.equal(card().querySelector('.s500-install').textContent, '已安装');
+  assert.equal(calls.length, 2);
+  await unmount();
+});
+
+test('switch restores a reading anchor once; rerender and empty results keep the scroll container', async () => {
+  const { document, window, act, rerender, unmount } = await mount();
+  const host = document.querySelector('.s500-root');
+  const grid = document.querySelector('.s500-grid');
+  const toolbar = document.querySelector('.s500-toolbar');
+  const rect = (y, height) => new window.DOMRect(0, y, 280, height);
+  host.getBoundingClientRect = () => rect(0, 240);
+  toolbar.getBoundingClientRect = () => rect(0, 40);
+  grid.getBoundingClientRect = () => rect(80 - host.scrollTop, 5000);
+  Object.defineProperties(host, { scrollHeight: { value: 5000 }, clientHeight: { value: 240 } });
+  for (const [i, card] of [...grid.children].entries()) {
+    card.getBoundingClientRect = () => {
+      const height = grid.dataset.view === 'card' ? 100 : 50;
+      return rect(80 + i * height - host.scrollTop, height);
+    };
+  }
+  host.scrollTop = 260;
+  await rerender();
+  assert.equal(host.scrollTop, 260);
+  await act(async () => { viewButton(document, 'list').click(); });
+  assert.equal(host.scrollTop, 160);
+  assert.equal(document.querySelector('.s500-root'), host);
+  await act(async () => { host.scrollTop = 225; viewButton(document, 'list').click(); });
+  assert.equal(host.scrollTop, 225);
+  await act(async () => { setSearch(document, 'no-such-plugin-zz'); });
+  assert.equal(document.querySelector('.s500-grid'), grid);
+  assert.ok(document.querySelector('.s500-empty'));
+  assert.equal(host.scrollTop, 40);
+  await unmount();
+});
+
+test('icon buttons have accessible names and only the selected view is pressed', async () => {
+  const { document, window, act, unmount } = await mount();
+  const card = viewButton(document, 'card');
+  const list = viewButton(document, 'list');
+  for (const [button, label] of [[card, '卡片视图'], [list, '列表视图']]) {
+    assert.equal(button.type, 'button');
+    assert.equal(button.tabIndex, 0);
+    assert.equal(button.getAttribute('aria-label'), label);
+    assert.equal(button.dataset.tooltip, label);
+    assert.equal(button.textContent.trim(), '');
+    assert.equal(button.querySelector('svg').getAttribute('aria-hidden'), 'true');
+  }
+  assert.equal(card.getAttribute('aria-pressed'), 'true');
+  await act(async () => { list.focus(); });
+  assert.equal(document.activeElement, list);
+  await act(async () => { list.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  assert.equal(list.parentElement.dataset.tipDismissed, 'true');
+  await act(async () => { card.focus(); });
+  assert.equal(list.parentElement.dataset.tipDismissed, undefined);
+  await act(async () => { list.focus(); list.click(); }); // Native button activation; JSDOM does not synthesize it from Enter.
+  assert.equal(card.getAttribute('aria-pressed'), 'false');
+  assert.equal(list.getAttribute('aria-pressed'), 'true');
+  assert.equal(document.activeElement, list);
+  assert.equal(document.querySelector('.s500-grid').dataset.view, 'list');
+  await unmount();
+});
+
+test('pure tab switch preserves the reading anchor across filter panels of different heights', async () => {
+  const { document, window, act, rerender, unmount } = await mount();
+  const host = document.querySelector('.s500-root');
+  const grid = document.querySelector('.s500-grid');
+  const toolbar = document.querySelector('.s500-toolbar');
+  const purposeTab = filterTab(document, '用途');
+  const categoryTab = filterTab(document, '市场分类');
+  const firstGridTop = () => categoryTab.getAttribute('aria-selected') === 'true' ? 160 : 80;
+  const rect = (y, height) => new window.DOMRect(0, y, 280, height);
+  host.getBoundingClientRect = () => rect(0, 240);
+  toolbar.getBoundingClientRect = () => rect(0, 40);
+  grid.getBoundingClientRect = () => rect(firstGridTop() - host.scrollTop, 5000);
+  Object.defineProperties(host, { scrollHeight: { value: 5000 }, clientHeight: { value: 240 } });
+  const originalCards = [...grid.children];
+  for (const [i, card] of originalCards.entries()) {
+    card.getBoundingClientRect = () => rect(firstGridTop() + i * 100 - host.scrollTop, 100);
+  }
+  host.scrollTop = 260;
+  const anchorCard = originalCards[2];
+  const originalTop = anchorCard.getBoundingClientRect().top;
+  await act(async () => {
+    purposeTab.focus({ preventScroll: true });
+    purposeTab.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  });
+  assert.equal(host.scrollTop, 340);
+  assert.equal(anchorCard.getBoundingClientRect().top, originalTop);
+  assert.deepEqual([...grid.children], originalCards);
+  host.scrollTop = 350;
+  await rerender();
+  assert.equal(host.scrollTop, 350, 'ordinary rerender does not replay the tab anchor');
+  await act(async () => { purposeTab.click(); });
+  assert.equal(host.scrollTop, 270);
+  await unmount();
+});
+
+test('card layout responds to content and width, with scrolling padding driven by the sticky toolbar', async () => {
+  let width = 572;
+  let toolbar = 36;
+  const observers = new Set();
+  const { document, window, act, unmount } = await mount({ setupWindow: (win) => {
+    Object.defineProperty(win.HTMLElement.prototype, 'clientWidth', { get() { return width; } });
+    win.HTMLElement.prototype.getBoundingClientRect = function () {
+      const height = this.matches('.s500-toolbar') ? toolbar :
+        this.matches('.s500-card') ? (Number(this.dataset.rank) === 1 ? 80 : 200) + (this.querySelector('.s500-install-panel') ? 140 : 0) : 600;
+      return new win.DOMRect(0, 0, width, height);
+    };
+    win.ResizeObserver = class {
+      constructor(callback) { this.callback = callback; observers.add(this); }
+      observe() {}
+      disconnect() { observers.delete(this); }
+    };
+  } });
+  const host = document.querySelector('.s500-root');
+  const grid = document.querySelector('.s500-grid');
+  const [first, second, third] = grid.children;
+  assert.equal(grid.dataset.masonry, 'ready');
+  assert.equal(first.style.getPropertyValue('--s500-card-top'), '0px');
+  assert.equal(second.style.getPropertyValue('--s500-card-left'), '292px');
+  assert.equal(third.style.getPropertyValue('--s500-card-top'), '92px');
+  const notify = () => act(async () => {
+    for (const observer of observers) observer.callback();
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+  });
+  await act(async () => { first.querySelector('.s500-install').click(); });
+  await notify();
+  assert.equal(third.style.getPropertyValue('--s500-card-left'), '292px');
+  assert.equal(third.style.getPropertyValue('--s500-card-top'), '212px');
+  assert.equal(host.style.getPropertyValue('--s500-scroll-padding'), '42px');
+  width = 460;
+  toolbar = 95;
+  await notify();
+  assert.equal(grid.dataset.masonry, undefined);
+  assert.equal(grid.style.getPropertyValue('--s500-card-width'), '');
+  assert.equal(host.style.getPropertyValue('--s500-scroll-padding'), '101px');
+  await act(async () => { viewButton(document, 'list').click(); });
+  toolbar = 78;
+  await notify();
+  assert.equal(host.style.getPropertyValue('--s500-scroll-padding'), '84px');
+  await unmount();
+  assert.equal(observers.size, 0);
+});
+
+test('the longest bundled description is shown inline without a card clamp; only list elides', async () => {
+  const { document, window, act, unmount } = await mount();
+  const longest = data.plugins.reduce((a, b) => a.description.length > b.description.length ? a : b);
+  const description = document.querySelector(`.s500-card[data-rank="${longest.rank}"] .s500-desc`);
+  assert.equal(description.textContent, longest.description);
+  let computed = window.getComputedStyle(description);
+  assert.equal(computed.whiteSpace, 'pre-wrap');
+  assert.equal(computed.overflowWrap, 'anywhere');
+  assert.notEqual(computed.overflow, 'hidden');
+  assert.equal(computed.getPropertyValue('-webkit-line-clamp'), '');
+  await act(async () => { viewButton(document, 'list').click(); });
+  computed = window.getComputedStyle(description);
+  assert.equal(description.textContent, longest.description);
+  assert.equal(computed.whiteSpace, 'nowrap');
+  assert.equal(computed.textOverflow, 'ellipsis');
+  await unmount();
 });

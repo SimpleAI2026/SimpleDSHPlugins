@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import curated from '../data/curated.json';
 import { CuratedMarket } from './CuratedMarket.tsx';
-import type { CuratedPlugin } from './filter.ts';
+import type { CuratedPlugin, Purpose } from './filter.ts';
 import { CURATED_CSS } from './styles.ts';
 import type { PluginManagerRemote } from './install.ts';
 
@@ -22,6 +22,7 @@ interface CuratedData {
   source: string;
   updatedAt?: string | null;
   plugins: CuratedPlugin[];
+  purposes: Purpose[];
 }
 
 function installStyle(): () => void {
@@ -86,6 +87,7 @@ export function apply(ctx: Context) {
       { className: 's500-panel-host' },
       createElement(CuratedMarket, {
         plugins: data.plugins,
+        purposes: data.purposes,
         source: data.source,
         updatedAt: data.updatedAt,
         getPluginManager,

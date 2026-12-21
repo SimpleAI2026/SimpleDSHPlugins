@@ -3,6 +3,48 @@
   "rule": "GitHub Stars > 500",
   "updatedAt": "2026-12-14 10:19",
   "count": 141,
+  "purposes": [
+    {
+      "id": "writing-knowledge",
+      "label": "写作与知识整理"
+    },
+    {
+      "id": "development-debugging",
+      "label": "开发与调试"
+    },
+    {
+      "id": "image-video",
+      "label": "图像与视频"
+    },
+    {
+      "id": "automation-integration",
+      "label": "自动化与集成"
+    },
+    {
+      "id": "productivity-ui",
+      "label": "效率与界面"
+    },
+    {
+      "id": "research-data",
+      "label": "资料检索与分析"
+    },
+    {
+      "id": "model-access-budget",
+      "label": "模型配置与用量管理"
+    },
+    {
+      "id": "remote-collaboration",
+      "label": "远程访问与协作"
+    },
+    {
+      "id": "safety-audit",
+      "label": "安全审计与防护"
+    },
+    {
+      "id": "entertainment",
+      "label": "休闲与陪伴"
+    }
+  ],
   "plugins": [
     {
       "rank": 1,
@@ -13,7 +55,11 @@
       "category": "文档与渲染",
       "stars": 109084,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/tt-a1i/archify--integrations-deepseek-harness/",
-      "repoUrl": "https://github.com/tt-a1i/archify"
+      "repoUrl": "https://github.com/tt-a1i/archify",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 2,
@@ -24,7 +70,10 @@
       "category": "模型与账号接入",
       "stars": 97702,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Ebony-Vinyl/dsh-our-free-model/",
-      "repoUrl": "https://github.com/Ebony-Vinyl/dsh-our-free-model"
+      "repoUrl": "https://github.com/Ebony-Vinyl/dsh-our-free-model",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 3,
@@ -35,7 +84,10 @@
       "category": "技能包",
       "stars": 77979,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/tw93/Mole--plugins-mole/",
-      "repoUrl": "https://github.com/tw93/Mole"
+      "repoUrl": "https://github.com/tw93/Mole",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 4,
@@ -46,7 +98,11 @@
       "category": "记忆",
       "stars": 72043,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/vectorize-io/hindsight--hindsight-integrations-coding-agents/",
-      "repoUrl": "https://github.com/vectorize-io/hindsight"
+      "repoUrl": "https://github.com/vectorize-io/hindsight",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 5,
@@ -57,7 +113,11 @@
       "category": "记忆",
       "stars": 43590,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/volcengine/OpenViking--examples-dsh-memory-plugin/",
-      "repoUrl": "https://github.com/volcengine/OpenViking"
+      "repoUrl": "https://github.com/volcengine/OpenViking",
+      "purposes": [
+        "writing-knowledge",
+        "automation-integration"
+      ]
     },
     {
       "rank": 6,
@@ -68,7 +128,12 @@
       "category": "工具与能力",
       "stars": 39404,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Tencent/WeKnora--packages-dsh-weknora/",
-      "repoUrl": "https://github.com/Tencent/WeKnora"
+      "repoUrl": "https://github.com/Tencent/WeKnora",
+      "purposes": [
+        "writing-knowledge",
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       "rank": 7,
@@ -79,7 +144,11 @@
       "category": "工具与能力",
       "stars": 37524,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/DayuanJiang/next-ai-draw-io--packages-dsh-plugin/",
-      "repoUrl": "https://github.com/DayuanJiang/next-ai-draw-io"
+      "repoUrl": "https://github.com/DayuanJiang/next-ai-draw-io",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 8,
@@ -90,7 +159,12 @@
       "category": "工具与能力",
       "stars": 29268,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/yikart/AiToEarn--skills-dsh-plugin-aitoearn/",
-      "repoUrl": "https://github.com/yikart/AiToEarn"
+      "repoUrl": "https://github.com/yikart/AiToEarn",
+      "purposes": [
+        "writing-knowledge",
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       "rank": 9,
@@ -101,7 +175,11 @@
       "category": "身份与通信",
       "stars": 17452,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/kingcharleslzy-ai/dsh-purge/",
-      "repoUrl": "https://github.com/kingcharleslzy-ai/dsh-purge"
+      "repoUrl": "https://github.com/kingcharleslzy-ai/dsh-purge",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 10,
@@ -112,7 +190,10 @@
       "category": "插件市场与管理",
       "stars": 14591,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/dsh-market/dsh-market/",
-      "repoUrl": "https://github.com/dsh-market/dsh-market"
+      "repoUrl": "https://github.com/dsh-market/dsh-market",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 11,
@@ -123,7 +204,10 @@
       "category": "记忆",
       "stars": 12625,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/MemTensor/MemOS--apps-memos-local-plugin/",
-      "repoUrl": "https://github.com/MemTensor/MemOS"
+      "repoUrl": "https://github.com/MemTensor/MemOS",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 12,
@@ -134,7 +218,10 @@
       "category": "浏览器与网页",
       "stars": 11061,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Tencent/BrowserSkill--packages-dsh-plugin-browserskill/",
-      "repoUrl": "https://github.com/Tencent/BrowserSkill"
+      "repoUrl": "https://github.com/Tencent/BrowserSkill",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 13,
@@ -145,7 +232,11 @@
       "category": "工具与能力",
       "stars": 10808,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/superdesigndev/treg/",
-      "repoUrl": "https://github.com/superdesigndev/treg"
+      "repoUrl": "https://github.com/superdesigndev/treg",
+      "purposes": [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       "rank": 14,
@@ -156,7 +247,11 @@
       "category": "技能包",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-skill-explorer/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 15,
@@ -167,7 +262,11 @@
       "category": "UI 增强",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-task-board/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 16,
@@ -178,7 +277,12 @@
       "category": "远程与移动端",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-ssh/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "development-debugging",
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 17,
@@ -189,7 +293,12 @@
       "category": "UI 增强",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-web-all/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 18,
@@ -200,7 +309,10 @@
       "category": "Git 与代码评审",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-git-graph/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "development-debugging"
+      ]
     },
     {
       "rank": 19,
@@ -211,7 +323,10 @@
       "category": "远程与移动端",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-remote-web-ui/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 20,
@@ -222,7 +337,10 @@
       "category": "插件市场与管理",
       "stars": 10792,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhu1090093659/dsh-web--packages-dsh-plugin-manager/",
-      "repoUrl": "https://github.com/zhu1090093659/dsh-web"
+      "repoUrl": "https://github.com/zhu1090093659/dsh-web",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 21,
@@ -233,7 +351,10 @@
       "category": "主题与外观",
       "stars": 9425,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/elysia395/dsh-wallpaper-engine/",
-      "repoUrl": "https://github.com/elysia395/dsh-wallpaper-engine"
+      "repoUrl": "https://github.com/elysia395/dsh-wallpaper-engine",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 22,
@@ -244,7 +365,10 @@
       "category": "会话与消息",
       "stars": 9333,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ranxianglei/billion-context/",
-      "repoUrl": "https://github.com/ranxianglei/billion-context"
+      "repoUrl": "https://github.com/ranxianglei/billion-context",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 23,
@@ -255,7 +379,10 @@
       "category": "UI 增强",
       "stars": 8956,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ccch1mneyyy/dsh-TUI/",
-      "repoUrl": "https://github.com/ccch1mneyyy/dsh-TUI"
+      "repoUrl": "https://github.com/ccch1mneyyy/dsh-TUI",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 24,
@@ -266,7 +393,11 @@
       "category": "UI 增强",
       "stars": 7609,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/MeteorNOX/DeepSeek-Balance-Whale-Widget/",
-      "repoUrl": "https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget"
+      "repoUrl": "https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget",
+      "purposes": [
+        "productivity-ui",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 25,
@@ -277,7 +408,11 @@
       "category": "娱乐",
       "stars": 7179,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/PC2005-cloud/dsh-pet--dsh-pet/",
-      "repoUrl": "https://github.com/PC2005-cloud/dsh-pet"
+      "repoUrl": "https://github.com/PC2005-cloud/dsh-pet",
+      "purposes": [
+        "productivity-ui",
+        "entertainment"
+      ]
     },
     {
       "rank": 26,
@@ -288,7 +423,11 @@
       "category": "开发与运行时",
       "stars": 6992,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/yjh051108/dsh-routing-suite/",
-      "repoUrl": "https://github.com/yjh051108/dsh-routing-suite"
+      "repoUrl": "https://github.com/yjh051108/dsh-routing-suite",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 27,
@@ -299,7 +438,10 @@
       "category": "技能包",
       "stars": 6946,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/QingYunA/answer-me-with-html/",
-      "repoUrl": "https://github.com/QingYunA/answer-me-with-html"
+      "repoUrl": "https://github.com/QingYunA/answer-me-with-html",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 28,
@@ -310,7 +452,10 @@
       "category": "工作流与自动化",
       "stars": 6855,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/loopx-project/loopx--packages-dsh-loopx-plugin/",
-      "repoUrl": "https://github.com/loopx-project/loopx"
+      "repoUrl": "https://github.com/loopx-project/loopx",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 29,
@@ -321,7 +466,10 @@
       "category": "工作流与自动化",
       "stars": 6433,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Q00/ouroboros--integrations-dsh-plugin/",
-      "repoUrl": "https://github.com/Q00/ouroboros"
+      "repoUrl": "https://github.com/Q00/ouroboros",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 30,
@@ -332,7 +480,11 @@
       "category": "工具与能力",
       "stars": 6232,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/T-Auto/dsh-ops/",
-      "repoUrl": "https://github.com/T-Auto/dsh-ops"
+      "repoUrl": "https://github.com/T-Auto/dsh-ops",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 31,
@@ -343,7 +495,11 @@
       "category": "用量与计费",
       "stars": 5773,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/bowenliang123/dsh-context/",
-      "repoUrl": "https://github.com/bowenliang123/dsh-context"
+      "repoUrl": "https://github.com/bowenliang123/dsh-context",
+      "purposes": [
+        "development-debugging",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 32,
@@ -354,7 +510,10 @@
       "category": "技能包",
       "stars": 5560,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/iflytek/skillhub--plugins-dsh/",
-      "repoUrl": "https://github.com/iflytek/skillhub"
+      "repoUrl": "https://github.com/iflytek/skillhub",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 33,
@@ -365,7 +524,11 @@
       "category": "UI 增强",
       "stars": 5468,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/DSH-better-sidebar/",
-      "repoUrl": "https://github.com/omdsh-dev/DSH-better-sidebar"
+      "repoUrl": "https://github.com/omdsh-dev/DSH-better-sidebar",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 34,
@@ -376,7 +539,10 @@
       "category": "工具与能力",
       "stars": 5270,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Hithink-Tech-Org/Financial-API--dsh-plugins-hithink-finance/",
-      "repoUrl": "https://github.com/Hithink-Tech-Org/Financial-API"
+      "repoUrl": "https://github.com/Hithink-Tech-Org/Financial-API",
+      "purposes": [
+        "research-data"
+      ]
     },
     {
       "rank": 35,
@@ -387,7 +553,11 @@
       "category": "视觉与多模态",
       "stars": 5167,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/liustack/modlens/",
-      "repoUrl": "https://github.com/liustack/modlens"
+      "repoUrl": "https://github.com/liustack/modlens",
+      "purposes": [
+        "image-video",
+        "research-data"
+      ]
     },
     {
       "rank": 36,
@@ -398,7 +568,10 @@
       "category": "会话与消息",
       "stars": 4980,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Minglink/dsh-infinite-gen-4/",
-      "repoUrl": "https://github.com/Minglink/dsh-infinite-gen-4"
+      "repoUrl": "https://github.com/Minglink/dsh-infinite-gen-4",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 37,
@@ -409,7 +582,11 @@
       "category": "远程与移动端",
       "stars": 4551,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/liguobao/ds-harness-remote/",
-      "repoUrl": "https://github.com/liguobao/ds-harness-remote"
+      "repoUrl": "https://github.com/liguobao/ds-harness-remote",
+      "purposes": [
+        "development-debugging",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 38,
@@ -420,7 +597,11 @@
       "category": "通知与集成",
       "stars": 4064,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/xmanrui/dsh-im/",
-      "repoUrl": "https://github.com/xmanrui/dsh-im"
+      "repoUrl": "https://github.com/xmanrui/dsh-im",
+      "purposes": [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 39,
@@ -431,7 +612,11 @@
       "category": "开发与运行时",
       "stars": 4039,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/strukto-ai/mirage--typescript-packages-dsh/",
-      "repoUrl": "https://github.com/strukto-ai/mirage"
+      "repoUrl": "https://github.com/strukto-ai/mirage",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 40,
@@ -442,7 +627,11 @@
       "category": "记忆",
       "stars": 3915,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/agentscope-ai/ReMe--integrations-dsh/",
-      "repoUrl": "https://github.com/agentscope-ai/ReMe"
+      "repoUrl": "https://github.com/agentscope-ai/ReMe",
+      "purposes": [
+        "writing-knowledge",
+        "automation-integration"
+      ]
     },
     {
       "rank": 41,
@@ -453,7 +642,10 @@
       "category": "工具与能力",
       "stars": 3614,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/helloHub1212/dsh-windows-mcp/",
-      "repoUrl": "https://github.com/helloHub1212/dsh-windows-mcp"
+      "repoUrl": "https://github.com/helloHub1212/dsh-windows-mcp",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 42,
@@ -464,7 +656,11 @@
       "category": "工作流与自动化",
       "stars": 3598,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/chuspeeism/dashi-taskboard--integrations-deepseek-harness/",
-      "repoUrl": "https://github.com/chuspeeism/dashi-taskboard"
+      "repoUrl": "https://github.com/chuspeeism/dashi-taskboard",
+      "purposes": [
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 43,
@@ -475,7 +671,10 @@
       "category": "通知与集成",
       "stars": 3315,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/shaobeichen/dsh-pocket/",
-      "repoUrl": "https://github.com/shaobeichen/dsh-pocket"
+      "repoUrl": "https://github.com/shaobeichen/dsh-pocket",
+      "purposes": [
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 44,
@@ -486,7 +685,11 @@
       "category": "工作流与自动化",
       "stars": 3305,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/NanmiCoder/dsh-agent-teams/",
-      "repoUrl": "https://github.com/NanmiCoder/dsh-agent-teams"
+      "repoUrl": "https://github.com/NanmiCoder/dsh-agent-teams",
+      "purposes": [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 45,
@@ -497,7 +700,10 @@
       "category": "工作流与自动化",
       "stars": 3273,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/EthanYoQ/AI-Novel-Writer--plugins-dsh-ai-novel-writer/",
-      "repoUrl": "https://github.com/EthanYoQ/AI-Novel-Writer"
+      "repoUrl": "https://github.com/EthanYoQ/AI-Novel-Writer",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 46,
@@ -508,7 +714,10 @@
       "category": "主题与外观",
       "stars": 3189,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Small-tailqwq/dsh-deep-whale--maid-atelier/",
-      "repoUrl": "https://github.com/Small-tailqwq/dsh-deep-whale"
+      "repoUrl": "https://github.com/Small-tailqwq/dsh-deep-whale",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 47,
@@ -519,7 +728,12 @@
       "category": "记忆",
       "stars": 3045,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zilliztech/memsearch--plugins-dsh/",
-      "repoUrl": "https://github.com/zilliztech/memsearch"
+      "repoUrl": "https://github.com/zilliztech/memsearch",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 48,
@@ -530,7 +744,10 @@
       "category": "模型与账号接入",
       "stars": 2490,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/dingminhua/dsh-connect-workbuddy/",
-      "repoUrl": "https://github.com/dingminhua/dsh-connect-workbuddy"
+      "repoUrl": "https://github.com/dingminhua/dsh-connect-workbuddy",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 49,
@@ -541,7 +758,11 @@
       "category": "工具与能力",
       "stars": 2487,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/sixtysevenlf/dsh-blender-plugin/",
-      "repoUrl": "https://github.com/sixtysevenlf/dsh-blender-plugin"
+      "repoUrl": "https://github.com/sixtysevenlf/dsh-blender-plugin",
+      "purposes": [
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       "rank": 50,
@@ -552,7 +773,11 @@
       "category": "安全与权限",
       "stars": 2227,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/kenryu42/cc-safety-net/",
-      "repoUrl": "https://github.com/kenryu42/cc-safety-net"
+      "repoUrl": "https://github.com/kenryu42/cc-safety-net",
+      "purposes": [
+        "development-debugging",
+        "safety-audit"
+      ]
     },
     {
       "rank": 51,
@@ -563,7 +788,10 @@
       "category": "工作流与自动化",
       "stars": 2095,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/shanliuling/dsh-image-gen/",
-      "repoUrl": "https://github.com/shanliuling/dsh-image-gen"
+      "repoUrl": "https://github.com/shanliuling/dsh-image-gen",
+      "purposes": [
+        "image-video"
+      ]
     },
     {
       "rank": 52,
@@ -574,7 +802,10 @@
       "category": "浏览器与网页",
       "stars": 2054,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/DDDMUC/dsh-free-search/",
-      "repoUrl": "https://github.com/DDDMUC/dsh-free-search"
+      "repoUrl": "https://github.com/DDDMUC/dsh-free-search",
+      "purposes": [
+        "research-data"
+      ]
     },
     {
       "rank": 53,
@@ -585,7 +816,10 @@
       "category": "娱乐",
       "stars": 1976,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/flizzywine/dsh-tavern--tavern-plugin-packages-dsh-tavern/",
-      "repoUrl": "https://github.com/flizzywine/dsh-tavern"
+      "repoUrl": "https://github.com/flizzywine/dsh-tavern",
+      "purposes": [
+        "entertainment"
+      ]
     },
     {
       "rank": 54,
@@ -596,7 +830,12 @@
       "category": "工作流与自动化",
       "stars": 1922,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/woniuniuniu/dsh-media-desk/",
-      "repoUrl": "https://github.com/woniuniuniu/dsh-media-desk"
+      "repoUrl": "https://github.com/woniuniuniu/dsh-media-desk",
+      "purposes": [
+        "writing-knowledge",
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       "rank": 55,
@@ -607,7 +846,10 @@
       "category": "安全与权限",
       "stars": 1826,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ADWMC/helm-d--packages-helmd/",
-      "repoUrl": "https://github.com/ADWMC/helm-d"
+      "repoUrl": "https://github.com/ADWMC/helm-d",
+      "purposes": [
+        "safety-audit"
+      ]
     },
     {
       "rank": 56,
@@ -618,7 +860,11 @@
       "category": "记忆",
       "stars": 1819,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/vshulcz/deja-vu--extensions-dsh/",
-      "repoUrl": "https://github.com/vshulcz/deja-vu"
+      "repoUrl": "https://github.com/vshulcz/deja-vu",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 57,
@@ -629,7 +875,10 @@
       "category": "工作流与自动化",
       "stars": 1659,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Miaotofu01/Study-Mate/",
-      "repoUrl": "https://github.com/Miaotofu01/Study-Mate"
+      "repoUrl": "https://github.com/Miaotofu01/Study-Mate",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 58,
@@ -640,7 +889,10 @@
       "category": "技能包",
       "stars": 1617,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/hyhmrright/brooks-lint/",
-      "repoUrl": "https://github.com/hyhmrright/brooks-lint"
+      "repoUrl": "https://github.com/hyhmrright/brooks-lint",
+      "purposes": [
+        "development-debugging"
+      ]
     },
     {
       "rank": 59,
@@ -651,7 +903,11 @@
       "category": "工具与能力",
       "stars": 1520,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/zhoushoujianwork/easyeda-agent/",
-      "repoUrl": "https://github.com/zhoushoujianwork/easyeda-agent"
+      "repoUrl": "https://github.com/zhoushoujianwork/easyeda-agent",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 60,
@@ -662,7 +918,12 @@
       "category": "通知与集成",
       "stars": 1514,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/c1overzz/dsh-bili-scroll/",
-      "repoUrl": "https://github.com/c1overzz/dsh-bili-scroll"
+      "repoUrl": "https://github.com/c1overzz/dsh-bili-scroll",
+      "purposes": [
+        "writing-knowledge",
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       "rank": 61,
@@ -673,7 +934,11 @@
       "category": "开发与运行时",
       "stars": 1507,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/first-fluke/oh-my-agent--integrations-dsh/",
-      "repoUrl": "https://github.com/first-fluke/oh-my-agent"
+      "repoUrl": "https://github.com/first-fluke/oh-my-agent",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 62,
@@ -684,7 +949,10 @@
       "category": "技能包",
       "stars": 1476,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/GanyuanRan/Aegis/",
-      "repoUrl": "https://github.com/GanyuanRan/Aegis"
+      "repoUrl": "https://github.com/GanyuanRan/Aegis",
+      "purposes": [
+        "development-debugging"
+      ]
     },
     {
       "rank": 63,
@@ -695,7 +963,11 @@
       "category": "通知与集成",
       "stars": 1450,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/OpenPetsHQ/openpets--packages-dsh/",
-      "repoUrl": "https://github.com/OpenPetsHQ/openpets"
+      "repoUrl": "https://github.com/OpenPetsHQ/openpets",
+      "purposes": [
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       "rank": 64,
@@ -706,7 +978,10 @@
       "category": "工具与能力",
       "stars": 1437,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/yjl9903/AnimeGarden--plugins-dsh/",
-      "repoUrl": "https://github.com/yjl9903/AnimeGarden"
+      "repoUrl": "https://github.com/yjl9903/AnimeGarden",
+      "purposes": [
+        "entertainment"
+      ]
     },
     {
       "rank": 65,
@@ -717,7 +992,11 @@
       "category": "视觉与多模态",
       "stars": 1316,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ysr666/dsh-vision-router/",
-      "repoUrl": "https://github.com/ysr666/dsh-vision-router"
+      "repoUrl": "https://github.com/ysr666/dsh-vision-router",
+      "purposes": [
+        "image-video",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 66,
@@ -728,7 +1007,11 @@
       "category": "记忆",
       "stars": 1251,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/dsh-mnemon/",
-      "repoUrl": "https://github.com/omdsh-dev/dsh-mnemon"
+      "repoUrl": "https://github.com/omdsh-dev/dsh-mnemon",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 67,
@@ -739,7 +1022,12 @@
       "category": "技能包",
       "stars": 1250,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/op7418/dsh-guizang-design/",
-      "repoUrl": "https://github.com/op7418/dsh-guizang-design"
+      "repoUrl": "https://github.com/op7418/dsh-guizang-design",
+      "purposes": [
+        "writing-knowledge",
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       "rank": 68,
@@ -750,7 +1038,11 @@
       "category": "会话与消息",
       "stars": 1249,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/liangmianya/dsh-synapse/",
-      "repoUrl": "https://github.com/liangmianya/dsh-synapse"
+      "repoUrl": "https://github.com/liangmianya/dsh-synapse",
+      "purposes": [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 69,
@@ -761,7 +1053,10 @@
       "category": "浏览器与网页",
       "stars": 1217,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/dsh-browser--packages-browser-bridge-browser/",
-      "repoUrl": "https://github.com/omdsh-dev/dsh-browser"
+      "repoUrl": "https://github.com/omdsh-dev/dsh-browser",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 70,
@@ -772,7 +1067,11 @@
       "category": "娱乐",
       "stars": 1195,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Alterssss/dsh-bili-whale/",
-      "repoUrl": "https://github.com/Alterssss/dsh-bili-whale"
+      "repoUrl": "https://github.com/Alterssss/dsh-bili-whale",
+      "purposes": [
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       "rank": 71,
@@ -783,7 +1082,11 @@
       "category": "工具与能力",
       "stars": 1178,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/TencentCloudBase/CloudBase-AI-Toolkit--dsh-plugin/",
-      "repoUrl": "https://github.com/TencentCloudBase/CloudBase-AI-Toolkit"
+      "repoUrl": "https://github.com/TencentCloudBase/CloudBase-AI-Toolkit",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 72,
@@ -794,7 +1097,10 @@
       "category": "工具与能力",
       "stars": 1143,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Yu-tao-Li/dsh-computer-use-win/",
-      "repoUrl": "https://github.com/Yu-tao-Li/dsh-computer-use-win"
+      "repoUrl": "https://github.com/Yu-tao-Li/dsh-computer-use-win",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 73,
@@ -805,7 +1111,11 @@
       "category": "技能包",
       "stars": 1140,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/superdesigndev/superdesign-skill/",
-      "repoUrl": "https://github.com/superdesigndev/superdesign-skill"
+      "repoUrl": "https://github.com/superdesigndev/superdesign-skill",
+      "purposes": [
+        "development-debugging",
+        "image-video"
+      ]
     },
     {
       "rank": 74,
@@ -816,7 +1126,11 @@
       "category": "UI 增强",
       "stars": 1139,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/omdsh-dev/dsh-genui/",
-      "repoUrl": "https://github.com/omdsh-dev/dsh-genui"
+      "repoUrl": "https://github.com/omdsh-dev/dsh-genui",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 75,
@@ -827,7 +1141,10 @@
       "category": "工作流与自动化",
       "stars": 1102,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/LiPu-jpg/Openwrite/",
-      "repoUrl": "https://github.com/LiPu-jpg/Openwrite"
+      "repoUrl": "https://github.com/LiPu-jpg/Openwrite",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 76,
@@ -838,7 +1155,11 @@
       "category": "浏览器与网页",
       "stars": 1100,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/liustack/modsearch/",
-      "repoUrl": "https://github.com/liustack/modsearch"
+      "repoUrl": "https://github.com/liustack/modsearch",
+      "purposes": [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       "rank": 77,
@@ -849,7 +1170,10 @@
       "category": "远程与移动端",
       "stars": 1096,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/saya-ch/dsh-mobile/",
-      "repoUrl": "https://github.com/saya-ch/dsh-mobile"
+      "repoUrl": "https://github.com/saya-ch/dsh-mobile",
+      "purposes": [
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 78,
@@ -860,7 +1184,11 @@
       "category": "工具与能力",
       "stars": 1059,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/fourzkw/dsh-drawai/",
-      "repoUrl": "https://github.com/fourzkw/dsh-drawai"
+      "repoUrl": "https://github.com/fourzkw/dsh-drawai",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 79,
@@ -871,7 +1199,11 @@
       "category": "工作流与自动化",
       "stars": 1051,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/tong-io/tongflow--packages-dsh-tongflow/",
-      "repoUrl": "https://github.com/tong-io/tongflow"
+      "repoUrl": "https://github.com/tong-io/tongflow",
+      "purposes": [
+        "image-video",
+        "automation-integration"
+      ]
     },
     {
       "rank": 80,
@@ -882,7 +1214,11 @@
       "category": "模型与账号接入",
       "stars": 1037,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Alice-Marx/dsh-model-router/",
-      "repoUrl": "https://github.com/Alice-Marx/dsh-model-router"
+      "repoUrl": "https://github.com/Alice-Marx/dsh-model-router",
+      "purposes": [
+        "automation-integration",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 81,
@@ -893,7 +1229,10 @@
       "category": "视觉与多模态",
       "stars": 996,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/kingcharleslzy-ai/dsh-qwen-studio/",
-      "repoUrl": "https://github.com/kingcharleslzy-ai/dsh-qwen-studio"
+      "repoUrl": "https://github.com/kingcharleslzy-ai/dsh-qwen-studio",
+      "purposes": [
+        "image-video"
+      ]
     },
     {
       "rank": 82,
@@ -904,7 +1243,12 @@
       "category": "记忆",
       "stars": 980,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/csyangwen/dsh-memory-evolve/",
-      "repoUrl": "https://github.com/csyangwen/dsh-memory-evolve"
+      "repoUrl": "https://github.com/csyangwen/dsh-memory-evolve",
+      "purposes": [
+        "writing-knowledge",
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 83,
@@ -915,7 +1259,10 @@
       "category": "安全与权限",
       "stars": 971,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/SeaOf0/dsh-redteam-model/",
-      "repoUrl": "https://github.com/SeaOf0/dsh-redteam-model"
+      "repoUrl": "https://github.com/SeaOf0/dsh-redteam-model",
+      "purposes": [
+        "safety-audit"
+      ]
     },
     {
       "rank": 84,
@@ -926,7 +1273,11 @@
       "category": "视觉与多模态",
       "stars": 959,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Anionex/dsh-vision-toolkit/",
-      "repoUrl": "https://github.com/Anionex/dsh-vision-toolkit"
+      "repoUrl": "https://github.com/Anionex/dsh-vision-toolkit",
+      "purposes": [
+        "development-debugging",
+        "image-video"
+      ]
     },
     {
       "rank": 85,
@@ -937,7 +1288,11 @@
       "category": "安全与权限",
       "stars": 942,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/toby-bridges/api-relay-audit/",
-      "repoUrl": "https://github.com/toby-bridges/api-relay-audit"
+      "repoUrl": "https://github.com/toby-bridges/api-relay-audit",
+      "purposes": [
+        "model-access-budget",
+        "safety-audit"
+      ]
     },
     {
       "rank": 86,
@@ -948,7 +1303,11 @@
       "category": "UI 增强",
       "stars": 920,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Aisland-SJL/dsh-worktable--01_content/",
-      "repoUrl": "https://github.com/Aisland-SJL/dsh-worktable"
+      "repoUrl": "https://github.com/Aisland-SJL/dsh-worktable",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 87,
@@ -959,7 +1318,10 @@
       "category": "UI 增强",
       "stars": 916,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/6shenhonghong9/dsh-startup-screen/",
-      "repoUrl": "https://github.com/6shenhonghong9/dsh-startup-screen"
+      "repoUrl": "https://github.com/6shenhonghong9/dsh-startup-screen",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 88,
@@ -970,7 +1332,10 @@
       "category": "远程与移动端",
       "stars": 912,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/WNLUO/dsh-mobile-plugin/",
-      "repoUrl": "https://github.com/WNLUO/dsh-mobile-plugin"
+      "repoUrl": "https://github.com/WNLUO/dsh-mobile-plugin",
+      "purposes": [
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 89,
@@ -981,7 +1346,10 @@
       "category": "视觉与多模态",
       "stars": 859,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/SAOS-3624/dsh-see-now/",
-      "repoUrl": "https://github.com/SAOS-3624/dsh-see-now"
+      "repoUrl": "https://github.com/SAOS-3624/dsh-see-now",
+      "purposes": [
+        "image-video"
+      ]
     },
     {
       "rank": 90,
@@ -992,7 +1360,12 @@
       "category": "身份与通信",
       "stars": 853,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/aureth-labs/dsh-aurabot-qq/",
-      "repoUrl": "https://github.com/aureth-labs/dsh-aurabot-qq"
+      "repoUrl": "https://github.com/aureth-labs/dsh-aurabot-qq",
+      "purposes": [
+        "automation-integration",
+        "remote-collaboration",
+        "entertainment"
+      ]
     },
     {
       "rank": 91,
@@ -1003,7 +1376,11 @@
       "category": "UI 增强",
       "stars": 841,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/chenxiachan/thoughtdag--dsh/",
-      "repoUrl": "https://github.com/chenxiachan/thoughtdag"
+      "repoUrl": "https://github.com/chenxiachan/thoughtdag",
+      "purposes": [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 92,
@@ -1014,7 +1391,10 @@
       "category": "主题与外观",
       "stars": 835,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Nwflower/dsh-claude-style/",
-      "repoUrl": "https://github.com/Nwflower/dsh-claude-style"
+      "repoUrl": "https://github.com/Nwflower/dsh-claude-style",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 93,
@@ -1025,7 +1405,10 @@
       "category": "用量与计费",
       "stars": 822,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Han-1413141/dsh-cost-meter/",
-      "repoUrl": "https://github.com/Han-1413141/dsh-cost-meter"
+      "repoUrl": "https://github.com/Han-1413141/dsh-cost-meter",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 94,
@@ -1036,7 +1419,12 @@
       "category": "文档与渲染",
       "stars": 799,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/dream-num/dsh-univer-office/",
-      "repoUrl": "https://github.com/dream-num/dsh-univer-office"
+      "repoUrl": "https://github.com/dream-num/dsh-univer-office",
+      "purposes": [
+        "writing-knowledge",
+        "research-data",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 95,
@@ -1047,7 +1435,11 @@
       "category": "AGI 架构探索",
       "stars": 794,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/FuRongJun-1999/dsh-memory/",
-      "repoUrl": "https://github.com/FuRongJun-1999/dsh-memory"
+      "repoUrl": "https://github.com/FuRongJun-1999/dsh-memory",
+      "purposes": [
+        "development-debugging",
+        "research-data"
+      ]
     },
     {
       "rank": 96,
@@ -1058,7 +1450,10 @@
       "category": "娱乐",
       "stars": 751,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Nagi-ovo/dsh-ads/",
-      "repoUrl": "https://github.com/Nagi-ovo/dsh-ads"
+      "repoUrl": "https://github.com/Nagi-ovo/dsh-ads",
+      "purposes": [
+        "entertainment"
+      ]
     },
     {
       "rank": 97,
@@ -1069,7 +1464,10 @@
       "category": "工具与能力",
       "stars": 720,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/theBigGavin/marketingdashboard/",
-      "repoUrl": "https://github.com/theBigGavin/marketingdashboard"
+      "repoUrl": "https://github.com/theBigGavin/marketingdashboard",
+      "purposes": [
+        "research-data"
+      ]
     },
     {
       "rank": 98,
@@ -1080,7 +1478,10 @@
       "category": "工具与能力",
       "stars": 716,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/anysearch-team/anysearch-dsh/",
-      "repoUrl": "https://github.com/anysearch-team/anysearch-dsh"
+      "repoUrl": "https://github.com/anysearch-team/anysearch-dsh",
+      "purposes": [
+        "research-data"
+      ]
     },
     {
       "rank": 99,
@@ -1091,7 +1492,10 @@
       "category": "模型与账号接入",
       "stars": 705,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/XDTrees/dsh-xdpool/",
-      "repoUrl": "https://github.com/XDTrees/dsh-xdpool"
+      "repoUrl": "https://github.com/XDTrees/dsh-xdpool",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 100,
@@ -1102,7 +1506,10 @@
       "category": "模型与账号接入",
       "stars": 705,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/XDTrees/dsh-workbuddy-xdpool/",
-      "repoUrl": "https://github.com/XDTrees/dsh-workbuddy-xdpool"
+      "repoUrl": "https://github.com/XDTrees/dsh-workbuddy-xdpool",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 101,
@@ -1113,7 +1520,11 @@
       "category": "AGI 架构探索",
       "stars": 702,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Clearailhc/clearai-dsh/",
-      "repoUrl": "https://github.com/Clearailhc/clearai-dsh"
+      "repoUrl": "https://github.com/Clearailhc/clearai-dsh",
+      "purposes": [
+        "writing-knowledge",
+        "research-data"
+      ]
     },
     {
       "rank": 102,
@@ -1124,7 +1535,10 @@
       "category": "记忆",
       "stars": 683,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/adoresever/graph-memory/",
-      "repoUrl": "https://github.com/adoresever/graph-memory"
+      "repoUrl": "https://github.com/adoresever/graph-memory",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 103,
@@ -1135,7 +1549,11 @@
       "category": "模型与账号接入",
       "stars": 672,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/V1ki/dsh-plugin-subscriptions/",
-      "repoUrl": "https://github.com/V1ki/dsh-plugin-subscriptions"
+      "repoUrl": "https://github.com/V1ki/dsh-plugin-subscriptions",
+      "purposes": [
+        "image-video",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 104,
@@ -1146,7 +1564,11 @@
       "category": "远程与移动端",
       "stars": 669,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/tencent-connect/dsh-qqbot/",
-      "repoUrl": "https://github.com/tencent-connect/dsh-qqbot"
+      "repoUrl": "https://github.com/tencent-connect/dsh-qqbot",
+      "purposes": [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 105,
@@ -1157,7 +1579,10 @@
       "category": "开发与运行时",
       "stars": 668,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/MichengAI/dsh-skills-manager/",
-      "repoUrl": "https://github.com/MichengAI/dsh-skills-manager"
+      "repoUrl": "https://github.com/MichengAI/dsh-skills-manager",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 106,
@@ -1168,7 +1593,10 @@
       "category": "插件市场与管理",
       "stars": 667,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/LivXue/dsh-plugin-shop--packages-dsh-plugin-shop/",
-      "repoUrl": "https://github.com/LivXue/dsh-plugin-shop"
+      "repoUrl": "https://github.com/LivXue/dsh-plugin-shop",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 107,
@@ -1179,7 +1607,10 @@
       "category": "视觉与多模态",
       "stars": 646,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/SAOS-3624/dsh-video-storyboard/",
-      "repoUrl": "https://github.com/SAOS-3624/dsh-video-storyboard"
+      "repoUrl": "https://github.com/SAOS-3624/dsh-video-storyboard",
+      "purposes": [
+        "image-video"
+      ]
     },
     {
       "rank": 108,
@@ -1190,7 +1621,10 @@
       "category": "工作流与自动化",
       "stars": 643,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/sandbaseai/sandbase-harness/",
-      "repoUrl": "https://github.com/sandbaseai/sandbase-harness"
+      "repoUrl": "https://github.com/sandbaseai/sandbase-harness",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 109,
@@ -1201,7 +1635,11 @@
       "category": "AGI 架构探索",
       "stars": 640,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/chenkezhen480/dsh-world/",
-      "repoUrl": "https://github.com/chenkezhen480/dsh-world"
+      "repoUrl": "https://github.com/chenkezhen480/dsh-world",
+      "purposes": [
+        "automation-integration",
+        "entertainment"
+      ]
     },
     {
       "rank": 110,
@@ -1212,7 +1650,10 @@
       "category": "文档与渲染",
       "stars": 637,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Roland0511/dsh-marktext/",
-      "repoUrl": "https://github.com/Roland0511/dsh-marktext"
+      "repoUrl": "https://github.com/Roland0511/dsh-marktext",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 111,
@@ -1223,7 +1664,10 @@
       "category": "浏览器与网页",
       "stars": 637,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Fisfzy/dsh-ego-browser/",
-      "repoUrl": "https://github.com/Fisfzy/dsh-ego-browser"
+      "repoUrl": "https://github.com/Fisfzy/dsh-ego-browser",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 112,
@@ -1234,7 +1678,10 @@
       "category": "安全与权限",
       "stars": 627,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/howmp/dsh-pentest/",
-      "repoUrl": "https://github.com/howmp/dsh-pentest"
+      "repoUrl": "https://github.com/howmp/dsh-pentest",
+      "purposes": [
+        "safety-audit"
+      ]
     },
     {
       "rank": 113,
@@ -1245,7 +1692,11 @@
       "category": "工具与能力",
       "stars": 625,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Jestions-dev/dsh-download-server/",
-      "repoUrl": "https://github.com/Jestions-dev/dsh-download-server"
+      "repoUrl": "https://github.com/Jestions-dev/dsh-download-server",
+      "purposes": [
+        "automation-integration",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 114,
@@ -1256,7 +1707,10 @@
       "category": "娱乐",
       "stars": 620,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/yyh-001/dsh-meme/",
-      "repoUrl": "https://github.com/yyh-001/dsh-meme"
+      "repoUrl": "https://github.com/yyh-001/dsh-meme",
+      "purposes": [
+        "entertainment"
+      ]
     },
     {
       "rank": 115,
@@ -1267,7 +1721,11 @@
       "category": "通知与集成",
       "stars": 616,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/inclusionAI/Avernet--apps-bcs-crates-plugins-deepseek-harness-channel-bcn/",
-      "repoUrl": "https://github.com/inclusionAI/Avernet"
+      "repoUrl": "https://github.com/inclusionAI/Avernet",
+      "purposes": [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 116,
@@ -1278,7 +1736,10 @@
       "category": "工具与能力",
       "stars": 615,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/gitroomhq/postiz-agent--plugins-dsh-postiz/",
-      "repoUrl": "https://github.com/gitroomhq/postiz-agent"
+      "repoUrl": "https://github.com/gitroomhq/postiz-agent",
+      "purposes": [
+        "automation-integration"
+      ]
     },
     {
       "rank": 117,
@@ -1289,7 +1750,11 @@
       "category": "技能包",
       "stars": 594,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/dhicoc/dsh-reverse-skill/",
-      "repoUrl": "https://github.com/dhicoc/dsh-reverse-skill"
+      "repoUrl": "https://github.com/dhicoc/dsh-reverse-skill",
+      "purposes": [
+        "development-debugging",
+        "safety-audit"
+      ]
     },
     {
       "rank": 118,
@@ -1300,7 +1765,11 @@
       "category": "模型与账号接入",
       "stars": 591,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/WSL043/dsh-codex-subscription/",
-      "repoUrl": "https://github.com/WSL043/dsh-codex-subscription"
+      "repoUrl": "https://github.com/WSL043/dsh-codex-subscription",
+      "purposes": [
+        "image-video",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 119,
@@ -1311,7 +1780,11 @@
       "category": "工作流与自动化",
       "stars": 583,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/lijiaqi-AI-Product-Manager/dsh-agent-compare/",
-      "repoUrl": "https://github.com/lijiaqi-AI-Product-Manager/dsh-agent-compare"
+      "repoUrl": "https://github.com/lijiaqi-AI-Product-Manager/dsh-agent-compare",
+      "purposes": [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 120,
@@ -1322,7 +1795,10 @@
       "category": "工具与能力",
       "stars": 580,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/meka-im/google-trends-for-agent/",
-      "repoUrl": "https://github.com/meka-im/google-trends-for-agent"
+      "repoUrl": "https://github.com/meka-im/google-trends-for-agent",
+      "purposes": [
+        "research-data"
+      ]
     },
     {
       "rank": 121,
@@ -1333,7 +1809,11 @@
       "category": "UI 增强",
       "stars": 578,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/FSMargoo/dsh-at-file/",
-      "repoUrl": "https://github.com/FSMargoo/dsh-at-file"
+      "repoUrl": "https://github.com/FSMargoo/dsh-at-file",
+      "purposes": [
+        "development-debugging",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 122,
@@ -1344,7 +1824,11 @@
       "category": "记忆",
       "stars": 570,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Ikalus1988/MisakaNet/",
-      "repoUrl": "https://github.com/Ikalus1988/MisakaNet"
+      "repoUrl": "https://github.com/Ikalus1988/MisakaNet",
+      "purposes": [
+        "writing-knowledge",
+        "development-debugging"
+      ]
     },
     {
       "rank": 123,
@@ -1355,7 +1839,11 @@
       "category": "工具与能力",
       "stars": 570,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/EthanYoQ/Invoice-Downloader--plugins-dsh-invoice-downloader/",
-      "repoUrl": "https://github.com/EthanYoQ/Invoice-Downloader"
+      "repoUrl": "https://github.com/EthanYoQ/Invoice-Downloader",
+      "purposes": [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       "rank": 124,
@@ -1366,7 +1854,10 @@
       "category": "记忆",
       "stars": 566,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Yuuyuko-uu/dsh-fish-memory/",
-      "repoUrl": "https://github.com/Yuuyuko-uu/dsh-fish-memory"
+      "repoUrl": "https://github.com/Yuuyuko-uu/dsh-fish-memory",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 125,
@@ -1377,7 +1868,10 @@
       "category": "远程与移动端",
       "stars": 538,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/uumit-ai/dsh-uumit-remote/",
-      "repoUrl": "https://github.com/uumit-ai/dsh-uumit-remote"
+      "repoUrl": "https://github.com/uumit-ai/dsh-uumit-remote",
+      "purposes": [
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 126,
@@ -1388,7 +1882,11 @@
       "category": "记忆",
       "stars": 530,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/text2future/flowix--dsh-flowix-memory/",
-      "repoUrl": "https://github.com/text2future/flowix"
+      "repoUrl": "https://github.com/text2future/flowix",
+      "purposes": [
+        "writing-knowledge",
+        "automation-integration"
+      ]
     },
     {
       "rank": 127,
@@ -1399,7 +1897,11 @@
       "category": "模型与账号接入",
       "stars": 521,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/xqpsec/dsh-jailbreak/",
-      "repoUrl": "https://github.com/xqpsec/dsh-jailbreak"
+      "repoUrl": "https://github.com/xqpsec/dsh-jailbreak",
+      "purposes": [
+        "development-debugging",
+        "model-access-budget"
+      ]
     },
     {
       "rank": 128,
@@ -1410,7 +1912,11 @@
       "category": "工具与能力",
       "stars": 507,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/tianacloud/dsh-tiana/",
-      "repoUrl": "https://github.com/tianacloud/dsh-tiana"
+      "repoUrl": "https://github.com/tianacloud/dsh-tiana",
+      "purposes": [
+        "development-debugging",
+        "automation-integration"
+      ]
     },
     {
       "rank": 129,
@@ -1421,7 +1927,10 @@
       "category": "模型与账号接入",
       "stars": 505,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/Mars-Sea/dsh-commandcode-provider/",
-      "repoUrl": "https://github.com/Mars-Sea/dsh-commandcode-provider"
+      "repoUrl": "https://github.com/Mars-Sea/dsh-commandcode-provider",
+      "purposes": [
+        "model-access-budget"
+      ]
     },
     {
       "rank": 130,
@@ -1432,7 +1941,11 @@
       "category": "工具与能力",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-literature/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "writing-knowledge",
+        "research-data"
+      ]
     },
     {
       "rank": 131,
@@ -1443,7 +1956,12 @@
       "category": "身份与通信",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-oidc/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "automation-integration",
+        "model-access-budget",
+        "safety-audit"
+      ]
     },
     {
       "rank": 132,
@@ -1454,7 +1972,11 @@
       "category": "文档与渲染",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-knowledge-studio/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "writing-knowledge",
+        "image-video"
+      ]
     },
     {
       "rank": 133,
@@ -1465,7 +1987,11 @@
       "category": "工具与能力",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-mail/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "automation-integration",
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 134,
@@ -1476,7 +2002,10 @@
       "category": "记忆",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-memory/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "writing-knowledge"
+      ]
     },
     {
       "rank": 135,
@@ -1487,7 +2016,11 @@
       "category": "UI 增强",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-annotation/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "writing-knowledge",
+        "productivity-ui"
+      ]
     },
     {
       "rank": 136,
@@ -1498,7 +2031,10 @@
       "category": "远程与移动端",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-remote-access/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "remote-collaboration"
+      ]
     },
     {
       "rank": 137,
@@ -1509,7 +2045,11 @@
       "category": "工具与能力",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-decision/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "automation-integration",
+        "research-data"
+      ]
     },
     {
       "rank": 138,
@@ -1520,7 +2060,10 @@
       "category": "会话与消息",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-side-chat/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 139,
@@ -1531,7 +2074,11 @@
       "category": "工作流与自动化",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-verymath/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "writing-knowledge",
+        "research-data"
+      ]
     },
     {
       "rank": 140,
@@ -1542,7 +2089,10 @@
       "category": "会话与消息",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-message-edit/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "productivity-ui"
+      ]
     },
     {
       "rank": 141,
@@ -1553,7 +2103,11 @@
       "category": "安全与权限",
       "stars": 502,
       "marketUrl": "https://awesome-dsh-plugin.com/zh/p/ECNU/EduWork--packages-dsh-auto-approval/",
-      "repoUrl": "https://github.com/ECNU/EduWork"
+      "repoUrl": "https://github.com/ECNU/EduWork",
+      "purposes": [
+        "automation-integration",
+        "safety-audit"
+      ]
     }
   ]
 }

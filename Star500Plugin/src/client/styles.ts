@@ -19,7 +19,10 @@ export const CURATED_CSS = `
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 24px 28px 32px;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  scroll-padding-top: var(--s500-scroll-padding, 72px);
+  padding: 24px clamp(12px, 3vw, 28px) 32px;
   background: var(--s500-bg);
   color: var(--s500-text);
   font-size: 13px;
@@ -43,6 +46,7 @@ export const CURATED_CSS = `
   font-weight: 600;
   line-height: 1.3;
 }
+.s500-title-block { min-width: 0; overflow-wrap: anywhere; }
 .s500-subtitle {
   margin: 4px 0 0;
   color: var(--s500-text-2);
@@ -62,10 +66,20 @@ export const CURATED_CSS = `
   background: var(--s500-surface-2);
 }
 .s500-toolbar {
-  margin-bottom: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  margin-bottom: 6px;
+  background: var(--s500-bg);
 }
 .s500-search {
-  width: 100%;
+  flex: 1 1 9rem;
+  min-width: 0;
   border: 1px solid var(--s500-border);
   background: var(--s500-surface);
   color: var(--s500-text);
@@ -74,15 +88,81 @@ export const CURATED_CSS = `
   font: inherit;
   outline: none;
 }
-.s500-search:focus {
+.s500-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.s500-view-switch button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--s500-border);
+  border-radius: 8px;
+  background: var(--s500-surface);
+  color: var(--s500-text);
+  font: inherit;
+  cursor: pointer;
+}
+.s500-view-switch button:hover { background: var(--s500-surface-2); }
+.s500-view-switch button[aria-pressed='true'] {
+  border-color: var(--s500-accent);
+  color: var(--s500-accent);
+  background: color-mix(in srgb, var(--s500-accent) 10%, var(--s500-surface));
+  box-shadow: inset 0 0 0 1px var(--s500-accent);
+}
+.s500-view-switch:not([data-tip-dismissed]) button:is(:hover, :focus-visible)::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 1;
+  padding: 3px 6px;
+  border: 1px solid var(--s500-border);
+  border-radius: 6px;
+  background: var(--s500-surface);
+  color: var(--s500-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.s500-search:focus-visible, .s500-view-switch button:focus-visible,
+.s500-filter-tabs button:focus-visible, .s500-chip:focus-visible,
+.s500-clear-filter:focus-visible, .s500-count:focus-visible {
+  outline: 2px solid var(--s500-accent);
+  outline-offset: 2px;
   border-color: var(--s500-accent);
 }
-.s500-categories {
+.s500-filter-tabs, .s500-filter-options, .s500-results-summary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.s500-filter-tabs {
+  border-bottom: 1px solid var(--s500-border);
+  margin-bottom: 8px;
+}
+.s500-filter-tabs button {
+  padding: 5px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--s500-text-2);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.s500-filter-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--s500-accent);
+  color: var(--s500-text);
+  font-weight: 600;
+}
+.s500-filter-options, .s500-results-summary {
   margin-bottom: 12px;
 }
+.s500-filter-note { margin: 0 0 5px; color: var(--s500-text-2); font-size: 12px; }
 .s500-chip {
   border: 1px solid var(--s500-border);
   background: var(--s500-surface);
@@ -92,25 +172,56 @@ export const CURATED_CSS = `
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .s500-chip:hover {
   background: var(--s500-surface-2);
 }
-.s500-chip.is-active {
+.s500-chip[aria-pressed='true'] {
   border-color: var(--s500-accent);
   color: var(--s500-accent);
   background: color-mix(in srgb, var(--s500-accent) 10%, transparent);
 }
+.s500-results-summary { align-items: center; }
 .s500-count {
   color: var(--s500-text-3);
   font-size: 12px;
-  margin-bottom: 10px;
 }
+.s500-clear-filter {
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--s500-border);
+  border-radius: 6px;
+  color: var(--s500-text-2);
+  background: var(--s500-surface-2);
+  font: inherit;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.s500-clear-filter:hover { color: var(--s500-accent); border-color: var(--s500-accent); }
 .s500-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.s500-grid[data-view='card'] > .s500-card {
+  width: var(--s500-card-width, 100%);
+}
+.s500-grid[data-view='card'][data-masonry='ready'] {
+  display: block;
+  position: relative;
+  height: var(--s500-grid-height);
+}
+.s500-grid[data-view='card'][data-masonry='ready'] > .s500-card {
+  position: absolute;
+  left: var(--s500-card-left);
+  top: var(--s500-card-top);
+}
+.s500-grid[data-view='list'] { gap: 6px; }
+.s500-grid[data-view='list'] > .s500-card { padding: 8px 12px; gap: 4px; border-radius: 8px; }
+.s500-grid[data-view='list'] .s500-card-foot { padding-top: 0; }
 .s500-card {
   display: flex;
   flex-direction: column;
@@ -162,7 +273,17 @@ export const CURATED_CSS = `
 }
 .s500-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+.s500-purposes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--s500-text-2);
 }
 .s500-tag {
   font-size: 11px;
@@ -175,11 +296,10 @@ export const CURATED_CSS = `
   margin: 0;
   color: var(--s500-text-2);
   min-width: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
+.s500-grid[data-view='list'] .s500-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s500-install {
   flex: none;
   border: 1px solid var(--s500-accent);
@@ -251,6 +371,7 @@ export const CURATED_CSS = `
 }
 .s500-install-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .s500-install-confirm,

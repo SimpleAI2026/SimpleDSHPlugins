@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   ALL_CATEGORY,
   categoryCounts,
@@ -6,11 +6,14 @@ import {
   formatStars,
   isSafeHttpUrl,
   type CuratedPlugin,
+  type Purpose,
 } from './filter.ts';
 import { installInfoFor, runInstall, type InstallOutcome, type PluginManagerRemote } from './install.ts';
+import { useMarketLayout } from './layout.ts';
 
 export interface CuratedMarketProps {
   plugins: readonly CuratedPlugin[];
+  purposes: readonly Purpose[];
   source: string;
   updatedAt?: string | null;
   canReturn: boolean;
@@ -32,7 +35,9 @@ type InstallState =
   | { phase: 'idle' }
   | { phase: 'confirm' }
   | { phase: 'running' }
-  | { phase: 'done'; outcome: InstallOutcome };
+  | { phase: 'done'; outcome: InstallOutcome; collapsed?: boolean };
+
+const IDLE: InstallState = { phase: 'idle' };
 
 function InstallPanel({
   plugin,
@@ -314,37 +319,29 @@ function PluginDetailModal({
 
 function PluginCard({
   plugin,
-  getPluginManager,
+  purposeNames,
+  state,
+  managerAvailable,
+  onState,
+  onConfirm,
   onOpenDetail,
 }: {
   plugin: CuratedPlugin;
-  getPluginManager?: () => PluginManagerRemote | undefined;
+  purposeNames: ReadonlyMap<string, string>;
+  state: InstallState;
+  managerAvailable: boolean;
+  onState: (state: InstallState) => void;
+  onConfirm: () => void;
   onOpenDetail: (plugin: CuratedPlugin, card: HTMLElement) => void;
 }) {
-  const [state, setState] = useState<InstallState>({ phase: 'idle' });
-  const manager = () => {
-    try {
-      return getPluginManager?.();
-    } catch {
-      return undefined;
-    }
-  };
-  const managerAvailable = Boolean(manager());
-  const info = installInfoFor(plugin.id);
-
+  const installed = state.phase === 'done' && state.outcome.kind === 'installed';
+  const expanded = state.phase !== 'idle' && !(state.phase === 'done' && state.collapsed);
+  const closeInstall = () => onState(installed ? { ...state, collapsed: true } : IDLE);
   const onInstallClick = () => {
     if (state.phase === 'running') return;
-    setState(state.phase === 'idle' ? { phase: 'confirm' } : { phase: 'idle' });
+    if (expanded) closeInstall();
+    else onState(installed ? { ...state, collapsed: false } : { phase: 'confirm' });
   };
-
-  const onConfirm = async () => {
-    if (!info) return;
-    setState({ phase: 'running' });
-    const outcome = await runInstall(manager(), info.installSpec);
-    setState({ phase: 'done', outcome });
-  };
-
-  const installed = state.phase === 'done' && state.outcome.kind === 'installed';
 
   const onCardClick = (e: ReactMouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement | null;
@@ -384,7 +381,7 @@ function PluginCard({
           type="button"
           className={`s500-install${installed ? ' is-installed' : ''}`}
           aria-label={`${installed ? '已安装' : '安装'} ${plugin.name}`}
-          aria-expanded={state.phase !== 'idle'}
+          aria-expanded={expanded}
           disabled={state.phase === 'running'}
           onClick={onInstallClick}
         >
@@ -393,17 +390,20 @@ function PluginCard({
       </header>
       <div className="s500-meta">
         <span className="s500-tag">{plugin.category}</span>
+        <span className="s500-purposes" aria-label="用途">
+          {plugin.purposes.map((id) => <span key={id}>{purposeNames.get(id)}</span>)}
+        </span>
       </div>
       <p className="s500-desc" title={plugin.description}>
         {plugin.description}
       </p>
-      {state.phase !== 'idle' ? (
+      {expanded ? (
         <InstallPanel
           plugin={plugin}
           state={state}
           managerAvailable={managerAvailable}
           onConfirm={onConfirm}
-          onCancel={() => setState({ phase: 'idle' })}
+          onCancel={closeInstall}
         />
       ) : null}
       <footer className="s500-card-foot">
@@ -416,17 +416,134 @@ function PluginCard({
   );
 }
 
-export function CuratedMarket({ plugins, source, updatedAt, canReturn, onReturn, getPluginManager }: CuratedMarketProps) {
+const FILTER_TABS = [['purpose', '用途'], ['category', '市场分类']] as const;
+type FilterTab = (typeof FILTER_TABS)[number][0];
+const VIEW_MODES = [['card', '卡片视图'], ['list', '列表视图']] as const;
+type ViewMode = (typeof VIEW_MODES)[number][0];
+
+function ViewIcon({ mode }: { mode: ViewMode }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {mode === 'card' ? (
+        <path d="M2 2h4.5v4.5H2zm7.5 0H14v4.5H9.5zM2 9.5h4.5V14H2zm7.5 0H14V14H9.5z" />
+      ) : (
+        <path d="M2.25 3.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5" />
+      )}
+    </svg>
+  );
+}
+
+export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn, onReturn, getPluginManager }: CuratedMarketProps) {
   const [category, setCategory] = useState<string>(ALL_CATEGORY);
+  const [purpose, setPurpose] = useState('');
   const [query, setQuery] = useState('');
+  const [filterTab, setFilterTab] = useState<FilterTab>('purpose');
+  const [mode, setMode] = useState<ViewMode>('card');
+  const [dismissViewTip, setDismissViewTip] = useState(false);
   const [detail, setDetail] = useState<CuratedPlugin | null>(null);
+  const [installs, setInstalls] = useState<ReadonlyMap<string, InstallState>>(() => new Map());
+  const latestInstalls = useRef(installs);
+  const inFlight = useRef(new Set<string>());
+  const mounted = useRef(false);
   const detailOpener = useRef<HTMLElement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const viewSwitch = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const resultCount = useRef<HTMLSpanElement>(null);
+  const filterId = useId();
 
   const categories = useMemo(() => categoryCounts(plugins), [plugins]);
-  const visible = useMemo(() => filterPlugins(plugins, { category, query }), [plugins, category, query]);
+  const purposeNames = useMemo(() => new Map(purposes.map(({ id, label }) => [id, label])), [purposes]);
+  const visible = useMemo(() => filterPlugins(plugins, { category, purpose, query }), [plugins, category, purpose, query]);
+  const capture = useMarketLayout(mode, visible, filterTab, root, grid, toolbar);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    const controls = viewSwitch.current;
+    if (!controls) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && controls.querySelector('button:is(:hover, :focus-visible)')) setDismissViewTip(true);
+    };
+    controls.ownerDocument.addEventListener('keydown', dismiss);
+    return () => controls.ownerDocument.removeEventListener('keydown', dismiss);
+  }, []);
+
+  const manager = () => {
+    try {
+      return getPluginManager?.();
+    } catch {
+      return undefined;
+    }
+  };
+  const managerAvailable = Boolean(manager()); // Look up the local Remote facade, not its install state.
+  const recordInstall = (id: string, state: InstallState) => {
+    const next = new Map(latestInstalls.current);
+    if (state.phase === 'idle') next.delete(id);
+    else next.set(id, state);
+    latestInstalls.current = next;
+    setInstalls(next);
+  };
+  const confirmInstall = async (id: string, expected: InstallState) => {
+    const spec = installInfoFor(id)?.installSpec;
+    if (!spec || inFlight.current.has(id) || latestInstalls.current.get(id) !== expected) return;
+    inFlight.current.add(id); // Synchronous: duplicate events can precede React's disabled button.
+    recordInstall(id, { phase: 'running' });
+    try {
+      const outcome = await runInstall(manager(), spec);
+      if (mounted.current) recordInstall(id, { phase: 'done', outcome });
+    } finally {
+      inFlight.current.delete(id);
+    }
+  };
+
+  const selectCategory = (value: string) => {
+    if (value === category) return;
+    capture();
+    setCategory(value);
+  };
+  const selectPurpose = (value: string) => {
+    if (value === purpose) return;
+    capture();
+    setPurpose(value);
+  };
+  const selectFilterTab = (tab: FilterTab) => {
+    if (tab === filterTab) return;
+    capture();
+    setFilterTab(tab);
+  };
+  const onFilterKey = (event: ReactKeyboardEvent<HTMLButtonElement>, tab: FilterTab) => {
+    let next: FilterTab;
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight': next = tab === 'purpose' ? 'category' : 'purpose'; break;
+      case 'Home': next = 'purpose'; break;
+      case 'End': next = 'category'; break;
+      default: return;
+    }
+    event.preventDefault();
+    selectFilterTab(next);
+    event.currentTarget.ownerDocument.getElementById(`${filterId}-tab-${next}`)?.focus({ preventScroll: true });
+  };
+  const keepResultFocus = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+      resultCount.current?.focus({ preventScroll: true });
+    }
+  };
+  const selectMode = (value: typeof mode) => {
+    if (value === mode) return;
+    capture();
+    setMode(value);
+  };
 
   return (
-    <div className="s500-root">
+    <div className="s500-root" ref={root}>
       <div className="s500-header">
         <div className="s500-title-block">
           <h2 className="s500-title">精选插件</h2>
@@ -442,62 +559,122 @@ export function CuratedMarket({ plugins, source, updatedAt, canReturn, onReturn,
         ) : null}
       </div>
 
-      <div className="s500-toolbar">
+      <div className="s500-toolbar" ref={toolbar}>
         <input
           type="search"
+          ref={search}
           className="s500-search"
           placeholder="搜索插件，按名称或描述…"
           aria-label="搜索插件，按名称或描述"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            capture();
+            setQuery(e.currentTarget.value);
+          }}
         />
+        <div className="s500-view-switch" ref={viewSwitch} role="group" aria-label="显示方式" data-tip-dismissed={dismissViewTip || undefined}>
+          {VIEW_MODES.map(([viewMode, label]) => (
+            <button key={viewMode} type="button" aria-label={label} data-tooltip={label}
+              aria-pressed={mode === viewMode} onClick={() => selectMode(viewMode)}
+              onMouseEnter={() => setDismissViewTip(false)} onFocus={() => setDismissViewTip(false)}>
+              <ViewIcon mode={viewMode} />
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="s500-categories" role="group" aria-label="分类筛选">
-        <button
-          type="button"
-          className={`s500-chip${category === ALL_CATEGORY ? ' is-active' : ''}`}
-          aria-pressed={category === ALL_CATEGORY}
-          onClick={() => setCategory(ALL_CATEGORY)}
-        >
-          全部（{plugins.length}）
-        </button>
-        {categories.map((c) => (
-          <button
-            key={c.category}
-            type="button"
-            className={`s500-chip${category === c.category ? ' is-active' : ''}`}
-            aria-pressed={category === c.category}
-            onClick={() => setCategory(c.category)}
-          >
-            {c.category}（{c.count}）
-          </button>
+      <div className="s500-filters">
+        <div className="s500-filter-tabs" role="tablist" aria-label="插件筛选">
+          {FILTER_TABS.map(([tab, label]) => (
+            <button key={tab} type="button" role="tab" id={`${filterId}-tab-${tab}`}
+              aria-controls={`${filterId}-panel-${tab}`} aria-selected={filterTab === tab}
+              tabIndex={filterTab === tab ? 0 : -1}
+              onClick={() => selectFilterTab(tab)} onKeyDown={(event) => onFilterKey(event, tab)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {FILTER_TABS.map(([tab]) => (
+          <div key={tab} role="tabpanel" id={`${filterId}-panel-${tab}`}
+            aria-labelledby={`${filterId}-tab-${tab}`} hidden={filterTab !== tab}>
+            {filterTab === tab && (tab === 'purpose' ? (
+              <div className="s500-filter-options">
+                {[{ id: '', label: '全部用途' }, ...purposes].map(({ id, label }) => (
+                  <button key={id} type="button" className="s500-chip" data-purpose={id}
+                    aria-pressed={purpose === id} onClick={() => selectPurpose(id)}>{label}</button>
+                ))}
+              </div>
+            ) : (
+              <>
+                <p className="s500-filter-note">括号内为榜单总数</p>
+                <div className="s500-filter-options">
+                  {[{ category: ALL_CATEGORY, count: plugins.length }, ...categories].map((c) => (
+                    <button key={c.category} type="button" className="s500-chip"
+                      aria-pressed={category === c.category} onClick={() => selectCategory(c.category)}>
+                      {c.category || '全部'}（{c.count}）
+                    </button>
+                  ))}
+                </div>
+              </>
+            ))}
+          </div>
         ))}
       </div>
 
-      <div className="s500-count" aria-live="polite">
-        当前显示 {visible.length} 个精选插件
+      <div className="s500-results-summary">
+        <span className="s500-count" ref={resultCount} tabIndex={-1} aria-live="polite" aria-atomic="true">
+          当前显示 {visible.length} 个精选插件
+        </span>
+        {purpose && (
+          <button type="button" className="s500-clear-filter" aria-label={`移除用途：${purposeNames.get(purpose)}`}
+            onClick={(event) => { keepResultFocus(event); selectPurpose(''); }}>
+            用途：{purposeNames.get(purpose)} <span aria-hidden="true">×</span>
+          </button>
+        )}
+        {category && (
+          <button type="button" className="s500-clear-filter" aria-label={`移除市场分类：${category}`}
+            onClick={(event) => { keepResultFocus(event); selectCategory(ALL_CATEGORY); }}>
+            市场分类：{category} <span aria-hidden="true">×</span>
+          </button>
+        )}
       </div>
 
-      {visible.length === 0 ? (
-        <div className="s500-empty" role="status">
-          没有匹配的插件
-        </div>
-      ) : (
-        <div className="s500-grid">
-          {visible.map((p) => (
+      <div className="s500-grid" data-view={mode} ref={grid}>
+        {visible.map((p) => {
+          const state = installs.get(p.id) ?? IDLE;
+          return (
             <PluginCard
-              key={p.id || `${p.rank}-${p.name}`}
+              key={p.id}
               plugin={p}
-              getPluginManager={getPluginManager}
+              purposeNames={purposeNames}
+              state={state}
+              managerAvailable={managerAvailable}
+              onState={(next) => {
+                if (!inFlight.current.has(p.id)) recordInstall(p.id, next);
+              }}
+              onConfirm={() => void confirmInstall(p.id, state)}
               onOpenDetail={(plugin, card) => {
                 detailOpener.current = card;
                 setDetail(plugin);
               }}
             />
-          ))}
+          );
+        })}
+      </div>
+      {visible.length === 0 ? (
+        <div className="s500-empty">
+          <p>没有匹配的插件</p>
+          <button type="button" className="s500-clear-filter" onClick={(event) => {
+            if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+              search.current?.focus({ preventScroll: true });
+            }
+            capture();
+            setQuery('');
+            setPurpose('');
+            setCategory(ALL_CATEGORY);
+          }}>清除搜索与筛选</button>
         </div>
-      )}
+      ) : null}
 
       {detail ? (
         <PluginDetailModal plugin={detail} returnFocusTo={detailOpener.current} onClose={() => setDetail(null)} />

@@ -44,3 +44,13 @@ test('star formatting and url safety', () => {
   assert.equal(isSafeHttpUrl('https://github.com/x'), true);
   assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
 });
+
+test('one plugin can match several purposes independently of category and query', () => {
+  const witness = plugins.find((p) => p.id === 'yikart/AiToEarn--skills-dsh-plugin-aitoearn');
+  const conditions = { category: witness.category, query: witness.name };
+  for (const purpose of ['writing-knowledge', 'automation-integration']) {
+    assert.ok(filterPlugins(plugins, { ...conditions, purpose }).includes(witness));
+  }
+  assert.equal(filterPlugins(plugins, { ...conditions, purpose: 'safety-audit' }).length, 0);
+  assert.ok(filterPlugins(plugins, { ...conditions, purpose: '' }).includes(witness));
+});

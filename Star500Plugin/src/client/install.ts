@@ -95,6 +95,9 @@ export async function runInstall(manager: PluginManagerRemote | undefined, spec:
   if (v.application === 'cancelled') {
     return { kind: 'cancelled', message: '安装已取消，未安装。' };
   }
+  if (v.application !== 'applied' && v.application !== 'restart-required') {
+    return { kind: 'failed', message: '当前配置覆盖了安装变更，插件未生效。' };
+  }
   return {
     kind: 'installed',
     bundle: v.bundle,
