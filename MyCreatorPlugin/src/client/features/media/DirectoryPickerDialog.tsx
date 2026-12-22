@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 
 interface DirectoryEntry {
@@ -22,7 +22,7 @@ interface Props {
   onSelect: (path: string) => Promise<void>;
 }
 
-export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
+function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props & { inline?: boolean }) {
   const [listing, setListing] = useState<DirectoryListing | null>(null);
   const [folderName, setFolderName] = useState('');
   const [busy, setBusy] = useState(true);
@@ -30,7 +30,11 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
   const [error, setError] = useState('');
   const [failedListing, setFailedListing] = useState<{ path?: string } | null>(null);
   const requestId = useRef(0);
-  const dialogRef = useDialogFocus(true, onClose);
+  const close = () => { if (!selecting) onClose(); };
+  const dialogRef = useDialogFocus(!inline, close);
+  const heading = useId();
+  const inlineHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { if (inline) inlineHeading.current?.focus(); }, [inline]);
 
   const load = useCallback(async (path?: string) => {
     const id = ++requestId.current;
@@ -50,26 +54,32 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
     }
   }, [call, t]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { requestId.current++; };
+  }, [load]);
 
   const createFolder = async () => {
     const name = folderName.trim();
-    if (!listing || !name) return;
+    if (!listing || !name || failedListing) return;
+    const id = ++requestId.current;
     setBusy(true);
     setError('');
     setFailedListing(null);
     try {
       const result = await call('create_output_directory', { path: listing.path, name });
+      if (id !== requestId.current) return;
       setFolderName('');
       await load(result.path);
     } catch (cause: any) {
+      if (id !== requestId.current) return;
       setError(cause?.message || t('directoryCreateFailed'));
       setBusy(false);
     }
   };
 
   const choose = async () => {
-    if (!listing) return;
+    if (!listing || failedListing) return;
     setSelecting(true);
     setError('');
     setFailedListing(null);
@@ -81,14 +91,11 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
     }
   };
 
-  return (
-    <div className="mc-modal-backdrop" role="presentation" onClick={(e) => {
-      if (e.target === e.currentTarget && !selecting) onClose();
-    }}>
-      <div className="mc-modal mc-directory-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('chooseSaveDirectory')}>
+  const contents = (
+    <>
         <div className="mc-modal-head">
-          <span>{t('chooseSaveDirectory')}</span>
-          <button type="button" className="mc-btn" disabled={selecting} onClick={onClose}>{t('close')}</button>
+          {inline ? <h3 id={heading} ref={inlineHeading} tabIndex={-1}>{t('chooseSaveDirectory')}</h3> : <span>{t('chooseSaveDirectory')}</span>}
+          <button type="button" className="mc-btn" disabled={selecting} onClick={close}>{t('close')}</button>
         </div>
         <div className="mc-modal-body">
           {error ? <div className="mc-notice error" role="alert">
@@ -122,23 +129,49 @@ export function DirectoryPickerDialog({ t, call, onClose, onSelect }: Props) {
               onChange={(e) => setFolderName(e.target.value)}
               placeholder={t('folderNamePlaceholder')}
               aria-label={t('newFolder')}
-              disabled={busy || selecting || !listing}
+              disabled={busy || selecting || !listing || !!failedListing}
             />
-            <button type="button" className="mc-btn" disabled={busy || selecting || !listing || !folderName.trim()} onClick={() => void createFolder()}>
+            <button type="button" className="mc-btn" disabled={busy || selecting || !listing || !!failedListing || !folderName.trim()} onClick={() => void createFolder()}>
               {t('createFolder')}
             </button>
           </div>
           <div className="mc-modal-foot">
             <span className="mc-meta">{t('chooseSaveDirectoryHint')}</span>
             <div className="mc-row">
-              <button type="button" className="mc-btn" disabled={selecting} onClick={onClose}>{t('cancel')}</button>
-              <button type="button" className="mc-btn primary" disabled={busy || selecting || !listing} onClick={() => void choose()}>
+              <button type="button" className="mc-btn" disabled={selecting} onClick={close}>{t('cancel')}</button>
+              <button type="button" className="mc-btn primary" disabled={busy || selecting || !listing || !!failedListing} onClick={() => void choose()}>
                 {selecting ? t('savingFiles') : t('selectThisDirectory')}
               </button>
             </div>
           </div>
         </div>
+    </>
+  );
+  if (inline) return (
+    <section className="mc-novel-directory-picker" aria-labelledby={heading} onKeyDown={(event) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !selecting) {
+        event.preventDefault();
+        close();
+      }
+    }}>
+      {contents}
+    </section>
+  );
+  return (
+    <div className="mc-modal-backdrop" role="presentation" onClick={(event) => {
+      if (event.target === event.currentTarget) close();
+    }}>
+      <div className="mc-modal mc-directory-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('chooseSaveDirectory')}>
+        {contents}
       </div>
     </div>
   );
+}
+
+export function DirectoryPickerDialog(props: Props) {
+  return <DirectoryPicker {...props} />;
+}
+
+export function InlineDirectoryPicker(props: Props) {
+  return <DirectoryPicker {...props} inline />;
 }

@@ -6,9 +6,10 @@
  * - AI 阶段只通过既有 ctx.sessionController.state/prompt/wait 派发，产物写 run 目录；
  * - 账本以磁盘 run.json 为准，后台执行优先注册 ctx.jobs（缺失时插件内降级）。
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDshSessionWaitDeadline, NOVEL_SESSION_WAIT_MINUTES, NOVEL_SESSION_WAIT_MS } from '../session/wait-budget.ts';
 import { NovelError, novelErrorPayload } from './errors.ts';
 import {
   countReadableChars,
@@ -26,6 +27,7 @@ import {
   markStage,
   newRunId,
   readRun,
+  runFile,
   resetStagesFrom,
   summarizeRun,
   touchRun,
@@ -34,6 +36,11 @@ import {
   type NovelStageRecord,
 } from './ledger.ts';
 import { writeProjection } from './projection.ts';
+import { novelTemplateDefaultInstruction } from './templates.ts';
+import {
+  OUTLINE_CANDIDATE_ARTIFACT, OUTLINE_CONTEXT_ARTIFACT, outlinePreparationPrompt, parsePreparedOutline,
+  prepareOutlineContext, publishPreparedOutline,
+} from './outline-preparation.ts';
 import {
   parseJsonLoose,
   validateDeltaFromValue,
@@ -69,8 +76,6 @@ import {
   writeNovelState,
   listFilePathsRecursive,
 } from './store.ts';
-
-export const SESSION_WAIT_TIMEOUT_MS = 120_000;
 
 function abortError(): Error {
   const error = new Error('aborted');
@@ -157,24 +162,45 @@ function requireSessionController(ctx: any): any {
   return controller;
 }
 
-async function dispatchSessionPhase(
-  ctx: any,
-  options: { sessionId: string; text: string; signal: AbortSignal; timeoutMs?: number; beforePrompt?: () => Promise<void> },
-): Promise<SessionWaitResult> {
-  const controller = requireSessionController(ctx);
-  const { sessionId, text, signal } = options;
+async function readDispatchState(controller: any, sessionId: string, signal?: AbortSignal) {
   let state: any;
   try {
     state = await raceAbort(Promise.resolve(controller.state({ sessionId }, signal)), signal);
   } catch (error: any) {
-    if (isAbortError(error) || signal.aborted) throw abortError();
+    if (isAbortError(error) || signal?.aborted) throw abortError();
     throw new NovelError('novel_session_state_failed', `无法读取会话状态：${error?.message || error}`);
   }
-  const cursor = state?.cursor;
-  if (!Number.isSafeInteger(cursor)) {
+  if (!Number.isSafeInteger(state?.cursor)) {
     throw new NovelError('novel_session_state_invalid', '会话状态未返回有效 cursor');
   }
+  return state;
+}
+
+function assertDispatchIdle(state: any, preparing = false): void {
+  if (state.running === true || state.queue?.length || state.pendingInput?.length) {
+    throw new NovelError(preparing ? 'novel_outline_session_busy' : 'novel_session_busy_retry',
+      '作品会话仍有运行、排队或待处理的输入。请先查看对话，处理后从该阶段恢复。');
+  }
+}
+
+function novelWaitDeadline(): NovelError {
+  return new NovelError('novel_session_timeout',
+    `等待 AI 会话超时（${NOVEL_SESSION_WAIT_MINUTES} 分钟）。原会话可能仍在处理，请先查看对话，再从该阶段恢复。`,
+    { reason: 'timeout', timeoutMs: NOVEL_SESSION_WAIT_MS });
+}
+
+async function dispatchSessionPhase(
+  ctx: any,
+  options: { sessionId: string; text: string; signal: AbortSignal; beforePrompt?: () => Promise<void>; requireIdle?: 'brief' | 'resume' },
+): Promise<SessionWaitResult> {
+  const controller = requireSessionController(ctx);
+  const { sessionId, text, signal } = options;
+  const state = await readDispatchState(controller, sessionId, signal);
+  if (options.requireIdle) {
+    assertDispatchIdle(state, options.requireIdle === 'brief');
+  }
   await options.beforePrompt?.();
+  const cursor = state.cursor;
   signal.throwIfAborted();
   const requestId = randomUUID();
   try {
@@ -193,26 +219,24 @@ async function dispatchSessionPhase(
     result = await raceAbort(Promise.resolve(controller.wait({
       sessionId,
       afterSeq: cursor,
-      timeoutMs: options.timeoutMs ?? SESSION_WAIT_TIMEOUT_MS,
+      timeoutMs: NOVEL_SESSION_WAIT_MS,
       maxMessages: 1,
     }, signal)), signal);
   } catch (error: any) {
     if (isAbortError(error) || signal.aborted) throw abortError();
+    if (isDshSessionWaitDeadline(error)) throw novelWaitDeadline();
     throw new NovelError('novel_session_wait_failed', `等待会话失败：${error?.message || error}`);
   }
   if (signal.aborted) throw abortError();
   const reason = typeof result?.reason === 'string' ? result.reason : 'incomplete';
+  if (reason === 'timeout') throw novelWaitDeadline();
   if (reason !== 'idle') {
     const code = reason === 'input-required'
       ? 'novel_session_input_required'
-      : reason === 'timeout'
-        ? 'novel_session_timeout'
-        : 'novel_session_incomplete';
+      : 'novel_session_incomplete';
     const message = reason === 'input-required'
       ? 'AI 会话需要你确认或回答（input-required），请查看对话后从失败阶段重试'
-      : reason === 'timeout'
-        ? '等待 AI 会话超时（120 秒），可从失败阶段重试'
-        : `会话等待未完成（${reason}）`;
+      : `会话等待未完成（${reason}）`;
     throw new NovelError(code, message, { reason });
   }
   const textResult = extractAssistantText(result?.output);
@@ -332,10 +356,23 @@ interface StageOutcome {
   currentStage?: NovelStageId;
 }
 
+interface NovelStartInput {
+  action: unknown;
+  chapter: unknown;
+  instruction?: unknown;
+  sessionId?: unknown;
+  quick?: unknown;
+  expectedStateRevision?: unknown;
+  requestId?: unknown;
+}
+
 export interface NovelService {
   status(workspace: string): Record<string, any>;
   runStatus(workspace: string, runId?: string): Record<string, any>;
-  start(workspace: string, input: { action: unknown; chapter: unknown; instruction?: unknown; sessionId?: unknown }): Promise<Record<string, any>>;
+  assertEditorWritable(workspace: string, path: unknown): void;
+  /** True while a chapter run is queued, running, awaiting commit or has a pending projection. */
+  hasActiveRun(workspace: string): boolean;
+  start(workspace: string, input: NovelStartInput): Promise<Record<string, any>>;
   resume(workspace: string, runId: string): Promise<Record<string, any>>;
   cancel(workspace: string, runId: string): Promise<Record<string, any>>;
   commit(workspace: string, input: {
@@ -349,6 +386,8 @@ export interface NovelService {
   rebuild(workspace: string, runId?: string): Promise<Record<string, any>>;
 }
 
+const ACTIVE_RUN_STATUSES: readonly string[] = ['queued', 'running', 'awaiting_commit', 'projection_pending'];
+
 function workspacePath(workspace: string): string {
   return String(workspace || '').trim();
 }
@@ -361,6 +400,7 @@ function ensureWorkspaceDir(root: string): void {
 export function createNovelService(ctx: any, options: {
   assertSession?: (root: string, sessionId: string, signal?: AbortSignal) => Promise<void>;
   assertRunRoot?: (root: string) => Promise<void>;
+  templateForRoot?: (root: string) => Promise<{ templateId: string; templateVersion: number } | undefined>;
 } = {}): NovelService {
   const activeControllers = new Map<string, AbortController>();
   const activePromises = new Map<string, Promise<void>>();
@@ -383,6 +423,14 @@ export function createNovelService(ctx: any, options: {
 
   function currentRuns(root: string): Record<string, any>[] {
     return listRuns(root).map((run) => snapshotRun(root, run));
+  }
+
+  function assertEditorWritable(root: string, rawPath: unknown): void {
+    if (typeof rawPath !== 'string' || !/^(?:大纲\/|设定\/|追踪\/|正文\/|正文\.md$)/iu.test(rawPath.trim())) return;
+    if (listRuns(root).some((run) => activeControllers.has(activeKey(root, run.runId)) && run.status === 'running'
+      && (run.currentStage === 'draft' || run.currentStage === 'review'))) {
+      throw new NovelError('novel_editor_run_busy', '正在起草或审稿，暂不能保存创作资料。请保留草稿，等待当前阶段结束后再保存。');
+    }
   }
 
   function readRunArtifactOrNull(root: string, runId: string, name: string): string | null {
@@ -415,7 +463,7 @@ export function createNovelService(ctx: any, options: {
     touchRun(root, run, 'cancelled', reason);
   }
 
-  async function stageBrief(root: string, run: NovelRunRecord): Promise<StageOutcome> {
+  async function stageBrief(root: string, run: NovelRunRecord, signal: AbortSignal): Promise<StageOutcome> {
     const state = readNovelState(root);
     if (state.state_revision !== run.stateRevisionAtStart) {
       throw new NovelError('state_revision_conflict', `状态版本已变化（运行起始 rev ${run.stateRevisionAtStart}，当前 rev ${state.state_revision}），请重新发起运行`);
@@ -425,10 +473,63 @@ export function createNovelService(ctx: any, options: {
         throw new NovelError('novel_chapter_missing', `第 ${run.chapter} 章正文章节不存在，无法${run.action === 'review_chapter' ? '审校' : '重写'}`);
       }
     }
-    const outline = readOutlineState(root, run.chapter);
+    let outline = readOutlineState(root, run.chapter);
+    let prepared = false;
+    if (run.quickRequest && outline.reason === 'missing' && outline.candidates.length === 0) {
+      const template = await options.templateForRoot?.(root);
+      if (!template || template.templateId !== run.quickRequest.templateId || template.templateVersion !== run.quickRequest.templateVersion) {
+        throw new NovelError('novel_quick_template_required', '此运行绑定的小说模板不可用，不能自动生成细纲。');
+      }
+      const context = await prepareOutlineContext(root, state, run.chapter, run.instruction, signal);
+      markStage(run, 'brief', 'running', { startedAt: run.stages.brief.startedAt, summary: '本章没有细纲，正在准备目标章的细纲' });
+      writeRunArtifact(root, run.runId, OUTLINE_CONTEXT_ARTIFACT, `${JSON.stringify(context, null, 2)}\n`);
+      addArtifact(run, OUTLINE_CONTEXT_ARTIFACT);
+      touchRun(root, run, 'brief:preparing');
+      let text: string | undefined;
+      const previous = readRunArtifactOrNull(root, run.runId, OUTLINE_CANDIDATE_ARTIFACT);
+      if (previous) {
+        try {
+          const candidate = JSON.parse(previous);
+          if (candidate.contextDigest === context.digest && typeof candidate.text === 'string') {
+            parsePreparedOutline(candidate.text, run.runId, run.chapter);
+            text = candidate.text;
+          }
+        } catch { /* an old or malformed candidate is not reusable */ }
+      }
+      if (text === undefined) {
+        const waited = await dispatchSessionPhase(ctx, {
+          sessionId: run.sessionId, text: outlinePreparationPrompt(run.runId, context), signal, requireIdle: 'brief',
+          beforePrompt: async () => {
+            await options.assertRunRoot?.(root);
+            await options.assertSession?.(root, run.sessionId, signal);
+            if (findOutlineCandidates(root, run.chapter).length) {
+              throw new NovelError('novel_outline_conflict', '准备细纲时作者已创建同章文件；未投递提示词，请检查后恢复。');
+            }
+          },
+        });
+        text = waited.text;
+      }
+      await options.assertRunRoot?.(root);
+      signal.throwIfAborted();
+      const markdown = parsePreparedOutline(text, run.runId, run.chapter);
+      const now = readNovelState(root);
+      if (now.state_revision !== run.stateRevisionAtStart || now.last_chapter + 1 !== run.chapter) {
+        throw new NovelError('state_revision_conflict', '作品进度已变化，未采用候选细纲。请刷新后重新发起。');
+      }
+      const updated = await prepareOutlineContext(root, now, run.chapter, run.instruction, signal);
+      if (updated.digest !== context.digest) {
+        throw new NovelError('novel_outline_source_changed', '准备细纲期间创作资料已改变，未采用候选。请从细纲阶段重试。');
+      }
+      writeRunArtifact(root, run.runId, OUTLINE_CANDIDATE_ARTIFACT, `${JSON.stringify({ contextDigest: context.digest, text, markdown }, null, 2)}\n`);
+      addArtifact(run, OUTLINE_CANDIDATE_ARTIFACT);
+      touchRun(root, run, 'brief:validated');
+      publishPreparedOutline(root, run.chapter, markdown, signal);
+      outline = readOutlineState(root, run.chapter);
+      prepared = true;
+    }
     if (!outline.ready) throw new NovelError('novel_brief_invalid', stageErrorMessage(outline), { outline });
     run.outlinePath = outline.path || undefined;
-    return { stageStatus: 'succeeded', summary: `第 ${run.chapter} 章 · ${outline.path} · ${outline.chars} 字` };
+    return { stageStatus: 'succeeded', summary: `${prepared ? '已准备细纲 · ' : ''}第 ${run.chapter} 章 · ${outline.path} · ${outline.chars} 字` };
   }
 
   async function stageContextPack(root: string, run: NovelRunRecord): Promise<StageOutcome> {
@@ -461,6 +562,7 @@ export function createNovelService(ctx: any, options: {
     const prompt = buildDraftPrompt({ rootDir: root, run });
     const waited = await dispatchSessionPhase(ctx, {
       sessionId: run.sessionId, text: prompt, signal,
+      requireIdle: run.history?.some((entry) => entry.event === 'resume') ? 'resume' : undefined,
       beforePrompt: async () => {
         await options.assertRunRoot?.(root);
         await options.assertSession?.(root, run.sessionId, signal);
@@ -505,6 +607,7 @@ export function createNovelService(ctx: any, options: {
     const prompt = buildReviewPrompt({ rootDir: root, run });
     await dispatchSessionPhase(ctx, {
       sessionId: run.sessionId, text: prompt, signal,
+      requireIdle: run.history?.some((entry) => entry.event === 'resume') ? 'resume' : undefined,
       beforePrompt: async () => {
         await options.assertRunRoot?.(root);
         await options.assertSession?.(root, run.sessionId, signal);
@@ -603,7 +706,7 @@ export function createNovelService(ctx: any, options: {
   }
 
   const stageRunners: Record<NovelStageId, (root: string, run: NovelRunRecord, signal: AbortSignal) => Promise<StageOutcome>> = {
-    brief: (root, run) => stageBrief(root, run),
+    brief: (root, run, signal) => stageBrief(root, run, signal),
     context_pack: (root, run) => stageContextPack(root, run),
     draft: (root, run, signal) => stageDraft(root, run, signal),
     checks: (root, run) => stageChecks(root, run),
@@ -872,13 +975,44 @@ export function createNovelService(ctx: any, options: {
     return { action, chapter, instruction, sessionId };
   }
 
-  async function start(workspace: string, input: { action: unknown; chapter: unknown; instruction?: unknown; sessionId?: unknown }): Promise<Record<string, any>> {
+  async function start(workspace: string, input: NovelStartInput): Promise<Record<string, any>> {
     const root = workspacePath(workspace);
     ensureWorkspaceDir(root);
     const parsed = parseStartInput(input);
+    const quick = input.quick === true;
+    const expected = input.expectedStateRevision;
+    const requestId = input.requestId;
+    let requestRunId: string | undefined;
+    if (quick) {
+      if (parsed.action !== 'write_next' || typeof expected !== 'number' || !Number.isSafeInteger(expected) || expected < 0
+        || typeof requestId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/u.test(requestId)) {
+        throw new NovelError('novel_quick_request_invalid', '快捷生成需要合法的目标章号、作品进度和生成请求标识。');
+      }
+      requestRunId = `r-quick-${createHash('sha256').update(requestId).digest('hex').slice(0, 40)}`;
+    }
     return withLock(`start:${root}`, async () => {
+      if (quick && requestRunId && existsSync(runFile(root, requestRunId))) {
+        const existing = readRun(root, requestRunId);
+        if (existing.quickRequest?.id !== requestId || existing.quickRequest?.instruction !== parsed.instruction
+          || existing.chapter !== parsed.chapter || existing.stateRevisionAtStart !== expected || existing.sessionId !== parsed.sessionId) {
+          throw new NovelError('novel_quick_request_conflict', '该生成请求标识已用于不同的章节、会话或写作要求。');
+        }
+        return { run: snapshotRun(root, existing), runId: existing.runId, reused: true };
+      }
       await options.assertSession?.(root, parsed.sessionId);
       const state = readNovelState(root);
+      let quickRequest: NovelRunRecord['quickRequest'];
+      let instruction = parsed.instruction;
+      if (quick) {
+        const template = await options.templateForRoot?.(root);
+        const defaultInstruction = template && novelTemplateDefaultInstruction(template.templateId, template.templateVersion);
+        if (!template || !defaultInstruction) throw new NovelError('novel_quick_template_required', '只有内置武侠模板作品支持快捷生成。');
+        if (state.state_revision !== expected || state.last_chapter + 1 !== parsed.chapter) {
+          throw new NovelError('state_revision_conflict', '作品进度已变化；请刷新确认下一目标章，不会自动顺延请求。');
+        }
+        quickRequest = { id: requestId as string, ...template, instruction };
+        if (!instruction) instruction = defaultInstruction;
+      }
       const runs = listRuns(root);
       const busy = runs.find((run) => ['queued', 'running', 'awaiting_commit'].includes(run.status));
       if (busy) {
@@ -894,18 +1028,21 @@ export function createNovelService(ctx: any, options: {
         }
       }
       const outline = readOutlineState(root, parsed.chapter);
-      if (!outline.ready) throw new NovelError('novel_brief_invalid', stageErrorMessage(outline), { outline });
+      if (!outline.ready && !(quick && outline.reason === 'missing' && outline.candidates.length === 0)) {
+        throw new NovelError('novel_brief_invalid', stageErrorMessage(outline), { outline });
+      }
 
       const now = new Date();
       const run = createRun({
-        runId: newRunId(now),
+        runId: requestRunId || newRunId(now),
         action: parsed.action,
         chapter: parsed.chapter,
-        instruction: parsed.instruction,
+        instruction,
         sessionId: parsed.sessionId,
         stateRevisionAtStart: state.state_revision,
         now,
       });
+      if (quickRequest) run.quickRequest = quickRequest;
       writeRun(root, run, now);
       launch(root, run.runId);
       return {
@@ -919,6 +1056,10 @@ export function createNovelService(ctx: any, options: {
     const root = workspacePath(workspace);
     ensureWorkspaceDir(root);
     if (!runId) throw new NovelError('novel_run_id_required', 'runId is required');
+    return withLock(`start:${root}`, () => resumeRun(root, runId));
+  }
+
+  async function resumeRun(root: string, runId: string): Promise<Record<string, any>> {
     const run = readRun(root, runId);
     const key = activeKey(root, runId);
     if (activeControllers.has(key)) {
@@ -926,6 +1067,14 @@ export function createNovelService(ctx: any, options: {
     }
     if (run.status === 'awaiting_commit' || run.status === 'succeeded') {
       return { run: snapshotRun(root, run), runId: run.runId, resumed: false };
+    }
+    const other = listRuns(root).find((item) => item.runId !== runId && ['queued', 'running', 'awaiting_commit', 'projection_pending'].includes(item.status));
+    if (other) throw new NovelError('novel_run_busy', `此作品已有未完成的运行（${other.runId}），请先处理或取消。`);
+    if (run.quickRequest && run.status !== 'projection_pending') {
+      const state = readNovelState(root);
+      if (state.state_revision !== run.stateRevisionAtStart || state.last_chapter + 1 !== run.chapter) {
+        throw new NovelError('state_revision_conflict', '作品进度已变化，不能继续此旧运行。请刷新后重新选择目标章。');
+      }
     }
     if (run.action !== 'review_chapter' && !run.sessionId) {
       throw new NovelError('novel_session_required', '运行缺少会话，无法恢复 AI 阶段');
@@ -940,6 +1089,9 @@ export function createNovelService(ctx: any, options: {
       resetStagesFrom(run, 'review');
     }
     const first = firstIncompleteStage(run) || 'brief';
+    if (run.status !== 'projection_pending' && first !== 'commit' && first !== 'projection') {
+      assertDispatchIdle(await readDispatchState(requireSessionController(ctx), run.sessionId, new AbortController().signal));
+    }
     if (run.status !== 'projection_pending') {
       resetStagesFrom(run, first);
       // 如果前面是 commit succeeded 但 projection 没开始，resetStagesFrom(projection) 不会动 commit
@@ -1083,6 +1235,7 @@ export function createNovelService(ctx: any, options: {
   }
 
   return {
+    assertEditorWritable,
     status(workspace: string) {
       return buildStatus(workspacePath(workspace));
     },
@@ -1094,6 +1247,12 @@ export function createNovelService(ctx: any, options: {
       if (runId) run = runs.find((item) => item.runId === runId) || snapshotRun(root, readRun(root, runId));
       else run = runs[0] || null;
       return { run, runs };
+    },
+    /** True while a chapter run is queued, running, awaiting commit or has a pending projection. */
+    hasActiveRun(workspace: string): boolean {
+      const root = workspacePath(workspace);
+      if (!root || !existsSync(root)) return false;
+      return listRuns(root).some((run) => ACTIVE_RUN_STATUSES.includes(run.status));
     },
     start,
     resume,

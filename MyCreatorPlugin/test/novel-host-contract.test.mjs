@@ -126,8 +126,8 @@ async function pollRun(host, runId, stops, timeoutMs = 5000) {
   throw new Error(`run did not reach ${stops.join('/')}: ${JSON.stringify(last)}`);
 }
 
-async function createWork(host, path, { novelId = NOVEL_ID, title = '长街旧事' } = {}) {
-  const { data } = await host.callApi('novel_library_create', { novelId, title, path, confirm: true });
+async function createWork(host, path, { novelId = NOVEL_ID, title = '长街旧事', templateId } = {}) {
+  const { data } = await host.callApi('novel_library_create', { novelId, title, path, templateId, confirm: true });
   assert.equal(data.ok, true, JSON.stringify(data.error));
   assert.equal(data.work.novelId, novelId);
   return data.work;
@@ -140,8 +140,8 @@ async function scaffoldReady(host, workspace) {
   return session;
 }
 
-function goodDraft(seed = 17) {
-  return '# 第1章 开端\n\n' + randomProse(2400, seed) + '\n\n' + randomProse(400, seed + 1);
+function goodDraft(seed = 17, chapter = 1) {
+  return `# 第${chapter}章 开端\n\n` + randomProse(2400, seed) + '\n\n' + randomProse(400, seed + 1);
 }
 function deltaJson(summary = '沈砚在长街发现玉佩裂纹。') {
   return JSON.stringify({
@@ -157,6 +157,7 @@ function deltaJson(summary = '沈砚在长街发现玉佩裂纹。') {
 
 function createSessionDriver() {
   let cursor = 100;
+  let briefResponse = null;
   const prompts = [];
   const waits = [];
   const state = {
@@ -166,19 +167,33 @@ function createSessionDriver() {
     delta: null,
     onDraft: null,
     onReview: null,
+    onBrief: null,
+    sessionState: {},
+    waitLatencyMs: 0,
     waitBlockReview: false,
     waitTimeoutReview: false,
   };
   const controller = {
-    async state(request) { return { cursor }; },
+    async state(request) { return { cursor, ...state.sessionState }; },
     async prompt(request) {
       const text = request?.content?.[0]?.text || '';
       prompts.push({ request, text });
       const dirMatch = text.match(/运行目录（绝对路径）：(.+)/);
       const runDir = dirMatch?.[1]?.trim();
-      if (text.includes('· 起草（runId')) {
+      const brief = /第 (\d+) 章 · 准备细纲（runId: ([^）\r\n]+)）/.exec(text);
+      if (brief) {
+        const chapter = Number(brief[1]);
+        const outline = {
+          runId: brief[2], chapter,
+          goal: '信差在渡口封锁之前找到丢失的路线图，通知村里来不及上船的人。',
+          conflict: '渡头船主只答应先走一船，他必须在交信与回到村口的承诺之间选择。',
+          events: '他听出暗号不对，借空船引走盯梢，随木匠找到旧栈桥上的缺口。',
+          hook: '他在火光里认出一只熟悉的灯笼，却发现提灯的人承担着另一份旧约。',
+        };
+        briefResponse = state.onBrief ? await state.onBrief({ outline, text }) : assistantResult(JSON.stringify(outline));
+      } else if (text.includes('· 起草（runId')) {
         if (state.onDraft) await state.onDraft({ text, runDir });
-        else await writeFile(join(runDir, 'draft.md'), goodDraft(state.draftSeed), 'utf8');
+        else await writeFile(join(runDir, 'draft.md'), goodDraft(state.draftSeed, Number(/第 (\d+) 章/.exec(text)?.[1] || 1)), 'utf8');
       } else if (text.includes('· 带证据审稿（runId')) {
         if (state.onReview) await state.onReview({ text, runDir });
         else {
@@ -196,6 +211,12 @@ function createSessionDriver() {
     },
     async wait(params, signal) {
       waits.push(params);
+      if (state.waitLatencyMs >= params.timeoutMs) return { reason: 'timeout' };
+      if (briefResponse) {
+        const response = briefResponse;
+        briefResponse = null;
+        return typeof response === 'function' ? response(signal) : response;
+      }
       if (state.waitBlockReview && state.reviewWaiting) {
         return new Promise((resolve, reject) => {
           const fail = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
@@ -209,6 +230,178 @@ function createSessionDriver() {
   };
   return { controller, prompts, waits, state };
 }
+
+function quickIntent(chapter, revision, requestId) {
+  return { novelId: NOVEL_ID, quick: true, runAction: 'write_next', chapter, expectedStateRevision: revision, requestId, sessionId: SESSION_ID };
+}
+
+async function createWuxia(t) {
+  const workspace = await mkdtemp(join(tmpdir(), 'mc-wuxia-flow-'));
+  t.after(() => rm(workspace, { recursive: true, force: true }));
+  const driver = createSessionDriver();
+  const host = await setupHost(t, { sessionController: driver.controller });
+  const work = await createWork(host, workspace, { templateId: 'wuxia-jinyong' });
+  host.addSession(work.workspaceId, SESSION_ID);
+  assert.equal(work.templateId, 'wuxia-jinyong');
+  return { workspace, driver, host };
+}
+
+async function commitFirst(host) {
+  const { data } = await host.callApi('novel_run_start', quickIntent(1, 0, 'quick-first-commit'));
+  assert.equal(data.ok, true, JSON.stringify(data.error));
+  await pollRun(host, data.runId, ['awaiting_commit']);
+  const committed = await host.callApi('novel_commit', { novelId: NOVEL_ID, runId: data.runId, expectedStateRevision: 0, acceptedArtifact: 'draft.md' });
+  assert.equal(committed.data.ok, true, JSON.stringify(committed.data.error));
+  return data.runId;
+}
+
+test('武侠快捷生成：首章已有细纲，下一章缺失时同一运行补齐，不重跑或自动提交', async (t) => {
+  const { workspace, driver, host } = await createWuxia(t);
+  const status = (await host.callApi('novel_status', { novelId: NOVEL_ID })).data;
+  assert.equal(status.templateId, 'wuxia-jinyong');
+  assert.equal(status.outline.ready, true);
+  const first = quickIntent(1, 0, 'quick-first-chapter');
+  const calls = await Promise.all([host.callApi('novel_run_start', first), host.callApi('novel_run_start', first)]);
+  assert.equal(calls[0].data.ok, true);
+  const runId = calls[0].data.runId;
+  assert.equal(calls[1].data.runId, runId);
+  assert.equal(calls.filter(({ data }) => data.reused).length, 1);
+  const firstRun = await pollRun(host, runId, ['awaiting_commit']);
+  assert.ok(firstRun.instruction.trim());
+  assert.equal(driver.prompts.filter(({ text }) => text.includes('准备细纲')).length, 0);
+  const empty = (await host.callApi('novel_committed_summary', { novelId: NOVEL_ID })).data;
+  assert.deepEqual(empty, { ok: true, chapters: [], counts: { chapterCount: 0, totalWords: 0 } });
+  const committed = await host.callApi('novel_commit', { novelId: NOVEL_ID, runId, expectedStateRevision: 0 });
+  assert.equal(committed.data.ok, true, JSON.stringify(committed.data.error));
+  assert.equal((await host.callApi('novel_run_start', first)).data.runId, runId, 'acknowledgement can be replayed even after commit');
+  assert.equal((await host.callApi('novel_run_start', quickIntent(1, 0, 'quick-stale-title'))).data.error.code, 'state_revision_conflict');
+  assert.equal((await host.callApi('novel_run_start', { ...first, instruction: '已修改' })).data.error.code, 'novel_quick_request_conflict');
+
+  let notifyDraft;
+  let allowDraft;
+  const enteredDraft = new Promise((resolve) => { notifyDraft = resolve; });
+  const finishDraft = new Promise((resolve) => { allowDraft = resolve; });
+  driver.state.onDraft = async ({ runDir }) => {
+    notifyDraft();
+    await finishDraft;
+    await writeFile(join(runDir, 'draft.md'), goodDraft(21, 2), 'utf8');
+  };
+
+  const next = await host.callApi('novel_run_start', { ...quickIntent(2, 1, 'quick-next-chapter'), instruction: '保留信差的犹豫，不直接交代密信来源。' });
+  assert.equal(next.data.ok, true, JSON.stringify(next.data.error));
+  await Promise.race([enteredDraft, new Promise((_, reject) => setTimeout(() => reject(new Error('未开始第 2 章起草')), 4000).unref())]);
+  try {
+    const save = await host.callApi('novel_file_write', { novelId: NOVEL_ID, path: '大纲/细纲_第002章.md', content: '作者应保留在编辑器中的草稿' });
+    assert.equal(save.data.error.code, 'novel_editor_run_busy');
+  } finally { allowDraft(); }
+  const secondRun = await pollRun(host, next.data.runId, ['awaiting_commit', 'failed']);
+  assert.equal(secondRun.status, 'awaiting_commit', JSON.stringify(secondRun.error));
+  assert.match(secondRun.stages.brief.summary, /已准备细纲/);
+  assert.ok(secondRun.artifacts.includes('brief-context.json'));
+  assert.ok(secondRun.artifacts.includes('brief-candidate.json'));
+  const briefPrompt = driver.prompts.find(({ text }) => text.includes('准备细纲'))?.text || '';
+  assert.match(briefPrompt, /撤村|撤离/);
+  assert.match(briefPrompt, /第2章交代玉佩来历/);
+  assert.match(briefPrompt, /保留信差的犹豫/);
+  assert.match(await readFile(join(workspace, '大纲/细纲_第002章.md'), 'utf8'), /结尾钩子/);
+  assert.equal(existsSync(join(workspace, '正文/第002章.md')), false);
+  assert.equal(existsSync(join(workspace, '大纲/细纲_第003章.md')), false);
+  assert.equal(driver.prompts.length, 5);
+  const summary = (await host.callApi('novel_committed_summary', { novelId: NOVEL_ID })).data;
+  assert.deepEqual(summary.chapters.map((item) => item.chapter), [1]);
+  assert.equal(summary.counts.totalWords, summary.chapters[0].words);
+  assert.equal(((await host.callApi('novel_library_list')).data.works[0]).totalWords, summary.counts.totalWords);
+  const standalonePath = join(workspace, '正文/第002章.md');
+  await writeFile(standalonePath, '作者先前独立写下的第二章。', 'utf8');
+  const denied = await host.callApi('novel_commit', { novelId: NOVEL_ID, runId: next.data.runId, expectedStateRevision: 1 });
+  assert.equal(denied.data.error.code, 'novel_quick_body_conflict');
+  assert.equal(await readFile(standalonePath, 'utf8'), '作者先前独立写下的第二章。');
+});
+
+test('武侠补细纲：只补完全缺失项，错误章号、空壳与作者并发文件不覆盖', async (t) => {
+  const { workspace, driver, host } = await createWuxia(t);
+  await commitFirst(host);
+  const second = join(workspace, '大纲/细纲_第002章.md');
+  await writeFile(second, '# 第2章 细纲\n\n- 本章目标：');
+  const shell = await host.callApi('novel_run_start', quickIntent(2, 1, 'quick-shell-chapter'));
+  assert.equal(shell.data.error.code, 'novel_brief_invalid');
+  assert.equal(driver.prompts.length, 2);
+  await rm(second);
+  driver.state.onBrief = ({ outline }) => assistantResult(JSON.stringify({ ...outline, chapter: 3 }));
+  const bad = await host.callApi('novel_run_start', quickIntent(2, 1, 'quick-bad-outline'));
+  const failed = await pollRun(host, bad.data.runId, ['failed']);
+  assert.equal(failed.error.code, 'novel_outline_candidate_invalid');
+  assert.equal(existsSync(second), false);
+  assert.equal(existsSync(join(workspace, '正文/第002章.md')), false);
+  assert.equal(driver.prompts.length, 3);
+
+  const author = '# 第2章 细纲\n\n作者已确认的版本。' + randomProse(110);
+  const alternate = join(workspace, '大纲/细纲_第2章.md');
+  driver.state.onBrief = async ({ outline }) => {
+    await writeFile(alternate, author);
+    return assistantResult(JSON.stringify(outline));
+  };
+  assert.equal((await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId: bad.data.runId })).data.ok, true);
+  const conflict = await pollRun(host, bad.data.runId, ['failed']);
+  assert.equal(conflict.error.code, 'novel_outline_conflict');
+  assert.equal(await readFile(alternate, 'utf8'), author);
+  assert.equal(existsSync(second), false);
+  assert.equal((await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId: bad.data.runId })).data.ok, true);
+  const recovered = await pollRun(host, bad.data.runId, ['awaiting_commit', 'failed']);
+  assert.equal(recovered.status, 'awaiting_commit', JSON.stringify(recovered.error));
+  assert.equal(driver.prompts.filter(({ text }) => text.includes('准备细纲')).length, 2, '复用作者有效细纲，不再调用模型拟纲');
+  assert.equal(existsSync(join(workspace, '正文/第002章.md')), false);
+});
+
+test('武侠补细纲：超时、待审批和取消保留原状态并可恢复', async (t) => {
+  const { workspace, driver, host } = await createWuxia(t);
+  driver.state.waitLatencyMs = 125_000;
+  await commitFirst(host);
+  const stateFile = join(workspace, '追踪/state.json');
+  const before = await readFile(stateFile, 'utf8');
+  driver.state.waitLatencyMs = 1_800_000;
+  const started = await host.callApi('novel_run_start', quickIntent(2, 1, 'quick-wait-outline'));
+  const runId = started.data.runId;
+  const timedOut = await pollRun(host, runId, ['failed']);
+  assert.equal(timedOut.error.code, 'novel_session_timeout');
+  assert.match(timedOut.error.message, /30 分钟/);
+  assert.equal(timedOut.error.details.timeoutMs, 1_800_000);
+  assert.equal(driver.waits.at(-1).timeoutMs, 1_800_000);
+  const promptCount = driver.prompts.length;
+  for (const originalStillBusy of [{ running: true }, { queue: ['original'] }, { pendingInput: ['approval'] }]) {
+    driver.state.sessionState = originalStillBusy;
+    const blocked = await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId });
+    assert.equal(blocked.data.error.code, 'novel_session_busy_retry');
+    assert.match(blocked.data.error.message, /查看对话/);
+    assert.equal(driver.prompts.length, promptCount);
+    assert.equal((await host.callApi('novel_run_status', { novelId: NOVEL_ID, runId })).data.run.error.code, 'novel_session_timeout');
+  }
+  driver.state.sessionState = {};
+  driver.state.waitLatencyMs = 125_000;
+  driver.state.onBrief = () => () => { throw Object.assign(new Error('DSH deadline reached'), { code: 'session/wait-timeout' }); };
+  await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId });
+  assert.equal((await pollRun(host, runId, ['failed'])).error.code, 'novel_session_timeout');
+  driver.state.onBrief = () => ({ reason: 'input-required' });
+  await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId });
+  assert.equal((await pollRun(host, runId, ['failed'])).error.code, 'novel_session_input_required');
+  let entered;
+  const waiting = new Promise((resolve) => { entered = resolve; });
+  driver.state.onBrief = () => (signal) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new DOMException('cancelled', 'AbortError')), { once: true });
+    entered();
+  });
+  await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId });
+  await waiting;
+  await host.callApi('novel_run_cancel', { novelId: NOVEL_ID, runId });
+  assert.equal((await pollRun(host, runId, ['cancelled'])).stages.draft.status, 'pending');
+  assert.equal(await readFile(stateFile, 'utf8'), before);
+  assert.equal(existsSync(join(workspace, '大纲/细纲_第002章.md')), false);
+  assert.equal(existsSync(join(workspace, '正文/第002章.md')), false);
+  driver.state.onBrief = null;
+  await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId });
+  assert.equal((await pollRun(host, runId, ['awaiting_commit', 'failed'])).status, 'awaiting_commit');
+  assert.equal(await readFile(stateFile, 'utf8'), before);
+});
 
 test('小说 Host：显式登记、缺前置结构化错误与 mycreator_novel 共用作品边界', async (t) => {
   const ws = await mkdtemp(join(tmpdir(), 'mc-novel-api-'));
@@ -468,7 +661,7 @@ test('小说 Host：完整七阶段、会话参数、提交、投影与幂等', 
   assert.equal(driver.prompts[0].request.mode, 'queue');
   assert.equal(driver.prompts[0].request.sessionId, SESSION_ID);
   assert.equal(driver.waits[0].afterSeq, 100);
-  assert.equal(driver.waits[0].timeoutMs, 120000);
+  assert.equal(driver.waits[0].timeoutMs, 1_800_000);
   assert.equal(driver.waits[0].maxMessages, 1);
   assert.equal(driver.waits[1].afterSeq, 101);
 
@@ -601,6 +794,7 @@ test('小说 Host：取消等待中的审稿阶段不改正文状态，并从失
   t.after(() => rm(ws, { recursive: true, force: true }));
   const driver = createSessionDriver();
   driver.state.waitBlockReview = true;
+  const enteredReviewWait = Promise.withResolvers();
   const origWait = driver.controller.wait.bind(driver.controller);
   driver.controller.wait = async (params, signal) => {
     const text = driver.prompts[driver.prompts.length - 1]?.text || '';
@@ -610,6 +804,7 @@ test('小说 Host：取消等待中的审稿阶段不改正文状态，并从失
         const fail = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
         if (signal?.aborted) fail();
         else signal?.addEventListener('abort', fail, { once: true });
+        enteredReviewWait.resolve();
       });
     }
     return origWait(params, signal);
@@ -618,15 +813,11 @@ test('小说 Host：取消等待中的审稿阶段不改正文状态，并从失
   await scaffoldReady(host, ws);
   const started = await host.callApi('novel_run_start', { novelId: NOVEL_ID, runAction: 'write_next', chapter: 1, instruction: 'x', sessionId: SESSION_ID });
   const runId = started.data.run.runId;
-  // 等待进入 review 阶段
-  const deadline = Date.now() + 5000;
-  let live = null;
-  while (Date.now() < deadline) {
-    const { data } = await host.callApi('novel_run_status', { novelId: NOVEL_ID, runId });
-    live = data.run;
-    if (live?.currentStage === 'review' && live?.stages.review.status === 'running') break;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
+  // 阶段标记为 running 可能早于 DSH 受理，须确认已进入真实等待再取消。
+  await Promise.race([enteredReviewWait.promise, new Promise((_, reject) => {
+    setTimeout(() => reject(new Error('审稿未进入 DSH 等待')), 5000).unref();
+  })]);
+  const { data: { run: live } } = await host.callApi('novel_run_status', { novelId: NOVEL_ID, runId });
   assert.equal(live.currentStage, 'review');
   const cancelled = await host.callApi('novel_run_cancel', { novelId: NOVEL_ID, runId });
   assert.equal(cancelled.data.ok, true);
@@ -716,4 +907,18 @@ test('小说 Host：投影失败标记 projection_pending，重建不重复递�
   assert.match(await readFile(join(ws, '追踪', '上下文.md'), 'utf8'), /依据 state_revision=1/);
   assert.equal(JSON.parse(await readFile(join(ws, '追踪', 'state.json'), 'utf8')).state_revision, 1);
   assert.equal((await host.callApi('novel_status', { novelId: NOVEL_ID })).data.pendingProjection, false);
+});
+
+test('模板总纲预览只读：内置标识返回正文，未知标识拒绝，不写入任何目录或空间', async (t) => {
+  const host = await setupHost(t);
+  const preview = await host.callApi('novel_template_preview', { templateId: 'historical' });
+  assert.equal(preview.data.ok, true, JSON.stringify(preview.data.error));
+  assert.match(preview.data.outline, /^## 题材要点\n/u);
+  for (const templateId of ['wuxia-borderlands', 'constructor', '../总纲.md', undefined, null]) {
+    const rejected = await host.callApi('novel_template_preview', { templateId });
+    assert.equal(rejected.data.ok, false);
+    assert.equal(rejected.data.error.code, 'novel_template_invalid');
+  }
+  assert.deepEqual((await host.callApi('novel_library_list')).data.works, []);
+  assert.deepEqual(host.sessionCreates, []);
 });

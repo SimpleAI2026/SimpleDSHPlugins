@@ -244,9 +244,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       setCreateAiSession(null);
     }
     setError('');
+    const baseSlug = options.name || (template === 'arcade' ? 'starlight-dodger' : 'lantern-meadow');
+    const slug = uniqueProjectSlug(baseSlug, gamesRef.current);
     try {
-      const baseSlug = options.name || (template === 'arcade' ? 'starlight-dodger' : 'lantern-meadow');
-      const slug = uniqueProjectSlug(baseSlug, gamesRef.current);
       const title = options.title?.trim() || t(template === 'arcade' ? 'gameTemplateArcade' : 'gameTemplateCollector');
       const res = await call('workspace_scaffold', { workspace: ws, mode: 'game', name: slug, title, template }, ctrl.signal);
       if (!mounted.current || gen !== opGen.current) return;
@@ -314,7 +314,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
       if (mounted.current && gen === opGen.current) {
-        setError(describeFailure(err, 'gameCreateFailed', `${ws}/${template}`));
+        setError(describeFailure(err, 'gameCreateFailed', `${ws}/${slug}`));
       }
     } finally {
       if (mounted.current) {
@@ -507,7 +507,10 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
     setSelectedProject(dir);
     setTelemetry(null);
     setRuntimeErrors([]);
-    if (openDetails) setDetailsOpen(true);
+    if (openDetails) {
+      setError('');
+      setDetailsOpen(true);
+    }
     void loadScan({ keepSelection: true, preferred: dir });
   };
 
@@ -539,6 +542,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   }, [games, selectedProject]);
 
   const errorSummary = runtimeErrors.join('\n');
+  // An open dialog covers the page, so its failures are shown inside it.
+  const dialogError = error && (createOpen || detailsOpen)
+    ? <div className="mc-notice error mc-modal-error" role="alert">{error}</div> : null;
 
   return (
     <div className="mc-wrap">
@@ -578,7 +584,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
           <strong>{t('workspaceMissing')}</strong>
           <span>{t('gameWorkspaceHint')}</span>
         </div>
-      ) : error ? (
+      ) : error && !dialogError ? (
         <div className="mc-notice error">{error}</div>
       ) : null}
 
@@ -842,6 +848,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                 </div>
               </div>
             </div>
+            {dialogError}
           </div>
         </div>
       ) : null}
@@ -957,6 +964,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                 )}
               </section>
             </div>
+            {dialogError}
             <div className="mc-modal-foot">
               <button type="button" className="mc-btn" disabled={busy} onClick={() => setCreateOpen(false)}>{t('cancel')}</button>
               <span className="mc-spacer" />

@@ -7,15 +7,17 @@ import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, resol
 import { generateDirectText, listDirectTextModels } from '../llm/direct-text.ts';
 import type { InspirationStore } from '../inspiration/store.ts';
 import { materializeSessionImages } from '../session/attachments.ts';
+import { COLLABORATION_SESSION_WAIT_MS, isDshSessionWaitDeadline } from '../session/wait-budget.ts';
 import type { createMediaPreferencesStore } from '../config/media-preferences.ts';
 import type { createNovelLibrary } from '../novel/library.ts';
 import type { createNovelSessions } from '../novel/sessions.ts';
 import { NovelError } from '../novel/errors.ts';
 import { assertNovelPipelineTree, readNovelEditorFile, writeNovelEditorFile } from '../novel/files.ts';
+import { committedChapterSummary } from '../novel/library-chapters.ts';
+import { novelTemplateOutline } from '../novel/templates.ts';
 
 
 export const ROUTE_PATH = '/api/mycreator';
-const SESSION_WAIT_TIMEOUT_MS = 120_000;
 
 function requireSessionController(ctx: any, method: 'create' | 'prompt' | 'state' | 'wait'): any {
   const controller = ctx.get?.('sessionController');
@@ -359,10 +361,22 @@ export function createRouteHandler({
             }),
           });
         }
+        case 'novel_library_templates':
+          return json({ ok: true, templates: novelLibrary.templates() });
+        case 'novel_template_preview': {
+          const outline = novelTemplateOutline(body.templateId);
+          if (outline === undefined) throw new NovelError('novel_template_invalid', '请选择内置小说模板。');
+          return json({ ok: true, outline });
+        }
+        case 'novel_template_target':
+          return json({ ok: true, ...await novelLibrary.templateTarget(body.templateId, body.novelId, request.signal) });
         case 'novel_library_list':
           return json({ ok: true, works: await novelLibrary.list(request.signal) });
         case 'novel_library_create':
           return json({ ok: true, work: await novelLibrary.create(body, request.signal) });
+        case 'novel_library_delete':
+          if (body.confirm !== true) throw new NovelError('novel_delete_confirmation_required', '请先确认仅从书架移除这部小说；不会删除磁盘目录、DSH 空间或会话。');
+          return json({ ok: true, ...await novelLibrary.remove(body.novelId) });
         case 'novel_library_read':
           return json({ ok: true, ...await novelLibrary.read(body.novelId, body.chapter, request.signal) });
         case 'novel_library_cover':
@@ -382,14 +396,22 @@ export function createRouteHandler({
         case 'novel_file_write': {
           const write = action === 'novel_file_write';
           const work = await novelLibrary.resolve(body.novelId, { write });
+          if (write) novel.assertEditorWritable(work.path, body.path);
           const response = write
             ? writeNovelEditorFile(work.path, body.path, body.content, request.signal)
             : await readNovelEditorFile(work.path, body.path, request.signal);
           return json({ ok: true, ...response });
         }
         case 'novel_status': {
-          const rootDir = await resolveNovelRoot(body.novelId);
-          return json({ ok: true, ...novel.status(rootDir) });
+          const work = await novelLibrary.resolve(body.novelId);
+          assertNovelPipelineTree(work.path);
+          return json({ ok: true, ...novel.status(work.path), templateId: work.templateId, templateVersion: work.templateVersion });
+        }
+        case 'novel_committed_summary': {
+          const { path } = await novelLibrary.resolve(body.novelId);
+          const data = await committedChapterSummary(path, request.signal);
+          await novelLibrary.resolve(body.novelId);
+          return json({ ok: true, ...data });
         }
         case 'novel_scan': {
           const rootDir = await resolveNovelRoot(body.novelId);
@@ -404,6 +426,9 @@ export function createRouteHandler({
             chapter: body.chapter,
             instruction: body.instruction,
             sessionId: body.sessionId,
+            quick: body.quick,
+            expectedStateRevision: body.expectedStateRevision,
+            requestId: body.requestId,
           });
           return json({ ok: true, ...result });
         }
@@ -535,12 +560,14 @@ export function createRouteHandler({
             return json({ ok: false, error: { message: 'afterSeq must be an integer greater than or equal to -1' } }, 400);
           }
           const controller = requireSessionController(ctx, 'wait');
-          const result = await controller.wait({
-            sessionId,
-            afterSeq,
-            timeoutMs: SESSION_WAIT_TIMEOUT_MS,
-            maxMessages: 1,
-          }, request.signal);
+          let result;
+          try {
+            result = await controller.wait({ sessionId, afterSeq, timeoutMs: COLLABORATION_SESSION_WAIT_MS, maxMessages: 1 }, request.signal);
+          } catch (error) {
+            if (request.signal.aborted || !isDshSessionWaitDeadline(error)) throw error;
+            return json({ ok: true, completed: false, reason: 'timeout', sessionId });
+          }
+          request.signal.throwIfAborted();
           const reason = typeof result?.reason === 'string' ? result.reason : 'incomplete';
           if (reason === 'idle') {
             const text = assistantTextFromWaitOutput(result?.output);

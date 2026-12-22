@@ -22,10 +22,12 @@ import {
   mergeWorkTask,
   newId,
   normalizeWorks,
+  normalizeWorkStatus,
+  PENDING_STATES,
   primaryMedia,
   removeWork,
   waterfallColumnCount,
-  waterfallWidth,
+  WORK_CARD_WIDTH,
 } from '../../domain/works.ts';
 import { RatioBoxIcon } from '../../ui/Icons.tsx';
 import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
@@ -57,6 +59,57 @@ interface Props {
   initialDrafts?: { image: MediaDraft; video: MediaDraft };
   onDraftsChange?: (next: { image: MediaDraft; video: MediaDraft }) => void;
 }
+
+type Removal = { mode: 'one'; item: any } | { mode: 'finished'; items: any[] };
+
+/** Bulk clearing only touches records with a final outcome; an unknown one may still produce work. */
+const isFinished = (item: any) => !PENDING_STATES.has(normalizeWorkStatus(item.status));
+
+function RemoveWorksDialog({ t, removal, onCancel, onConfirm }: {
+  t: (key: string) => string;
+  removal: Removal;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const ref = useDialogFocus(true, onCancel);
+  const title = t(removal.mode === 'one' ? 'removeRecordTitle' : 'clearRecordsTitle');
+  let detail: string;
+  if (removal.mode === 'one') {
+    detail = t('removeRecordDesc');
+  } else {
+    const done = removal.items.filter((item) => item.status === 'succeeded').length;
+    const cancelled = removal.items.filter((item) => item.status === 'cancelled' || item.status === 'canceled').length;
+    detail = t('clearRecordsDesc')
+      .replace('{n}', String(removal.items.length))
+      .replace('{done}', String(done))
+      .replace('{failed}', String(removal.items.length - done - cancelled))
+      .replace('{cancelled}', String(cancelled));
+  }
+  return (
+    <div className="mc-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+      <div className="mc-modal" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
+        <div className="mc-modal-head"><span>{title}</span></div>
+        <div className="mc-modal-body">
+          <p className="mc-hint">{detail}</p>
+          {removal.mode === 'one' && !isFinished(removal.item) ? <p className="mc-notice warning">{t('removeRecordPending')}</p> : null}
+        </div>
+        <div className="mc-modal-foot">
+          <button type="button" className="mc-btn" onClick={onCancel}>{t('cancel')}</button>
+          <button type="button" className="mc-btn danger" onClick={onConfirm}>{t('removeRecordConfirm')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STATUS_KEYS: Record<string, string> = {
+  succeeded: 'statusSucceeded', failed: 'statusFailed', cancelled: 'statusCancelled', canceled: 'statusCancelled',
+  prepared: 'prepared', submitting: 'submitting', queued: 'workQueued', running: 'workRunning',
+  reconciling: 'workReconciling', submission_unknown: 'statusUnknown',
+};
+
+/** The outcome is unknown: not running, and not to be presented as such. */
+const isUnknownOutcome = (item: any) => item.status === 'submission_unknown';
 
 /** 运行环境可能缺少全局 AbortController（例如受限沙箱），缺失时退化为不可中止 */
 function createAbortController(): AbortController | null {
@@ -103,11 +156,14 @@ export function MediaStudio({
   const [error, setError] = useState('');
   const [saveWarning, setSaveWarning] = useState('');
   const [confirmRetryId, setConfirmRetryId] = useState('');
+  const [removal, setRemoval] = useState<Removal | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [browseSaveItem, setBrowseSaveItem] = useState<any>(null);
   const [savingId, setSavingId] = useState('');
   const [waterfallColumns, setWaterfallColumns] = useState(4);
   const [imagePickerRole, setImagePickerRole] = useState<ImagePickerRole | null>(null);
+  // A quick card asks for a picker before the target mode's model is known.
+  const [quickPicker, setQuickPicker] = useState<{ kind: 'image' | 'video'; role: 'reference' | 'first' } | null>(null);
 
   useEffect(() => {
     onDraftsChange?.(drafts);
@@ -169,6 +225,16 @@ export function MediaStudio({
       return { ...prev, [targetKind]: { ...cur, ...patch } };
     });
   }, []);
+
+  const startWithImage = (target: 'image' | 'video', role: 'reference' | 'first') => {
+    if (blocked || (catalogStatus === 'ready' && (models[target] || []).length === 0)) {
+      onOpenSettings();
+      say(t('quickCardNeedsChannel'));
+      return;
+    }
+    onKindChange(target);
+    setQuickPicker({ kind: target, role });
+  };
 
   const handleAiPolish = async () => {
     if (busy || aiPending || preparation.current) return;
@@ -683,6 +749,31 @@ export function MediaStudio({
   };
 
   const matchesKind = (item: any) => (kind === 'video' ? item.type === 'video' : item.type !== 'video');
+  const statusLabel = (status: string) => (STATUS_KEYS[status] ? t(STATUS_KEYS[status]!) : status);
+  const channelLabel = (channelId: string): string => {
+    if (!channelId) return '';
+    const channel = (Array.isArray(state?.channels) ? state.channels : []).find((entry: any) => entry?.id === channelId);
+    return channel?.name || [...models.image, ...models.video].find((model) => model.channelId === channelId)?.channelName || channelId;
+  };
+
+  // The one way records leave the list: chat records must be remembered or the next sync restores them.
+  const removeRecords = (targets: any[]) => {
+    for (const item of targets) {
+      if (item.source === 'chat' && item.submissionId) hiddenChat.current.add(item.submissionId);
+    }
+    storage.saveHiddenChat?.([...hiddenChat.current]);
+    commitWorks((cur) => targets.reduce((rest: any[], item) => removeWork(rest, item), cur));
+  };
+
+  const copyDiagnostics = async (item: any) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(diagnosticsOf(item));
+      say(t('diagCopied'));
+    } catch {
+      say(t('diagCopyFailed'));
+    }
+  };
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -690,14 +781,14 @@ export function MediaStudio({
       .filter((item) => {
         if (!matchesKind(item)) return false;
         if (statusFilter === 'succeeded' && item.status !== 'succeeded') return false;
-        if (statusFilter === 'pending' && !isPending(item)) return false;
+        if (statusFilter === 'pending' && (!isPending(item) || isUnknownOutcome(item))) return false;
         if (statusFilter === 'failed' && item.status !== 'failed' && item.status !== 'submission_unknown') return false;
         if (!q) return true;
-        return `${item.prompt || ''} ${item.model || ''} ${item.channelId || ''}`.toLowerCase().includes(q);
+        return `${item.prompt || ''} ${item.model || ''} ${item.channelId || ''} ${channelLabel(item.channelId)}`.toLowerCase().includes(q);
       })
       // 网格按创建时间倒序：左→右、上→下与时间一致（V6）
       .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-  }, [items, searchQuery, statusFilter, kind]);
+  }, [items, searchQuery, statusFilter, kind, state, models]);
 
   const waterfallItems = useMemo(() => {
     const columns = Array.from({ length: waterfallColumns }, () => [] as any[]);
@@ -711,6 +802,7 @@ export function MediaStudio({
   const resolutions = (effective.controls.resolution?.options || []).map(String);
   const durations = (effective.controls.duration?.options || []).map(Number);
   const hasWorks = items.some(matchesKind);
+  const finishedItems = items.filter((item) => matchesKind(item) && isFinished(item));
   const noModels = (models[kind] || []).length === 0;
   const previewItem = preview ? items.find((i) => i.id === preview.id) || preview : null;
   const pickerExistingUrls = imagePickerRole === 'reference'
@@ -730,6 +822,25 @@ export function MediaStudio({
     : 1;
   const pickerWillUsePair = (imagePickerRole === 'first' && Boolean(draft.frames.last)) || (imagePickerRole === 'last' && Boolean(draft.frames.first));
   const pickerCarriers = pickerWillUsePair ? currentContract?.pairCarriers || currentContract?.carriers : currentContract?.carriers;
+
+  const supportsReference = maxRefs > 0;
+  const supportsFirstFrame = Boolean(limits.first);
+  useEffect(() => {
+    if (!quickPicker) return;
+    // The author moved to the other mode while we were waiting: drop the request.
+    if (quickPicker.kind !== kind) {
+      setQuickPicker(null);
+      return;
+    }
+    if (catalogStatus === 'loading' || !preferencesReady) return;
+    setQuickPicker(null);
+    if (catalogStatus === 'failed') say(t('mediaCatalogFailed'));
+    else if (!activeModel) {
+      onOpenSettings();
+      say(t('quickCardNeedsChannel'));
+    } else if (quickPicker.role === 'reference' ? supportsReference : supportsFirstFrame) setImagePickerRole(quickPicker.role);
+    else say(t(quickPicker.role === 'reference' ? 'quickCardNoReference' : 'quickCardNoFirstFrame'));
+  }, [quickPicker, kind, catalogStatus, preferencesReady, activeModel, supportsReference, supportsFirstFrame]);
 
   // Build grouped options for JimengSelect
   const typeOptions: SelectOption[] = [
@@ -786,7 +897,7 @@ export function MediaStudio({
       </section>
 
       <section className="mc-composer">
-        <div className="mc-composer-top">
+        <div className="mc-composer-top mc-composer-input">
           <div className="mc-ref-strip">
             {kind === 'video' ? (
               <>
@@ -1068,7 +1179,7 @@ export function MediaStudio({
             <span className="mc-quick-title">{t('cardTextToImage')}</span>
             <span className="mc-quick-desc">{t('cardTextToImageDesc')}</span>
           </button>
-          <button type="button" className="mc-quick-card" onClick={() => { onKindChange('image'); textareaRef.current?.focus(); }}>
+          <button type="button" className="mc-quick-card" onClick={() => startWithImage('image', 'reference')}>
             <span className="mc-quick-title">{t('cardImageToImage')}</span>
             <span className="mc-quick-desc">{t('cardImageToImageDesc')}</span>
           </button>
@@ -1076,7 +1187,7 @@ export function MediaStudio({
             <span className="mc-quick-title">{t('cardTextToVideo')}</span>
             <span className="mc-quick-desc">{t('cardTextToVideoDesc')}</span>
           </button>
-          <button type="button" className="mc-quick-card" onClick={() => { onKindChange('video'); textareaRef.current?.focus(); }}>
+          <button type="button" className="mc-quick-card" onClick={() => startWithImage('video', 'first')}>
             <span className="mc-quick-title">{t('cardFrames')}</span>
             <span className="mc-quick-desc">{t('cardFramesDesc')}</span>
           </button>
@@ -1108,7 +1219,8 @@ export function MediaStudio({
             <button
               type="button"
               className="mc-btn"
-              onClick={() => commitWorks((cur) => cur.filter((it) => !matchesKind(it) || isPending(it)))}
+              disabled={finishedItems.length === 0}
+              onClick={() => setRemoval({ mode: 'finished', items: finishedItems })}
             >
               {t('clearFinished')}
             </button>
@@ -1124,10 +1236,7 @@ export function MediaStudio({
           <div
             ref={waterfallRef}
             className="mc-grid"
-            style={{
-              gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, 1fr))`,
-              width: `${waterfallWidth(waterfallColumns)}px`,
-            }}
+            style={{ gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, ${WORK_CARD_WIDTH}px))` }}
           >
             {waterfallItems.map((column, columnIndex) => (
               <div className="mc-waterfall-column" key={columnIndex}>
@@ -1135,7 +1244,18 @@ export function MediaStudio({
               const media = primaryMedia(item);
               return (
                 <article key={item.id} className="mc-tile">
-                  <div className={`mc-tile-media${media ? '' : ' empty'}`} onClick={() => setPreview(item)}>
+                  <div
+                    className={`mc-tile-media${media ? '' : ' empty'}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${t('workDetails')}: ${item.prompt || item.model || item.id}`}
+                    onClick={(event) => { event.currentTarget.focus(); setPreview(item); }}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                      event.preventDefault();
+                      setPreview(item);
+                    }}
+                  >
                     {media ? (
                       media.video ? (
                         <video
@@ -1149,7 +1269,7 @@ export function MediaStudio({
                       ) : (
                         <img src={media.url} alt={item.prompt || 'work'} loading="lazy" />
                       )
-                    ) : isPending(item) ? (
+                    ) : isPending(item) && !isUnknownOutcome(item) ? (
                       <div className="mc-tile-loading" role="status" aria-live="polite">
                         <span className="mc-loading-spinner" aria-hidden="true" />
                         <span>{t(
@@ -1166,7 +1286,8 @@ export function MediaStudio({
                       </div>
                     ) : (
                       <div className="mc-tile-fallback">
-                        {item.error?.message || item.status}
+                        {isUnknownOutcome(item) ? <strong>{statusLabel(item.status)}</strong> : null}
+                        {item.error?.message || (isUnknownOutcome(item) ? null : statusLabel(item.status))}
                       </div>
                     )}
                     <span className="mc-tile-badge mc-work-badge">
@@ -1186,7 +1307,7 @@ export function MediaStudio({
                     <div className="mc-tile-prompt">{item.prompt || '(no prompt)'}</div>
                     <div className="mc-tile-meta">
                       <span>{item.model || '-'}</span>
-                      <span>{item.channelId || ''}</span>
+                      <span>{channelLabel(item.channelId)}</span>
                     </div>
                     <div className="mc-tile-actions">
                       {item.status === 'prepared' ? (
@@ -1212,13 +1333,7 @@ export function MediaStudio({
                       <button
                         type="button"
                         className="mc-btn danger"
-                        onClick={() => {
-                          if (item.source === 'chat' && item.submissionId) {
-                            hiddenChat.current.add(item.submissionId);
-                            storage.saveHiddenChat?.([...hiddenChat.current]);
-                          }
-                          commitWorks((cur) => removeWork(cur, item));
-                        }}
+                        onClick={() => setRemoval({ mode: 'one', item })}
                       >
                         {t('delete')}
                       </button>
@@ -1252,6 +1367,13 @@ export function MediaStudio({
         />
       ) : null}
 
+      {removal ? (
+        <RemoveWorksDialog t={t} removal={removal} onCancel={() => setRemoval(null)} onConfirm={() => {
+          removeRecords(removal.mode === 'one' ? [removal.item] : removal.items);
+          setRemoval(null);
+        }} />
+      ) : null}
+
       {browseSaveItem ? (
         <DirectoryPickerDialog
           t={t}
@@ -1280,7 +1402,7 @@ export function MediaStudio({
                 <div className="mc-lightbox-media">
                   {(() => {
                     const m = primaryMedia(previewItem);
-                    if (!m) return <span className="mc-meta">{previewItem.error?.message || previewItem.status}</span>;
+                    if (!m) return <span className="mc-meta">{previewItem.error?.message || statusLabel(previewItem.status)}</span>;
                     return m.video
                       ? <video src={m.url} controls autoPlay />
                       : <img src={m.url} alt={previewItem.prompt || t('workPreviewAlt')} />;
@@ -1292,7 +1414,7 @@ export function MediaStudio({
                     <div className="mc-lightbox-prompt">{previewItem.prompt}</div>
                   </div>
                   <div className="mc-meta">
-                    {t('lightboxModel')}: {previewItem.model || '-'} · {t('lightboxChannel')}: {previewItem.channelId || '-'} · {t('lightboxStatus')}: {previewItem.status}
+                    {t('lightboxModel')}: {previewItem.model || '-'} · {t('lightboxChannel')}: {channelLabel(previewItem.channelId) || '-'} · {t('lightboxStatus')}: {statusLabel(previewItem.status)}
                   </div>
                   {previewItem.error?.message ? (
                     <div className="mc-notice error">{previewItem.error.message}</div>
@@ -1307,10 +1429,7 @@ export function MediaStudio({
                     <button
                       type="button"
                       className="mc-btn"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(diagnosticsOf(previewItem)).catch(() => {});
-                        say(t('diagCopied'));
-                      }}
+                      onClick={() => void copyDiagnostics(previewItem)}
                     >
                       {t('copyDiag')}
                     </button>

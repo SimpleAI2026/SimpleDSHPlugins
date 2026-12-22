@@ -40,6 +40,9 @@ export function createHostClient({
         if (signal?.aborted) throw cause;
         lastError = new Error(`${url} · ${cause instanceof Error ? cause.message : String(cause)}`);
         if (paid) throw unknown(lastError.message);
+        // An observed session may already have used its wait budget. Do not start
+        // a second long wait after an uncertain transport failure.
+        if (action === 'session_wait') throw lastError;
         continue;
       }
       let text: string;

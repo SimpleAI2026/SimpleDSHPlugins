@@ -384,6 +384,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
   const [lightbox, setLightbox] = useState<{ libraryId: string; item: InspirationCase } | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<{ key: string; status: 'copied' | 'failed' } | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const inspectorRef = useRef<HTMLElement>(null);
   const mounted = useRef(true);
   const language: Language = t('modeImage') === 'Image' ? 'en' : 'zh';
 
@@ -564,6 +565,27 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
   }, [catalog]);
 
   const lightboxRef = useDialogFocus(lightbox !== null, () => setLightbox(null));
+
+  // A sticky panel taller than its scroller would keep its actions below the fold until the list ends.
+  useEffect(() => {
+    const panel = inspectorRef.current;
+    const scroller = panel?.closest<HTMLElement>('.mc-scroll');
+    if (!panel || !scroller) return undefined;
+    const fit = () => {
+      const padding = Number.parseFloat(window.getComputedStyle(scroller).paddingTop) || 0;
+      const room = scroller.clientHeight - padding - 8;
+      if (room > 0) panel.style.setProperty('--mc-insp-max', `${room}px`);
+    };
+    fit();
+    if (typeof window.ResizeObserver !== 'function') return undefined;
+    const observer = new window.ResizeObserver(fit);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [activeLibrary]);
+
+  useEffect(() => {
+    if (inspectorRef.current) inspectorRef.current.scrollTop = 0;
+  }, [selectedKey]);
 
   const toggleFavorite = (key: string) => {
     setFavorites((previous) => {
@@ -761,7 +783,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
           )}
         </div>
 
-        <aside className="mc-insp-inspector" aria-label={t('inspirationPromptLabel')}>
+        <aside className="mc-insp-inspector" ref={inspectorRef} aria-label={t('inspirationPromptLabel')}>
           {selectedCase === null ? (
             <div className="mc-insp-inspector-empty">{t('inspirationSelectHint')}</div>
           ) : (

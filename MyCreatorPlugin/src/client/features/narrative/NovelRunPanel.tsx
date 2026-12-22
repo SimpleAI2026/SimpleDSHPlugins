@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { novelSessionMessage } from './novel-session-message.ts';
 
 const STAGES = ['brief', 'context_pack', 'draft', 'checks', 'review', 'commit', 'projection'] as const;
 
@@ -29,6 +30,15 @@ const RUN_STATUS_KEYS: Record<string, string> = {
   failed: 'novelRunFailed',
   cancelled: 'novelRunCancelled',
   projection_pending: 'novelRunProjectionPending',
+};
+
+const SEVERITY_KEYS: Record<string, string> = {
+  blocker: 'novelSeverityBlocker', major: 'novelSeverityMajor', minor: 'novelSeverityMinor',
+};
+
+const CATEGORY_KEYS: Record<string, string> = {
+  setting: 'novelCategorySetting', timeline: 'novelCategoryTimeline', continuity: 'novelCategoryContinuity',
+  character: 'novelCategoryCharacter', logic: 'novelCategoryLogic', foreshadow: 'novelCategoryForeshadow', style: 'novelCategoryStyle',
 };
 
 const ACTION_LABEL_KEYS: Record<string, string> = {
@@ -90,6 +100,8 @@ export interface NovelRunPanelProps {
   onOpenArtifact: (runId: string, name: string) => void;
   onRefresh: () => Promise<void> | void;
   say: (message: string) => void;
+  /** Template works start from quick generation, which needs no writing request. */
+  quickStart?: boolean;
 }
 
 export function NovelRunPanel({
@@ -106,6 +118,7 @@ export function NovelRunPanel({
   onOpenArtifact,
   onRefresh,
   say,
+  quickStart = false,
 }: NovelRunPanelProps) {
   const [review, setReview] = useState<any>(null);
   const [checks, setChecks] = useState<any>(null);
@@ -118,6 +131,8 @@ export function NovelRunPanel({
   const [waivers, setWaivers] = useState<Record<string, { enabled: boolean; reason: string; note: string }>>({});
   const [submitting, setSubmitting] = useState(false);
   const [commitError, setCommitError] = useState('');
+  // Which manuscript the author's choices belong to; a refresh of the same one keeps them.
+  const judged = useRef<{ runId: string; manuscript: string }>({ runId: '', manuscript: '' });
 
   const runId = run?.runId || '';
   const runStatus = run?.status || '';
@@ -131,6 +146,7 @@ export function NovelRunPanel({
       setDraftText('');
       setLoadError('');
       setCommitError('');
+      judged.current = { runId: '', manuscript: '' };
       return undefined;
     }
     let cancelled = false;
@@ -157,12 +173,20 @@ export function NovelRunPanel({
           readOptional('revision.md'),
         ]);
         if (cancelled) return;
+        // A failed re-read of the run already on screen must not discard what the author typed.
+        if (!verifiedText && judged.current.runId === run.runId) {
+          setLoadError(t('novelReviewUnavailable'));
+          return;
+        }
         if (!verifiedText) setLoadError(t('novelReviewUnavailable'));
         setReview(parseJson(verifiedText));
         setChecks(parseJson(checksText));
         setChecksRevision(parseJson(checksRevisionText));
         setRevisionNotes(parseJson(notesText));
         setDraftText(draft);
+        const manuscript = JSON.stringify([verifiedText, draft, revision]);
+        if (judged.current.runId === run.runId && judged.current.manuscript === manuscript) return;
+        judged.current = { runId: verifiedText ? run.runId : '', manuscript };
         setAcceptedArtifact(run.acceptedArtifact === 'revision.md' && revision.trim() ? 'revision.md' : 'draft.md');
         setDiscardedRevision(false);
         setWaivers({});
@@ -288,7 +312,15 @@ export function NovelRunPanel({
           </div>
 
           {run.error?.message ? (
-            <div className="mc-notice error" role="alert">{run.error.message}</div>
+            <div className="mc-notice error mc-row" role="alert">
+              <span>{novelSessionMessage(t, run.error)}</span>
+              {run.sessionId && !waiting && (Boolean(run.quickRequest) || String(run.error.code || '').startsWith('novel_session_')
+                || run.error.code === 'novel_outline_session_busy') ? (
+                <button type="button" className="mc-btn compact" onClick={() => onOpenConversation(run.sessionId)}>
+                  {t('novelViewConversation')}
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
           {Array.isArray(run.artifacts) && run.artifacts.length > 0 ? (
@@ -418,8 +450,8 @@ export function NovelRunPanel({
                       data-source-mismatch={mismatch ? 'true' : 'false'}
                     >
                       <header>
-                        <span className={`mc-finding-severity ${finding.severity}`}>{finding.severity}</span>
-                        <span className="mc-finding-category">{finding.category}</span>
+                        <span className={`mc-finding-severity ${finding.severity}`}>{t(SEVERITY_KEYS[finding.severity] || finding.severity)}</span>
+                        <span className="mc-finding-category">{t(CATEGORY_KEYS[finding.category] || finding.category)}</span>
                         <code className="mc-finding-id">{finding.id}</code>
                         {mismatch ? <span className="mc-finding-flag">{t('novelSourceMismatch')}</span> : null}
                         {resolved ? <span className="mc-finding-flag good">{t('novelResolvedByRevision')}</span> : null}
@@ -489,7 +521,7 @@ export function NovelRunPanel({
         </div>
       ) : (
         <div className="mc-empty">
-          <span>{t('novelNoRuns')}</span>
+          <span>{t(quickStart ? 'novelNoRunsTemplate' : 'novelNoRuns')}</span>
         </div>
       )}
 

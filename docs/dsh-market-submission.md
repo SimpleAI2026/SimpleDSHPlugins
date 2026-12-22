@@ -2,7 +2,7 @@
 
 对象：公开仓库 [SimpleAI2026/SimpleDSHPlugins](https://github.com/SimpleAI2026/SimpleDSHPlugins) 里的两个插件。
 
-- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.7.0（小说改为独立作品书架，不导入或删除旧数据）
+- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.11.0（20 个小说提纲模板与总纲预览、一批展示与交互缺陷修复；不兼容旧版书架登记）
 - `Star500Plugin/`，包名 `dsh-star500-plugin`，当前待发布版本 0.2.0（瀑布流、列表与用途筛选）
 
 整理日期：2026-12-15（北京时间）。调研时的提交是 `de62018c516b09180e20b71652259ef61baa7394`。
@@ -215,8 +215,8 @@ MyCreator 的 Issue 草稿：
 - 插件地址：https://github.com/SimpleAI2026/SimpleDSHPlugins/tree/main/MyCreatorPlugin
 - 子目录：`MyCreatorPlugin`
 - 固定提交：调研时为 `de62018c516b09180e20b71652259ef61baa7394`，提交时改成当时的 HEAD
-- 版本：0.7.0，未发布 npm
-- 简短说明：DeepSeek Harness 创作工作台，提供图片、视频、灵感、游戏和小说五种模式，可配置服务商渠道，内置 Prompt 案例库。
+- 版本：0.11.0，未发布 npm
+- 简短说明：DeepSeek Harness 创作工作台，提供灵感、图片、视频、小说和游戏五种模式，可配置服务商渠道，内置 Prompt 案例库。
 - 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；许可证 MIT（`MyCreatorPlugin/LICENSE`）
 
 Star500 的 Issue 草稿：
@@ -251,7 +251,7 @@ MyCreator 草稿：
   "type": "bundle",
   "repo": "SimpleAI2026/SimpleDSHPlugins",
   "spec": "github:SimpleAI2026/SimpleDSHPlugins#path:/MyCreatorPlugin",
-  "description": "创作工作台，提供图片、视频、灵感、游戏和小说五种模式，可配置服务商渠道，内置 Prompt 案例库。",
+  "description": "创作工作台，提供灵感、图片、视频、小说和游戏五种模式，可配置服务商渠道，内置 Prompt 案例库。",
   "category": "tools",
   "tags": ["creator", "image", "video", "novel", "game"],
   "license": "MIT",

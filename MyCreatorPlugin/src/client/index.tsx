@@ -4,7 +4,7 @@ import { createConsoleShell } from './app/ConsoleShell.tsx';
 import { createToolViewComponents } from './features/chat/ToolViews.tsx';
 import { LOCALE_NS, sharedConsoleLocale } from './i18n.ts';
 import { createWorksStorage } from './storage/works-storage.ts';
-import { CREATOR_MODES, resolveVisibleMode, type CreatorMode } from './types.ts';
+import { CREATOR_MODES, DEFAULT_MODE, resolveVisibleMode, type CreatorMode } from './types.ts';
 import { PanelIcon } from './ui/Icons.tsx';
 
 const PANEL_KEY = 'mycreator';
@@ -22,7 +22,7 @@ export function apply(ctx: Context) {
 
   let mainRegistered = false;
   let lastHandledSeq = 0;
-  let activeMode: CreatorMode = 'image';
+  let activeMode: CreatorMode = DEFAULT_MODE;
   let activeWorkspace = '';
   let activeSessionId = '';
   const listeners = new Set<(cmd: { mode?: CreatorMode; workspace?: string }) => void>();

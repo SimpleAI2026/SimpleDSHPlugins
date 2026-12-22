@@ -7,11 +7,6 @@ export function waterfallColumnCount(width: number): number {
   return Math.max(1, Math.min(4, Math.floor((width + WORK_CARD_GAP) / (WORK_CARD_WIDTH + WORK_CARD_GAP))));
 }
 
-export function waterfallWidth(columns: number): number {
-  const count = Math.max(1, Math.min(4, Math.floor(columns)));
-  return count * WORK_CARD_WIDTH + (count - 1) * WORK_CARD_GAP;
-}
-
 export function normalizeWorkStatus(status: unknown): string {
   const value = String(status || '').trim().toLowerCase();
   if (['accepted', 'pending', 'waiting', 'preparing', 'queueing', 'queued'].includes(value)) return 'queued';

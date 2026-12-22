@@ -78,6 +78,7 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
     directory: join(mediaStateDir, 'novels'),
     workspaceRegistry: () => host.get?.('workspaceRegistry'),
     workspaceController: () => host.get?.('workspaceController'),
+    hasActiveRun: (path) => novel.hasActiveRun(path),
   });
   const novelSessions = createNovelSessions(ctx);
   const requireRegisteredRoot = async (root: string) => {
@@ -86,6 +87,10 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
     return work;
   };
   const novel = createNovelService(ctx, {
+    async templateForRoot(root) {
+      const { templateId, templateVersion } = await requireRegisteredRoot(root);
+      if (templateId && typeof templateVersion === 'number') return { templateId, templateVersion };
+    },
     async assertSession(root, sessionId, signal) {
       const work = await requireRegisteredRoot(root);
       await novelSessions.assert(work, sessionId, signal);

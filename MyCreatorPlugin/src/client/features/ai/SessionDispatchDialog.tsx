@@ -19,6 +19,8 @@ interface Props {
   onCancel: () => void;
   titleKey?: string;
   hintKey?: string;
+  confirmLabelKey?: string;
+  busyLabelKey?: string;
 }
 
 function sessionLabel(session: SessionOption): string {
@@ -37,11 +39,13 @@ export function SessionDispatchDialog({
   onCancel,
   titleKey = 'aiDispatchTitle',
   hintKey = 'aiDispatchHint',
+  confirmLabelKey = 'aiDispatchConfirm',
+  busyLabelKey = 'aiDispatchSending',
 }: Props) {
   const dialogRef = useDialogFocus(open, onCancel);
   if (!open) return null;
 
-  const confirmText = busy ? t('aiDispatchSending') : error ? t('aiDispatchRetry') : t('aiDispatchConfirm');
+  const confirmText = busy ? t(busyLabelKey) : error ? t('aiDispatchRetry') : t(confirmLabelKey);
 
   return (
     <div

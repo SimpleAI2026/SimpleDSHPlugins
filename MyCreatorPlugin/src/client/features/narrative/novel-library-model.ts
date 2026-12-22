@@ -1,4 +1,7 @@
-export interface NovelWorkCard {
+import type { NovelTemplateMetadata } from '../../../shared/novel-template.ts';
+import { closesMarkdownFence, markdownInlineTokens, openingMarkdownFence, stripMarkdownComments } from '../../ui/markdown.ts';
+
+export interface NovelWorkCard extends NovelTemplateMetadata {
   novelId: string;
   title: string;
   workspaceId: string;
@@ -38,13 +41,13 @@ export function normalizeNovelChapters(chapters: unknown, invalidMessage: string
   return [...chapters].sort((a, b) => a.chapter - b.chapter);
 }
 
-const blockMarker = /^(?:```|[-*_]{3,}$|(?:#{1,3}|>|[-*+]|\d+\.)\s)/;
+const blockMarker = /^(?:`{3,}|~{3,}|[-*_]{3,}$|(?:#{1,3}|>|[-*+]|\d+\.)\s)/;
 const listMarker = /^(?:[-*+]|\d+\.)\s/;
 const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 
 /** Split oversized prose at whitespace, punctuation or grapheme boundaries, not inside inline formatting. */
 function* splitPlainLine(line: string, budget: number) {
-  const inline = line.matchAll(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  const inline = markdownInlineTokens(line);
   let token = inline.next().value;
   const segments = graphemes?.segment(line);
   for (let start = 0; start + budget < line.length;) {
@@ -64,8 +67,8 @@ function* splitPlainLine(line: string, budget: number) {
     } else if (/[\uDC00-\uDFFF]/.test(line.charAt(end))) {
       end = end - 1 > start ? end - 1 : end + 1;
     }
-    while (token && token.index + token[0].length <= end) token = inline.next().value;
-    if (token && token.index < end) end = token.index > start ? token.index : token.index + token[0].length;
+    while (token && token.end <= end) token = inline.next().value;
+    if (token && token.start < end) end = token.start > start ? token.start : token.end;
     if (end >= line.length || !line.slice(end).trim()) break;
     yield end;
     start = end;
@@ -73,14 +76,15 @@ function* splitPlainLine(line: string, budget: number) {
 }
 
 /** Keep fenced code and other atomic markup intact; such blocks can scroll within their page. */
-export function paginateNovelChapter(content: string, maxChars = 1400, maxLines = 28): string[] {
+export function paginateNovelChapter(source: string, maxChars = 1400, maxLines = 28): string[] {
+  const content = stripMarkdownComments(source);
   maxChars = Math.max(2, maxChars);
   const pages: string[] = [];
   let start = 0;
   let blockStart = 0;
   let blockLines = 0;
   let pageLines = 0;
-  let inFence = false;
+  let fence: ReturnType<typeof openingMarkdownFence> = null;
   let inList = false;
   const endBlock = (end: number) => {
     if (blockStart === end) return;
@@ -97,10 +101,9 @@ export function paginateNovelChapter(content: string, maxChars = 1400, maxLines 
   for (const match of content.matchAll(/[^\n]*\n|[^\n]+$/g)) {
     const line = match[0];
     const trimmed = line.trim();
-    const fence = trimmed.startsWith('```');
-    if (inFence) {
+    if (fence) {
       blockLines += 1;
-      if (fence) inFence = false;
+      if (closesMarkdownFence(line, fence)) fence = null;
       continue;
     }
     if (!trimmed) {
@@ -111,7 +114,7 @@ export function paginateNovelChapter(content: string, maxChars = 1400, maxLines 
     const list = listMarker.test(trimmed);
     if (!list || !inList) endBlock(match.index);
     inList = list;
-    inFence = fence;
+    fence = openingMarkdownFence(line);
     if (!blockMarker.test(trimmed)) {
       for (const split of splitPlainLine(line, maxChars)) {
         blockLines += 1;

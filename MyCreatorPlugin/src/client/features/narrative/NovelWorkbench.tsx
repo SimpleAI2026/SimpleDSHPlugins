@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MarkdownReader } from '../../ui/MarkdownReader.tsx';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
+import { isNovelTemplateId, novelTemplateLabelKey } from '../../../shared/novel-template.ts';
 import { NovelRunPanel } from './NovelRunPanel.tsx';
+import { NovelQuickGenerate } from './NovelQuickGenerate.tsx';
+import { NovelPromptField } from './NovelPromptField.tsx';
+import { novelSessionMessage } from './novel-session-message.ts';
+import { errorMessage, normalizeNovelChapters, type NovelChapterSummary } from './novel-library-model.ts';
 
 interface Props {
   t: (key: string) => string;
   novelId: string;
   title: string;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
-  onPickSession?: () => Promise<string | null>;
+  onPickSession?: (purpose?: 'generate' | 'choose') => Promise<string | null>;
   onOpenConversation: (sessionId: string) => void;
   say: (msg: string) => void;
   onRegisterGuard?: (guard: ((reason: string) => boolean | Promise<boolean>) | null) => void;
@@ -39,6 +44,14 @@ interface DraftRecord {
   content: string;
   savedAt: number;
 }
+
+interface CommittedChapter extends NovelChapterSummary {
+  path: string;
+  words: number;
+}
+
+type CommittedSummary = { state: 'loading' } | { state: 'failed'; message: string }
+  | { state: 'ready'; chapters: CommittedChapter[]; counts: { chapterCount: number; totalWords: number } };
 
 function draftKey(workspace: string, rel: string): string {
   return `${DRAFT_PREFIX}:${workspace}:${rel}`;
@@ -175,7 +188,11 @@ function PromptDialog({ title, description, actions, onDismiss }: {
   );
 }
 
-export function NovelWorkbench({
+export function NovelWorkbench(props: Props) {
+  return <NovelWorkDetail key={props.novelId} {...props} />;
+}
+
+function NovelWorkDetail({
   t,
   novelId: workspace,
   title,
@@ -189,50 +206,49 @@ export function NovelWorkbench({
   const [scanReason, setScanReason] = useState<'' | 'missing' | 'permission'>('');
   const [scanLoading, setScanLoading] = useState(false);
   const [status, setStatus] = useState<any>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(true);
+  const [committed, setCommitted] = useState<CommittedSummary>({ state: 'loading' });
   const [selectedPath, setSelectedPath] = useState('');
   const [content, setContent] = useState('');
   const [savedContent, setSavedContent] = useState('');
   const [viewMode, setViewMode] = useState<'read' | 'edit'>('read');
-  const [filePanelOpen, setFilePanelOpen] = useState(false);
+  const [filePanelOpen, setFilePanelOpen] = useState(true);
+  const [fileLoading, setFileLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitBusy, setSubmitBusy] = useState(false);
   const [error, setError] = useState('');
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(() => readLocalPrompt(workspace));
   const [action, setAction] = useState<'write_next' | 'rewrite_chapter' | 'review_chapter'>('write_next');
   const [chapter, setChapter] = useState(1);
   const [selectedRunId, setSelectedRunId] = useState('');
   const [guardPrompt, setGuardPrompt] = useState<{ reason: string } | null>(null);
-  const [draftPrompt, setDraftPrompt] = useState<{ path: string; content: string } | null>(null);
+  const [draftPrompt, setDraftPrompt] = useState<{ path: string; content: string; visible: boolean } | null>(null);
   const [conflict, setConflict] = useState<{ disk: string | null; reason: string } | null>(null);
 
   const mounted = useRef(true);
   const scanGen = useRef(0);
   const statusGen = useRef(0);
   const readGen = useRef(0);
-  const writeGen = useRef(0);
   const scanAbort = useRef<AbortController | null>(null);
   const statusAbort = useRef<AbortController | null>(null);
+  const summaryAbort = useRef<AbortController | null>(null);
   const readAbort = useRef<AbortController | null>(null);
   const writeAbort = useRef<AbortController | null>(null);
+  const reloadAbort = useRef<AbortController | null>(null);
   const guardResolver = useRef<((value: boolean) => void) | null>(null);
   const pendingDraft = useRef<{ key: string; content: string } | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const submittingRef = useRef(false);
-  const skipPromptSave = useRef(false);
-  const autoOpened = useRef('');
+  const autoPreviewDone = useRef(false);
+  const surfacedOutline = useRef('');
+  const filePanelId = useId();
 
-  const workspaceRef = useRef(workspace);
   const pathRef = useRef(selectedPath);
   const contentRef = useRef(content);
   const savedRef = useRef(savedContent);
-  workspaceRef.current = workspace;
-  pathRef.current = selectedPath;
-  contentRef.current = content;
-  savedRef.current = savedContent;
   const dirty = content !== savedContent;
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  const updateContent = useCallback((text: string) => { contentRef.current = text; setContent(text); }, []);
+  const updateSavedContent = useCallback((text: string) => { savedRef.current = text; setSavedContent(text); }, []);
 
   const flushDraft = useCallback(() => {
     const pending = pendingDraft.current;
@@ -249,8 +265,10 @@ export function NovelWorkbench({
       guardResolver.current = null;
       scanAbort.current?.abort();
       statusAbort.current?.abort();
+      summaryAbort.current?.abort();
       readAbort.current?.abort();
       writeAbort.current?.abort();
+      reloadAbort.current?.abort();
       flushDraft();
     };
   }, [flushDraft]);
@@ -263,39 +281,32 @@ export function NovelWorkbench({
     return () => window.removeEventListener('visibilitychange', onVisibility);
   }, [flushDraft]);
 
-  // 提示词草稿：按工作区持久化。切换工作区时先载入，不把上一个工作区的输入写过来。
+  // 作品 ID 是详情的挂载边界，提示词和文件草稿不跨作品。
   useEffect(() => {
-    skipPromptSave.current = true;
-    setPrompt(workspace ? readLocalPrompt(workspace) : '');
-    setAction('write_next');
-    setSelectedRunId('');
-  }, [workspace]);
-
-  useEffect(() => {
-    if (skipPromptSave.current) {
-      skipPromptSave.current = false;
-      return;
-    }
     if (!workspace) return;
     writeLocalPrompt(workspace, prompt);
   }, [prompt, workspace]);
 
   // 文件草稿自动保存（键为 工作区 + 文件相对路径）
   useEffect(() => {
-    if (!selectedPath) return undefined;
-    if (content === savedContent) {
-      clearDraftByKey(draftKey(workspace, selectedPath));
-      pendingDraft.current = null;
-      return undefined;
-    }
-    const key = draftKey(workspace, selectedPath);
-    pendingDraft.current = { key, content };
+    if (!selectedPath || content === savedContent) return;
+    const record = { key: draftKey(workspace, selectedPath), content };
+    pendingDraft.current = record;
     const timer = window.setTimeout(() => {
-      writeDraftByKey(key, content);
-      pendingDraft.current = null;
+      if (pendingDraft.current === record) flushDraft();
     }, 400);
-    return () => window.clearTimeout(timer);
-  }, [content, savedContent, selectedPath, workspace]);
+    return () => {
+      window.clearTimeout(timer);
+      if (pendingDraft.current === record) pendingDraft.current = null;
+    };
+  }, [content, savedContent, selectedPath, workspace, flushDraft]);
+
+  const discardCurrentEdit = (text = savedRef.current) => {
+    if (pathRef.current) clearDraftByKey(draftKey(workspace, pathRef.current));
+    pendingDraft.current = null;
+    updateContent(text);
+    updateSavedContent(text);
+  };
 
   const requestGuard = useCallback((reason: string) => new Promise<boolean>((resolve) => {
     guardResolver.current?.(false);
@@ -312,7 +323,7 @@ export function NovelWorkbench({
 
   const guardFn = useRef<(reason: string) => boolean | Promise<boolean>>(() => true);
   guardFn.current = (reason: string) => {
-    if (!dirtyRef.current || !pathRef.current) return true;
+    if (!pathRef.current || contentRef.current === savedRef.current) return true;
     return requestGuard(reason);
   };
 
@@ -322,19 +333,14 @@ export function NovelWorkbench({
   }, [onRegisterGuard]);
 
   const loadScan = useCallback(async () => {
-    const ws = workspaceRef.current;
-    if (!ws) {
-      setScan(null);
-      setScanReason('');
-      return;
-    }
+    if (!workspace || !mounted.current) return;
     const gen = ++scanGen.current;
     scanAbort.current?.abort();
     const ctrl = new AbortController();
     scanAbort.current = ctrl;
     setScanLoading(true);
     try {
-      const { scan: res } = await call('novel_scan', { novelId: ws }, ctrl.signal);
+      const { scan: res } = await call('novel_scan', { novelId: workspace }, ctrl.signal);
       if (!mounted.current || gen !== scanGen.current) return;
       setScan(res);
       setScanReason(res?.reason === 'permission' ? 'permission' : res?.exists === false ? 'missing' : '');
@@ -345,21 +351,17 @@ export function NovelWorkbench({
     } finally {
       if (mounted.current && gen === scanGen.current) setScanLoading(false);
     }
-  }, [call, t]);
+  }, [workspace, call, t]);
 
   const loadStatus = useCallback(async () => {
-    const ws = workspaceRef.current;
-    if (!ws) {
-      setStatus(null);
-      return;
-    }
+    if (!workspace || !mounted.current) return;
     const gen = ++statusGen.current;
     statusAbort.current?.abort();
     const ctrl = new AbortController();
     statusAbort.current = ctrl;
     setStatusLoading(true);
     try {
-      const res = await call('novel_status', { novelId: ws }, ctrl.signal);
+      const res = await call('novel_status', { novelId: workspace }, ctrl.signal);
       if (!mounted.current || gen !== statusGen.current) return;
       setStatus(res);
     } catch (err: any) {
@@ -369,86 +371,127 @@ export function NovelWorkbench({
     } finally {
       if (mounted.current && gen === statusGen.current) setStatusLoading(false);
     }
-  }, [call, t]);
+  }, [workspace, call, t]);
 
-  const refreshAll = useCallback(async () => {
+  const refreshRunWorkspace = useCallback(async () => {
     await Promise.all([loadStatus(), loadScan()]);
   }, [loadScan, loadStatus]);
 
-  const openFile = useCallback(async (relPath: string, opts: { auto?: boolean } = {}) => {
-    const ws = workspaceRef.current;
-    if (!ws || !relPath) return;
-    if (!opts.auto) autoOpened.current = ws;
-    if (!opts.auto && dirtyRef.current && pathRef.current && relPath !== pathRef.current) {
-      const ok = await requestGuard('chapter');
-      if (!ok) return;
+  const loadCommitted = useCallback(async () => {
+    if (!workspace || !mounted.current) return;
+    summaryAbort.current?.abort();
+    const ctrl = new AbortController();
+    summaryAbort.current = ctrl;
+    const unavailable = t('novelCommittedSummaryFailed');
+    setCommitted({ state: 'loading' });
+    try {
+      const res = await call('novel_committed_summary', { novelId: workspace }, ctrl.signal);
+      if (!mounted.current || ctrl.signal.aborted) return;
+      const chapters = normalizeNovelChapters(res?.chapters, unavailable) as CommittedChapter[];
+      const counts = res?.counts;
+      if (!counts || counts.chapterCount !== chapters.length || !Number.isSafeInteger(counts.totalWords) || counts.totalWords < 0
+        || chapters.some((entry) => typeof entry.path !== 'string' || !entry.path || !Number.isSafeInteger(entry.words) || entry.words < 0)
+        || new Set(chapters.map((entry) => entry.path)).size !== chapters.length) {
+        throw new Error(unavailable);
+      }
+      setCommitted({ state: 'ready', chapters, counts });
+    } catch (cause: unknown) {
+      if (!mounted.current || ctrl.signal.aborted) return;
+      setCommitted({ state: 'failed', message: errorMessage(cause, unavailable) });
     }
+  }, [workspace, call, t]);
+
+  // A commit or another tool can change the open file. Unsaved edits always win.
+  const reloadOpenFile = useCallback(async () => {
+    const path = pathRef.current;
+    const baseline = savedRef.current;
+    if (!mounted.current || !path || contentRef.current !== baseline || writeAbort.current) return;
+    reloadAbort.current?.abort();
+    const ctrl = new AbortController();
+    reloadAbort.current = ctrl;
+    const opened = readGen.current;
+    try {
+      const res = await call('novel_file_read', { novelId: workspace, path }, ctrl.signal);
+      if (!mounted.current || ctrl.signal.aborted || opened !== readGen.current || pathRef.current !== path
+        || writeAbort.current || savedRef.current !== baseline || contentRef.current !== baseline) return;
+      if (typeof res?.content === 'string' && res.content !== baseline) {
+        updateContent(res.content);
+        updateSavedContent(res.content);
+      }
+    } catch {
+      /* keep what is on screen; the next refresh tries again */
+    }
+  }, [workspace, call, updateContent, updateSavedContent]);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([refreshRunWorkspace(), loadCommitted(), reloadOpenFile()]);
+  }, [refreshRunWorkspace, loadCommitted, reloadOpenFile]);
+
+  useEffect(() => { void refreshAll(); }, [refreshAll]);
+
+  const openFile = useCallback(async (relPath: string, opts: { auto?: boolean; fallbacks?: string[] } = {}) => {
+    if (!workspace || !relPath) return;
+    autoPreviewDone.current = true;
     const gen = ++readGen.current;
     readAbort.current?.abort();
+    setFileLoading(false);
+    if (relPath === pathRef.current) {
+      editorRef.current?.focus({ preventScroll: true });
+      return;
+    }
     const ctrl = new AbortController();
     readAbort.current = ctrl;
-    setError('');
+    const isCurrent = () => mounted.current && gen === readGen.current && !ctrl.signal.aborted;
+    const canSwitch = () => contentRef.current === savedRef.current || (!opts.auto && requestGuard('chapter'));
     try {
-      const res = await call('novel_file_read', { novelId: ws, path: relPath }, ctrl.signal);
-      if (!mounted.current || gen !== readGen.current) return;
+      if (!(await canSwitch()) || !isCurrent()) return;
+      setError('');
+      setFileLoading(true);
+      let res: { content?: string } | undefined;
+      const candidates = [relPath, ...(opts.fallbacks || [])];
+      for (const [index, candidate] of candidates.entries()) {
+        try {
+          res = await call('novel_file_read', { novelId: workspace, path: candidate }, ctrl.signal);
+          relPath = candidate;
+          break;
+        } catch (error) {
+          if (!isCurrent() || index === candidates.length - 1) throw error;
+        }
+      }
+      if (!isCurrent() || !(await canSwitch()) || !isCurrent()) return;
       const text = typeof res?.content === 'string' ? res.content : '';
+      flushDraft();
+      pathRef.current = relPath;
       setSelectedPath(relPath);
-      setContent(text);
-      setSavedContent(text);
+      updateContent(text);
+      updateSavedContent(text);
       setConflict(null);
       const file = (Array.isArray(scan?.files) ? scan.files : []).find((f: any) => f.path === relPath);
       const readonly = isReadonlyFile(file || { path: relPath });
-      if (readonly) setViewMode('read');
-      const draft = readDraft(ws, relPath);
-      setDraftPrompt(draft && draft.content !== text ? { path: relPath, content: draft.content } : null);
+      const draft = readonly ? null : readDraft(workspace, relPath);
+      const recovery = draft && draft.content !== text ? { path: relPath, content: draft.content, visible: true } : null;
+      if (readonly || recovery) setViewMode('read');
+      setDraftPrompt(recovery);
     } catch (err: any) {
-      if (err?.name === 'AbortError') return;
-      if (!mounted.current || gen !== readGen.current) return;
+      if (err?.name === 'AbortError' || !isCurrent()) return;
       setError(err?.message || t('novelReadFailed'));
+    } finally {
+      if (isCurrent()) {
+        readAbort.current = null;
+        setFileLoading(false);
+      }
     }
-  }, [call, t, requestGuard, scan]);
+  }, [workspace, call, t, requestGuard, scan, flushDraft, updateContent, updateSavedContent]);
 
-  // 工作区变化：中止在途请求、清空上一个工作区的一切状态
-  useEffect(() => {
-    scanGen.current += 1;
-    statusGen.current += 1;
-    readGen.current += 1;
-    scanAbort.current?.abort();
-    statusAbort.current?.abort();
-    readAbort.current?.abort();
-    setScan(null);
-    setScanReason('');
-    setStatus(null);
-    setSelectedPath('');
-    setContent('');
-    setSavedContent('');
-    setConflict(null);
-    setDraftPrompt(null);
-    setError('');
-    setFilePanelOpen(false);
-    setSelectedRunId('');
-    autoOpened.current = '';
-    void loadScan();
-    void loadStatus();
-    return () => {
-      scanAbort.current?.abort();
-      statusAbort.current?.abort();
+  const toggleFilePanel = () => {
+    if (filePanelOpen) {
+      autoPreviewDone.current = true;
+      readGen.current += 1;
       readAbort.current?.abort();
-    };
-  }, [workspace, loadScan, loadStatus]);
-
-  // 展开文件面板后自动打开一个可读章节（始终只触发一次读取，不重新扫描）
-  useEffect(() => {
-    if (!workspace || !filePanelOpen || !scan || scanLoading || selectedPath) return;
-    if (autoOpened.current === workspace) return;
-    autoOpened.current = workspace;
-    const files = Array.isArray(scan.files) ? scan.files : [];
-    const sorted = files.slice().sort((a: any, b: any) => NATURAL.compare(String(a.path), String(b.path)));
-    const preferred = sorted.find((f: any) => f.view === 'body')
-      || sorted.find((f: any) => f.ext === '.md' || f.ext === '.txt')
-      || sorted[0];
-    if (preferred) void openFile(preferred.path, { auto: true });
-  }, [filePanelOpen, scan, scanLoading, workspace, selectedPath, openFile]);
+      setFileLoading(false);
+    }
+    setFilePanelOpen(!filePanelOpen);
+  };
 
   // 当前运行：用户选中优先，否则使用最新 currentRun / runs[0]
   const runs: any[] = Array.isArray(status?.runs) ? status.runs : [];
@@ -492,8 +535,16 @@ export function NovelWorkbench({
             };
           });
           if (liveRun.status !== 'queued' && liveRun.status !== 'running') {
-            void refreshAll();
+            // 只有已提交的终态需要更新正式摘要；进行中的轮询不核对磁盘章节。
+            void (liveRun.stages?.commit?.status === 'succeeded' ? refreshAll() : refreshRunWorkspace());
             return;
+          }
+          const outlineKey = liveRun.quickRequest && liveRun.artifacts?.includes('brief-candidate.json')
+            && liveRun.stages?.brief?.status === 'succeeded' && liveRun.outlinePath
+            ? `${liveRun.runId}:${liveRun.outlinePath}` : '';
+          if (outlineKey && surfacedOutline.current !== outlineKey) {
+            surfacedOutline.current = outlineKey;
+            void loadScan();
           }
         }
         schedule(1500);
@@ -508,7 +559,7 @@ export function NovelWorkbench({
       ctrl.abort();
       window.clearTimeout(timer);
     };
-  }, [workspace, activeRun?.runId, activeRun?.status, call, refreshAll]);
+  }, [workspace, activeRun?.runId, activeRun?.status, call, refreshAll, refreshRunWorkspace, loadScan]);
 
   // 根据初始化状态与动作默认章节
   useEffect(() => {
@@ -517,50 +568,61 @@ export function NovelWorkbench({
   }, [workspace, action, status?.initialized, status?.nextChapter, status?.lastChapter]);
 
   const handleSave = async (opts: { force?: boolean; saveAs?: string } = {}): Promise<boolean> => {
-    const ws = workspaceRef.current;
-    const target = opts.saveAs || pathRef.current;
-    if (!ws || !target) return false;
+    const source = pathRef.current;
+    const target = opts.saveAs || source;
+    if (!workspace || !source || writeAbort.current) return false;
     const file = (Array.isArray(scan?.files) ? scan.files : []).find((f: any) => f.path === target);
     if (!opts.saveAs && isReadonlyFile(file || { path: target })) return false;
+    const snapshot = contentRef.current;
+    const baseline = savedRef.current;
+    const key = draftKey(workspace, source);
     setBusy(true);
     setError('');
-    const gen = ++writeGen.current;
-    writeAbort.current?.abort();
     const ctrl = new AbortController();
     writeAbort.current = ctrl;
+    const sameBuffer = () => mounted.current && !ctrl.signal.aborted && pathRef.current === source;
     try {
       if (!opts.force && !opts.saveAs) {
         let disk: string;
         try {
-          const res = await call('novel_file_read', { novelId: ws, path: target }, ctrl.signal);
+          const res = await call('novel_file_read', { novelId: workspace, path: target }, ctrl.signal);
           disk = typeof res?.content === 'string' ? res.content : '';
         } catch (cause: any) {
-          if (cause?.name === 'AbortError') return false;
-          if (!mounted.current || gen !== writeGen.current) return false;
+          if (cause?.name === 'AbortError' || !sameBuffer()) return false;
           setConflict({ disk: null, reason: cause?.message || t('novelConflictUnknown') });
           return false;
         }
-        if (disk !== savedRef.current) {
-          if (!mounted.current || gen !== writeGen.current) return false;
+        if (!sameBuffer()) return false;
+        if (disk !== baseline) {
           setConflict({ disk, reason: t('novelConflictExternal') });
           return false;
         }
       }
-      await call('novel_file_write', { novelId: ws, path: target, content: contentRef.current }, ctrl.signal);
-      if (!mounted.current || gen !== writeGen.current) return true;
-      clearDraftByKey(draftKey(ws, target));
-      pendingDraft.current = null;
-      setSavedContent(contentRef.current);
-      setConflict(null);
-      if (opts.saveAs) setSelectedPath(target);
+      await call('novel_file_write', { novelId: workspace, path: target, content: snapshot }, ctrl.signal);
+      if (!mounted.current || ctrl.signal.aborted) return false;
+      // 回执只确认实际写入的快照。保留等待期间输入的内容，以及可能已经同步到本地的新版草稿。
+      if (pendingDraft.current?.key === key && pendingDraft.current.content === snapshot) pendingDraft.current = null;
+      if (readDraft(workspace, source)?.content === snapshot) clearDraftByKey(key);
+      const stillEditing = sameBuffer();
+      const exactlySaved = stillEditing && contentRef.current === snapshot;
+      if (stillEditing) {
+        if (!exactlySaved) writeDraftByKey(key, contentRef.current);
+        updateSavedContent(snapshot);
+        setConflict(null);
+        if (opts.saveAs) {
+          pathRef.current = target;
+          setSelectedPath(target);
+        }
+      }
       say(`${t('saveSuccess')}: ${target}`);
       void refreshAll();
-      return true;
+      return exactlySaved;
     } catch (err: any) {
       if (err?.name === 'AbortError') return false;
-      if (mounted.current) setError(err?.message || t('saveFailed'));
+      if (mounted.current && !ctrl.signal.aborted) setError(err?.message || t('saveFailed'));
       return false;
     } finally {
+      writeAbort.current = null;
       if (mounted.current) setBusy(false);
     }
   };
@@ -588,7 +650,7 @@ export function NovelWorkbench({
       if (!mounted.current) return;
       if (res?.run?.runId) setSelectedRunId(res.run.runId);
       setPrompt('');
-      await refreshAll();
+      await refreshRunWorkspace();
     } catch (err: any) {
       if (mounted.current) setError(err?.message || t('novelRunStartFailed'));
     } finally {
@@ -603,9 +665,9 @@ export function NovelWorkbench({
     try {
       const res = await call('novel_run_resume', { novelId: workspace, runId: activeRun.runId });
       if (res?.run?.runId) setSelectedRunId(res.run.runId);
-      await refreshAll();
+      await refreshRunWorkspace();
     } catch (err: any) {
-      if (mounted.current) setError(err?.message || t('novelRunResumeFailed'));
+      if (mounted.current) setError(novelSessionMessage(t, err) || t('novelRunResumeFailed'));
     }
   };
 
@@ -614,7 +676,7 @@ export function NovelWorkbench({
     setError('');
     try {
       await call('novel_run_cancel', { novelId: workspace, runId: activeRun.runId });
-      await refreshAll();
+      await refreshRunWorkspace();
     } catch (err: any) {
       if (mounted.current) setError(err?.message || t('novelRunCancelFailed'));
     }
@@ -652,14 +714,31 @@ export function NovelWorkbench({
     })).filter((g) => g.items.length > 0);
   }, [sortedFiles]);
 
-  const bodyChapters = useMemo(() => sortedFiles.filter((f: any) => inferView(f) === 'body'), [sortedFiles]);
-  const chapterIndex = bodyChapters.findIndex((f: any) => f.path === selectedPath);
-  const prevChapter = chapterIndex > 0 ? bodyChapters[chapterIndex - 1] : null;
-  const nextChapter = chapterIndex >= 0 && chapterIndex < bodyChapters.length - 1 ? bodyChapters[chapterIndex + 1] : null;
+  const committedChapters = committed.state === 'ready' ? committed.chapters : [];
+  const committedPaths = useMemo(() => new Set(committed.state === 'ready' ? committed.chapters.map((item) => item.path) : []), [committed]);
+  const chapterIndex = committedChapters.findIndex((item) => item.path === selectedPath);
+  const prevChapter = chapterIndex > 0 ? committedChapters[chapterIndex - 1] : null;
+  const nextChapter = chapterIndex >= 0 && chapterIndex < committedChapters.length - 1 ? committedChapters[chapterIndex + 1] : null;
   const currentWords = useMemo(() => content.replace(/\s+/g, '').length, [content]);
-  const totalWords = status?.counts?.totalWords ?? scan?.summary?.totalWords ?? 0;
   const selectedFile = files.find((f: any) => f.path === selectedPath);
   const selectedReadonly = isReadonlyFile(selectedFile || { path: selectedPath });
+
+  // 只做一次自动预览；无候选时，允许后续刷新提供候选，人工选择或收起则停止自动选择。
+  useEffect(() => {
+    if (!filePanelOpen || !scan || scanReason || scanLoading || statusLoading
+      || committed.state === 'loading' || autoPreviewDone.current || pathRef.current) return;
+    const readable = sortedFiles.filter((file) => /\.(?:md|txt)$/i.test(file.path) && !isReadonlyFile(file)
+      && !(typeof file.size === 'number' && file.size > 512 * 1024));
+    const outlines = readable.filter((file) => inferView(file) === 'outline');
+    const firstOutline = isNovelTemplateId(status?.templateId)
+      ? outlines.find((file) => /(?:^|\/)细纲_第0*1章\.md$/i.test(file.path)) : null;
+    const candidates = [...new Set([
+      committed.state === 'ready' ? committed.chapters[0]?.path : undefined,
+      firstOutline?.path, outlines.find((file) => /细纲/.test(file.path))?.path, outlines[0]?.path,
+      readable.find((file) => inferView(file) === 'settings')?.path,
+    ].filter((path): path is string => typeof path === 'string' && !!path))];
+    if (candidates[0]) void openFile(candidates[0], { auto: true, fallbacks: candidates.slice(1) });
+  }, [committed, filePanelOpen, openFile, scan, scanLoading, scanReason, sortedFiles, status?.templateId, statusLoading]);
 
   const initialized = Boolean(status?.initialized);
   const stateRevision = status?.stateRevision ?? 0;
@@ -706,29 +785,38 @@ export function NovelWorkbench({
     }
   };
 
-  const filePanel = files.length > 0 ? (
+  const filePanel = (
     <section className="mc-novel-files">
-      <div className="mc-gallery-head">
+      <div className="mc-gallery-head mc-novel-files-toolbar">
         <button
           type="button"
           className="mc-btn"
           aria-expanded={filePanelOpen}
-          onClick={() => setFilePanelOpen((open) => !open)}
+          aria-controls={filePanelId}
+          onClick={toggleFilePanel}
         >
           {filePanelOpen ? t('novelCollapseFiles') : t('novelExpandFiles')}
         </button>
-        <span className="mc-status-pill">{t('novelTotalWords')} {totalWords}</span>
-        <span className="mc-status-pill">{t('novelChapterCount')} {status?.counts?.chapterCount ?? bodyChapters.length}</span>
-        <span className="mc-meta">{t('novelFilesHint')}</span>
+        {committed.state === 'ready' ? <>
+          <span className="mc-status-pill">{t('novelTotalWords')} {committed.counts.totalWords}</span>
+          <span className="mc-status-pill">{t('novelChapterCount')} {committed.counts.chapterCount}</span>
+        </> : committed.state === 'failed' ? (
+          <span className="mc-meta mc-novel-summary-error" role="status">{t('novelCommittedSummaryFailed')}
+            {committed.message !== t('novelCommittedSummaryFailed') ? ` · ${committed.message}` : ''}
+          </span>
+        ) : <span className="mc-meta" role="status">{t('workspaceLoading')}</span>}
+        <button type="button" className="mc-btn" onClick={() => void refreshAll()}>{t('refresh')}</button>
+        <span className="mc-meta mc-novel-files-hint">{t('novelFilesHint')}</span>
       </div>
-      {filePanelOpen ? (
-        <div className="mc-split files-first">
+      <div id={filePanelId} hidden={!filePanelOpen}>
+        {filePanelOpen ? <div className="mc-split files-first">
           <div className="mc-pane">
             <div className="mc-pane-head">
               <span>{t('novelTreeTitle')}</span>
               <span className="mc-meta">{files.length}</span>
             </div>
             <div className="mc-pane-body tight">
+              {!files.length ? <p className="mc-empty-inline">{scanLoading ? t('workspaceLoading') : t('novelFilesEmpty')}</p> : null}
               {grouped.map((g) => (
                 <div key={g.view} className="mc-file-group" data-view={g.view}>
                   <div className="mc-group-head">
@@ -743,10 +831,12 @@ export function NovelWorkbench({
                       aria-current={selectedPath === f.path ? 'true' : undefined}
                       onClick={() => void openFile(f.path)}
                     >
-                      <span className="mc-ellipsis">{f.name}</span>
+                      <span className="mc-ellipsis" title={f.path}>{f.name}</span>
                       <span className="mc-file-meta">
                         {isReadonlyFile(f) ? <span className="mc-readonly-tag">{t('novelReadonly')}</span> : null}
-                        {typeof f.words === 'number' ? `${f.words} ${t('novelWordsUnit')}` : `${Math.max(1, Math.round((f.size || 0) / 1024))}KB`}
+                        {g.view === 'body' && committed.state === 'ready' && !committedPaths.has(f.path)
+                          ? <span className="mc-readonly-tag">{t('novelUncommittedFile')}</span> : null}
+                        <span>{typeof f.words === 'number' ? `${f.words} ${t('novelWordsUnit')}` : `${Math.max(1, Math.round((f.size || 0) / 1024))} KB`}</span>
                       </span>
                     </button>
                   ))}
@@ -758,19 +848,23 @@ export function NovelWorkbench({
           <div className="mc-pane">
             <div className="mc-pane-head wrap">
               <div className="mc-row">
-                <span>{selectedPath || t('novelNoFile')}{dirty ? ' *' : ''}</span>
+                <span className="mc-novel-file-path">{selectedPath || t('novelNoFile')}{dirty ? ' *' : ''}</span>
                 {selectedPath ? <span className="mc-meta">({currentWords} {t('novelWordsUnit')})</span> : null}
                 {selectedReadonly ? <span className="mc-readonly-tag">{t(readonlyNoteKey(selectedFile || { path: selectedPath }))}</span> : null}
               </div>
               <div className="mc-row gap-6">
-                <button type="button" className={`mc-btn${viewMode === 'read' ? ' active' : ''}`} onClick={() => setViewMode('read')}>
+                <button type="button" className={`mc-btn${viewMode === 'read' ? ' active' : ''}`} aria-pressed={viewMode === 'read'} onClick={() => setViewMode('read')}>
                   {t('novelReadView')}
                 </button>
                 <button
                   type="button"
                   className={`mc-btn${viewMode === 'edit' ? ' active' : ''}`}
+                  aria-pressed={viewMode === 'edit'}
                   disabled={selectedReadonly || !selectedPath}
-                  onClick={() => setViewMode('edit')}
+                  onClick={() => {
+                    if (draftPrompt?.path === selectedPath) setDraftPrompt({ ...draftPrompt, visible: true });
+                    else setViewMode('edit');
+                  }}
                 >
                   {t('novelEditView')}
                 </button>
@@ -801,14 +895,16 @@ export function NovelWorkbench({
               {selectedReadonly ? (
                 <div className="mc-notice info">{t(readonlyNoteKey(selectedFile || { path: selectedPath }))}</div>
               ) : null}
-              {viewMode === 'read' || selectedReadonly ? (
+              {!selectedPath ? (
+                <p className="mc-empty-inline" role="status">{fileLoading ? t('workspaceLoading') : t('novelNoFile')}</p>
+              ) : viewMode === 'read' || selectedReadonly ? (
                 <MarkdownReader content={content} />
               ) : (
                 <textarea
                   ref={editorRef}
                   className="mc-editor"
                   value={content}
-                  onChange={(e) => setContent(e.target.value)}
+                  onChange={(e) => updateContent(e.target.value)}
                   onKeyDown={(e) => {
                     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
                       e.preventDefault();
@@ -820,13 +916,13 @@ export function NovelWorkbench({
               )}
             </div>
           </div>
-        </div>
-      ) : null}
+        </div> : null}
+      </div>
     </section>
-  ) : null;
+  );
 
   return (
-    <div className="mc-wrap">
+    <div className="mc-wrap mc-novel-workbench">
       {error ? <div className="mc-notice error" role="alert">
         {error}{' '}
         <button type="button" className="mc-btn compact" onClick={() => { setError(''); void refreshAll(); }}>{t('refresh')}</button>
@@ -851,17 +947,39 @@ export function NovelWorkbench({
             <strong>{status.stateError || t('novelLibraryUnavailable')}</strong>
             <button type="button" className="mc-btn" onClick={() => void refreshAll()}>{t('refresh')}</button>
           </div>
-          {filePanel}
         </>
       ) : null}
 
       {workspace && !scanReason && initialized ? (
         <>
-          <section className="mc-hero compact">
+          {!isNovelTemplateId(status?.templateId) ? <section className="mc-hero compact">
             <h1>{t('novelGreeting')}</h1>
             <p>{t('novelGreetingSubtitle')}</p>
-          </section>
+          </section> : null}
 
+          {isNovelTemplateId(status?.templateId) && initialized ? <NovelQuickGenerate
+            novelId={workspace}
+            templateLabel={t(novelTemplateLabelKey(status.templateId))}
+            t={t}
+            call={call}
+            status={status}
+            editorBusy={busy}
+            editorDirty={dirty}
+            onPickSession={onPickSession}
+            onStarted={async (runId, value) => {
+              const run = value as { runId?: string; status?: string } | undefined;
+              setSelectedRunId(runId);
+              if (run?.runId === runId && typeof run.status === 'string') setStatus((previous: any) => previous ? ({
+                ...previous, currentRun: run, runs: [run, ...(previous.runs || []).filter((old: any) => old.runId !== runId)],
+              }) : previous);
+              await refreshAll();
+            }}
+            onRefresh={refreshAll}
+          /> : null}
+
+          <div className="mc-novel-manual">
+          <details open={!isNovelTemplateId(status?.templateId)}>
+          <summary hidden={!isNovelTemplateId(status?.templateId)}>{t('novelManualWriting')}</summary>
           <section className="mc-composer mc-novel-composer">
             <div className="mc-composer-top">
               <div className="mc-ref-strip mc-novel-context" aria-label={t('novelContextLabel')}>
@@ -886,22 +1004,19 @@ export function NovelWorkbench({
                 </span>
               </div>
 
-              <div className="mc-ai-input">
-                <textarea
-                  className="mc-textarea"
-                  value={prompt}
-                  readOnly={submitBusy}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                      e.preventDefault();
-                      void handleSend();
-                    }
-                  }}
-                  placeholder={t('novelPromptPlaceholder')}
-                  aria-label={t('novelPromptLabel')}
-                />
-              </div>
+              <NovelPromptField
+                value={prompt}
+                readOnly={submitBusy}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleSend();
+                  }
+                }}
+                placeholder={t('novelPromptPlaceholder')}
+                aria-label={t('novelPromptLabel')}
+              />
             </div>
 
             {!outlineReady ? (
@@ -959,12 +1074,15 @@ export function NovelWorkbench({
               </button>
             ))}
           </section>
+          </details>
+          </div>
 
           <NovelRunPanel
             t={t}
             novelId={workspace}
             call={call}
             run={activeRun}
+            quickStart={isNovelTemplateId(status?.templateId)}
             runs={runs}
             onSelectRun={handleSelectRun}
             onResume={() => void handleResume()}
@@ -976,15 +1094,13 @@ export function NovelWorkbench({
             say={say}
           />
 
-          {bodyChapters.length > 0 ? (
+          {committedChapters.length > 0 ? (
             <section className="mc-gallery mc-project-gallery">
               <div className="mc-gallery-head">
-                <h2>{t('novelChaptersTitle')} ({bodyChapters.length})</h2>
+                <h2>{t('novelChaptersTitle')} ({committedChapters.length})</h2>
               </div>
               <div className="mc-project-grid">
-                {bodyChapters.map((file: any, index: number) => {
-                  const chapterNumber = Number(String(file.name).match(/第\s*(\d+)\s*章/)?.[1] || index + 1);
-                  const chapterMeta = (Array.isArray(status?.chapters) ? status.chapters : []).find((c: any) => c.path === file.path);
+                {committedChapters.map((file) => {
                   const selected = file.path === selectedPath;
                   return (
                     <button
@@ -997,14 +1113,11 @@ export function NovelWorkbench({
                         void openFile(file.path);
                       }}
                     >
-                      <span className="mc-novel-card-index">{String(chapterNumber).padStart(2, '0')}</span>
+                      <span className="mc-novel-card-index">{String(file.chapter).padStart(2, '0')}</span>
                       <span className="mc-project-body">
-                        <strong className="mc-ellipsis">{file.name}</strong>
-                        <code className="mc-project-path">{file.path}</code>
-                        <span className="mc-project-status ready">
-                          {typeof file.words === 'number' ? `${file.words} ${t('novelWordsUnit')}` : `${Math.max(1, Math.round((file.size || 0) / 1024))} KB`}
-                          {chapterMeta?.state_revision !== undefined ? ` · rev ${chapterMeta.state_revision}` : ''}
-                        </span>
+                        <strong className="mc-ellipsis" title={file.title}>{file.title || file.path.split('/').pop()}</strong>
+                        <code className="mc-project-path" title={file.path}>{file.path}</code>
+                        <span className="mc-project-status ready">{file.words} {t('novelWordsUnit')}</span>
                       </span>
                     </button>
                   );
@@ -1013,9 +1126,10 @@ export function NovelWorkbench({
             </section>
           ) : null}
 
-          {filePanel}
         </>
       ) : null}
+
+      {workspace && !scanReason && (scan || status || (!scanLoading && error)) ? filePanel : null}
 
       {guardPrompt ? (
         <PromptDialog
@@ -1034,11 +1148,9 @@ export function NovelWorkbench({
               key: 'discard',
               label: t('novelUnsavedDiscard'),
               danger: true,
+              disabled: busy,
               onClick: () => {
-                const ws = workspaceRef.current;
-                const path = pathRef.current;
-                if (ws && path) clearDraftByKey(draftKey(ws, path));
-                pendingDraft.current = null;
+                discardCurrentEdit();
                 settleGuard(true);
               },
             },
@@ -1047,18 +1159,18 @@ export function NovelWorkbench({
         />
       ) : null}
 
-      {draftPrompt ? (
+      {draftPrompt?.visible ? (
         <PromptDialog
           title={t('novelDraftTitle')}
           description={t('novelDraftDesc')}
-          onDismiss={() => setDraftPrompt(null)}
+          onDismiss={() => setDraftPrompt({ ...draftPrompt, visible: false })}
           actions={[
             {
               key: 'restore',
               label: t('novelDraftRestore'),
               primary: true,
               onClick: () => {
-                setContent(draftPrompt.content);
+                updateContent(draftPrompt.content);
                 setDraftPrompt(null);
               },
             },
@@ -1066,8 +1178,7 @@ export function NovelWorkbench({
               key: 'drop',
               label: t('novelDraftDiscard'),
               onClick: () => {
-                clearDraftByKey(draftKey(workspaceRef.current, draftPrompt.path));
-                pendingDraft.current = null;
+                clearDraftByKey(draftKey(workspace, draftPrompt.path));
                 setDraftPrompt(null);
               },
             },
@@ -1093,12 +1204,7 @@ export function NovelWorkbench({
               label: t('novelConflictDiscard'),
               disabled: busy || conflict.disk === null,
               onClick: () => {
-                if (conflict.disk !== null) {
-                  setContent(conflict.disk);
-                  setSavedContent(conflict.disk);
-                  clearDraftByKey(draftKey(workspaceRef.current, pathRef.current));
-                  pendingDraft.current = null;
-                }
+                if (conflict.disk !== null) discardCurrentEdit(conflict.disk);
                 setConflict(null);
               },
             },

@@ -45,6 +45,7 @@ export interface NovelRunRecord {
   currentStage: NovelStageId;
   sessionId: string;
   stateRevisionAtStart: number;
+  quickRequest?: { id: string; templateId: string; templateVersion: number; instruction: string };
   acceptedArtifact?: 'draft.md' | 'revision.md';
   waivers?: unknown[];
   startedAt: string;
@@ -133,6 +134,12 @@ export function validateRunRecord(value: unknown): { ok: boolean; errors: string
   if (!NOVEL_STAGE_ORDER.includes(record.currentStage)) errors.push('run.currentStage 非法');
   if (typeof record.sessionId !== 'string') errors.push('run.sessionId 必须是字符串');
   if (!Number.isInteger(record.stateRevisionAtStart) || record.stateRevisionAtStart < 0) errors.push('run.stateRevisionAtStart 必须是非负整数');
+  if (record.quickRequest !== undefined && (!record.quickRequest || record.action !== 'write_next'
+    || typeof record.quickRequest.templateId !== 'string' || typeof record.quickRequest.instruction !== 'string'
+    || !Number.isSafeInteger(record.quickRequest.templateVersion) || record.quickRequest.templateVersion < 1
+    || typeof record.quickRequest.id !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/u.test(record.quickRequest.id))) {
+    errors.push('run.quickRequest 非法');
+  }
   if (typeof record.stages !== 'object' || record.stages === null) errors.push('run.stages 必须是对象');
   else {
     for (const stage of NOVEL_STAGE_ORDER) {

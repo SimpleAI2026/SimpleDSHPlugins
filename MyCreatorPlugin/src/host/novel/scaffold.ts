@@ -6,9 +6,11 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { FIRST_CHAPTER_OUTLINE_PATH, type NovelTemplateMetadata } from '../../shared/novel-template.ts';
 import { createInitialNovelState, isProjectionFile, readNovelState, stateFile, tryReadNovelState, writeAtomic } from './store.ts';
 import { buildProjectionFiles } from './projection.ts';
 import { validateNovelState, type NovelState } from './schema.ts';
+import { novelTemplateFiles } from './templates.ts';
 
 const DERIVED_RELATIVE = ['追踪/上下文.md', '追踪/伏笔.md', '追踪/时间线.md'] as const;
 
@@ -76,7 +78,7 @@ function charactersTemplate(): string {
 function novelTemplates(title: string): Array<[string, string]> {
   return [
     ['大纲/总纲.md', masterOutlineTemplate(title)],
-    ['大纲/细纲_第001章.md', chapterBriefTemplate(1)],
+    [FIRST_CHAPTER_OUTLINE_PATH, chapterBriefTemplate(1)],
     ['设定/世界观.md', worldTemplate()],
     ['设定/人物卡.md', charactersTemplate()],
     ['设定/文风基准.md', styleTemplate()],
@@ -84,11 +86,11 @@ function novelTemplates(title: string): Array<[string, string]> {
 }
 
 /** 纯生成：书库创建自行验证并非覆盖式发布；不读取或写入所选目录。 */
-export function initialNovelSkeleton(title: string, createdAt: string): Array<[string, string]> {
+export function initialNovelSkeleton(title: string, createdAt: string, { templateId, templateVersion }: NovelTemplateMetadata = {}): Array<[string, string]> {
   const state = createInitialNovelState(title);
   const projection = buildProjectionFiles(null, state, createdAt);
   return [
-    ...novelTemplates(title),
+    ...(templateId === undefined ? novelTemplates(title) : novelTemplateFiles(title, templateId, templateVersion)),
     ['追踪/state.json', `${JSON.stringify(state, null, 2)}\n`],
     ...Object.entries(projection.views),
     ['.novel/index.json', `${JSON.stringify(projection.index, null, 2)}\n`],

@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, constants, lstatSync, mkdirSync, opendirSync, realpathSync } from 'node:fs';
+import { accessSync, constants, lstatSync, mkdirSync, opendirSync, realpathSync, rmdirSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve as absolute } from 'node:path';
 import { MAX_NOVEL_COVER_BYTES } from '../../shared/novel-cover.ts';
+import { isNovelTemplateId, isNovelTemplateVersion, type NovelTemplateId, type NovelTemplateMetadata } from '../../shared/novel-template.ts';
 import { NovelError } from './errors.ts';
 import { committedChapters, countCommittedBody, readCommittedBody, type LibraryChapter } from './library-chapters.ts';
 import { isCoverMime, validateNovelCover, type CoverMime } from './library-cover.ts';
@@ -9,6 +10,7 @@ import {
   createRegular, directPath, FileChangedError, fsCode, identity, insideOrEqual, matchesOwnedText, readRegular, removeOwnedRegular, statMaybe, utf8, writeAtomicPrivate,
 } from './library-fs.ts';
 import { initialNovelSkeleton } from './scaffold.ts';
+import { currentNovelTemplate, listNovelTemplates } from './templates.ts';
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
 const FILE_ID = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/u;
@@ -28,9 +30,11 @@ interface Options {
   directory: string;
   workspaceRegistry: () => WorkspaceRegistry | undefined;
   workspaceController: () => WorkspaceController | undefined;
+  /** Optional guard: true when the work still has an unfinished chapter run. A throw is treated as "unknown" and blocks removal. */
+  hasActiveRun?: (path: string) => boolean | Promise<boolean>;
 }
 
-export interface NovelLibraryWork {
+export interface NovelLibraryWork extends NovelTemplateMetadata {
   novelId: string;
   title: string;
   workspaceId: string;
@@ -43,12 +47,13 @@ export interface NovelLibraryWork {
 }
 
 interface CoverPointer { key: string; mime: CoverMime; digest: string }
-interface Binding { novelId: string; title: string; path: string; rootId: string; createdAt: string }
+interface Binding extends NovelTemplateMetadata { novelId: string; title: string; path: string; rootId: string; createdAt: string; templateLaunch?: true }
 interface Work extends Binding { stage: 'ready'; workspaceId: string; cover?: CoverPointer }
 interface Intent extends Binding { stage: 'pending'; workspaceId?: string; receipts: Record<string, string> }
-interface Library { version: 1; entries: Array<Work | Intent> }
-export type VerifiedNovelWork = Pick<Work, 'novelId' | 'title' | 'path' | 'workspaceId' | 'createdAt'>;
+interface Library { version: 2; entries: Array<Work | Intent>; templateTargets?: Partial<Record<NovelTemplateId, string>> }
+export type VerifiedNovelWork = Pick<Work, 'novelId' | 'title' | 'path' | 'workspaceId' | 'createdAt'> & NovelTemplateMetadata;
 export type NovelLibraryRead = { chapters: LibraryChapter[] } | (LibraryChapter & { content: string });
+export type NovelTemplateTarget = { state: 'empty'; pending?: true } | { state: 'ready'; work: NovelLibraryWork } | { state: 'choose'; works: NovelLibraryWork[] };
 
 const mutationQueues = new Map<string, Promise<void>>();
 
@@ -81,7 +86,9 @@ function validWorkspaceId(value: unknown): value is string {
 }
 
 function validLibrary(value: unknown): value is Library {
-  if (!object(value) || value.version !== 1 || !Array.isArray(value.entries)) return false;
+  if (!object(value) || value.version !== 2 || !Array.isArray(value.entries)) return false;
+  if (value.templateTargets !== undefined && (!object(value.templateTargets)
+      || !Object.entries(value.templateTargets).every(([templateId, novelId]) => isNovelTemplateId(templateId) && validId(novelId)))) return false;
   const ids = new Set<string>();
   const workspaceIds = new Set<string>();
   const paths = new Set<string>();
@@ -90,6 +97,9 @@ function validLibrary(value: unknown): value is Library {
     if (!object(item) || !validId(item.novelId) || !validTitle(item.title) || !validPath(item.path) || absolute(item.path) !== item.path
         || !validFsId(item.rootId) || typeof item.createdAt !== 'string' || !Number.isFinite(Date.parse(item.createdAt))
         || ids.has(item.novelId.toLowerCase()) || paths.has(item.path) || roots.has(item.rootId)) return false;
+    if (item.templateId !== undefined && !isNovelTemplateId(item.templateId)) return false;
+    if (item.templateVersion !== undefined && (item.templateId === undefined || !isNovelTemplateVersion(item.templateVersion))) return false;
+    if (item.templateLaunch !== undefined && (item.templateLaunch !== true || item.templateVersion === undefined)) return false;
     ids.add(item.novelId.toLowerCase());
     paths.add(item.path);
     roots.add(item.rootId);
@@ -107,6 +117,25 @@ function validLibrary(value: unknown): value is Library {
     } else return false;
   }
   return true;
+}
+
+function matchesTemplate<T extends NovelTemplateId>(item: Work | Intent, templateId: T): item is Work & { templateId: T } {
+  return item.stage === 'ready' && item.templateId === templateId;
+}
+
+function staleTemplateTarget(): never {
+  return error('novel_template_target_stale', '模板关联的作品登记已失效；不会切换到其他作品或另建新书。');
+}
+
+function assignedTemplateWork(data: Library, templateId: NovelTemplateId): Work | undefined {
+  const targets = data.templateTargets;
+  if (!targets || !Object.hasOwn(targets, templateId)) return;
+  const work = data.entries.find((item): item is Work => matchesTemplate(item, templateId) && item.novelId === targets[templateId]);
+  return work ?? staleTemplateTarget();
+}
+
+function templateInitializationPending(): never {
+  return error('novel_template_initialization_pending', '该模板已有未完成的初始化；请使用原书名、原目录和同一次确认重试，不会另建作品。');
 }
 
 function checkedDirectory(path: string, write: boolean) {
@@ -168,12 +197,21 @@ function canonicalCandidate(path: string): string {
   }
 }
 
-function verified({ novelId, title, path, workspaceId, createdAt }: Work): VerifiedNovelWork {
-  return { novelId, title, path, workspaceId, createdAt };
+function templateMetadata({ templateId, templateVersion }: NovelTemplateMetadata): NovelTemplateMetadata {
+  return {
+    ...(templateId === undefined ? {} : { templateId }),
+    ...(templateVersion === undefined ? {} : { templateVersion }),
+  };
 }
 
-function summary({ novelId, title, workspaceId, createdAt, cover }: Work): NovelLibraryWork {
-  return { novelId, title, workspaceId, createdAt, available: true, hasCover: Boolean(cover) };
+function verified(work: Work): VerifiedNovelWork {
+  const { novelId, title, path, workspaceId, createdAt } = work;
+  return { novelId, title, path, workspaceId, createdAt, ...templateMetadata(work) };
+}
+
+function summary(work: Work): NovelLibraryWork {
+  const { novelId, title, workspaceId, createdAt, cover } = work;
+  return { novelId, title, workspaceId, createdAt, available: true, hasCover: Boolean(cover), ...templateMetadata(work) };
 }
 
 function userError(cause: unknown, fallback: { code: string; message: string }) {
@@ -187,7 +225,7 @@ function unknownScaffold(): never {
 /** Directories are seeded first; files and dirs must have an individual durable ownership receipt to be resumed. */
 function skeleton(intent: Intent): Map<string, string | null> {
   const plan = new Map<string, string | null>();
-  for (const [path, body] of initialNovelSkeleton(intent.title, intent.createdAt)) {
+  for (const [path, body] of initialNovelSkeleton(intent.title, intent.createdAt, intent)) {
     const parent = path.slice(0, path.lastIndexOf('/'));
     if (!plan.has(parent)) plan.set(parent, null);
     plan.set(path, body);
@@ -229,7 +267,8 @@ function createScaffoldEntry(intent: Intent, path: string, body: string | null) 
 
 export function createNovelLibrary(options: Options) {
   const directory = absolute(options.directory);
-  const indexName = 'library.json';
+  // Releases before 0.11 wrote library.json. That file is never opened, changed or removed.
+  const indexName = 'library-v2.json';
   const activeReads = new Set<Promise<unknown>>();
   let pendingReads = 0;
 
@@ -269,7 +308,7 @@ export function createNovelLibrary(options: Options) {
     signal?.throwIfAborted();
     try {
       const root = storageRoot();
-      if (!root || !statMaybe(join(root, indexName))) return { version: 1, entries: [] };
+      if (!root || !statMaybe(join(root, indexName))) return { version: 2, entries: [] };
       const file = directPath(root, indexName, 'file');
       let bytes: Buffer;
       try { bytes = await readRegular(file, STORE_LIMIT, signal); } catch (cause) {
@@ -353,6 +392,52 @@ export function createNovelLibrary(options: Options) {
     }, signal);
   }
 
+  async function templateTarget(templateId: unknown, novelId?: unknown, signal?: AbortSignal): Promise<NovelTemplateTarget> {
+    signal?.throwIfAborted();
+    if (!isNovelTemplateId(templateId)) return error('novel_template_invalid', '请选择内置小说模板。');
+    if (novelId !== undefined) {
+      if (!validId(novelId)) return error('novel_id_invalid', '小说作品 ID 无效。');
+      const work = await mutation(async () => {
+        const data = await load(signal);
+        const assigned = assignedTemplateWork(data, templateId);
+        const selected = data.entries.find((item): item is Work => matchesTemplate(item, templateId) && item.novelId === novelId);
+        if (!selected) return error('novel_template_work_not_found', '当前 profile 中没有这部与模板匹配的已登记作品。');
+        if (assigned) {
+          if (assigned.novelId !== selected.novelId) return error('novel_template_target_conflict', '该模板已关联另一部作品；请重新查看当前关联。');
+          return assigned;
+        }
+        // A new explicit selection must pass binding verification. A stored association, once made, stays intact even if unavailable.
+        signal?.throwIfAborted();
+        verify(selected);
+        (data.templateTargets ??= {})[templateId] = selected.novelId;
+        publish(data);
+        return selected;
+      });
+      return boundedRead(async () => ({ state: 'ready', work: await describe(work, signal) }), signal);
+    }
+
+    return boundedRead(async () => {
+      const data = await load(signal);
+      const assigned = assignedTemplateWork(data, templateId);
+      if (assigned) return { state: 'ready', work: await describe(assigned, signal) };
+      const works = data.entries.filter((item) => matchesTemplate(item, templateId));
+      if (works.length === 1) return { state: 'ready', work: await describe(works[0]!, signal) };
+      if (!works.length) {
+        const intents = data.entries.filter((item) => item.stage === 'pending' && item.templateId === templateId);
+        // Do not expose an incomplete work or its binding. The browser can retry with its own original confirmation receipt.
+        if (intents.length === 1 && intents[0]!.templateLaunch) return { state: 'empty', pending: true };
+        if (intents.length) return templateInitializationPending();
+        return { state: 'empty' };
+      }
+      const choices: NovelLibraryWork[] = [];
+      for (const work of works) {
+        signal?.throwIfAborted();
+        choices.push(await describe(work, signal));
+      }
+      return { state: 'choose', works: choices.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
+    }, signal);
+  }
+
   async function resolve(novelId: unknown, { write = false }: { write?: boolean } = {}): Promise<VerifiedNovelWork> {
     const work = await getWork(novelId);
     verify(work, write);
@@ -397,18 +482,59 @@ export function createNovelLibrary(options: Options) {
     });
   }
 
-  async function create(input: { novelId?: unknown; title?: unknown; path?: unknown; confirm?: unknown }, signal?: AbortSignal): Promise<NovelLibraryWork> {
-    const { novelId, path } = input ?? {};
+  async function create(input: { novelId?: unknown; title?: unknown; path?: unknown; confirm?: unknown; templateId?: unknown; templateVersion?: unknown; templateLaunch?: unknown; resumePending?: unknown }, signal?: AbortSignal): Promise<NovelLibraryWork> {
+    const { novelId: requestNovelId, path, templateId, templateLaunch, resumePending } = input ?? {};
     const title = typeof input?.title === 'string' ? input.title.trim() : input?.title;
     signal?.throwIfAborted();
     if (input?.confirm !== true) return error('novel_create_confirmation_required', '请先确认将专用空文件夹用于这部小说。');
-    if (!validId(novelId) || !validTitle(title) || !validPath(path)) return error('novel_create_invalid', '请填写有效书名并选择小说专用空文件夹。');
+    if (!validId(requestNovelId) || !validTitle(title) || !validPath(path)) return error('novel_create_invalid', '请填写有效书名并选择小说专用空文件夹。');
+    const template = currentNovelTemplate(templateId);
+    if ((templateId !== undefined && !template) || input?.templateVersion !== undefined
+        || (templateLaunch !== undefined && (templateLaunch !== true || !template))
+        || (resumePending !== undefined && (resumePending !== true || templateLaunch !== true))) {
+      return error('novel_template_invalid', '请选择内置小说模板；不能提供自定义模板或模板版本。');
+    }
     const result = await mutation(async () => {
       signal?.throwIfAborted();
       const data = await load(signal);
-      const directoryInfo = checkedDirectory(path, true);
+      let novelId: string = requestNovelId;
+      let directoryInfo: ReturnType<typeof checkedDirectory> | undefined;
+      if (resumePending === true && template) {
+        // Losing a local tab receipt cannot authorize a new work. The user must
+        // explicitly re-confirm the exact title and filesystem identity of the
+        // original launch. In that case reuse its durable ID, even after reload.
+        const assigned = assignedTemplateWork(data, template.id);
+        const selectedDirectory = checkedDirectory(path, true);
+        directoryInfo = selectedDirectory;
+        const candidates = assigned ? [assigned] : data.entries.filter((item) => item.stage === 'pending');
+        const matched = candidates.filter((item) => item.templateLaunch && item.templateId === template.id
+          && item.title === title && item.path === selectedDirectory.path && item.rootId === selectedDirectory.rootId);
+        if (matched.length !== 1) return error('novel_template_resume_mismatch', '没有找到与原书名和专用目录一致的模板确认。请检查后重试；没有创建新作品。');
+        novelId = matched[0]!.novelId;
+      }
       const existing = data.entries.find((item) => item.novelId.toLowerCase() === novelId.toLowerCase());
-      if (existing && (existing.novelId !== novelId || existing.title !== title || existing.path !== directoryInfo.path || existing.rootId !== directoryInfo.rootId)) {
+      if (existing && (existing.novelId !== novelId || existing.title !== title
+          || existing.templateId !== template?.id || existing.templateLaunch !== templateLaunch)) {
+        return error('novel_create_id_conflict', '此创建标识已用于另一项小说创建，请重新发起创建。');
+      }
+      if (template) {
+        if (templateLaunch) {
+          const assigned = assignedTemplateWork(data, template.id);
+          if (existing?.stage === 'ready') {
+            if (assigned?.novelId !== existing.novelId) return staleTemplateTarget();
+          } else {
+            if (assigned || data.entries.some((item) => matchesTemplate(item, template.id))) {
+              return error('novel_template_work_exists', '该模板已有已登记作品，请返回模板续写页；不会重复创建。');
+            }
+            if (data.entries.some((item) => item !== existing && item.templateId === template.id)) return templateInitializationPending();
+          }
+        } else if (!existing && data.entries.some((item) => item.stage === 'pending' && item.templateLaunch && item.templateId === template.id)) {
+          // Legacy direct creation still permits multiple template works, but cannot fork an active first launch.
+          return templateInitializationPending();
+        }
+      }
+      directoryInfo ??= checkedDirectory(path, true);
+      if (existing && (existing.path !== directoryInfo.path || existing.rootId !== directoryInfo.rootId)) {
         return error('novel_create_id_conflict', '此创建标识已用于另一项小说创建，请重新发起创建。');
       }
       if (existing?.stage === 'ready') {
@@ -422,8 +548,14 @@ export function createNovelLibrary(options: Options) {
         overlaps(canonical, item.path) || ancestors.has(item.rootId) || ancestorIds(item.path).has(directoryInfo.rootId)
       ))) return error('novel_directory_overlap', '选择的文件夹与已登记或创建中的小说目录重叠，请另选专用空文件夹。');
 
-      let intent = existing;
-      if (!intent?.workspaceId) {
+      const intent: Intent = existing ?? {
+        stage: 'pending', novelId, title, ...directoryInfo, createdAt: new Date().toISOString(), receipts: {},
+        ...(template ? { templateId: template.id, templateVersion: template.version } : {}),
+        ...(templateLaunch === true ? { templateLaunch } : {}),
+      };
+      // Read the pending intent's pinned version before making any new side effects.
+      const plan = skeleton(intent);
+      if (!intent.workspaceId) {
         const wsRegistry = registry();
         const controller = options.workspaceController();
         if (typeof wsRegistry.resolveByPath !== 'function' || typeof controller?.create !== 'function') {
@@ -435,18 +567,18 @@ export function createNovelLibrary(options: Options) {
         }
         signal?.throwIfAborted();
         if (occupied) {
-          if (intent) return error('novel_creation_ownership_unknown', '已有 DSH 空间，但无法证明它属于本次未完成的创建；不会自动认领，请另选空文件夹。');
+          if (existing?.templateLaunch) return error('novel_creation_ownership_unknown', '检测到原目录已有 DSH 空间，但无法确认是本次创建。不会自动认领或删除；请先核对并处理该空间的登记，再用原书名和目录重试。');
+          if (existing) return error('novel_creation_ownership_unknown', '已有 DSH 空间，但无法证明它属于本次未完成的创建；不会自动认领，请另选空文件夹。');
           return error('novel_workspace_occupied', '该目录已绑定 DSH 空间，请另选专用空文件夹。');
         }
-        verifyDirectory({ novelId, title, ...directoryInfo, createdAt: '' }, true);
+        verifyDirectory(intent, true);
         try {
           if (!isEmpty(canonical)) return error('novel_directory_not_empty', '该文件夹非空，不能用于创建新小说。');
         } catch (cause) {
           if (cause instanceof NovelError) throw cause;
           return error('novel_directory_inaccessible', '无法检查小说目录内容，请检查目录权限。');
         }
-        if (!intent) {
-          intent = { stage: 'pending', novelId, title, ...directoryInfo, createdAt: new Date().toISOString(), receipts: {} };
+        if (!existing) {
           data.entries.push(intent);
           publish(data);
         }
@@ -456,6 +588,7 @@ export function createNovelLibrary(options: Options) {
           return error('novel_workspace_create_failed', 'DSH 空间注册未确认，请重试；若空间归属无法确定，将不会自动认领。');
         }
         if (created?.created !== true || !validWorkspaceId(created.workspace?.workspaceId) || created.workspace.path !== canonical) {
+          if (templateLaunch) return error('novel_creation_ownership_unknown', 'DSH 没有确认本次创建的空间。不会自动认领或删除；请先核对并处理该目录的空间登记，再用原书名和目录重试。');
           return error('novel_creation_ownership_unknown', 'DSH 未确认本次操作新建了对应空间；不会认领已有空间，请另选空文件夹。');
         }
         intent.workspaceId = created.workspace.workspaceId;
@@ -464,7 +597,6 @@ export function createNovelLibrary(options: Options) {
 
       const workspaceId = intent.workspaceId!;
       verify({ ...intent, workspaceId }, true);
-      const plan = skeleton(intent);
       try {
         checkScaffold(intent, plan);
         for (const [entry, body] of plan) {
@@ -480,8 +612,11 @@ export function createNovelLibrary(options: Options) {
       }
       verify({ ...intent, workspaceId }, true);
       const { path: boundPath, rootId, createdAt } = intent;
-      const work: Work = { stage: 'ready', novelId, title, path: boundPath, rootId, createdAt, workspaceId };
+      const work: Work = { stage: 'ready', novelId, title, path: boundPath, rootId, createdAt, workspaceId, ...templateMetadata(intent),
+        ...(intent.templateLaunch ? { templateLaunch: true } : {}) };
       data.entries[data.entries.indexOf(intent)] = work;
+      // Never publish a selected target until the initialized work is published in the same replacement.
+      if (intent.templateLaunch && intent.templateId) (data.templateTargets ??= {})[intent.templateId] = work.novelId;
       publish(data);
       return { work, created: true };
     });
@@ -562,5 +697,40 @@ export function createNovelLibrary(options: Options) {
     });
   }
 
-  return { list, create, resolve, findByPath, containsPath, read, cover, saveCover };
+  /**
+   * Removes only the registration and plugin-owned cover data. The work directory, its DSH workspace
+   * and sessions belong to the author and are never touched. The directory need not still be valid.
+   */
+  async function remove(novelId: unknown): Promise<{ novelId: string }> {
+    return mutation(async () => {
+      if (!validId(novelId)) return error('novel_id_invalid', '小说作品 ID 无效。');
+      const data = await load();
+      const work = data.entries.find((item): item is Work => item.stage === 'ready' && item.novelId === novelId);
+      if (!work) return error('novel_not_found', '当前 profile 中不存在这部已登记的小说，可能已被删除；请刷新书架。');
+      let active: boolean;
+      try { active = options.hasActiveRun ? await options.hasActiveRun(work.path) : false; } catch {
+        return error('novel_delete_state_unknown', '无法确认这部小说是否还有进行中的运行，已取消移除。请稍后重试。');
+      }
+      if (active) return error('novel_delete_run_active', '这部小说还有未完成的运行（进行中、待提交或待恢复）。请先在作品里取消或处理，再从书架移除。');
+      data.entries = data.entries.filter((item) => item !== work);
+      if (data.templateTargets) {
+        const targets = data.templateTargets as Record<string, string>;
+        for (const [templateId, target] of Object.entries(targets)) if (target === work.novelId) delete targets[templateId];
+        if (!Object.keys(targets).length) delete data.templateTargets;
+      }
+      publish(data);
+      // The registration is already durable; cover cleanup is best effort and leaves only unreferenced bytes on failure.
+      if (work.cover) {
+        try {
+          const root = storageRoot()!;
+          const file = directPath(root, `${coverRel(work)}/${work.cover.key}`, 'file');
+          removeOwnedRegular(file, identity(lstatSync(file, { bigint: true })));
+        } catch { /* missing or foreign file: leave it */ }
+        try { rmdirSync(join(storageRoot()!, coverRel(work))); } catch { /* not empty or already gone */ }
+      }
+      return { novelId: work.novelId };
+    });
+  }
+
+  return { templates: listNovelTemplates, templateTarget, list, create, resolve, findByPath, containsPath, read, cover, saveCover, remove };
 }

@@ -1,12 +1,14 @@
 export type CreatorMode = 'image' | 'video' | 'inspiration' | 'game' | 'novel';
 
 export const CREATOR_MODES: ReadonlyArray<{ id: CreatorMode; labelKey: string }> = [
+  { id: 'inspiration', labelKey: 'modeInspiration' },
   { id: 'image', labelKey: 'modeImage' },
   { id: 'video', labelKey: 'modeVideo' },
-  { id: 'inspiration', labelKey: 'modeInspiration' },
-  { id: 'game', labelKey: 'modeGame' },
   { id: 'novel', labelKey: 'modeNovel' },
+  { id: 'game', labelKey: 'modeGame' },
 ];
+
+export const DEFAULT_MODE: CreatorMode = 'inspiration';
 
 export interface ModeVisibility {
   game: boolean;
@@ -24,7 +26,7 @@ export function normalizeModeVisibility(raw: unknown): ModeVisibility {
 }
 
 export function resolveVisibleMode(raw: unknown, visibility: ModeVisibility): CreatorMode {
-  if (raw === 'game' || raw === 'novel') return visibility[raw] ? raw : 'image';
-  if (raw === 'video' || raw === 'inspiration') return raw;
-  return 'image';
+  if (raw === 'game' || raw === 'novel') return visibility[raw] ? raw : DEFAULT_MODE;
+  if (raw === 'image' || raw === 'video' || raw === 'inspiration') return raw;
+  return DEFAULT_MODE;
 }

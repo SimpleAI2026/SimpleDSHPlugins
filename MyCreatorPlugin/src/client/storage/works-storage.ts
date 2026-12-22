@@ -1,4 +1,4 @@
-import { DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, type ModeVisibility } from '../types.ts';
+import { DEFAULT_MODE, DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, type ModeVisibility } from '../types.ts';
 
 const WORKS_KEY = 'mycreator.works.v1';
 const HIDDEN_CHAT_KEY = 'mycreator.hidden_chat.v1';
@@ -183,7 +183,7 @@ export function createWorksStorage() {
     saveItems,
     loadHiddenChat,
     saveHiddenChat,
-    loadMode: () => loadPref(MODE_KEY, 'image'),
+    loadMode: () => loadPref(MODE_KEY, DEFAULT_MODE),
     saveMode: (m: string) => savePref(MODE_KEY, m),
     loadWorkspace: () => loadPref(WORKSPACE_KEY, ''),
     saveWorkspace: (w: string) => savePref(WORKSPACE_KEY, w),

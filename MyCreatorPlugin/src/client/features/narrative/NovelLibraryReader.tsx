@@ -124,7 +124,7 @@ export function NovelLibraryReader({ t, call, work, onClose }: NovelLibraryBridg
         {content ? (
           <div key={`${content.chapter}-${pageIndex}`} className="mc-novel-library-reader-page">
             <h2>{chapterLabel(content)}</h2>
-            {currentText?.trim() ? <MarkdownReader content={currentText} /> : <p className="mc-meta">{t('novelLibraryEmptyChapter')}</p>}
+            {currentText?.trim() ? <MarkdownReader content={currentText} commentsFiltered /> : <p className="mc-meta">{t('novelLibraryEmptyChapter')}</p>}
           </div>
         ) : null}
       </div>

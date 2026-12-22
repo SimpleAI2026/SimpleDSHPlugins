@@ -797,6 +797,7 @@ test('小说通过 DSH exact Fetch 访问，未获授权或未确认不创建，
     ['novel_library_list', {}],
     ['novel_library_read', {}],
     ['novel_library_cover', {}],
+    ['novel_library_delete', { confirm: true }],
     ['novel_file_read', { path: '追踪/state.json' }],
     ['novel_file_write', { path: '设定/未经授权.md', content: '不应写入' }],
   ]) {
@@ -806,6 +807,20 @@ test('小说通过 DSH exact Fetch 访问，未获授权或未确认不创建，
   }
   assert.equal(existsSync(join(ws, '设定', '未经授权.md')), false);
   assert.equal(await readFile(statePath, 'utf8'), initialState);
+
+  // 移除作品：必须显式确认；只取消登记，不删除目录、空间或文件。
+  const noConfirm = await host.callApi('novel_library_delete', { novelId: input.novelId });
+  assert.equal(noConfirm.data.ok, false);
+  assert.equal(noConfirm.data.error.code, 'novel_delete_confirmation_required');
+  assert.equal((await host.callApi('novel_library_list')).data.works.length, 1);
+  const removed = await host.callApi('novel_library_delete', { novelId: input.novelId, confirm: true });
+  assert.equal(removed.data.ok, true, JSON.stringify(removed.data.error));
+  assert.deepEqual((await host.callApi('novel_library_list')).data.works, []);
+  assert.equal(await readFile(statePath, 'utf8'), initialState, '移除登记不得修改作品文件');
+  assert.ok(spaces.size >= 1, '移除登记不得移除 DSH 空间');
+  const again = await host.callApi('novel_library_delete', { novelId: input.novelId, confirm: true });
+  assert.equal(again.data.ok, false);
+  assert.equal(again.data.error.code, 'novel_not_found');
 });
 
 test('Scoped novel outline guard only blocks brand-new chapters without usable outline', async (t) => {
@@ -1675,7 +1690,7 @@ test('session_wait 等待空闲并提取最新助手消息的可见文本', asyn
   assert.deepEqual(waits[0].request, {
     sessionId: 'session-1',
     afterSeq: 3,
-    timeoutMs: 120000,
+    timeoutMs: 600_000,
     maxMessages: 1,
   });
   assert.equal(waits[0].signal.aborted, false);
@@ -1707,7 +1722,10 @@ test('session_wait 不将需要输入、超时或空文本当作完成', async (
   const host = await setupHost(t, {}, {
     services: {
       sessionController: {
-        wait: async () => results[calls++],
+        wait: async () => {
+          if (calls === 3) { calls++; throw Object.assign(new Error('deadline waiting for state'), { code: 'session/wait-timeout' }); }
+          return results[calls++];
+        },
         cancel: () => {
           throw new Error('等待未完成时不得取消 Agent');
         },
@@ -1725,7 +1743,9 @@ test('session_wait 不将需要输入、超时或空文本当作完成', async (
   const empty = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
   assert.equal(empty.data.completed, false);
   assert.equal(empty.data.reason, 'empty');
-  assert.equal(calls, 3);
+  const deadline = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
+  assert.deepEqual(deadline.data, { ok: true, completed: false, reason: 'timeout', sessionId: 'session-1' });
+  assert.equal(calls, 4);
 
   const missingSession = await host.callApi('session_wait', { afterSeq: 0 });
   assert.equal(missingSession.res.status, 400);
@@ -1733,7 +1753,7 @@ test('session_wait 不将需要输入、超时或空文本当作完成', async (
   const invalidAfter = await host.callApi('session_wait', { sessionId: 'session-1', afterSeq: 1.5 });
   assert.equal(invalidAfter.res.status, 400);
   assert.match(invalidAfter.data.error.message, /afterSeq/);
-  assert.equal(calls, 3, '参数校验失败时不得开始等待');
+  assert.equal(calls, 4, '参数校验失败时不得开始等待');
 
   const missing = await (await setupHost(t)).callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
   assert.equal(missing.data.ok, false);
@@ -1741,6 +1761,22 @@ test('session_wait 不将需要输入、超时或空文本当作完成', async (
   const noWait = await (await setupHost(t, {}, { services: { sessionController: {} } })).callApi('session_wait', { sessionId: 'session-1', afterSeq: 0 });
   assert.equal(noWait.data.ok, false);
   assert.equal(noWait.data.error.code, 'session_controller_unavailable');
+});
+
+test('通用会话等待用可控时钟验证 120 秒后仍接收结果、10 分钟截止', async (t) => {
+  let elapsedMs = 120_001;
+  const host = await setupHost(t, {}, { services: { sessionController: {
+    wait: async ({ timeoutMs }) => elapsedMs >= timeoutMs ? { reason: 'timeout' } : {
+      reason: 'idle', output: { records: [{ type: 'event', event: { type: 'assistant/message',
+        data: { message: { content: [{ type: 'text', text: '迟于旧上限的有效结果' }] } } } }] },
+    },
+  } } });
+  const payload = { sessionId: 'slow-session', afterSeq: 7 };
+  assert.equal((await host.callApi('session_wait', payload)).data.text, '迟于旧上限的有效结果');
+  elapsedMs = 599_999;
+  assert.equal((await host.callApi('session_wait', payload)).data.completed, true);
+  elapsedMs = 600_000;
+  assert.deepEqual((await host.callApi('session_wait', payload)).data, { ok: true, completed: false, reason: 'timeout', sessionId: 'slow-session' });
 });
 
 test('session_wait 将 Request.signal 传到等待读取且不取消 Agent', async (t) => {

@@ -69,12 +69,18 @@ try {
   await writeFile(patch, ['- insert:', '    - id: mycreator-novel-smoke', `      name: ${JSON.stringify(entry)}`, '      config:',
     `        stateDir: ${JSON.stringify(join(root, 'state'))}`, '        channels: []', ''].join('\n'), { mode: 0o600 });
   await mkdir(join(root, 'books'));
-  const a = { novelId: 'book-smoke-a', title: '独立作品甲', path: join(root, 'books', 'book-a'), confirm: true };
+  const a = { novelId: 'book-smoke-a', title: '独立作品甲', path: join(root, 'books', 'book-a'), templateId: 'wuxia-jinyong', templateLaunch: true, confirm: true };
   const b = { novelId: 'book-smoke-b', title: '独立作品乙', path: join(root, 'books', 'book-b'), confirm: true };
   let aSession;
   let workspaceIds;
   await withProfile('novel-smoke-a', true, async (api) => {
     assert.deepEqual((await api('novel_library_list')).works, []);
+    const { templates } = await api('novel_library_templates');
+    assert.equal(templates.length, 20);
+    assert.ok(templates.some((item) => item.id === a.templateId));
+    assert.match((await api('novel_template_preview', { templateId: a.templateId })).outline, /^## 题材要点/u);
+    assert.equal((await api('novel_template_preview', { templateId: 'wuxia-borderlands' }, false)).error.code, 'novel_template_invalid');
+    assert.deepEqual(await api('novel_template_target', { templateId: a.templateId }), { ok: true, state: 'empty' });
     assert.equal((await api('pick_output_directory')).kind, 'browse', 'use the real non-native directory picker');
     const parent = join(root, 'books');
     assert.equal((await api('list_output_directory', { path: parent })).path, parent);
@@ -82,19 +88,32 @@ try {
     assert.equal((await api('create_output_directory', { path: parent, name: 'book-b' })).path, b.path);
     const aWork = (await api('novel_library_create', a)).work;
     const bWork = (await api('novel_library_create', b)).work;
+    const templateTarget = await api('novel_template_target', { templateId: a.templateId });
+    assert.equal(templateTarget.state, 'ready');
+    assert.equal(templateTarget.work.novelId, a.novelId);
     workspaceIds = [aWork.workspaceId, bWork.workspaceId];
     assert.notEqual(...workspaceIds);
     assert.equal((await api('novel_library_create', a)).work.workspaceId, aWork.workspaceId);
     assert.equal(aWork.chapterCount, 0);
     assert.equal(aWork.totalWords, 0);
+    assert.equal(aWork.templateId, a.templateId);
+    assert.equal(bWork.templateId, undefined);
+    const status = await api('novel_status', { novelId: a.novelId });
+    assert.equal(status.templateId, a.templateId);
+    assert.equal(status.outline.ready, true);
+    assert.equal(status.currentRun, null, 'must not call a model or start a session at creation');
     assert.equal(JSON.parse(await readFile(join(b.path, '追踪/state.json'), 'utf8')).state_revision, 0);
     assert.deepEqual((await api('novel_library_read', { novelId: a.novelId })).chapters, []);
+    assert.deepEqual((await api('novel_committed_summary', { novelId: a.novelId })).counts, { chapterCount: 0, totalWords: 0 });
     aSession = (await api('novel_session_create', { novelId: a.novelId })).sessionId;
     const bSession = (await api('novel_session_create', { novelId: b.novelId })).sessionId;
     assert.notEqual(aSession, bSession);
+    assert.deepEqual(await api('session_wait', { sessionId: aSession, afterSeq: -1 }),
+      { ok: true, completed: false, reason: 'empty', sessionId: aSession });
     assert.deepEqual((await api('novel_session_choices', { novelId: a.novelId })).sessionIds, [aSession]);
     assert.deepEqual((await api('novel_session_choices', { novelId: b.novelId })).sessionIds, [bSession]);
-    assert.equal((await api('novel_run_start', { novelId: a.novelId, chapter: 1, runAction: 'write_next', sessionId: bSession }, false)).error.code, 'novel_session_mismatch');
+    assert.equal((await api('novel_run_start', { novelId: a.novelId, chapter: 1, runAction: 'write_next', sessionId: bSession,
+      quick: true, expectedStateRevision: 0, requestId: 'wuxia-smoke-cross-book' }, false)).error.code, 'novel_session_mismatch');
     assert.equal((await api('novel_library_cover', { novelId: a.novelId, cover: png })).cover, png);
     assert.equal((await api('novel_library_cover', { novelId: b.novelId })).cover, null);
     assert.equal((await api('workspace_read', { workspace: parent, path: 'book-a/追踪/state.json' }, false)).error.code, 'novel_library_required');
@@ -102,14 +121,16 @@ try {
   });
   await withProfile('novel-smoke-b', true, async (api) => {
     assert.deepEqual((await api('novel_library_list')).works, []);
+    assert.deepEqual(await api('novel_template_target', { templateId: a.templateId }), { ok: true, state: 'empty' });
     assert.equal((await api('novel_library_cover', { novelId: a.novelId }, false)).error.code, 'novel_not_found');
   });
   await withProfile('novel-smoke-a', false, async (api) => {
     assert.deepEqual((await api('novel_library_list')).works.map((work) => work.workspaceId).sort(), [...workspaceIds].sort());
+    assert.equal((await api('novel_template_target', { templateId: a.templateId })).work.novelId, a.novelId);
     assert.deepEqual((await api('novel_session_choices', { novelId: a.novelId })).sessionIds, [aSession]);
     assert.equal((await api('novel_library_cover', { novelId: a.novelId })).cover, png);
   });
-  console.log('Real Web directory browse, DSH workspace/session isolation, private covers and restart persistence passed. No model API called.');
+  console.log('Real Web directory browse, template entry/creation, DSH session wait and isolation, private covers and restart persistence passed. No model API called.');
 } finally {
   const resolved = await realpath(root);
   assert.equal(resolved, root);

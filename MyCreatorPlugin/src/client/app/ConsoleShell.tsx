@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSpec } from '../domain/model-capabilities.ts';
+import type { NovelTemplateOption } from '../../shared/novel-template.ts';
 import { emptyDraft, type MediaDraft } from '../domain/drafts.ts';
 import { createLocalImagePool } from '../domain/image-picker.ts';
 import { emptyMediaPreferences, mergeMediaPreference, normalizeMediaPreferences, type MediaPreferencePatch } from '../../shared/media-preferences.ts';
@@ -11,6 +12,7 @@ import { GameWorkbench } from '../features/game/GameWorkbench.tsx';
 import { InspirationView, type InspirationMediaType } from '../features/inspiration/InspirationView.tsx';
 import { MediaStudio } from '../features/media/MediaStudio.tsx';
 import { NovelLibrary, type NovelWorkCard } from '../features/narrative/NovelLibrary.tsx';
+import { NovelTemplateLaunch } from '../features/narrative/NovelTemplateLaunch.tsx';
 import { NovelWorkbench } from '../features/narrative/NovelWorkbench.tsx';
 import consoleCss from '../styles/style.css';
 import { CREATOR_MODES, DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, resolveVisibleMode, type CreatorMode, type ModeVisibility } from '../types.ts';
@@ -31,6 +33,8 @@ export interface ConsoleBridge {
   getThemeService?: () => any;
 }
 
+type NovelPage = { kind: 'work'; work: NovelWorkCard } | { kind: 'template'; template: NovelTemplateOption };
+
 export function createConsoleShell(bridge: ConsoleBridge) {
   function MyCreatorWorkbench(props: any) {
     const rootRef = useRef<HTMLDivElement>(null);
@@ -48,7 +52,8 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const [workspace, setWorkspace] = useState<string>(initialWorkspace);
     const [workspaceInput, setWorkspaceInput] = useState<string>(initialWorkspace);
     const [workspaceRevision, setWorkspaceRevision] = useState(0);
-    const [novelWork, setNovelWork] = useState<NovelWorkCard | null>(null);
+    const [novelPage, setNovelPage] = useState<NovelPage | null>(null);
+    const novelWork = novelPage?.kind === 'work' ? novelPage.work : null;
     const [focusNovelLibrary, setFocusNovelLibrary] = useState(false);
     const novelDetailHeading = useRef<HTMLHeadingElement>(null);
     const novelHandoffAbort = useRef<AbortController | null>(null);
@@ -81,6 +86,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const [novelPickerRequested, setNovelPickerRequested] = useState('');
     const [novelPickerBusy, setNovelPickerBusy] = useState(false);
     const [novelPickerError, setNovelPickerError] = useState('');
+    const [novelPickerPurpose, setNovelPickerPurpose] = useState<'generate' | 'choose' | undefined>();
     const [novelPickerIds, setNovelPickerIds] = useState<string[]>([]);
     const novelPickerAbort = useRef<AbortController | null>(null);
     const [toast, setToast] = useState('');
@@ -287,15 +293,19 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         if (!controller.signal.aborted && Array.isArray(works)) {
           pendingNovelHandoff.current = null;
           const work = works.find((item) => item.novelId === novelId && item.available);
-          if (work) setNovelWork((current) => current || work);
+          if (work) setNovelPage((current) => current || { kind: 'work', work });
         }
       }).catch(() => { /* The library shows its own retryable status. */ });
       return () => controller.abort();
     }, [mode]);
 
     useLayoutEffect(() => {
-      if (mode === 'novel' && novelWork) novelDetailHeading.current?.focus({ preventScroll: true });
-    }, [mode, novelWork]);
+      if (mode === 'novel' && novelPage) novelDetailHeading.current?.focus({ preventScroll: true });
+    }, [mode, novelPage]);
+
+    const openTemplateWork = useCallback((work: NovelWorkCard) => {
+      setNovelPage((current) => current?.kind === 'template' && current.template.id === work.templateId ? { kind: 'work', work } : current);
+    }, []);
 
     /** 离开前确认：工作台登记守卫后，切模式/切工作区/关闭工作台都要先放行（P2） */
     const attemptSwitch = useCallback((reason: string, apply: () => void) => {
@@ -365,7 +375,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
               pendingNovelHandoff.current = null;
               bridge.storage.takeNovelHandoff?.();
             }
-            setNovelWork(null);
+            setNovelPage(null);
             setMode(nextMode);
           });
         }
@@ -572,7 +582,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       handleOpenConversation(sessionId);
     });
 
-    const pickNovelSession = useCallback(() => {
+    const pickNovelSession = useCallback((purpose?: 'generate' | 'choose') => {
       if (!novelWork) return Promise.resolve(null);
       if (novelPickerResolveRef.current || novelPickerAbort.current) {
         say(bridge.t('aiDispatchBusy'));
@@ -585,6 +595,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         setNovelPickerIds(Array.isArray(sessionIds) ? sessionIds.filter((id): id is string => typeof id === 'string') : []);
         return new Promise<string | null>((resolve) => {
           novelPickerResolveRef.current = resolve;
+          setNovelPickerPurpose(purpose);
           setNovelPickerRequested('');
           setNovelPickerBusy(false);
           setNovelPickerError('');
@@ -668,7 +679,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 className="mc-mode-pill"
                 aria-pressed={mode === m.id}
                 onClick={() => attemptSwitch('mode', () => {
-                  if (m.id !== mode) setNovelWork(null);
+                  if (m.id !== mode) setNovelPage(null);
                   setMode(m.id);
                 })}
               >
@@ -851,34 +862,42 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 say={say}
                 onPickWorkspace={handlePickWorkspace}
               />
-            ) : novelWork ? (
+            ) : novelPage ? (
               <>
                 <div className="mc-wrap mc-novel-detail-head">
                   <button type="button" className="mc-btn" onClick={() => attemptSwitch('works', () => {
                     cancelNovelSession();
                     novelHandoffAbort.current?.abort();
                     setFocusNovelLibrary(true);
-                    setNovelWork(null);
+                    setNovelPage(null);
                   })}>← {bridge.t('novelLibraryTitle')}</button>
-                  <h1 ref={novelDetailHeading} tabIndex={-1}>{novelWork.title}</h1>
+                  <h1 ref={novelDetailHeading} tabIndex={-1}>{novelPage.kind === 'work' ? novelPage.work.title : bridge.t(novelPage.template.labelKey)}</h1>
                 </div>
-                <NovelWorkbench
-                  key={novelWork.novelId}
-                  t={bridge.t}
-                  novelId={novelWork.novelId}
-                  title={novelWork.title}
-                  call={bridge.call}
-                  onPickSession={pickNovelSession}
-                  onOpenConversation={handleNovelConversation}
-                  say={say}
-                  onRegisterGuard={registerGuard}
-                />
+                {novelPage.kind === 'work' ? (
+                  <NovelWorkbench
+                    key={novelPage.work.novelId}
+                    t={bridge.t}
+                    novelId={novelPage.work.novelId}
+                    title={novelPage.work.title}
+                    call={bridge.call}
+                    onPickSession={pickNovelSession}
+                    onOpenConversation={handleNovelConversation}
+                    say={say}
+                    onRegisterGuard={registerGuard}
+                  />
+                ) : (
+                  <NovelTemplateLaunch key={novelPage.template.id} t={bridge.t} call={bridge.call} template={novelPage.template} onOpenWork={openTemplateWork} />
+                )}
               </>
             ) : (
               <NovelLibrary t={bridge.t} call={bridge.call} focusOnMount={focusNovelLibrary} onOpenWork={(work) => {
                 novelHandoffAbort.current?.abort();
                 setFocusNovelLibrary(false);
-                setNovelWork(work);
+                setNovelPage({ kind: 'work', work });
+              }} onOpenTemplate={(template) => {
+                novelHandoffAbort.current?.abort();
+                setFocusNovelLibrary(false);
+                setNovelPage({ kind: 'template', template });
               }} />
             )}
           </main>
@@ -905,6 +924,8 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           error={novelPickerError}
           titleKey="novelSessionTitle"
           hintKey="novelSessionHint"
+          confirmLabelKey={novelPickerPurpose === 'choose' ? 'novelQuickUseSession' : novelPickerPurpose === 'generate' ? 'novelQuickUseSessionAndGenerate' : undefined}
+          busyLabelKey={novelPickerPurpose ? 'novelQuickPreparingSession' : undefined}
           onSelect={(value) => { if (!novelPickerBusy) { setNovelPickerRequested(value); setNovelPickerError(''); } }}
           onConfirm={() => void confirmNovelSession()}
           onCancel={cancelNovelSession}

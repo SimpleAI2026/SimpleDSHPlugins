@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CreatorMode } from '../../types.ts';
+import toolViewCss from './tool-views.css';
 
 export interface ToolRowCallbacks {
   t: (key: string) => string;
@@ -8,6 +9,7 @@ export interface ToolRowCallbacks {
 }
 
 export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: ToolRowCallbacks) {
+  const styles = <style data-plugin="dsh-mycreator-tool-views">{toolViewCss}</style>;
   function UiControlToolView(props: any) {
     const { phase, block, toolName } = props as { phase: string; block: any; toolName: string };
     const firstPhase = useRef(phase);
@@ -29,6 +31,7 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
 
     return (
       <div className="mc-tool-row" data-tool={toolName}>
+        {styles}
         <span>✦</span>
         <span>{label}</span>
         {toolName === 'mycreator_open' ? (
@@ -50,6 +53,7 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
 
     return (
       <div className="mc-tool-row" data-tool={toolName}>
+        {styles}
         <span>{toolName === 'mycreator_video' ? '▶' : '◈'}</span>
         <span>{summary}</span>
         {firstImg ? (
@@ -66,6 +70,7 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
     const { phase, toolName } = props as { phase: string; toolName: string };
     return (
       <div className="mc-tool-row" data-tool={toolName}>
+        {styles}
         <span>⌘</span>
         <span>{phase === 'result' ? t('toolProjectDone') : t('toolProjectRunning')}</span>
         <button type="button" className="mc-btn mini" onClick={onOpenPanel}>

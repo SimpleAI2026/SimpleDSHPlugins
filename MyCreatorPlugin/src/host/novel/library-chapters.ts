@@ -79,9 +79,18 @@ export async function readCommittedBody(root: string, item: ChapterFile, signal?
   }
 }
 
-export async function countCommittedBody(root: string, signal?: AbortSignal) {
+export async function committedChapterSummary(root: string, signal?: AbortSignal) {
   const chapters = await committedChapters(root, signal);
+  const entries: Array<ChapterFile & { words: number }> = [];
   let totalWords = 0;
-  for (const item of chapters) totalWords += (await readCommittedBody(root, item, signal)).replace(/\s+/gu, '').length;
-  return { chapterCount: chapters.length, totalWords };
+  for (const item of chapters) {
+    const words = (await readCommittedBody(root, item, signal)).replace(/\s+/gu, '').length;
+    totalWords += words;
+    entries.push({ ...item, words });
+  }
+  return { chapters: entries, counts: { chapterCount: chapters.length, totalWords } };
+}
+
+export async function countCommittedBody(root: string, signal?: AbortSignal) {
+  return (await committedChapterSummary(root, signal)).counts;
 }

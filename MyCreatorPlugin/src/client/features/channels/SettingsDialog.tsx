@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as Reac
 import type { Appearance } from '../../storage/works-storage.ts';
 import type { ModeVisibility } from '../../types.ts';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
+import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 
 const KEY_MASK = '********';
 type ProbeStatus = 'idle' | 'probing' | 'success' | 'error' | 'unsupported';
@@ -99,10 +100,8 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     ? state.providerPresets
     : [FALLBACK_PRESET];
   const channelById = new Map<string, any>(existing.map((channel: any) => [String(channel.id), channel]));
-  const dialogRef = useRef<HTMLDivElement>(null);
   const apiKeyInputRef = useRef<HTMLInputElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
   const initialId = initialPresetId(existing, presets);
   const initialVerifiedPresets = presets.filter((item: any) => channelById.get(String(item.id))?.verified === true);
   const initialDefaultId = chooseDefaultPresetId(initialVerifiedPresets, state, initialId);
@@ -158,54 +157,14 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     invalidateProbe();
     onClose();
   };
+  // The callback is held by ref, so parent redraws never tear the trap down and move focus.
+  const dialogRef = useDialogFocus(true, handleClose);
 
   useEffect(() => () => {
     probeGeneration.current += 1;
     probeController.current?.abort();
     probeController.current = null;
   }, []);
-
-  useEffect(() => {
-    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const dialog = dialogRef.current;
-      if (!dialog || e.defaultPrevented) return;
-      if (e.key === 'Escape') {
-        if (dialog.querySelector('.mc-select-trigger[aria-expanded="true"]')) return;
-        e.preventDefault();
-        handleClose();
-      } else if (e.key === 'Tab') {
-        const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]'))
-          .filter((el) => el.tabIndex >= 0 && !el.hidden);
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement;
-        if (!first || !last || active === dialog || !dialog.contains(active) || active === (e.shiftKey ? first : last)) {
-          e.preventDefault();
-          (e.shiftKey ? last ?? dialog : first ?? dialog).focus();
-        }
-      }
-    };
-    const onFocusIn = (e: FocusEvent) => {
-      const dialog = dialogRef.current;
-      const target = e.target;
-      if (!dialog || !(target instanceof Node)) return;
-      if (target instanceof HTMLElement && target.closest('.mc-popover')) return;
-      if (!dialog.contains(target)) dialog.focus();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('focusin', onFocusIn);
-    const timer = window.setTimeout(() => {
-      const dialog = dialogRef.current;
-      if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
-    }, 0);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('focusin', onFocusIn);
-      window.clearTimeout(timer);
-      restoreFocusRef.current?.focus?.({ preventScroll: true });
-    };
-  }, [onClose]);
 
   useEffect(() => {
     if (verifiedPresets.length === 0) {
@@ -399,6 +358,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
 
           <fieldset className="mc-fieldset">
             <legend>{t('appearanceTitle')}</legend>
+            <div className="mc-hint">{t('appearanceImmediate')}</div>
             <JimengSelect
               value={appearance}
               options={APPEARANCE_OPTIONS(t)}
@@ -409,22 +369,22 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
             <label className="mc-toggle-row">
               <input
                 type="checkbox"
-                checked={modeVisibility.game}
-                onChange={(event) => onModeVisibilityChange({ ...modeVisibility, game: event.target.checked })}
-                aria-label={t('appearanceShowGame')}
-              />
-              <span className="mc-toggle-check" aria-hidden="true" />
-              <span>{t('appearanceShowGame')}</span>
-            </label>
-            <label className="mc-toggle-row">
-              <input
-                type="checkbox"
                 checked={modeVisibility.novel}
                 onChange={(event) => onModeVisibilityChange({ ...modeVisibility, novel: event.target.checked })}
                 aria-label={t('appearanceShowNovel')}
               />
               <span className="mc-toggle-check" aria-hidden="true" />
               <span>{t('appearanceShowNovel')}</span>
+            </label>
+            <label className="mc-toggle-row">
+              <input
+                type="checkbox"
+                checked={modeVisibility.game}
+                onChange={(event) => onModeVisibilityChange({ ...modeVisibility, game: event.target.checked })}
+                aria-label={t('appearanceShowGame')}
+              />
+              <span className="mc-toggle-check" aria-hidden="true" />
+              <span>{t('appearanceShowGame')}</span>
             </label>
           </fieldset>
 
@@ -562,8 +522,8 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
               {state?.canEditConfig ? t('configStorageProfile') : t('configStorageHint')}
             </span>
             <div className="mc-row">
-              <button type="button" className="mc-btn" onClick={handleClose}>{t('cancel')}</button>
-              <button type="submit" className="mc-btn primary" disabled={busy || probeStatus === 'probing' || (!configured && !apiKey.trim())}>{t('save')}</button>
+              <button type="button" className="mc-btn" onClick={handleClose}>{t('close')}</button>
+              <button type="submit" className="mc-btn primary" disabled={busy || probeStatus === 'probing' || (!configured && !apiKey.trim())}>{t('settingsSaveChannels')}</button>
             </div>
           </div>
         </form>

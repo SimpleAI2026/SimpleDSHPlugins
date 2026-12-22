@@ -1,0 +1,29 @@
+/* Chat tool cards render outside the workbench: no .mc-root tokens or styles exist there. */
+.mc-tool-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.25));
+  background: var(--dsw-alias-bg-layer-1, rgba(148, 163, 184, 0.06));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mc-tool-row > span { min-width: 0; overflow-wrap: anywhere; }
+.mc-tool-row .mc-tool-thumb { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 5px; object-fit: cover; }
+.mc-tool-row .mc-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mc-tool-row .mc-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(148, 163, 184, 0.14)); }
+.mc-tool-row .mc-btn:focus-visible { outline: 2px solid var(--dsw-alias-interactive-border-focus, #38bdf8); outline-offset: 2px; }

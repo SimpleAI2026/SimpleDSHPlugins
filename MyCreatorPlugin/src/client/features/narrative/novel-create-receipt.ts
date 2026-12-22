@@ -1,3 +1,5 @@
+import type { NovelTemplateId } from '../../../shared/novel-template.ts';
+
 const STORAGE_KEY = 'mycreator.novel.create-receipts.v1';
 const LIMIT = 32;
 const ID = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -31,8 +33,10 @@ function write(next: Receipt[]): void {
   try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next.slice(-LIMIT))); } catch { /* modal cache remains available */ }
 }
 
-export async function getNovelCreateReceipt(attempts: Map<string, string>, path: string, title: string, newId: () => string): Promise<Receipt> {
-  const key = await fingerprint(JSON.stringify([path, title]));
+export async function getNovelCreateReceipt(attempts: Map<string, string>, path: string, title: string, newId: () => string, templateId?: NovelTemplateId): Promise<Receipt> {
+  // Keep legacy blank receipts compatible; template version belongs to the Host's pinned intent,
+  // not this fingerprint, so a newer catalog does not turn retries into new requests.
+  const key = await fingerprint(JSON.stringify(templateId === undefined ? [path, title] : [path, title, templateId]));
   const stored = receipts();
   const novelId = attempts.get(key) ?? stored.find((entry) => entry.key === key)?.novelId ?? newId();
   const receipt = { key, novelId };

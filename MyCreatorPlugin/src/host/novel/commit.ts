@@ -392,6 +392,9 @@ export function commitNovelState(input: CommitNovelInput): CommitNovelResult {
   const delta = validateDeltaStrict(parsedDelta.value);
 
   const existingBody = findBodyChapter(rootDir, run.chapter);
+  if (existingBody && run.quickRequest) {
+    throw new NovelError('novel_quick_body_conflict', `第 ${run.chapter} 章已有正文章节文件；快捷续写不会覆盖它。请先处理现有文件，再重试提交。`);
+  }
   let retconOfChapter = input.retconOfChapter;
   if (retconOfChapter !== undefined) {
     if (retconOfChapter !== run.chapter || !existingBody) {

@@ -46,9 +46,11 @@ export function registerNovelTools({
       runId: { type: 'string', description: '运行 ID（run_status / run_resume / run_cancel / commit / rebuild_projection）。' },
       chapter: { type: 'integer', description: '目标章号（run_start 必填；read 省略时列出已提交章节）。' },
       runAction: { type: 'string', enum: ['write_next', 'rewrite_chapter', 'review_chapter'], description: '写作动作（run_start 必填）。' },
+      quick: { type: 'boolean', description: '武侠模板的快捷续写，仅用于 write_next 并需要作者已确认的同书会话、expectedStateRevision 和 requestId；不会自动提交。' },
+      requestId: { type: 'string', description: '快捷生成的幂等请求标识；重试同一请求时必须复用。' },
       instruction: { type: 'string', description: '可选的本章写作要求（≤1500 字）。' },
       sessionId: { type: 'string', description: '用户已选定的 DeepSeek 会话 ID（run_start 必填）。' },
-      expectedStateRevision: { type: 'integer', description: 'commit 时的乐观并发 state_revision。' },
+      expectedStateRevision: { type: 'integer', description: 'commit 或快捷生成时从作品状态读取的 state_revision。' },
       acceptedArtifact: { type: 'string', enum: ['draft.md', 'revision.md'], description: 'commit 采纳的稿件。' },
       waivers: { type: 'array', items: { type: 'json' }, description: 'commit 的作者豁免列表 { findingId, reason }。' },
       delta: { type: 'json', description: '可选 commit delta；必须与运行目录 delta.json 一致。' },
@@ -78,13 +80,16 @@ export function registerNovelTools({
         const root = work.path;
         if (action === 'read') return { ok: true, action, ...await novelLibrary.read(work.novelId, args?.chapter, exec?.signal) };
         assertNovelPipelineTree(root);
-        if (action === 'status') return { ok: true, action, ...novel.status(root) };
+        if (action === 'status') return { ok: true, action, ...novel.status(root), templateId: work.templateId, templateVersion: work.templateVersion };
         if (action === 'run_start') {
           const result = await novel.start(root, {
             action: args?.runAction,
             chapter: args?.chapter,
             instruction: args?.instruction,
             sessionId: args?.sessionId,
+            quick: args?.quick,
+            expectedStateRevision: args?.expectedStateRevision,
+            requestId: args?.requestId,
           });
           return { ok: true, action, ...result };
         }
