@@ -11,10 +11,11 @@ const purposeCatalog = JSON.parse(await readFile(join(root, 'src/data/purposes.j
 
 export const MIN_STARS = 500;
 
-// CSV 文件修改时间：docs/dsh-star-top500-2026-12-14.csv 为 2026-12-14 10:19:07（Asia/Shanghai）。
+// CSV 文件修改时间：docs/dsh-star-top500-2026-12-14.csv 为 2026-12-14 10:19:07，docs/dsh-star-top500-2026-12-21.csv 为 2026-12-21 17:03:06（Asia/Shanghai）。
 // 固定写在这里，避免文件被复制后 mtime 变化导致生成结果不稳定。
 export const UPDATED_AT = {
   'docs/dsh-star-top500-2026-12-14.csv': '2026-12-14 10:19',
+  'docs/dsh-star-top500-2026-12-21.csv': '2026-12-21 17:03',
 };
 
 export const COLUMNS = {

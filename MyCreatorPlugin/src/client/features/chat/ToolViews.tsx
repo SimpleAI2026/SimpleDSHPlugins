@@ -4,7 +4,7 @@ import toolViewCss from './tool-views.css';
 
 export interface ToolRowCallbacks {
   t: (key: string) => string;
-  onLiveUiCommand: (action: 'open' | 'close', mode?: CreatorMode) => void;
+  onLiveUiCommand: (action: 'open' | 'close', mode?: CreatorMode, seq?: number) => void;
   onOpenPanel: () => void;
 }
 
@@ -17,13 +17,14 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
     const action = meta?.uiAction === 'close' ? 'close' : meta?.uiAction === 'open' ? 'open' : undefined;
     const mode = meta?.mode as CreatorMode | undefined;
     const ok = meta?.ok === true;
+    const seq = Number.isFinite(meta?.seq) ? meta.seq as number : undefined;
 
     useEffect(() => {
       // Only trigger UI switching when a live tool call transitions into 'result';
       // never hijack main panel during historical session replay.
       if (phase !== 'result' || firstPhase.current === 'result' || !ok || !action) return;
-      onLiveUiCommand(action, mode);
-    }, [phase, ok, action, mode]);
+      onLiveUiCommand(action, mode, seq);
+    }, [phase, ok, action, mode, seq]);
 
     const label = toolName === 'mycreator_close'
       ? (phase === 'result' ? (ok ? t('toolCloseRequested') : t('toolCloseNoClient')) : t('toolClosing'))
@@ -67,12 +68,16 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
   }
 
   function ProjectToolView(props: any) {
-    const { phase, toolName } = props as { phase: string; toolName: string };
+    const { phase, block, toolName } = props as { phase: string; block: any; toolName: string };
+    const meta = phase === 'result' ? block?.meta : undefined;
+    const failed = phase === 'result' && (block?.isError === true || meta?.ok === false);
+    const label = phase !== 'result' ? t('toolProjectRunning')
+      : failed ? `${t('toolProjectFailed')}${meta?.error ? `: ${meta.error}` : ''}` : t('toolProjectDone');
     return (
       <div className="mc-tool-row" data-tool={toolName}>
         {styles}
         <span>⌘</span>
-        <span>{phase === 'result' ? t('toolProjectDone') : t('toolProjectRunning')}</span>
+        <span>{label}</span>
         <button type="button" className="mc-btn mini" onClick={onOpenPanel}>
           {t('toolOpenConsole')}
         </button>

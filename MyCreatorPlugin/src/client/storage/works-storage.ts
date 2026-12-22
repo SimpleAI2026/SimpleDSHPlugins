@@ -148,6 +148,10 @@ export function createWorksStorage() {
     }
   }
 
+  function clearHandoff(): void {
+    try { safeStorage()?.removeItem(HANDOFF_KEY); } catch { /* optional */ }
+  }
+
   function saveNovelHandoff(novelId: string): void {
     try { window.sessionStorage.setItem(NOVEL_HANDOFF_KEY, novelId); } catch { /* optional */ }
   }
@@ -178,6 +182,7 @@ export function createWorksStorage() {
     loadItems,
     loadHandoff,
     saveHandoff,
+    clearHandoff,
     saveNovelHandoff,
     takeNovelHandoff,
     saveItems,

@@ -20,17 +20,36 @@ export function MarkdownReader({ content, commentsFiltered = false }: { content:
   const lines = (commentsFiltered ? content : stripMarkdownComments(content)).split(/\r?\n/);
   const blocks: ReactNode[] = [];
   let listItems: string[] = [];
+  let listStart: number | null = null;
+  let tableRows: string[] = [];
   let codeLines: string[] | null = null;
   let fence: ReturnType<typeof openingMarkdownFence> = null;
   let key = 0;
 
-  const flushList = () => {
-    if (listItems.length === 0) return;
+  const flushTable = () => {
+    if (tableRows.length === 0) return;
+    const rows = tableRows.map((row) => row.replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|')));
+    tableRows = [];
+    // Only a header followed by a divider row is a table; other piped lines stay prose.
+    if (rows.length < 2 || !rows[1]!.every((cell) => /^:?-+:?$/.test(cell))) {
+      for (const row of rows) blocks.push(<p key={key++}>{renderInline(`| ${row.join(' | ')} |`)}</p>);
+      return;
+    }
     blocks.push(
-      <ul key={key++}>
-        {listItems.map((item, idx) => <li key={idx}>{renderInline(item)}</li>)}
-      </ul>,
+      <table key={key++}>
+        <thead><tr>{rows[0]!.map((cell, idx) => <th key={idx}>{renderInline(cell)}</th>)}</tr></thead>
+        <tbody>{rows.slice(2).map((row, r) => <tr key={r}>{row.map((cell, idx) => <td key={idx}>{renderInline(cell)}</td>)}</tr>)}</tbody>
+      </table>,
     );
+  };
+
+  const flushList = () => {
+    flushTable();
+    if (listItems.length === 0) return;
+    const items = listItems.map((item, idx) => <li key={idx}>{renderInline(item)}</li>);
+    blocks.push(listStart === null
+      ? <ul key={key++}>{items}</ul>
+      : <ol key={key++} start={listStart === 1 ? undefined : listStart}>{items}</ol>);
     listItems = [];
   };
 
@@ -67,14 +86,19 @@ export function MarkdownReader({ content, commentsFiltered = false }: { content:
       blocks.push(<hr key={key++} />);
       continue;
     }
-    const hMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.length > 1) {
+      if (tableRows.length === 0) flushList();
+      tableRows.push(trimmed);
+      continue;
+    }
+    flushTable();
+    const hMatch = /^(#{1,6})\s+(.+)$/.exec(trimmed);
     if (hMatch) {
       flushList();
       const level = hMatch[1]!.length;
       const body = renderInline(hMatch[2]!);
-      if (level === 1) blocks.push(<h1 key={key++}>{body}</h1>);
-      else if (level === 2) blocks.push(<h2 key={key++}>{body}</h2>);
-      else blocks.push(<h3 key={key++}>{body}</h3>);
+      const Heading = `h${level}` as 'h1';
+      blocks.push(<Heading key={key++}>{body}</Heading>);
       continue;
     }
     if (trimmed.startsWith('> ')) {
@@ -82,9 +106,13 @@ export function MarkdownReader({ content, commentsFiltered = false }: { content:
       blocks.push(<blockquote key={key++}>{renderInline(trimmed.slice(2))}</blockquote>);
       continue;
     }
-    const liMatch = /^[-*+]\s+(.+)$/.exec(trimmed) || /^\d+\.\s+(.+)$/.exec(trimmed);
-    if (liMatch) {
-      listItems.push(liMatch[1]!);
+    const bullet = /^[-*+]\s+(.+)$/.exec(trimmed);
+    const numbered = bullet ? null : /^(\d+)\.\s+(.+)$/.exec(trimmed);
+    if (bullet || numbered) {
+      const start = numbered ? Number(numbered[1]) : null;
+      if (listItems.length > 0 && (start === null) !== (listStart === null)) flushList();
+      if (listItems.length === 0) listStart = start;
+      listItems.push(bullet ? bullet[1]! : numbered![2]!);
       continue;
     }
     flushList();

@@ -7,6 +7,16 @@ import { buildCurated, csvToRecords, parseCsv, serialize } from '../scripts/gene
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const csvPath = resolve(root, '..', 'docs', 'dsh-star-top500-2026-12-14.csv');
+// 当前内置数据使用 docs 中日期最新的榜单快照。
+const currentCsvName = 'dsh-star-top500-2026-12-21.csv';
+const currentCsvPath = resolve(root, '..', 'docs', currentCsvName);
+const purposeCatalog = JSON.parse(await readFile(join(root, 'src/data/purposes.json'), 'utf8'));
+
+// 12-14 快照的固定回归：只取该快照入选条目的用途映射，之后新增条目的映射不影响旧快照回归。
+function catalogFor(records) {
+  const selected = new Set(records.filter((r) => r['GitHub Stars'] !== '' && Number(r['GitHub Stars']) > 500).map((r) => r['条目ID']));
+  return { ...purposeCatalog, byPlugin: Object.fromEntries(Object.entries(purposeCatalog.byPlugin).filter(([id]) => selected.has(id))) };
+}
 
 test('CSV parser handles BOM, CRLF, quoted commas and escaped quotes', () => {
   const rows = parseCsv('\uFEFF' + 'a,b\r\n"x, y","say ""hi"""\r\n');
@@ -15,8 +25,9 @@ test('CSV parser handles BOM, CRLF, quoted commas and escaped quotes', () => {
 
 test('curated data keeps only GitHub Stars > 500 and preserves Stars排名', async () => {
   const records = csvToRecords(await readFile(csvPath, 'utf8'));
+  const catalog = catalogFor(records);
   assert.equal(records.length, 500);
-  const data = buildCurated(records, 'docs/dsh-star-top500-2026-12-14.csv');
+  const data = buildCurated(records, 'docs/dsh-star-top500-2026-12-14.csv', catalog);
   assert.equal(data.count, 141);
   assert.equal(data.plugins.length, 141);
   assert.ok(data.plugins.every((p) => p.stars > 500));
@@ -30,8 +41,9 @@ test('curated data keeps only GitHub Stars > 500 and preserves Stars排名', asy
 
 test('feature and description both come verbatim from 简介; 收录日期 is not included', async () => {
   const records = csvToRecords(await readFile(csvPath, 'utf8'));
+  const catalog = catalogFor(records);
   const byId = new Map(records.map((r) => [r['条目ID'], r]));
-  const data = buildCurated(records, 'x');
+  const data = buildCurated(records, 'x', catalog);
   for (const p of data.plugins) {
     const src = byId.get(p.id);
     assert.equal(p.feature, src['简介']);
@@ -63,22 +75,24 @@ test('install commands cover every curated plugin and prefer npm, then release, 
 
 test('curated data records the update time from the CSV file time', async () => {
   const curated = JSON.parse(await readFile(join(root, 'src/data/curated.json'), 'utf8'));
-  assert.equal(curated.updatedAt, '2026-12-14 10:19');
+  assert.equal(curated.source, 'docs/' + currentCsvName);
+  assert.equal(curated.updatedAt, '2026-12-21 17:03');
 });
 
 test('bundled src/data/curated.json matches the CSV', async () => {
-  const records = csvToRecords(await readFile(csvPath, 'utf8'));
-  const expected = serialize(buildCurated(records, 'docs/dsh-star-top500-2026-12-14.csv'));
+  const records = csvToRecords(await readFile(currentCsvPath, 'utf8'));
+  const expected = serialize(buildCurated(records, 'docs/' + currentCsvName));
   const actual = await readFile(join(root, 'src/data/curated.json'), 'utf8');
   assert.equal(actual, expected);
 });
 
 test('purpose catalog covers all curated entries and rejects invalid mappings', async () => {
-  const records = csvToRecords(await readFile(csvPath, 'utf8'));
-  const catalog = JSON.parse(await readFile(join(root, 'src/data/purposes.json'), 'utf8'));
-  const data = buildCurated(records, 'x', catalog);
+  const records = csvToRecords(await readFile(currentCsvPath, 'utf8'));
+  const catalog = purposeCatalog;
+  const data = buildCurated(records, 'docs/' + currentCsvName, catalog);
   const declared = new Set(data.purposes.map((purpose) => purpose.id));
-  assert.equal(data.plugins.length, 141);
+  assert.equal(data.plugins.length, 204);
+  assert.deepEqual(Object.keys(catalog.byPlugin).sort(), data.plugins.map((p) => p.id).sort());
   assert.deepEqual(new Set(data.plugins.flatMap((plugin) => plugin.purposes)), declared);
   assert.ok(data.plugins.every((plugin) => plugin.purposes.length && new Set(plugin.purposes).size === plugin.purposes.length));
   const id = data.plugins[0].id;

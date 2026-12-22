@@ -5045,12 +5045,14 @@ function createSubmissionStore(directory, media, {
 
 // src/host/ui/bridge.ts
 var CLIENT_TTL_MS = 25e3;
+var COMMAND_TTL_MS = 6e4;
 function createUiBridge() {
   let latestHeartbeat = null;
   let seq = 0;
   let pendingCommand = null;
   function recordHeartbeat(payload) {
     const now = Date.now();
+    if (pendingCommand && payload.ackSeq === pendingCommand.seq) pendingCommand = null;
     latestHeartbeat = {
       clientId: typeof payload.clientId === "string" && payload.clientId.trim() ? payload.clientId.trim() : "default",
       mainSlotReady: payload.mainSlotReady === true,
@@ -5104,6 +5106,7 @@ function createUiBridge() {
   }
   function getUiState() {
     const status = isClientReady();
+    if (pendingCommand && Date.now() - pendingCommand.updatedAt > COMMAND_TTL_MS) pendingCommand = null;
     return {
       clientReady: status.ready,
       heartbeat: status.heartbeat,
@@ -8924,7 +8927,8 @@ function createRouteHandler({
             activePanelId: body.activePanelId,
             activeMode: body.activeMode,
             activeWorkspace: body.activeWorkspace,
-            activeSessionId: body.sessionId
+            activeSessionId: body.sessionId,
+            ackSeq: body.ackSeq
           });
           return json({
             ok: true,
@@ -10743,7 +10747,13 @@ function registerTools({
           error: { type: "string" }
         }
       },
-      render: (_args, value) => textContent(asText2(value))
+      render: (_args, value) => textContent(asText2(value)),
+      presentationMeta: (_args, value) => ({
+        mycreator: 1,
+        ok: value?.ok === true,
+        action: value?.action || null,
+        error: typeof value?.error === "string" ? value.error : null
+      })
     },
     isConcurrencySafe: (args) => args?.action === "scan" || args?.action === "preflight",
     presentCall: (args) => purePresentCall(`项目操作: ${args?.action || "scan"} (${args?.mode || "workspace"})`),

@@ -5,6 +5,8 @@ export interface ThemeBridge {
   loadAppearance: () => Appearance;
   saveAppearance: (a: Appearance) => void;
   getThemeService?: () => any;
+  /** DSH's `theme/change` event. */
+  onThemeChange?: (listener: () => void) => (() => void) | void;
 }
 
 export interface ThemeState {
@@ -17,10 +19,12 @@ export interface ThemeState {
   setPreference: (next: Appearance) => void;
 }
 
-function readShellDark(): boolean {
+function readShellDark(hasShellTheme: boolean): boolean {
   if (typeof document === 'undefined') return true;
   const body = document.body;
   if (body?.hasAttribute?.('data-ds-dark-theme')) return true;
+  // DSH marks only the dark palette; with its theme service present, no mark means light.
+  if (hasShellTheme) return false;
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
   try {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -33,9 +37,11 @@ function readThemeService(getThemeService?: () => any): 'light' | 'dark' | null 
   const theme = getThemeService?.();
   if (!theme) return null;
   try {
-    const snap = typeof theme.getSnapshot === 'function'
-      ? theme.getSnapshot()
-      : theme.snapshot?.();
+    const snap = typeof theme.getTheme === 'function'
+      ? theme.getTheme()
+      : typeof theme.getSnapshot === 'function'
+        ? theme.getSnapshot()
+        : theme.snapshot?.();
     const scheme = snap?.active?.colorScheme ?? snap?.colorScheme ?? snap?.scheme;
     if (scheme === 'light' || scheme === 'dark') return scheme;
   } catch {
@@ -51,7 +57,9 @@ function readThemeService(getThemeService?: () => any): 'light' | 'dark' | null 
  */
 export function useConsoleTheme(bridge: ThemeBridge): ThemeState {
   const [preference, setPrefState] = useState<Appearance>(() => normalizeAppearance(bridge.loadAppearance()));
-  const [shellDark, setShellDark] = useState<boolean>(() => readShellDark());
+  const hasShellTheme = () => typeof bridge.getThemeService?.()?.getTheme === 'function';
+  const [shellDark, setShellDark] = useState<boolean>(() => readShellDark(hasShellTheme()));
+  const [themeRevision, setThemeRevision] = useState(0);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -65,17 +73,23 @@ export function useConsoleTheme(bridge: ThemeBridge): ThemeState {
 
     const disposers: Array<() => void> = [];
     const theme = bridge.getThemeService?.();
+    const offShell = bridge.onThemeChange?.(() => {
+      if (!mounted.current) return;
+      setShellDark(readShellDark(hasShellTheme()));
+      setThemeRevision((revision) => revision + 1);
+    });
+    if (typeof offShell === 'function') disposers.push(offShell);
     if (theme) {
       try {
         if (typeof theme.on === 'function') {
           const off = theme.on('theme/change', () => {
-            if (mounted.current) setShellDark(readShellDark());
+            if (mounted.current) setShellDark(readShellDark(hasShellTheme()));
           });
           if (typeof off === 'function') disposers.push(off);
         }
         if (typeof theme.subscribe === 'function') {
           const off = theme.subscribe(() => {
-            if (mounted.current) setShellDark(readShellDark());
+            if (mounted.current) setShellDark(readShellDark(hasShellTheme()));
           });
           if (typeof off === 'function') disposers.push(off);
         }
@@ -102,7 +116,7 @@ export function useConsoleTheme(bridge: ThemeBridge): ThemeState {
     if (typeof document !== 'undefined' && typeof MutationObserver === 'function' && document.body) {
       try {
         const observer = new MutationObserver(() => {
-          if (mounted.current) setShellDark(readShellDark());
+          if (mounted.current) setShellDark(readShellDark(hasShellTheme()));
         });
         observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] });
         disposers.push(() => observer.disconnect());
@@ -118,7 +132,7 @@ export function useConsoleTheme(bridge: ThemeBridge): ThemeState {
     };
   }, [preference, bridge]);
 
-  const themeScheme = useMemo(() => readThemeService(bridge.getThemeService), [bridge, shellDark]);
+  const themeScheme = useMemo(() => readThemeService(bridge.getThemeService), [bridge, shellDark, themeRevision]);
   const scheme: 'light' | 'dark' = preference === 'auto'
     ? (themeScheme ?? (shellDark ? 'dark' : 'light'))
     : preference;

@@ -29,7 +29,7 @@ export function useDialogFocus(open: boolean, onClose: () => void, restoreFallba
     focusables()[0]?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!node || e.defaultPrevented || openDialogs[openDialogs.length - 1] !== node) return;
+      if (!node || e.defaultPrevented || e.isComposing || e.keyCode === 229 || openDialogs[openDialogs.length - 1] !== node) return;
       if (e.key === 'Escape') {
         if (node.querySelector('.mc-select-trigger[aria-expanded="true"]')) return;
         e.preventDefault();

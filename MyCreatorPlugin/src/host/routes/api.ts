@@ -156,6 +156,7 @@ export function createRouteHandler({
             activeMode: body.activeMode,
             activeWorkspace: body.activeWorkspace,
             activeSessionId: body.sessionId,
+            ackSeq: body.ackSeq,
           });
           return json({
             ok: true,

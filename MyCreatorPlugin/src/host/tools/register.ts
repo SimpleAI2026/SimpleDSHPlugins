@@ -420,6 +420,12 @@ export function registerTools({
         },
       },
       render: (_args, value) => textContent(asText(value)),
+      presentationMeta: (_args, value: any) => ({
+        mycreator: 1,
+        ok: value?.ok === true,
+        action: value?.action || null,
+        error: typeof value?.error === 'string' ? value.error : null,
+      }),
     },
     isConcurrencySafe: (args: any) => args?.action === 'scan' || args?.action === 'preflight',
     presentCall: (args: any) => purePresentCall(`项目操作: ${args?.action || 'scan'} (${args?.mode || 'workspace'})`),

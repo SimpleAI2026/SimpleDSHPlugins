@@ -9,7 +9,10 @@ type ProbeStatus = 'idle' | 'probing' | 'success' | 'error' | 'unsupported';
 
 interface Props {
   t: (key: string) => string;
+  /** null until the Host configuration has been read. */
   state: any;
+  loadError?: string;
+  onReload?: () => void;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   appearance: Appearance;
   onAppearanceChange: (next: Appearance) => void;
@@ -94,8 +97,10 @@ function chooseDefaultPresetId(verifiedPresets: any[], state: any, servicePreset
   return verifiedPresets[0] ? String(verifiedPresets[0].id) : '';
 }
 
-export function SettingsDialog({ t, state, call, appearance, onAppearanceChange, modeVisibility, onModeVisibilityChange, onClose, onUpdated }: Props) {
-  const existing = Array.isArray(state?.channels) ? state.channels : [];
+export function SettingsDialog({ t, state, loadError = '', onReload, call, appearance, onAppearanceChange, modeVisibility, onModeVisibilityChange, onClose, onUpdated }: Props) {
+  // Saving replaces the channel list, so it is only safe once that list has been read.
+  const loaded = Array.isArray(state?.channels);
+  const existing = loaded ? state.channels : [];
   const presets = Array.isArray(state?.providerPresets) && state.providerPresets.length > 0
     ? state.providerPresets
     : [FALLBACK_PRESET];
@@ -114,6 +119,8 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
   const [imageModel, setImageModel] = useState(() => defaultModelForPreset(initialDefaultPreset, 'image', state));
   const [videoModel, setVideoModel] = useState(() => defaultModelForPreset(initialDefaultPreset, 'video', state));
   const [busy, setBusy] = useState(false);
+  /** Which defaults the author picked; untouched ones are left as they are. */
+  const chosen = useRef({ image: false, video: false });
   const [probeStatus, setProbeStatus] = useState<ProbeStatus>('idle');
   const [probeMessage, setProbeMessage] = useState('');
   const probeGeneration = useRef(0);
@@ -197,6 +204,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     const isSame = activeDefaultPreset?.id === nextPreset.id;
     setDefaultPresetId(nextPreset.id);
     if (!isSame) {
+      chosen.current = { image: true, video: true };
       setImageModel(defaultModelForPreset(nextPreset, 'image', state));
       setVideoModel(defaultModelForPreset(nextPreset, 'video', state));
     }
@@ -259,7 +267,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || probeController.current || probeStatus === 'probing') return;
+    if (!loaded || busy || probeController.current || probeStatus === 'probing') return;
     if (!configured && !apiKey.trim()) {
       setError(t('channelApiKeyRequired'));
       return;
@@ -268,63 +276,57 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
     setError('');
     setMessage('');
     try {
-      const presetIds = new Set<string>(presets.map((item: any) => item.id));
       const defaultProvider = activeDefaultPreset || preset;
       const usingSelectedDefaults = Boolean(activeDefaultPreset);
-      const savedImageModel = effectivePresetModel(
-        defaultProvider,
-        'image',
-        usingSelectedDefaults ? imageModel : defaultProvider.imageModel,
-      );
-      const savedVideoModel = effectivePresetModel(
-        defaultProvider,
-        'video',
-        usingSelectedDefaults ? videoModel : defaultProvider.videoModel,
-      );
+      const typedKey = apiKey.trim();
       const verifiedChannels = Array.from(new Set([
         ...existing
           .filter((channel: any) => channel?.verified === true)
           .map((channel: any) => String(channel.id)),
         ...verifiedSession,
       ]));
-      const channels = [
-        ...presets.map((item: any) => {
-          const existingChannel = existing.find((channel: any) => channel.id === item.id);
-          const driver = driverForPreset(item);
-          const hasInputKey = item.id === preset.id && apiKey.trim() !== '';
-          return {
-            id: item.id,
-            name: item.name,
-            driver,
-            baseUrl: existingChannel?.driver === driver && existingChannel.baseUrl ? existingChannel.baseUrl : item.baseUrl,
-            apiKey: item.id === preset.id ? apiKey.trim() : '',
-            models: [...new Set(item.models.map((model: any) => model.id))],
-            enabled: Boolean(existingChannel?.configured) || hasInputKey,
-          };
-        }),
-        ...existing
-          .filter((ch: any) => !presetIds.has(String(ch?.id || '')))
-          .map((ch: any) => ({
-            id: String(ch.id || ''),
-            name: String(ch.name || ch.id || ''),
-            driver: String(ch.driver || 'minimax'),
-            baseUrl: String(ch.baseUrl || ''),
-            apiKey: '',
-            models: Array.isArray(ch.models) ? ch.models : [],
-            enabled: ch.enabled !== false,
-          })),
-      ];
-      const saved = await call('config', {
-        patch: {
-          channels,
-          imageModel: savedImageModel,
-          videoModel: savedVideoModel,
-          imageChannelId: savedImageModel ? defaultProvider.id : '',
-          videoChannelId: savedVideoModel ? defaultProvider.id : '',
-          verifiedChannels,
-        },
+      // Every channel goes back exactly as read; only the edited one gets its new key.
+      const channels = existing.map((channel: any) => {
+        const edited = channel.id === preset.id && typedKey !== '';
+        // Entering a key adopts the preset's driver, which migrates a legacy channel of the same id.
+        const driver = edited ? driverForPreset(preset) : String(channel.driver || 'minimax');
+        return {
+          id: String(channel.id || ''),
+          name: String(channel.name || channel.id || ''),
+          driver,
+          baseUrl: edited && (channel.driver !== driver || !channel.baseUrl) ? preset.baseUrl : String(channel.baseUrl || ''),
+          apiKey: edited ? typedKey : '',
+          models: Array.isArray(channel.models) ? channel.models : [],
+          enabled: edited ? true : channel.enabled !== false,
+        };
       });
+      if (typedKey && !channelById.has(String(preset.id))) {
+        channels.push({
+          id: preset.id,
+          name: preset.name,
+          driver: driverForPreset(preset),
+          baseUrl: preset.baseUrl,
+          apiKey: typedKey,
+          models: [...new Set<string>((preset.models || []).map((model: any) => String(model.id)))],
+          enabled: true,
+        });
+      }
+      const patch: Record<string, unknown> = { channels, verifiedChannels };
+      for (const [kind, picked] of [['image', imageModel], ['video', videoModel]] as const) {
+        const current = channelById.get(String(state?.[`${kind}ChannelId`] || ''));
+        const usable = Boolean(current?.configured) && current?.enabled !== false;
+        // Fill a default nothing usable holds; otherwise change it only when the author chose.
+        if (!chosen.current[kind] && usable) continue;
+        const model = effectivePresetModel(defaultProvider, kind,
+          usingSelectedDefaults ? picked : defaultProvider[`${kind}Model`]);
+        // Picking a provider without this media type clears the binding, as the picker shows it.
+        if (!model && !chosen.current[kind]) continue;
+        patch[`${kind}Model`] = model;
+        patch[`${kind}ChannelId`] = model ? defaultProvider.id : '';
+      }
+      const saved = await call('config', { patch });
       await onUpdated(saved);
+      chosen.current = { image: false, video: false };
       setConfigured(true);
       setApiKey('');
       invalidateProbe({ keepVerification: true });
@@ -353,7 +355,13 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
         <form className="mc-modal-body" onSubmit={handleSubmit}>
           <div className="mc-hint">{t('channelSettingsDesc')}</div>
 
-          {error ? <div className="mc-notice error">{error}</div> : null}
+          {!loaded ? (
+            <div className={`mc-notice mc-row ${loadError ? 'error' : 'warning'}`} role="status">
+              <span>{loadError ? `${t('settingsLoadFailed')}: ${loadError}` : t('settingsLoading')}</span>
+              {onReload ? <button type="button" className="mc-btn compact" onClick={onReload}>{t('retry')}</button> : null}
+            </div>
+          ) : null}
+          {error ? <div className="mc-notice error" role="alert">{error}</div> : null}
           {message ? <div className="mc-notice info">{message}</div> : null}
 
           <fieldset className="mc-fieldset">
@@ -483,7 +491,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
                       value={imageModel}
                       options={imageOptions}
                       width={320}
-                      onChange={setImageModel}
+                      onChange={(next) => { chosen.current.image = true; setImageModel(next); }}
                       ariaLabel={t('defaultImageModel')}
                     />
                   </div>
@@ -493,7 +501,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
                       value={videoOptions.length > 0 ? videoModel : ''}
                       options={videoOptions}
                       width={320}
-                      onChange={setVideoModel}
+                      onChange={(next) => { chosen.current.video = true; setVideoModel(next); }}
                       ariaLabel={t('defaultVideoModel')}
                       placeholder={t('presetVideoUnsupported')}
                       disabled={videoOptions.length === 0}
@@ -523,7 +531,7 @@ export function SettingsDialog({ t, state, call, appearance, onAppearanceChange,
             </span>
             <div className="mc-row">
               <button type="button" className="mc-btn" onClick={handleClose}>{t('close')}</button>
-              <button type="submit" className="mc-btn primary" disabled={busy || probeStatus === 'probing' || (!configured && !apiKey.trim())}>{t('settingsSaveChannels')}</button>
+              <button type="submit" className="mc-btn primary" disabled={!loaded || busy || probeStatus === 'probing' || (!configured && !apiKey.trim())}>{t('settingsSaveChannels')}</button>
             </div>
           </div>
         </form>

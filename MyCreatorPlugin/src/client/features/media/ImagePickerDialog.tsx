@@ -11,7 +11,7 @@ import {
   imagePreparationKey, imageProcessingIssue, LOCAL_IMAGE_MIME_TYPES,
   type ImageProcessingLimits,
 } from '../../domain/image-processing.ts';
-import { useDialogFocus } from '../../ui/useDialogFocus.ts';
+import { Modal } from '../../ui/Modal.tsx';
 
 interface Props {
   t: (key: string) => string;
@@ -77,7 +77,6 @@ function ImagePickerContent({
     operation.current?.abort();
     onCancel();
   };
-  const dialogRef = useDialogFocus(true, cancel, restoreFocus);
 
   useEffect(() => () => operation.current?.abort(), [localPool]);
 
@@ -232,20 +231,7 @@ function ImagePickerContent({
   };
 
   return (
-    <div
-      className="mc-modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) cancel();
-      }}
-    >
-      <div
-        className="mc-modal mc-image-picker"
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
+    <Modal className="mc-image-picker" label={title} onClose={cancel} restoreFocus={restoreFocus}>
         <div className="mc-modal-head">
           <div className="mc-image-picker-head">
             <span>{title}</span>
@@ -314,7 +300,6 @@ function ImagePickerContent({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

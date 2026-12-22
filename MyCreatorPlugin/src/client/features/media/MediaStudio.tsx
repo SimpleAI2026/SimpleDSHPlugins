@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { draftIssueOf, draftIssueText, draftReferences, emptyDraft, type DraftImage, type MediaDraft } from '../../domain/drafts.ts';
-import type { ImagePickerRole, LocalImagePool, PickedImage } from '../../domain/image-picker.ts';
-import { CLIENT_STAGED_IMAGE_LIMIT, draftImageAsDataUrl, editableOwnedImage, referenceStageIssue } from '../../domain/media-reference-input.ts';
-import { imageProcessingIssue, type ImageProcessingLimits } from '../../domain/image-processing.ts';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { draftIssueOf, draftIssueText, draftReferences, type DraftImage, type MediaDraft } from '../../domain/drafts.ts';
+import type { ImagePickerRole, PickedImage } from '../../domain/image-picker.ts';
+import { CLIENT_STAGED_IMAGE_LIMIT, draftImageAsDataUrl } from '../../domain/media-reference-input.ts';
+import type { ImageProcessingLimits } from '../../domain/image-processing.ts';
 import { mediaContractFor, referenceControls, resolveMediaParameters, sceneOf, type MediaControl } from '../../../host/creator_api_sdk/core/media-capabilities.ts';
 import { savedMediaParameters, type MediaPreferencePatch, type MediaPreferences, type SavedMediaParameters } from '../../../shared/media-preferences.ts';
 import { MAX_SESSION_UPLOAD_IMAGE_BYTES } from '../../../shared/media-image-limits.ts';
@@ -12,7 +12,8 @@ import {
   resolveModelChoice,
   type ModelSpec,
 } from '../../domain/model-capabilities.ts';
-import { collectMediaPolishImages, type AiDispatchAdmission, type AiDispatchIntent, type AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
+import { collectMediaPolishImages, type AiDispatchIntent } from '../../domain/ai-dispatch.ts';
+import type { ConsoleStore } from '../../app/console-store.ts';
 import {
   diagnosticsOf,
   downloadOutcome,
@@ -20,8 +21,6 @@ import {
   mergeChatWorks,
   mergeSubmissionWorks,
   mergeWorkTask,
-  newId,
-  normalizeWorks,
   normalizeWorkStatus,
   PENDING_STATES,
   primaryMedia,
@@ -31,7 +30,8 @@ import {
 } from '../../domain/works.ts';
 import { RatioBoxIcon } from '../../ui/Icons.tsx';
 import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
-import { useDialogFocus } from '../../ui/useDialogFocus.ts';
+import { Modal } from '../../ui/Modal.tsx';
+import { useObservable } from '../../ui/useObservable.ts';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
 import { DirectoryPickerDialog } from './DirectoryPickerDialog.tsx';
 import { ImagePickerDialog } from './ImagePickerDialog.tsx';
@@ -49,15 +49,12 @@ interface Props {
   preferencesReady: boolean;
   preferencesError: boolean;
   onMediaPreference: (patch: MediaPreferencePatch) => void;
-  localImages: LocalImagePool;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   storage: any;
+  store: ConsoleStore;
   onOpenSettings: () => void;
-  onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
   onOpenConversation: (sessionId: string) => void;
   say: (msg: string) => void;
-  initialDrafts?: { image: MediaDraft; video: MediaDraft };
-  onDraftsChange?: (next: { image: MediaDraft; video: MediaDraft }) => void;
 }
 
 type Removal = { mode: 'one'; item: any } | { mode: 'finished'; items: any[] };
@@ -71,7 +68,6 @@ function RemoveWorksDialog({ t, removal, onCancel, onConfirm }: {
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const ref = useDialogFocus(true, onCancel);
   const title = t(removal.mode === 'one' ? 'removeRecordTitle' : 'clearRecordsTitle');
   let detail: string;
   if (removal.mode === 'one') {
@@ -86,8 +82,7 @@ function RemoveWorksDialog({ t, removal, onCancel, onConfirm }: {
       .replace('{cancelled}', String(cancelled));
   }
   return (
-    <div className="mc-modal-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
-      <div className="mc-modal" role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}>
+    <Modal label={title} onClose={onCancel}>
         <div className="mc-modal-head"><span>{title}</span></div>
         <div className="mc-modal-body">
           <p className="mc-hint">{detail}</p>
@@ -97,8 +92,7 @@ function RemoveWorksDialog({ t, removal, onCancel, onConfirm }: {
           <button type="button" className="mc-btn" onClick={onCancel}>{t('cancel')}</button>
           <button type="button" className="mc-btn danger" onClick={onConfirm}>{t('removeRecordConfirm')}</button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -132,57 +126,57 @@ export function MediaStudio({
   preferencesReady,
   preferencesError,
   onMediaPreference,
-  localImages,
   call,
   storage,
+  store,
   onOpenSettings,
-  onAiDispatch,
   onOpenConversation,
   say,
-  initialDrafts,
-  onDraftsChange,
 }: Props) {
-  const [drafts, setDrafts] = useState<{ image: MediaDraft; video: MediaDraft }>(() => ({
-    image: initialDrafts?.image ?? emptyDraft(),
-    video: initialDrafts?.video ?? emptyDraft(),
-  }));
-  const [items, setItems] = useState<any[]>(() => normalizeWorks(storage.loadItems()));
+  const { works, queue, ai, localImages } = store;
+  const drafts = useObservable(store.drafts);
+  const undo = useObservable(store.undo);
+  const offer = useObservable(store.offer);
+  const queueState = useObservable(queue.state);
+  const aiState = useObservable(ai.state);
+  const saveFailed = useObservable(works.saveFailed);
+  useState(() => works.reload(queue.state.get().busy));
+  const items = useSyncExternalStore(works.subscribe, works.get, works.get);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'succeeded' | 'pending' | 'failed'>('all');
-  const [busy, setBusy] = useState(false);
-  const [preparing, setPreparing] = useState(false);
-  const [aiPending, setAiPending] = useState(false);
-  const [aiSession, setAiSession] = useState<AiDispatchAdmission | null>(null);
+  /** Reading local pictures before the polish request is handed to the controller. */
+  const [converting, setConverting] = useState(false);
   const [error, setError] = useState('');
-  const [saveWarning, setSaveWarning] = useState('');
+  const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const [confirmRetryId, setConfirmRetryId] = useState('');
   const [removal, setRemoval] = useState<Removal | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [browseSaveItem, setBrowseSaveItem] = useState<any>(null);
   const [savingId, setSavingId] = useState('');
   const [waterfallColumns, setWaterfallColumns] = useState(4);
+  const [gallery, setGallery] = useState<HTMLElement | null>(null);
   const [imagePickerRole, setImagePickerRole] = useState<ImagePickerRole | null>(null);
   // A quick card asks for a picker before the target mode's model is known.
   const [quickPicker, setQuickPicker] = useState<{ kind: 'image' | 'video'; role: 'reference' | 'first' } | null>(null);
 
-  useEffect(() => {
-    onDraftsChange?.(drafts);
-  }, [drafts, onDraftsChange]);
-
-  const itemsRef = useRef(items);
   const modelsRef = useRef(models);
   const mounted = useRef(true);
-  const polling = useRef(false);
-  const submitting = useRef(false);
-  const preparation = useRef<AbortController | null>(null);
-  const saveTimer = useRef<number | null>(null);
   const hiddenChat = useRef<Set<string>>(new Set(storage.loadHiddenChat?.() || []));
   const chatSignature = useRef('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const waterfallRef = useRef<HTMLDivElement>(null);
 
-  itemsRef.current = items;
   modelsRef.current = models;
+
+  const busy = queueState.busy;
+  const preparing = queueState.preparing;
+  const polish = aiState.pending?.intent.owner === 'polish' ? aiState.pending : null;
+  const aiPending = converting || Boolean(polish);
+  const saveWarning = saveFailed ? t('worksNotSaved') : '';
+  const composerError = error || queueState.error;
+  const clearErrors = () => { setError(''); queue.clearError(); };
+  const setItemError = (id: string, message: string) => {
+    if (mounted.current) setItemErrors((current) => ({ ...current, [id]: message }));
+  };
 
   const draft = drafts[kind];
   const selection = resolveModelChoice(models, kind, draft.modelId, preferences[kind].lastModelKey, state);
@@ -218,13 +212,7 @@ export function MediaStudio({
     onMediaPreference({ kind, modelKey, scene, params: { [key]: value } });
   };
 
-  const patchDraft = useCallback((targetKind: 'image' | 'video', updater: Partial<MediaDraft> | ((d: MediaDraft) => Partial<MediaDraft>)) => {
-    setDrafts((prev) => {
-      const cur = prev[targetKind];
-      const patch = typeof updater === 'function' ? updater(cur) : updater;
-      return { ...prev, [targetKind]: { ...cur, ...patch } };
-    });
-  }, []);
+  const patchDraft = store.patchDraft;
 
   const startWithImage = (target: 'image' | 'video', role: 'reference' | 'first') => {
     if (blocked || (catalogStatus === 'ready' && (models[target] || []).length === 0)) {
@@ -237,10 +225,12 @@ export function MediaStudio({
   };
 
   const handleAiPolish = async () => {
-    if (busy || aiPending || preparation.current) return;
+    if (busy || aiPending || preparing) return;
     const targetKind = kind;
-    setAiPending(true);
-    setAiSession(null);
+    const original = draft.prompt;
+    setConverting(true);
+    clearErrors();
+    store.offer.set(null);
     try {
       const images = collectMediaPolishImages(draft);
       const controller = new AbortController();
@@ -251,35 +241,24 @@ export function MediaStudio({
       }
       if (!mounted.current) return;
       const intent: AiDispatchIntent = {
-        prompt: `${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${draft.prompt}`,
-        imagePrompt: draft.prompt, images, finalInstruction: t('polishOutputOnly'),
-        onAdmitted: (admission) => { if (mounted.current) setAiSession(admission); },
+        owner: 'polish',
+        prompt: `${t(kind === 'video' ? 'polishAskVideo' : 'polishAskImage')}\n${original}`,
+        imagePrompt: original, images, finalInstruction: t('polishOutputOnly'),
       };
-      const outcome = await onAiDispatch(intent);
-      if (mounted.current && outcome.status === 'completed' && outcome.text) {
-        patchDraft(targetKind, { prompt: outcome.text });
+      const pending = ai.open(intent);
+      setConverting(false);
+      // This continuation may run after the page is gone, so it only touches the store.
+      const outcome = await pending;
+      if (outcome.status === 'completed' && outcome.text) {
+        if (store.drafts.get()[targetKind].prompt === original) store.patchDraft(targetKind, { prompt: outcome.text });
+        else store.offer.set({ kind: targetKind, text: outcome.text });
       }
     } catch (cause) {
       if (mounted.current && cause instanceof Error) setError(t(cause.message));
     } finally {
-      if (mounted.current) {
-        setAiPending(false);
-        setAiSession(null);
-      }
+      if (mounted.current) setConverting(false);
     }
   };
-
-  useEffect(() => () => { preparation.current?.abort(); }, [kind, modelKey]);
-
-  const commitWorks = useCallback((updater: (cur: any[]) => any[], durable = false) => {
-    if (!mounted.current) return;
-    const next = updater(itemsRef.current);
-    if (durable && storage.saveItems(next) === false) {
-      throw new Error(t('storageUnavailable'));
-    }
-    itemsRef.current = next;
-    setItems(next);
-  }, [storage]);
 
   useEffect(() => {
     mounted.current = true;
@@ -287,55 +266,32 @@ export function MediaStudio({
   }, []);
 
   useEffect(() => {
+    if (!gallery) return undefined;
     const updateColumns = () => {
-      const element = waterfallRef.current;
-      const width = element?.parentElement?.clientWidth
-        || element?.getBoundingClientRect().width
-        || window.innerWidth;
+      const width = gallery.clientWidth || gallery.getBoundingClientRect().width || window.innerWidth;
       setWaterfallColumns(waterfallColumnCount(width));
     };
     updateColumns();
     const observer = typeof window.ResizeObserver === 'function'
       ? new window.ResizeObserver(updateColumns)
       : null;
-    if (waterfallRef.current?.parentElement) observer?.observe(waterfallRef.current.parentElement);
+    observer?.observe(gallery);
     window.addEventListener('resize', updateColumns);
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', updateColumns);
     };
-  }, []);
-
-  // 灯箱对话框契约：焦点移入 / Tab 循环 / Escape 关闭 / 关闭后回焦
-  const lightboxRef = useDialogFocus(Boolean(preview), () => setPreview(null));
-
-  const persistNow = useCallback(() => {
-    if (saveTimer.current) {
-      window.clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
-    const ok = storage.saveItems(itemsRef.current);
-    if (mounted.current) setSaveWarning(ok === false ? t('worksNotSaved') : '');
-  }, [storage, t]);
-
-  // 防抖保存
-  useEffect(() => {
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      saveTimer.current = null;
-      if (storage.saveItems(itemsRef.current) === false) setSaveWarning(t('worksNotSaved'));
-    }, 300);
-  }, [items, storage, t]);
+  }, [gallery]);
 
   // 卸载与页面隐藏时同步写一次，切走面板不丢作品（A6）
   useEffect(() => {
-    const onVisibility = () => { if (document.hidden) persistNow(); };
+    const onVisibility = () => { if (document.hidden) works.flush(); };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      persistNow();
+      works.flush();
     };
-  }, [persistNow]);
+  }, [works]);
 
   const syncChat = useCallback(async () => {
     try {
@@ -346,11 +302,11 @@ export function MediaStudio({
         .join('|');
       if (sig === chatSignature.current) return;
       chatSignature.current = sig;
-      commitWorks((cur) => mergeChatWorks(cur, result.submissions, hiddenChat.current));
+      works.commit((cur) => mergeChatWorks(cur, result.submissions, hiddenChat.current));
     } catch {
       /* ignore transient host unavailability */
     }
-  }, [call, commitWorks]);
+  }, [call, works]);
 
   useEffect(() => { void syncChat(); }, [syncChat]);
 
@@ -387,7 +343,7 @@ export function MediaStudio({
       try {
         await syncChat();
         if (disposed) return;
-        const cur = itemsRef.current;
+        const cur = works.get();
         const ids = [...new Set(cur
           .filter((i) => i.submissionId && isPending(i) && i.status !== 'prepared' && !i.recoveryRequired && !hiddenChat.current.has(i.submissionId))
           .map((i) => i.submissionId))];
@@ -404,9 +360,9 @@ export function MediaStudio({
           for (const row of res.submissions || []) {
             // 已删除的对话作品不得被批量刷新插回（A7）
             if (hiddenChat.current.has(row.id)) continue;
-            if (row.submission) commitWorks((records) => mergeSubmissionWorks(records, row.submission));
+            if (row.submission) works.commit((records) => mergeSubmissionWorks(records, row.submission));
             else if (row.error) {
-              commitWorks((records) => records.map((it) => (it.submissionId === row.id
+              works.commit((records) => records.map((it) => (it.submissionId === row.id
                 ? {
                     ...it,
                     status: 'submission_unknown',
@@ -422,9 +378,9 @@ export function MediaStudio({
           const res = await call('tasks', { ids: legacyIds }, signal);
           if (disposed) return;
           for (const row of res.tasks || []) {
-            if (row.task) commitWorks((records) => mergeWorkTask(records, row.id, row.task));
+            if (row.task) works.commit((records) => mergeWorkTask(records, row.id, row.task));
             else if (row.error) {
-              commitWorks((records) => records.map((it) => (it.taskId === row.id
+              works.commit((records) => records.map((it) => (it.taskId === row.id
                 ? { ...it, recoveryRequired: true, queryError: { message: row.error, at: Date.now(), failures: 1 } }
                 : it)));
             }
@@ -454,15 +410,14 @@ export function MediaStudio({
       controller?.abort();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [call, commitWorks, syncChat]);
+  }, [call, works, syncChat]);
 
   const blocked = Boolean(state && !state.configured);
   const draftIssue = draftIssueText(t, draftIssueOf(draft, activeModel, kind));
   const generationLocked = busy || aiPending || preparing;
 
-  const submitSnapshot = async (snapshot: any, resumeId?: string, count = 1) => {
-    if (submitting.current) return;
-    if (aiPending) return;
+  const submitSnapshot = async (snapshot: any, resumeId?: string) => {
+    if (queue.state.get().busy || aiPending) return;
     if (blocked) {
       onOpenSettings();
       setError(t('needKey'));
@@ -470,133 +425,35 @@ export function MediaStudio({
     }
     if (resumeId) {
       // 继续提交只对 prepared 生效，避免对已受理的提交再次触发上游调用（A10）
-      const target = itemsRef.current.find((it) => it.submissionId === resumeId);
+      const target = works.get().find((it) => it.submissionId === resumeId);
       if (!target || target.status !== 'prepared') {
         setError(t('continueOnlyPrepared'));
         return;
       }
     }
-    submitting.current = true;
-    setBusy(true);
-    setError('');
-    const created: string[] = [];
-    try {
-      const ids = resumeId ? [resumeId] : Array.from({ length: count }, () => newId());
-      if (!resumeId) {
-        if (snapshot.kind === 'image') {
-          snapshot = { ...snapshot, params: { ...snapshot.params, n: 1, ...(count > 1 ? { waitSeconds: 0 } : {}) } };
-        }
-        for (let index = 0; index < ids.length; index += 1) {
-          const id = ids[index]!;
-          if (!mounted.current) return;
-          try {
-            await call('prepare', { submissionId: id, snapshot });
-          } catch (cause: any) {
-            // 准备失败：不再创建后续占位，已创建的按正常流程继续（A9）
-            setError(`${t('prepareFailedAt').replace('{n}', String(index + 1))}: ${cause?.message || t('failed')}`);
-            break;
-          }
-          if (!mounted.current) return;
-          created.push(id);
-          commitWorks((cur) => [{
-            id,
-            submissionId: id,
-            type: snapshot.kind,
-            channelId: snapshot.channelId,
-            model: snapshot.model,
-            prompt: snapshot.prompt,
-            params: snapshot.params,
-            snapshotAvailable: true,
-            status: 'prepared',
-            createdAt: Date.now(),
-            artifacts: [],
-            error: null,
-          }, ...cur], true);
-        }
-      }
-      for (const id of (resumeId ? ids : created)) {
-        if (!mounted.current) return;
-        commitWorks((cur) => cur.map((it) => (it.submissionId === id ? { ...it, status: 'submitting' } : it)));
-        try {
-          const res = await call('generate', { submissionId: id });
-          commitWorks((cur) => mergeSubmissionWorks(cur, res.submission));
-          if (res.submission?.state === 'failed' && mounted.current) {
-            setError(res.submission.error?.message || t('failed'));
-          }
-        } catch (cause: any) {
-          commitWorks((cur) => cur.map((it) => (it.submissionId === id && !it.taskId
-            ? { ...it, status: cause.submissionUnknown === false ? 'failed' : 'submission_unknown', recoveryRequired: false, error: { code: cause.code, message: cause.message } }
-            : it)));
-          if (mounted.current) setError(cause.message || t('failed'));
-        }
-      }
-    } catch (cause: any) {
-      if (mounted.current) setError(cause?.message || t('failed'));
-    } finally {
-      submitting.current = false;
-      if (mounted.current) setBusy(false);
-    }
+    clearErrors();
+    await queue.submit(snapshot, resumeId);
   };
 
   const handleRun = async () => {
-    if (busy || aiPending || preparation.current || catalogStatus !== 'ready') return;
+    if (busy || aiPending || preparing || catalogStatus !== 'ready') return;
     const model = activeModel;
     if (!model || !draft.prompt.trim()) return;
     if (draftIssue) {
       setError(draftIssue);
       return;
     }
-    const controller = new AbortController();
-    preparation.current = controller;
-    const { signal } = controller;
-    let leaseId = '';
-    let staged = false;
-    let position = 0;
-    let stagingReference = false;
-    try {
-      setPreparing(true);
-      setError('');
-      const references: Record<string, unknown>[] = [];
-      let encodedBytes = 0;
-      for (const [index, ref] of draftMedia.entries()) {
-        position = index + 1;
-        stagingReference = false;
-        signal.throwIfAborted();
-        const entry = { role: ref.role, type: ref.type, name: ref.name };
-        if (ref.source !== 'local' && !editableOwnedImage(ref.url) && !ref.url.startsWith('data:')) {
-          references.push({ ...entry, url: ref.url });
-          encodedBytes += new TextEncoder().encode(ref.url).length;
-          continue;
-        }
-        const dataUrl = await draftImageAsDataUrl(ref, localImages,
-          ref.source === 'local' ? pickerImageLimits : generationImageLimits, signal);
-        encodedBytes += dataUrl.length;
-        if (limits.maxBodyBytes && encodedBytes > limits.maxBodyBytes) throw new Error('issueReferenceTotalSize');
-        if (!leaseId) leaseId = globalThis.crypto.randomUUID();
-        stagingReference = true;
-        staged = true;
-        const result = await call('media_stage_reference', { dataUrl, leaseId }, signal);
-        if (typeof result?.assetId !== 'string' || !result.assetId) {
-          throw Object.assign(new Error('Missing reference asset ID'), { code: 'reference_stage_invalid_response' });
-        }
-        references.push({ ...entry, stagedId: result.assetId, leaseId });
-      }
-      signal.throwIfAborted();
-      stagingReference = false;
-      setPreparing(false);
-      position = 0;
-      await submitSnapshot({ kind, channelId: model.channelId, model: model.id, prompt: draft.prompt.trim(), params: effective.params, references }, undefined, kind === 'image' ? effectiveImageCount : 1);
-    } catch (cause) {
-      if (!signal.aborted && mounted.current) {
-        const key = stagingReference ? referenceStageIssue(cause)
-          : cause instanceof Error && cause.message.startsWith('issueReference') ? cause.message : imageProcessingIssue(cause);
-        setError(`${position ? t('issueReferenceItem').replace('{n}', String(position)) + ' ' : ''}${t(key)}`);
-      }
-    } finally {
-      if (staged) void call('media_discard_reference_lease', { leaseId }).catch(() => {});
-      if (preparation.current === controller) preparation.current = null;
-      if (mounted.current) setPreparing(false);
+    if (blocked) {
+      onOpenSettings();
+      setError(t('needKey'));
+      return;
     }
+    clearErrors();
+    await queue.generate({
+      kind, channelId: model.channelId, model: model.id, prompt: draft.prompt.trim(), params: effective.params,
+      references: draftMedia, count: kind === 'image' ? effectiveImageCount : 1,
+      localLimits: pickerImageLimits, ownedLimits: generationImageLimits, maxBodyBytes: limits.maxBodyBytes,
+    });
   };
 
   const applyImagePicker = (picked: PickedImage[]) => {
@@ -620,11 +477,12 @@ export function MediaStudio({
   };
 
   const recoverOne = async (item: any) => {
+    setItemError(item.id, '');
     try {
       const res = await call('submission', { submissionId: item.submissionId });
-      commitWorks((cur) => mergeSubmissionWorks(cur, res.submission));
+      works.commit((cur) => mergeSubmissionWorks(cur, res.submission));
     } catch (cause: any) {
-      setError(cause?.message || t('recoverFailed'));
+      setItemError(item.id, cause?.message || t('recoverFailed'));
     }
   };
 
@@ -636,13 +494,14 @@ export function MediaStudio({
       return;
     }
     setConfirmRetryId('');
+    setItemError(item.id, '');
     try {
       const res = await call('submission', { submissionId: item.submissionId, includeSnapshot: true });
       if (!res.submission?.snapshot) throw new Error(t('snapshotMissing'));
       // 以新 submissionId 重新提交，绝不复用已受理的提交标识
       await submitSnapshot(res.submission.snapshot);
     } catch (cause: any) {
-      setError(cause?.message || t('retryFailed'));
+      setItemError(item.id, cause?.message || t('retryFailed'));
     }
   };
 
@@ -652,6 +511,7 @@ export function MediaStudio({
     let snapshot: any = null;
     let refs: MediaDraft['refs'] = [];
     const frames: MediaDraft['frames'] = { first: null, last: null };
+    setItemError(item.id, '');
     if (item.snapshotAvailable && item.submissionId) {
       try {
         const result = await call('submission', { submissionId: item.submissionId, includeSnapshot: true });
@@ -669,7 +529,7 @@ export function MediaStudio({
           else refs.push({ ...picked, type: 'image' });
         }
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : t('snapshotMissing'));
+        setItemError(item.id, cause instanceof Error ? cause.message : t('snapshotMissing'));
         return;
       }
     }
@@ -682,6 +542,7 @@ export function MediaStudio({
       ...(params.duration !== undefined && { duration: params.duration }),
       ...(params.generateAudio !== undefined && { generateAudio: params.generateAudio }),
     } : {};
+    store.undo.set(null);
     patchDraft(targetKind, {
       prompt: snapshot?.prompt || item.prompt || '',
       modelId: restored ? modelOptionValue(restored) : (item.channelId && item.model ? `${item.channelId}::${item.model}` : null),
@@ -695,7 +556,7 @@ export function MediaStudio({
 
   const saveToDirectory = async (item: any, outputDir: string) => {
     setSavingId(item.id);
-    setError('');
+    setItemError(item.id, '');
     try {
       const res = await call('download', {
         id: item.taskId,
@@ -706,9 +567,9 @@ export function MediaStudio({
       });
       const out = downloadOutcome(res);
       say(`${t('saveFilesDone')} ${out.succeeded} · ${res.dir}`);
-      if (!res.revealed) setError(`${t('revealDirectoryFailed')}: ${res.revealError || res.dir}`);
+      if (!res.revealed) setItemError(item.id, `${t('revealDirectoryFailed')}: ${res.revealError || res.dir}`);
     } catch (cause: any) {
-      setError(cause?.message || t('saveFailed'));
+      setItemError(item.id, cause?.message || t('saveFailed'));
       throw cause;
     } finally {
       setSavingId('');
@@ -716,7 +577,7 @@ export function MediaStudio({
   };
 
   const downloadOne = async (item: any) => {
-    setError('');
+    setItemError(item.id, '');
     try {
       const picked = await call('pick_output_directory');
       if (picked.cancelled) return;
@@ -728,24 +589,30 @@ export function MediaStudio({
       if (picked.kind !== 'native' || !picked.path) throw new Error(t('directoryPickerUnavailable'));
       await saveToDirectory(item, picked.path);
     } catch (cause: any) {
-      setError(cause?.message || t('saveFailed'));
+      setItemError(item.id, cause?.message || t('saveFailed'));
     }
   };
 
   const useAsRef = (item: any) => {
     const media = primaryMedia(item);
     if (!media || media.video) return;
-    patchDraft(kind, (cur) => {
-      if (kind === 'video' && !cur.frames.first) {
-        return { frames: { ...cur.frames, first: { url: media.url, name: item.model || 'frame' } } };
-      }
-      if (kind === 'video' && !cur.frames.last) {
-        return { frames: { ...cur.frames, last: { url: media.url, name: item.model || 'frame' } } };
-      }
-      return { refs: [...cur.refs, { url: media.url, name: item.model || 'ref', type: 'image' }] };
-    });
+    const frames = Number(Boolean(draft.frames.first)) + Number(Boolean(draft.frames.last));
+    const slot = limits.maxImages === undefined || draft.refs.length + frames < limits.maxImages;
+    const capacity = Math.min(limits.maxRefs, (limits.maxImages ?? Infinity) - frames);
+    const picked = { url: media.url, name: item.model || 'ref' };
+    if (kind === 'video' && !draft.frames.first && limits.first && slot) {
+      patchDraft(kind, (cur) => ({ frames: { ...cur.frames, first: picked } }));
+    } else if (kind === 'video' && !draft.frames.last && limits.last && slot) {
+      patchDraft(kind, (cur) => ({ frames: { ...cur.frames, last: picked } }));
+    } else if (draft.refs.length < capacity) {
+      patchDraft(kind, (cur) => ({ refs: [...cur.refs, { ...picked, type: 'image' }] }));
+    } else {
+      say(t(draft.refs.length + frames > 0 ? 'refLimitReached' : 'refUnsupported'));
+      return;
+    }
     setPreview(null);
     say(t('refAdded'));
+    textareaRef.current?.scrollIntoView?.({ block: 'nearest' });
   };
 
   const matchesKind = (item: any) => (kind === 'video' ? item.type === 'video' : item.type !== 'video');
@@ -762,7 +629,7 @@ export function MediaStudio({
       if (item.source === 'chat' && item.submissionId) hiddenChat.current.add(item.submissionId);
     }
     storage.saveHiddenChat?.([...hiddenChat.current]);
-    commitWorks((cur) => targets.reduce((rest: any[], item) => removeWork(rest, item), cur));
+    works.commit((cur) => targets.reduce((rest: any[], item) => removeWork(rest, item), cur));
   };
 
   const copyDiagnostics = async (item: any) => {
@@ -1014,7 +881,10 @@ export function MediaStudio({
               value={draft.prompt}
               readOnly={aiPending || preparing}
               aria-busy={aiPending || preparing}
-              onChange={(e) => patchDraft(kind, { prompt: e.target.value })}
+              onChange={(e) => {
+                if (undo?.kind === kind) store.undo.set(null);
+                patchDraft(kind, { prompt: e.target.value });
+              }}
               onKeyDown={(e) => {
                 if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
                   e.preventDefault();
@@ -1024,17 +894,30 @@ export function MediaStudio({
               placeholder={t('promptPlaceholder')}
             />
             {aiPending ? (
-              <AiWaitVeil t={t} session={aiSession} onOpenConversation={onOpenConversation} />
+              <AiWaitVeil t={t} session={polish?.session ?? null} onOpenConversation={onOpenConversation} onStop={ai.stop} />
             ) : null}
           </div>
         </div>
 
-        {error ? <div className="mc-notice error">{error}</div> : null}
+        {composerError ? <div className="mc-notice error" role="alert">{composerError}</div> : null}
+        {undo?.kind === kind && undo.applied === draft.prompt ? (
+          <div className="mc-notice mc-row" role="status" data-mc-undo>
+            <span>{t('promptReplaced')}</span>
+            <button type="button" className="mc-btn compact" onClick={() => { patchDraft(kind, { prompt: undo.previous }); store.undo.set(null); }}>{t('undo')}</button>
+          </div>
+        ) : null}
+        {offer?.kind === kind ? (
+          <div className="mc-notice mc-row" role="status" data-mc-offer>
+            <span>{t('aiResultWaiting')}</span>
+            <button type="button" className="mc-btn compact primary" onClick={() => { store.replacePrompt(kind, offer.text); store.offer.set(null); }}>{t('aiResultUse')}</button>
+            <button type="button" className="mc-btn compact" onClick={() => store.offer.set(null)}>{t('aiResultDismiss')}</button>
+          </div>
+        ) : null}
         {draftIssue ? <div className="mc-notice warning">{draftIssue}</div> : null}
         {catalogStatus === 'failed' ? <div className="mc-notice warning" role="status">{t('mediaCatalogFailed')} <button type="button" className="mc-btn" onClick={onReloadCatalog}>{t('retry')}</button></div> : null}
         {catalogStatus === 'ready' && selection.fallback ? <div className="mc-notice warning" role="status">{t('mediaModelFallback')}</div> : null}
         {preferencesError ? <div className="mc-notice warning" role="status">{t('mediaPreferencesUnavailable')}</div> : null}
-        {preparing ? <div className="mc-notice" role="status">{t('imagePickerProcessing')} <progress aria-label={t('imagePickerProcessing')} /> <button type="button" className="mc-btn" onClick={() => preparation.current?.abort()}>{t('cancel')}</button></div> : null}
+        {preparing ? <div className="mc-notice" role="status">{t('imagePickerProcessing')} <progress aria-label={t('imagePickerProcessing')} /> <button type="button" className="mc-btn" onClick={queue.cancelPreparation}>{t('cancel')}</button></div> : null}
 
         <div className="mc-composer-bar">
           <JimengSelect
@@ -1167,7 +1050,7 @@ export function MediaStudio({
       <section className="mc-ideas">
         <span className="mc-section-label">{t('inspirationTitle')}:</span>
         {getIdeas(kind).map((idea, idx) => (
-          <button key={idx} type="button" className="mc-idea" title={idea} onClick={() => patchDraft(kind, { prompt: idea })}>
+          <button key={idx} type="button" className="mc-idea" title={idea} disabled={aiPending || preparing} onClick={() => store.replacePrompt(kind, idea)}>
             {idea}
           </button>
         ))}
@@ -1194,7 +1077,7 @@ export function MediaStudio({
         </section>
       ) : null}
 
-      <section className="mc-gallery">
+      <section className="mc-gallery" ref={setGallery}>
         {saveWarning ? <div className="mc-notice warning">{saveWarning}</div> : null}
         <div className="mc-gallery-head">
           <h2>{t('galleryTitle')} ({filteredItems.length})</h2>
@@ -1228,13 +1111,19 @@ export function MediaStudio({
         </div>
 
         {filteredItems.length === 0 ? (
-          <div className="mc-empty">
-            <strong>{t('emptyWorksTitle')}</strong>
-            <span>{t('emptyWorksDesc')}</span>
-          </div>
+          hasWorks && (searchQuery.trim() || statusFilter !== 'all') ? (
+            <div className="mc-empty">
+              <strong>{t('noMatchingWorks')}</strong>
+              <button type="button" className="mc-btn" onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}>{t('clearFilters')}</button>
+            </div>
+          ) : (
+            <div className="mc-empty">
+              <strong>{t('emptyWorksTitle')}</strong>
+              <span>{t('emptyWorksDesc')}</span>
+            </div>
+          )
         ) : (
           <div
-            ref={waterfallRef}
             className="mc-grid"
             style={{ gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, ${WORK_CARD_WIDTH}px))` }}
           >
@@ -1242,6 +1131,9 @@ export function MediaStudio({
               <div className="mc-waterfall-column" key={columnIndex}>
                 {column.map((item) => {
               const media = primaryMedia(item);
+              const queued = Boolean(item.submissionId) && queueState.owned.has(item.submissionId);
+              // A prepared record nobody is sending is waiting for the author, not working.
+              const unsent = item.status === 'prepared' && !queued;
               return (
                 <article key={item.id} className="mc-tile">
                   <div
@@ -1269,12 +1161,12 @@ export function MediaStudio({
                       ) : (
                         <img src={media.url} alt={item.prompt || 'work'} loading="lazy" />
                       )
-                    ) : isPending(item) && !isUnknownOutcome(item) ? (
+                    ) : isPending(item) && !isUnknownOutcome(item) && !unsent ? (
                       <div className="mc-tile-loading" role="status" aria-live="polite">
                         <span className="mc-loading-spinner" aria-hidden="true" />
                         <span>{t(
                           item.status === 'prepared'
-                            ? 'prepared'
+                            ? 'queuedToSend'
                             : item.status === 'submitting'
                               ? 'submitting'
                               : item.status === 'queued'
@@ -1304,13 +1196,14 @@ export function MediaStudio({
                         <button type="button" className="mc-btn mini" onClick={() => void recoverOne(item)}>{t('retryQuery')}</button>
                       </div>
                     ) : null}
+                    {itemErrors[item.id] ? <div className="mc-notice error" role="alert">{itemErrors[item.id]}</div> : null}
                     <div className="mc-tile-prompt">{item.prompt || '(no prompt)'}</div>
                     <div className="mc-tile-meta">
                       <span>{item.model || '-'}</span>
                       <span>{channelLabel(item.channelId)}</span>
                     </div>
                     <div className="mc-tile-actions">
-                      {item.status === 'prepared' ? (
+                      {unsent ? (
                         <button type="button" className="mc-btn" disabled={generationLocked} onClick={() => void submitSnapshot(null, item.submissionId)}>{t('continueSubmission')}</button>
                       ) : null}
                       {item.status === 'submission_unknown' ? (
@@ -1387,12 +1280,7 @@ export function MediaStudio({
       ) : null}
 
       {previewItem ? (
-        <div
-          className="mc-modal-backdrop"
-          role="presentation"
-          onClick={(e) => { if (e.target === e.currentTarget) setPreview(null); }}
-        >
-          <div className="mc-modal mc-work-modal" ref={lightboxRef} role="dialog" aria-modal="true" aria-label={t('workDetails')}>
+        <Modal className="mc-work-modal" label={t('workDetails')} onClose={() => setPreview(null)}>
             <div className="mc-modal-head">
               <span>{t('workDetails')}</span>
               <button type="button" className="mc-btn" onClick={() => setPreview(null)}>{t('close')}</button>
@@ -1419,6 +1307,7 @@ export function MediaStudio({
                   {previewItem.error?.message ? (
                     <div className="mc-notice error">{previewItem.error.message}</div>
                   ) : null}
+                  {itemErrors[previewItem.id] ? <div className="mc-notice error" role="alert">{itemErrors[previewItem.id]}</div> : null}
                   <div className="mc-lightbox-actions">
                     <button type="button" className="mc-btn primary" onClick={() => void editOne(previewItem)}>{t('editAgain')}</button>
                     {primaryMedia(previewItem) ? (
@@ -1437,8 +1326,7 @@ export function MediaStudio({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

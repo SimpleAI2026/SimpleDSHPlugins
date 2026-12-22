@@ -1,3 +1,12 @@
+/** Safe to send twice: these only read. Anything else may already have taken effect. */
+const READ_ONLY_ACTIONS = new Set([
+  'state', 'selftest', 'heartbeat', 'models', 'inspirations', 'inspiration-library', 'llm_models', 'media_preferences',
+  'submission', 'submissions', 'tasks', 'chat_works', 'workspace_scan', 'workspace_read', 'preflight',
+  'list_output_directory', 'media_submission_reference', 'novel_library_list', 'novel_library_templates',
+  'novel_template_preview', 'novel_library_read', 'novel_scan', 'novel_status', 'novel_file_read',
+  'novel_committed_summary', 'novel_run_status', 'novel_session_choices',
+]);
+
 export function createHostClient({
   fetchRequest = (...args: Parameters<typeof fetch>) => window.fetch(...args),
   getBaseURI = () => document.baseURI,
@@ -42,7 +51,8 @@ export function createHostClient({
         if (paid) throw unknown(lastError.message);
         // An observed session may already have used its wait budget. Do not start
         // a second long wait after an uncertain transport failure.
-        if (action === 'session_wait') throw lastError;
+        // A request with side effects may have been handled before the connection dropped.
+        if (!READ_ONLY_ACTIONS.has(action) && !(action === 'novel_library_cover' && !(payload && Object.hasOwn(payload, 'cover')))) throw lastError;
         continue;
       }
       let text: string;

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeWorks, primaryMedia } from '../../domain/works.ts';
-import type { AiDispatchAdmission, AiDispatchIntent, AiDispatchOutcome } from '../../domain/ai-dispatch.ts';
+import type { AiController } from '../../domain/ai-controller.ts';
 import templateCatalog from './game-templates.json';
 import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
 import { JimengSelect } from '../../ui/JimengSelect.tsx';
-import { useDialogFocus } from '../../ui/useDialogFocus.ts';
+import { Modal } from '../../ui/Modal.tsx';
+import { useObservable } from '../../ui/useObservable.ts';
 
 interface Props {
   t: (key: string) => string;
@@ -12,7 +13,7 @@ interface Props {
   workspaceRevision: number;
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   storage: any;
-  onAiDispatch: (intent: AiDispatchIntent) => Promise<AiDispatchOutcome>;
+  ai: AiController;
   onOpenConversation: (sessionId: string) => void;
   say: (msg: string) => void;
   onPickWorkspace?: () => void;
@@ -45,22 +46,24 @@ function uniqueProjectSlug(base: string, games: any[]): string {
   return `${base}-${Date.now().toString(36)}`;
 }
 
-export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, onAiDispatch, onOpenConversation, say, onPickWorkspace }: Props) {
+export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, ai, onOpenConversation, say, onPickWorkspace }: Props) {
   const [scan, setScan] = useState<any>(null);
   const [scanReason, setScanReason] = useState<'' | 'missing' | 'permission'>('');
   const [scanLoading, setScanLoading] = useState(false);
-  const [selectedProject, setSelectedProject] = useState<string>('');
-  const [previewHtml, setPreviewHtml] = useState<string>('');
+  const aiState = useObservable(ai.state);
+  const gameAi = aiState.pending?.intent.owner === 'game' ? aiState.pending : null;
+  /** The project the wait belongs to, only while its own workspace is open. */
+  const aiProject = gameAi && gameAi.intent.workspace === workspace ? gameAi.intent.project || '' : '';
+  // A wait started before the page was left keeps its project selected and locked.
+  const [selectedProject, setSelectedProject] = useState<string>(() => aiProject);
+  // Preview and build info carry their project, so one project's content never stands for another's.
+  const [preview, setPreview] = useState<{ project: string; html: string } | null>(null);
   const [viewportPreset, setViewportPreset] = useState<ViewportPreset>(readViewport);
   const [telemetry, setTelemetry] = useState<{ phase?: string; score?: number } | null>(null);
   const [runtimeErrors, setRuntimeErrors] = useState<string[]>([]);
   const [preflight, setPreflight] = useState<any>(null);
-  const [buildInfo, setBuildInfo] = useState<{ buildId: string; bytes: number; outPath: string } | null>(null);
+  const [builtInfo, setBuiltInfo] = useState<{ project: string; buildId: string; bytes: number; outPath: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [aiAction, setAiAction] = useState<'fix' | 'upgrade' | null>(null);
-  const [aiSession, setAiSession] = useState<AiDispatchAdmission | null>(null);
-  const [createAgentPending, setCreateAgentPending] = useState(false);
-  const [createAiSession, setCreateAiSession] = useState<AiDispatchAdmission | null>(null);
   const [error, setError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [createDifficulty, setCreateDifficulty] = useState<GameDifficulty>('simple');
@@ -81,10 +84,17 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   const workspaceRef = useRef(workspace);
   const selectedRef = useRef(selectedProject);
   const gamesRef = useRef<any[]>([]);
-  const createDialogRef = useDialogFocus(createOpen, () => { if (!busy) setCreateOpen(false); });
-  const detailsDialogRef = useDialogFocus(detailsOpen, () => { if (!busy && !aiAction) setDetailsOpen(false); });
   workspaceRef.current = workspace;
   selectedRef.current = selectedProject;
+
+  const aiLocked = Boolean(gameAi);
+  const previewReady = Boolean(selectedProject) && preview?.project === selectedProject;
+  const previewHtml = previewReady ? preview!.html : '';
+  const buildInfo = builtInfo && builtInfo.project === selectedProject ? builtInfo : null;
+  /** The template values last filled in, to tell them apart from what the author typed. */
+  const appliedTemplate = useRef({ title: '', name: '', prompt: '' });
+  /** Set when this instance started the AI action and will refresh for it itself. */
+  const startedHere = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -136,19 +146,23 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       if (opts.keepSelection && wanted) {
         // 新建/构建后以当前选择为准：扫描只刷新项目信息，不得回落到首个项目（P6）
         const found = games.find((g: any) => g.dir === wanted);
-        if (!found) return;
+        if (!found) {
+          // Nothing to show for it: say so instead of waiting for a preview that will not come.
+          setPreview((current) => (current?.project === wanted ? current : { project: wanted, html: '' }));
+          return;
+        }
         if (found.buildPath) {
           const built = await call('workspace_read', { workspace: ws, path: found.buildPath }, ctrl.signal);
           if (!mounted.current || gen !== scanGen.current) return;
-          setPreviewHtml(built.content || '');
+          setPreview({ project: wanted, html: built.content || '' });
         } else {
-          setPreviewHtml('');
+          setPreview({ project: wanted, html: '' });
         }
         return;
       }
       if (games.length === 0) {
         setSelectedProject('');
-        setPreviewHtml('');
+        setPreview(null);
         return;
       }
       const target = games.find((g: any) => g.dir === wanted) || games[0];
@@ -157,9 +171,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       if (target.buildPath) {
         const built = await call('workspace_read', { workspace: ws, path: target.buildPath }, ctrl.signal);
         if (!mounted.current || gen !== scanGen.current) return;
-        setPreviewHtml(built.content || '');
+        setPreview({ project: target.dir, html: built.content || '' });
       } else {
-        setPreviewHtml('');
+        setPreview({ project: target.dir, html: '' });
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
@@ -177,22 +191,32 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
     opGen.current += 1;
     scanAbort.current?.abort();
     opAbort.current?.abort();
-    selectedRef.current = '';
+    const waiting = ai.state.get().pending?.intent;
+    const resume = waiting?.owner === 'game' && waiting.workspace === workspace ? waiting.project || '' : '';
+    selectedRef.current = resume;
     setScan(null);
     setScanReason('');
-    setSelectedProject('');
-    setPreviewHtml('');
+    setSelectedProject(resume);
+    setPreview(null);
     setTelemetry(null);
     setRuntimeErrors([]);
-    setBuildInfo(null);
+    setBuiltInfo(null);
     setDetailsOpen(false);
     setError('');
-    void loadScan();
+    void loadScan(resume ? { keepSelection: true, preferred: resume } : {});
     return () => {
       scanAbort.current?.abort();
       opAbort.current?.abort();
     };
   }, [workspace, workspaceRevision, loadScan]);
+
+  // An AI wait inherited from an earlier visit ends here: show what it produced.
+  const wasLocked = useRef(aiLocked);
+  useEffect(() => {
+    const ended = wasLocked.current && !aiLocked;
+    wasLocked.current = aiLocked;
+    if (ended && !startedHere.current && selectedRef.current) void loadScan({ keepSelection: true, preferred: selectedRef.current });
+  }, [aiLocked, loadScan]);
 
   useEffect(() => {
     let alive = true;
@@ -239,10 +263,6 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
     }
     const { gen, ctrl } = beginOp();
     setBusy(true);
-    if (options.dispatch) {
-      setCreateAgentPending(true);
-      setCreateAiSession(null);
-    }
     setError('');
     const baseSlug = options.name || (template === 'arcade' ? 'starlight-dodger' : 'lantern-meadow');
     const slug = uniqueProjectSlug(baseSlug, gamesRef.current);
@@ -252,11 +272,11 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       if (!mounted.current || gen !== opGen.current) return;
       selectedRef.current = res.project;
       setSelectedProject(res.project);
-      setPreviewHtml(res.built?.html || '');
+      setPreview({ project: res.project, html: res.built?.html || '' });
       setTelemetry(null);
       setRuntimeErrors([]);
-      setBuildInfo(res.built?.buildId
-        ? { buildId: res.built.buildId, bytes: res.built.bytes || 0, outPath: res.built.outPath || '' }
+      setBuiltInfo(res.built?.buildId
+        ? { project: res.project, buildId: res.built.buildId, bytes: res.built.bytes || 0, outPath: res.built.outPath || '' }
         : null);
 
       const selectedAssets = options.assets || [];
@@ -290,13 +310,18 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
           `${t('gameAgentAssets')}:\n${assetLines}`,
           t('gameAgentCreateTail'),
         ].join('\n');
-        const outcome = await onAiDispatch({
+        startedHere.current = true;
+        const pending = ai.open({
+          owner: 'game',
+          project: res.project,
+          workspace: ws,
           prompt: agentPrompt,
           cancelMessage: t('gameAgentCancelled'),
-          onAdmitted: (admission) => {
-            if (mounted.current) setCreateAiSession(admission);
-          },
         });
+        // The AI lock takes over from here; the author may close the dialog once admitted.
+        setBusy(false);
+        const outcome = await pending;
+        startedHere.current = false;
         if (!mounted.current) return;
         setCreateOpen(false);
         if (outcome.status === 'completed') {
@@ -317,30 +342,18 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
         setError(describeFailure(err, 'gameCreateFailed', `${ws}/${slug}`));
       }
     } finally {
-      if (mounted.current) {
-        if (options.dispatch) {
-          setCreateAgentPending(false);
-          setCreateAiSession(null);
-        }
-        if (gen === opGen.current) setBusy(false);
-      }
+      if (mounted.current && gen === opGen.current) setBusy(false);
     }
   };
 
-  const askGameAi = async (kind: 'fix' | 'upgrade', prompt: string, options: { closeDetails?: boolean } = {}) => {
-    if (aiAction || busy) return;
+  const askGameAi = async (prompt: string, options: { closeDetails?: boolean } = {}) => {
+    if (aiLocked || busy) return;
     const targetWorkspace = workspaceRef.current;
     const targetDir = selectedRef.current;
     if (!targetWorkspace || !targetDir) return;
-    setAiAction(kind);
-    setAiSession(null);
+    startedHere.current = true;
     try {
-      const outcome = await onAiDispatch({
-        prompt,
-        onAdmitted: (admission) => {
-          if (mounted.current) setAiSession(admission);
-        },
-      });
+      const outcome = await ai.open({ owner: 'game', project: targetDir, workspace: targetWorkspace, prompt });
       if (!mounted.current || outcome.status !== 'completed') return;
       if (workspaceRef.current !== targetWorkspace || selectedRef.current !== targetDir) {
         say(t('gameAiTargetChanged'));
@@ -349,19 +362,14 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       setRuntimeErrors([]);
       setTelemetry(null);
       await loadScan({ keepSelection: true, preferred: targetDir });
-    } catch {
-      /* Host/controller errors are surfaced by ConsoleShell. */
     } finally {
-      if (mounted.current) {
-        setAiAction(null);
-        setAiSession(null);
-        if (options.closeDetails) setDetailsOpen(false);
-      }
+      startedHere.current = false;
+      if (mounted.current && options.closeDetails) setDetailsOpen(false);
     }
   };
 
   const handleBuild = async () => {
-    if (aiAction) return;
+    if (aiLocked) return;
     const ws = workspaceRef.current;
     const project = selectedRef.current;
     if (!ws || !project) return;
@@ -373,9 +381,12 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
     try {
       const res = await call('game_build', { workspace: ws, project }, ctrl.signal);
       if (!mounted.current || gen !== opGen.current) return;
-      setPreviewHtml(res.html || '');
-      setBuildInfo({ buildId: res.buildId || '', bytes: res.bytes || 0, outPath: res.outPath || '' });
-      await loadScan({ keepSelection: true, preferred: project });
+      setBuiltInfo({ project, buildId: res.buildId || '', bytes: res.bytes || 0, outPath: res.outPath || '' });
+      // The author may have moved on while it built; only the same project takes the preview.
+      if (selectedRef.current === project) {
+        setPreview({ project, html: res.html || '' });
+        await loadScan({ keepSelection: true, preferred: project });
+      }
       say(`${t('gameBuildDone')} #${res.buildId} · ${Math.round((res.bytes || 0) / 1024)} KB · ${res.outPath || ''}`);
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
@@ -389,7 +400,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
 
   // 单文件 HTML 导出与构建、ZIP 共用同一忙碌状态（P8）
   const handleExport = async () => {
-    if (aiAction) return;
+    if (aiLocked) return;
     if (!previewHtml) return;
     const { gen } = beginOp();
     setBusy(true);
@@ -415,7 +426,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   };
 
   const handleExportZip = async () => {
-    if (aiAction) return;
+    if (aiLocked) return;
     const ws = workspaceRef.current;
     const project = selectedRef.current;
     if (!ws || !project) return;
@@ -463,16 +474,21 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   const applyGameTemplate = (template: (typeof GAME_TEMPLATES)[number], difficulty = createDifficulty) => {
     setCreateDifficulty(difficulty);
     setCreateTemplateId(template.id);
-    setCreateTitle(template.title);
-    setCreateName(uniqueProjectSlug(template.projectName, gamesRef.current));
-    setCreatePrompt(template.prompt);
+    const next = { title: template.title, name: uniqueProjectSlug(template.projectName, gamesRef.current), prompt: template.prompt };
+    const previous = appliedTemplate.current;
+    appliedTemplate.current = next;
+    // Fields still holding the previous template's text follow the new one; typed text stays.
+    setCreateTitle((current) => (current === previous.title ? next.title : current));
+    setCreateName((current) => (current === previous.name ? next.name : current));
+    setCreatePrompt((current) => (current === previous.prompt ? next.prompt : current));
   };
 
   const openCreate = () => {
-    if (busy || aiAction) return;
+    if (busy || aiLocked) return;
     const available = normalizeWorks(storage.loadItems()).filter((item) => Boolean(primaryMedia(item)));
     setCreateWorks(available);
     setSelectedAssetIds(new Set());
+    appliedTemplate.current = { title: createTitle, name: createName, prompt: createPrompt };
     applyGameTemplate(GAME_TEMPLATES[0]!, 'simple');
     setError('');
     setCreateOpen(true);
@@ -489,7 +505,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
 
   const selectedAssets = createWorks.filter((item) => selectedAssetIds.has(item.id));
   const createProject = (dispatch: boolean) => {
-    if (busy || aiAction) return;
+    if (busy || aiLocked) return;
     const name = createName.trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-game';
     const baseTemplate = ARCADE_CATEGORIES.has(selectedGameTemplate.category) ? 'arcade' : 'collector';
     void handleScaffold(baseTemplate, {
@@ -503,14 +519,14 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   };
 
   const selectGame = (dir: string, openDetails = false) => {
+    // Drop the old preview at once; it must not show under the new project's name.
+    if (dir !== selectedRef.current) setPreview(null);
+    setError('');
     selectedRef.current = dir;
     setSelectedProject(dir);
     setTelemetry(null);
     setRuntimeErrors([]);
-    if (openDetails) {
-      setError('');
-      setDetailsOpen(true);
-    }
+    if (openDetails) setDetailsOpen(true);
     void loadScan({ keepSelection: true, preferred: dir });
   };
 
@@ -542,6 +558,15 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
   }, [games, selectedProject]);
 
   const errorSummary = runtimeErrors.join('\n');
+  const stageLoading = Boolean(activeGame) && !previewReady && !error;
+  const runtimeNotice = runtimeErrors.length > 0 ? (
+    <div className="mc-notice error">
+      {t('gameRuntimeError')} ({runtimeErrors.length}): {runtimeErrors[runtimeErrors.length - 1]}
+    </div>
+  ) : null;
+  const veil = <AiWaitVeil t={t} session={gameAi?.session ?? null} onOpenConversation={onOpenConversation} onStop={ai.stop} />;
+  // Closing the create dialog is safe once the prompt is admitted; the wait continues on the page.
+  const dialogLocked = busy || Boolean(gameAi && !gameAi.session);
   // An open dialog covers the page, so its failures are shown inside it.
   const dialogError = error && (createOpen || detailsOpen)
     ? <div className="mc-notice error mc-modal-error" role="alert">{error}</div> : null;
@@ -558,17 +583,17 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
             ariaLabel={t('gameSelectProject')}
           />
         ) : null}
-        <button type="button" className="mc-btn primary" disabled={busy || Boolean(aiAction) || !workspace} onClick={openCreate}>
+        <button type="button" className="mc-btn primary" disabled={busy || aiLocked || !workspace} onClick={openCreate}>
           + {t('gameNewTitle')}
         </button>
         <span className="mc-spacer" />
-        <button type="button" className="mc-btn primary" disabled={busy || Boolean(aiAction) || !activeGame} onClick={() => void handleBuild()}>
+        <button type="button" className="mc-btn primary" disabled={busy || aiLocked || !activeGame} onClick={() => void handleBuild()}>
           {t('gameBuild')}
         </button>
-        <button type="button" className="mc-btn" disabled={busy || Boolean(aiAction) || !previewHtml} onClick={() => void handleExport()}>
+        <button type="button" className="mc-btn" disabled={busy || aiLocked || !previewHtml} onClick={() => void handleExport()}>
           {t('gameExportHtml')}
         </button>
-        <button type="button" className="mc-btn" disabled={busy || Boolean(aiAction) || !activeGame} onClick={() => void handleExportZip()}>
+        <button type="button" className="mc-btn" disabled={busy || aiLocked || !activeGame} onClick={() => void handleExportZip()}>
           {t('gameExportZip')}
         </button>
       </div>
@@ -608,7 +633,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
         <div className="mc-empty">
           <strong>{t('gameEmptyTitle')}</strong>
           <span>{t('gameEmptyDesc')}</span>
-          <button type="button" className="mc-btn primary" disabled={busy || Boolean(aiAction)} onClick={openCreate}>
+          <button type="button" className="mc-btn primary" disabled={busy || aiLocked} onClick={openCreate}>
             + {t('gameNewTitle')}
           </button>
         </div>
@@ -677,9 +702,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                   <button
                     type="button"
                     className="mc-btn danger"
-                    disabled={busy || Boolean(aiAction)}
-                    aria-disabled={busy || Boolean(aiAction)}
-                    onClick={() => void askGameAi('fix', `${t('gameFixAsk')} ${activeGame.dir}:\n${errorSummary}\n${t('gameFixAskTail')}`)}
+                    disabled={busy || aiLocked}
+                    aria-disabled={busy || aiLocked}
+                    onClick={() => void askGameAi(`${t('gameFixAsk')} ${activeGame.dir}:\n${errorSummary}\n${t('gameFixAskTail')}`)}
                   >
                     {t('gameFixWithAi')}
                   </button>
@@ -689,7 +714,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
 
             <div className="mc-ai-host fill">
               <div className="mc-pane-body">
-                {previewHtml ? (
+                {stageLoading ? (
+                  <div className="mc-empty fill" role="status"><span>{t('workspaceLoading')}</span></div>
+                ) : detailsOpen ? null : previewHtml ? (
                   <div className="mc-stage-wrap">
                     <iframe
                       ref={iframeRef}
@@ -704,15 +731,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                     <span>{t('gameNoPreview')}</span>
                   </div>
                 )}
-                {runtimeErrors.length > 0 ? (
-                  <div className="mc-notice error">
-                    {t('gameRuntimeError')} ({runtimeErrors.length}): {runtimeErrors[runtimeErrors.length - 1]}
-                  </div>
-                ) : null}
+                {detailsOpen ? null : runtimeNotice}
               </div>
-              {aiAction ? (
-                <AiWaitVeil t={t} session={aiSession} onOpenConversation={onOpenConversation} />
-              ) : null}
+              {aiProject === activeGame.dir ? veil : null}
             </div>
           </div>
 
@@ -776,9 +797,9 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
               <button
                 type="button"
                 className="mc-btn block"
-                disabled={busy || Boolean(aiAction)}
-                aria-disabled={busy || Boolean(aiAction)}
-                onClick={() => void askGameAi('upgrade', `${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`)}
+                disabled={busy || aiLocked}
+                aria-disabled={busy || aiLocked}
+                onClick={() => void askGameAi(`${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`)}
               >
                 ✦ {t('gameAskUpgrade')}
               </button>
@@ -788,21 +809,23 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
       ) : null}
 
       {detailsOpen && activeGame ? (
-        <div
-          className="mc-modal-backdrop"
-          role="presentation"
-          onClick={(event) => { if (event.target === event.currentTarget && !busy && !aiAction) setDetailsOpen(false); }}
+        <Modal
+          className="mc-work-modal"
+          label={`${t('workDetails')} · ${activeGame.title}`}
+          onClose={() => { if (!busy && !aiLocked) setDetailsOpen(false); }}
         >
-          <div className="mc-modal mc-work-modal" ref={detailsDialogRef} role="dialog" aria-modal="true" aria-label={`${t('workDetails')} · ${activeGame.title}`}>
             <div className="mc-modal-head">
               <span>{t('workDetails')} · {activeGame.title}</span>
-              <button type="button" className="mc-btn" disabled={busy || Boolean(aiAction)} onClick={() => setDetailsOpen(false)}>{t('close')}</button>
+              <button type="button" className="mc-btn" disabled={busy || aiLocked} onClick={() => setDetailsOpen(false)}>{t('close')}</button>
             </div>
             <div className="mc-modal-body">
               <div className="mc-lightbox-grid">
                 <div className="mc-lightbox-media mc-game-lightbox-media mc-ai-host">
-                  {previewHtml ? (
+                  {stageLoading ? (
+                    <span className="mc-meta" role="status">{t('workspaceLoading')}</span>
+                  ) : previewHtml ? (
                     <iframe
+                      ref={iframeRef}
                       title={`${t('gamePlaytest')} ${activeGame.title}`}
                       className="mc-game-lightbox-frame"
                       sandbox="allow-scripts"
@@ -811,9 +834,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                   ) : (
                     <span className="mc-meta">{t('gameNoPreview')}</span>
                   )}
-                  {aiAction ? (
-                    <AiWaitVeil t={t} session={aiSession} onOpenConversation={onOpenConversation} />
-                  ) : null}
+                  {aiProject === activeGame.dir ? veil : null}
                 </div>
                 <div className="mc-stack mc-lightbox-meta">
                   <div>
@@ -825,23 +846,24 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                   <div className="mc-meta">
                     {t('gameOrientation')}: {activeGame.orientation || 'landscape'} · {activeGame.hasBuild || activeGame.buildPath || previewHtml ? t('gameBuildReady') : t('gameBuildMissing')}
                   </div>
+                  {runtimeNotice}
                   <div className="mc-lightbox-actions">
                     <button
                       type="button"
                       className="mc-btn primary"
-                      disabled={busy || Boolean(aiAction)}
-                      aria-disabled={Boolean(aiAction)}
-                      onClick={() => void askGameAi('upgrade', `${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`, { closeDetails: true })}
+                      disabled={busy || aiLocked}
+                      aria-disabled={aiLocked}
+                      onClick={() => void askGameAi(`${t('gameUpgradeAsk')} ${workspace} / ${activeGame.dir}`, { closeDetails: true })}
                     >
                       ✦ {t('gameAskUpgrade')}
                     </button>
-                    <button type="button" className="mc-btn" disabled={busy || Boolean(aiAction) || !activeGame} onClick={() => void handleBuild()}>
+                    <button type="button" className="mc-btn" disabled={busy || aiLocked || !activeGame} onClick={() => void handleBuild()}>
                       {t('gameBuild')}
                     </button>
-                    <button type="button" className="mc-btn" disabled={busy || Boolean(aiAction) || !previewHtml} onClick={() => void handleExport()}>
+                    <button type="button" className="mc-btn" disabled={busy || aiLocked || !previewHtml} onClick={() => void handleExport()}>
                       {t('gameExportHtml')}
                     </button>
-                    <button type="button" className="mc-btn" disabled={busy || Boolean(aiAction) || !activeGame} onClick={() => void handleExportZip()}>
+                    <button type="button" className="mc-btn" disabled={busy || aiLocked || !activeGame} onClick={() => void handleExportZip()}>
                       {t('gameExportZip')}
                     </button>
                   </div>
@@ -849,20 +871,19 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
               </div>
             </div>
             {dialogError}
-          </div>
-        </div>
+        </Modal>
       ) : null}
 
       {createOpen ? (
-        <div
-          className="mc-modal-backdrop"
-          role="presentation"
-          onClick={(event) => { if (event.target === event.currentTarget && !busy) setCreateOpen(false); }}
+        <Modal
+          className="mc-create-modal"
+          label={t('gameNewTitle')}
+          dismissOnBackdrop={false}
+          onClose={() => { if (!dialogLocked) setCreateOpen(false); }}
         >
-          <div className="mc-modal mc-create-modal" ref={createDialogRef} role="dialog" aria-modal="true" aria-label={t('gameNewTitle')}>
             <div className="mc-modal-head">
               <span>{t('gameNewTitle')}</span>
-              <button type="button" className="mc-btn" disabled={busy} onClick={() => setCreateOpen(false)}>{t('close')}</button>
+              <button type="button" className="mc-btn" disabled={dialogLocked} onClick={() => setCreateOpen(false)}>{t('close')}</button>
             </div>
             <div className="mc-modal-body">
               <div className="mc-grid-2 mc-template-controls">
@@ -920,14 +941,12 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                     id="mc-game-requirements"
                     className="mc-textarea mc-game-prompt"
                     value={createPrompt}
-                    readOnly={createAgentPending}
-                    aria-busy={createAgentPending}
+                    readOnly={Boolean(gameAi)}
+                    aria-busy={Boolean(gameAi)}
                     onChange={(event) => setCreatePrompt(event.target.value)}
                     placeholder={t('gameRequirementsPlaceholder')}
                   />
-                  {createAgentPending ? (
-                    <AiWaitVeil t={t} session={createAiSession} onOpenConversation={onOpenConversation} />
-                  ) : null}
+                  {gameAi ? veil : null}
                 </div>
               </div>
 
@@ -966,17 +985,16 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
             </div>
             {dialogError}
             <div className="mc-modal-foot">
-              <button type="button" className="mc-btn" disabled={busy} onClick={() => setCreateOpen(false)}>{t('cancel')}</button>
+              <button type="button" className="mc-btn" disabled={dialogLocked} onClick={() => setCreateOpen(false)}>{t('cancel')}</button>
               <span className="mc-spacer" />
-              <button type="button" className="mc-btn" disabled={busy || !workspace} aria-busy={busy && !createAgentPending} onClick={() => createProject(false)}>
-                {busy && !createAgentPending ? <><span className="mc-spinner" aria-hidden="true" />{t('gameCreating')}</> : t('gameCreateTemplate')}
+              <button type="button" className="mc-btn" disabled={busy || aiLocked || !workspace} aria-busy={busy} onClick={() => createProject(false)}>
+                {busy ? <><span className="mc-spinner" aria-hidden="true" />{t('gameCreating')}</> : t('gameCreateTemplate')}
               </button>
-              <button type="button" className="mc-btn primary" disabled={busy || !workspace || !createPrompt.trim()} aria-disabled={busy || !workspace || !createPrompt.trim()} onClick={() => createProject(true)}>
+              <button type="button" className="mc-btn primary" disabled={busy || aiLocked || !workspace || !createPrompt.trim()} aria-disabled={busy || aiLocked || !workspace || !createPrompt.trim()} onClick={() => createProject(true)}>
                 ✦ {t('gameCreateWithAgent')}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

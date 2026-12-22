@@ -306,6 +306,8 @@ export function JimengSelect({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // While an input method is composing, Enter and Escape belong to it.
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();

@@ -15,6 +15,11 @@ export interface AiDispatchAdmission {
 }
 
 export interface AiDispatchIntent {
+  /** 哪个界面发起，离开后返回时据此恢复等待遮罩。 */
+  owner?: 'polish' | 'game';
+  /** 游戏动作针对的项目目录及其工作区。 */
+  project?: string;
+  workspace?: string;
   /** 无图片时直接发送的完整文本。 */
   prompt: string;
   /** 有图片时用于「基于 … 提示词优化」的原提示词。 */

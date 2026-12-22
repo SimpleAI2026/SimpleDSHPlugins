@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ModelSpec } from '../domain/model-capabilities.ts';
 import type { NovelTemplateOption } from '../../shared/novel-template.ts';
-import { emptyDraft, type MediaDraft } from '../domain/drafts.ts';
-import { createLocalImagePool } from '../domain/image-picker.ts';
 import { emptyMediaPreferences, mergeMediaPreference, normalizeMediaPreferences, type MediaPreferencePatch } from '../../shared/media-preferences.ts';
-import { composeAiDispatchPrompt, createDispatchRequestId, NEW_SESSION_TARGET, type AiDispatchIntent, type AiDispatchOutcome } from '../domain/ai-dispatch.ts';
+import { NEW_SESSION_TARGET } from '../domain/ai-dispatch.ts';
+import { pickReturnSession } from '../domain/return-session.ts';
+import { useObservable } from '../ui/useObservable.ts';
+import { createConsoleStore, type ConsoleStore } from './console-store.ts';
 import type { Appearance } from '../storage/works-storage.ts';
 import { SessionDispatchDialog } from '../features/ai/SessionDispatchDialog.tsx';
 import { SettingsDialog } from '../features/channels/SettingsDialog.tsx';
@@ -31,11 +32,17 @@ export interface ConsoleBridge {
   subscribeCommand: (listener: (cmd: { mode?: CreatorMode; workspace?: string }) => void) => () => void;
   reportActiveState: (mode: CreatorMode, workspace: string, sessionId: string) => void;
   getThemeService?: () => any;
+  onThemeChange?: (listener: () => void) => (() => void) | void;
+  /** A notice that stays visible after the workbench has closed. */
+  notify: (message: string) => void;
 }
 
 type NovelPage = { kind: 'work'; work: NovelWorkCard } | { kind: 'template'; template: NovelTemplateOption };
 
-export function createConsoleShell(bridge: ConsoleBridge) {
+export function createConsoleShell(
+  bridge: ConsoleBridge,
+  store: ConsoleStore = createConsoleStore({ call: bridge.call, storage: bridge.storage, t: bridge.t }),
+) {
   function MyCreatorWorkbench(props: any) {
     const rootRef = useRef<HTMLDivElement>(null);
     const [layoutSize, setLayoutSize] = useState<'compact' | 'narrow' | 'medium' | 'wide'>('wide');
@@ -59,6 +66,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const novelHandoffAbort = useRef<AbortController | null>(null);
     const pendingNovelHandoff = useRef<string | null | undefined>(undefined);
     const [state, setState] = useState<any>(null);
+    const [stateError, setStateError] = useState('');
     const [models, setModels] = useState<{ image: ModelSpec[]; video: ModelSpec[] }>({ image: [], video: [] });
     const [catalogStatus, setCatalogStatus] = useState<{ image: 'loading' | 'ready' | 'failed'; video: 'loading' | 'ready' | 'failed' }>({ image: 'loading', video: 'loading' });
     const [preferences, setPreferences] = useState(emptyMediaPreferences);
@@ -66,22 +74,11 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const [preferencesError, setPreferencesError] = useState(false);
     const preferenceWrites = useRef<Promise<void>>(Promise.resolve());
     const pendingPreferencePatches = useRef<MediaPreferencePatch[]>([]);
-    const [localImages] = useState(createLocalImagePool);
-    const mediaDraftsRef = useRef<{ image: MediaDraft; video: MediaDraft } | null>(null);
-    if (mediaDraftsRef.current === null) {
-      mediaDraftsRef.current = { image: emptyDraft(), video: emptyDraft() };
-    }
-    const syncMediaDrafts = useCallback((next: { image: MediaDraft; video: MediaDraft }) => {
-      mediaDraftsRef.current = next;
-    }, []);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [handoffSessionId, setHandoffSessionId] = useState<string>(() => handoff?.sessionId || '');
-    const [dispatchIntent, setDispatchIntent] = useState<AiDispatchIntent | null>(null);
-    const [dispatchTarget, setDispatchTarget] = useState('');
-    const [dispatchBusy, setDispatchBusy] = useState(false);
-    const [dispatchError, setDispatchError] = useState('');
-    const [dispatchSuccess, setDispatchSuccess] = useState<{ sessionId: string; label: string } | null>(null);
-    const [dispatchIncomplete, setDispatchIncomplete] = useState<{ sessionId: string; label: string; reason: string } | null>(null);
+    const [handoffSessionId, setHandoffSessionId] = useState<string>(() => handoff?.sessionId || store.session.last);
+    const aiState = useObservable(store.ai.state);
+    const toast = useObservable(store.toast);
+    const say = store.say;
     const [novelPickerOpen, setNovelPickerOpen] = useState(false);
     const [novelPickerRequested, setNovelPickerRequested] = useState('');
     const [novelPickerBusy, setNovelPickerBusy] = useState(false);
@@ -89,25 +86,27 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     const [novelPickerPurpose, setNovelPickerPurpose] = useState<'generate' | 'choose' | undefined>();
     const [novelPickerIds, setNovelPickerIds] = useState<string[]>([]);
     const novelPickerAbort = useRef<AbortController | null>(null);
-    const [toast, setToast] = useState('');
     const [layoutWarning, setLayoutWarning] = useState('');
-    const toastTimer = useRef<number | null>(null);
     const mounted = useRef(true);
     const wsInputRef = useRef<HTMLInputElement>(null);
     const guardRef = useRef<((reason: string) => boolean | Promise<boolean>) | null>(null);
-    const dispatchAbortRef = useRef<AbortController | null>(null);
-    const dispatchAttemptRef = useRef(0);
-    const dispatchInFlightRef = useRef(false);
-    const dispatchResolveRef = useRef<((outcome: AiDispatchOutcome) => void) | null>(null);
-    const preparedImagePathsRef = useRef<string[] | null>(null);
-    const createdSessionRef = useRef('');
-    const dispatchRequestIdRef = useRef('');
     const novelPickerResolveRef = useRef<((sessionId: string | null) => void) | null>(null);
+
+    // 交接快照只用一次：之后以各项偏好的最新值为准（F13）
+    useEffect(() => {
+      if (handoff) bridge.storage.clearHandoff?.();
+    }, [handoff]);
+    useEffect(() => { store.session.last = handoffSessionId; }, [handoffSessionId]);
+    const admittedSessionId = aiState.pending?.session?.sessionId;
+    useEffect(() => {
+      if (admittedSessionId || store.session.last) setHandoffSessionId(admittedSessionId || store.session.last);
+    }, [admittedSessionId, aiState.success, aiState.incomplete]);
 
     const themeBridge = useMemo(() => ({
       loadAppearance: () => bridge.storage.loadAppearance?.() ?? 'auto',
       saveAppearance: (next: Appearance) => bridge.storage.saveAppearance?.(next),
       getThemeService: bridge.getThemeService,
+      onThemeChange: bridge.onThemeChange,
     }), [bridge]);
     const theme = useConsoleTheme(themeBridge);
     const visibleModes = useMemo(() => CREATOR_MODES.filter((item) => (
@@ -141,33 +140,20 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       })).filter((s) => s.id);
     }, [sessSnapshot]);
 
-    const say = useCallback((message: string) => {
-      if (!mounted.current) return;
-      setToast(message);
-      if (toastTimer.current) window.clearTimeout(toastTimer.current);
-      toastTimer.current = window.setTimeout(() => setToast(''), 4200);
-    }, []);
-
     useEffect(() => {
       mounted.current = true;
       return () => {
         mounted.current = false;
-        localImages.clear();
-        dispatchAttemptRef.current += 1;
-        const resolve = dispatchResolveRef.current;
-        dispatchResolveRef.current = null;
-        resolve?.({ status: 'cancelled' });
-        dispatchAbortRef.current?.abort();
-        dispatchAbortRef.current = null;
-        dispatchInFlightRef.current = false;
+        // Admitted AI waits and submissions live in the store; only unanswered dialogs close.
+        store.ai.leave();
+        store.releaseUnusedImages();
         const pendingPicker = novelPickerResolveRef.current;
         novelPickerResolveRef.current = null;
         novelPickerAbort.current?.abort();
         novelHandoffAbort.current?.abort();
         pendingPicker?.(null);
-        if (toastTimer.current) window.clearTimeout(toastTimer.current);
       };
-    }, [localImages]);
+    }, []);
 
     useEffect(() => {
       const controller = new AbortController();
@@ -230,6 +216,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         const res = await bridge.call('state');
         if (!mounted.current || gen !== catalogGen.current) return;
         setState(res);
+        setStateError('');
         if (!workspaceRef.current && res.defaultWorkspace) {
           setWorkspace(res.defaultWorkspace);
           setWorkspaceInput(res.defaultWorkspace);
@@ -253,9 +240,9 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       } catch (err: any) {
         if (!mounted.current || gen !== catalogGen.current) return;
         setCatalogStatus({ image: 'failed', video: 'failed' });
-        say(err?.message || bridge.t('hostStateFailed'));
+        setStateError(err?.message || bridge.t('hostStateFailed'));
       }
-    }, [say]);
+    }, []);
 
     useEffect(() => { void loadCatalog(); }, [loadCatalog]);
 
@@ -324,11 +311,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     }, []);
 
     const handleUsePrompt = useCallback((prompt: string, mediaType: InspirationMediaType) => {
-      const current = mediaDraftsRef.current!;
-      mediaDraftsRef.current = {
-        ...current,
-        [mediaType]: { ...current[mediaType], prompt },
-      };
+      store.replacePrompt(mediaType, prompt);
       attemptSwitch('mode', () => setMode(mediaType));
     }, [attemptSwitch]);
 
@@ -341,12 +324,10 @@ export function createConsoleShell(bridge: ConsoleBridge) {
       }
       attemptSwitch('workspace', () => {
         if (next !== workspaceRef.current) {
-          localImages.clear();
-          const current = mediaDraftsRef.current!;
-          mediaDraftsRef.current = {
-            image: { ...current.image, refs: [], frames: { first: null, last: null } },
-            video: { ...current.video, refs: [], frames: { first: null, last: null } },
-          };
+          store.queue.cancelPreparation();
+          store.localImages.clear();
+          store.patchDraft('image', { refs: [], frames: { first: null, last: null } });
+          store.patchDraft('video', { refs: [], frames: { first: null, last: null } });
         }
         setWorkspace(next);
         setWorkspaceInput(next);
@@ -354,7 +335,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
         setLayoutWarning('');
         say(`${bridge.t('workspaceSwitched')}: ${next}`);
       });
-    }, [attemptSwitch, localImages, say]);
+    }, [attemptSwitch, say]);
 
     const registerGuard = useCallback((guard: ((reason: string) => boolean | Promise<boolean>) | null) => {
       guardRef.current = guard;
@@ -385,187 +366,28 @@ export function createConsoleShell(bridge: ConsoleBridge) {
 
     const handleReturnToChat = () => attemptSwitch('close', () => {
       const persisted = bridge.storage.saveHandoff?.({ mode, workspace: mode === 'novel' ? '' : workspace, sessionId: handoffSessionId }) !== false;
-      const left = bridge.returnToChat();
+      if (!bridge.isLayoutAvailable()) {
+        setLayoutWarning(bridge.t('layoutUnavailable'));
+        return;
+      }
+      const target = pickReturnSession({
+        sessions: sessSnapshot?.byId ?? {},
+        workspaces: wsSnapshot,
+        ...(mode === 'novel' ? { workspaceId: novelWork?.workspaceId } : { path: workspace }),
+        preferred: handoffSessionId,
+      });
+      // openSession also reveals the chat; returnToChat only switches the panel.
+      const left = target.kind === 'open'
+        ? bridge.openSession(target.sessionId) !== 'unavailable'
+        : bridge.returnToChat();
       if (!left) {
         setLayoutWarning(bridge.t('layoutUnavailable'));
         return;
       }
-      const target = sessionList.find((s) => (s.cwd || '') === workspace && workspace) || null;
-      if (!persisted) {
-        setLayoutWarning(bridge.t('handoffSaveFailed'));
-      } else if (!target) {
-        setLayoutWarning(bridge.t('returnNoSession'));
-      } else {
-        setLayoutWarning(bridge.t('returnSelectManual'));
-      }
+      // The workbench is closing, so these notices must live outside it.
+      if (!persisted) bridge.notify(bridge.t('handoffSaveFailed'));
+      else if (target.kind === 'none') bridge.notify(bridge.t('returnNoSession'));
     });
-
-    const settleDispatch = useCallback((outcome: AiDispatchOutcome) => {
-      const resolve = dispatchResolveRef.current;
-      dispatchResolveRef.current = null;
-      dispatchAbortRef.current = null;
-      dispatchInFlightRef.current = false;
-      preparedImagePathsRef.current = null;
-      createdSessionRef.current = '';
-      dispatchRequestIdRef.current = '';
-      resolve?.(outcome);
-    }, []);
-
-    const openAiDispatch = useCallback((intent: AiDispatchIntent) => {
-      if (dispatchResolveRef.current) {
-        say(bridge.t('aiDispatchBusy'));
-        return Promise.resolve({ status: 'busy' } as AiDispatchOutcome);
-      }
-      dispatchAttemptRef.current += 1;
-      dispatchAbortRef.current?.abort();
-      dispatchAbortRef.current = null;
-      dispatchInFlightRef.current = false;
-      preparedImagePathsRef.current = null;
-      createdSessionRef.current = '';
-      dispatchRequestIdRef.current = '';
-      const pending = new Promise<AiDispatchOutcome>((resolve) => {
-        dispatchResolveRef.current = resolve;
-      });
-      setDispatchIntent(intent);
-      setDispatchTarget('');
-      setDispatchBusy(false);
-      setDispatchError('');
-      setDispatchSuccess(null);
-      setDispatchIncomplete(null);
-      return pending;
-    }, [bridge, say]);
-
-    const selectDispatchTarget = useCallback((value: string) => {
-      if (dispatchInFlightRef.current) return;
-      setDispatchTarget(value);
-      setDispatchError('');
-    }, []);
-
-    const cancelAiDispatch = useCallback(() => {
-      if (!dispatchIntent) return;
-      dispatchAttemptRef.current += 1;
-      dispatchAbortRef.current?.abort();
-      const message = dispatchIntent?.cancelMessage || bridge.t('aiDispatchCancelled');
-      setDispatchIntent(null);
-      setDispatchTarget('');
-      setDispatchBusy(false);
-      setDispatchError('');
-      setDispatchIncomplete(null);
-      say(message);
-      settleDispatch({ status: 'cancelled' });
-    }, [bridge, dispatchIntent, say, settleDispatch]);
-
-    const confirmAiDispatch = useCallback(async () => {
-      if (!dispatchIntent || !dispatchTarget || dispatchInFlightRef.current) return;
-      const intent = dispatchIntent;
-      const target = dispatchTarget;
-      const controller = new AbortController();
-      const attempt = ++dispatchAttemptRef.current;
-      dispatchAbortRef.current = controller;
-      dispatchInFlightRef.current = true;
-      setDispatchBusy(true);
-      setDispatchError('');
-      let admitted = false;
-      let sessionId = '';
-      let requestId = '';
-      let beforeSeq: number | null = null;
-      let label = '';
-      try {
-        let paths = preparedImagePathsRef.current;
-        if (intent.images && intent.images.length > 0 && paths === null) {
-          const prepared = await bridge.call(
-            'session_prepare_images',
-            { workspace: workspaceRef.current || undefined, images: intent.images },
-            controller.signal,
-          );
-          if (attempt !== dispatchAttemptRef.current) return;
-          const nextPaths = Array.isArray(prepared?.images)
-            ? prepared.images
-              .map((image: any) => (typeof image?.path === 'string' ? image.path : ''))
-              .filter(Boolean)
-            : [];
-          if (nextPaths.length !== intent.images.length) throw new Error(bridge.t('aiDispatchFailed'));
-          preparedImagePathsRef.current = nextPaths;
-          paths = nextPaths;
-        }
-
-        sessionId = target === NEW_SESSION_TARGET ? createdSessionRef.current : target;
-        if (target === NEW_SESSION_TARGET && !sessionId) {
-          const created = await bridge.call(
-            'session_create',
-            { workspace: workspaceRef.current || undefined },
-            controller.signal,
-          );
-          if (attempt !== dispatchAttemptRef.current) return;
-          sessionId = typeof created?.sessionId === 'string' ? created.sessionId.trim() : '';
-          if (!sessionId) throw new Error(bridge.t('aiDispatchFailed'));
-          createdSessionRef.current = sessionId;
-        }
-
-        if (!dispatchRequestIdRef.current) dispatchRequestIdRef.current = createDispatchRequestId();
-        requestId = dispatchRequestIdRef.current;
-        const prompt = composeAiDispatchPrompt(intent, paths ?? []);
-        const result = await bridge.call(
-          'session_prompt',
-          { sessionId, prompt, requestId },
-          controller.signal,
-        );
-        if (attempt !== dispatchAttemptRef.current) return;
-        if (result?.accepted !== true) throw new Error(bridge.t('aiDispatchFailed'));
-        const seq = result?.beforeSeq;
-        if (!Number.isSafeInteger(seq)) throw new Error(bridge.t('aiDispatchFailed'));
-        beforeSeq = seq;
-        admitted = true;
-
-        label = sessionList.find((session) => session.id === sessionId)?.title || sessionId.slice(0, 12);
-        try {
-          intent.onAdmitted?.({ sessionId, requestId, label });
-        } catch {
-          /* 发起组件的遮罩更新失败不应中断已经受理的等待。 */
-        }
-        setHandoffSessionId(sessionId);
-        setDispatchIntent(null);
-        setDispatchTarget('');
-        setDispatchBusy(false);
-        setDispatchError('');
-        setDispatchSuccess(null);
-        setDispatchIncomplete(null);
-
-        const waited = await bridge.call(
-          'session_wait',
-          { sessionId, afterSeq: beforeSeq },
-          controller.signal,
-        );
-        if (attempt !== dispatchAttemptRef.current) return;
-        if (waited?.completed === true) {
-          const text = typeof waited?.text === 'string' ? waited.text.trim() : '';
-          if (text) {
-            setDispatchSuccess({ sessionId, label });
-            settleDispatch({ status: 'completed', sessionId, requestId, text });
-            return;
-          }
-          setDispatchIncomplete({ sessionId, label, reason: 'empty' });
-          settleDispatch({ status: 'incomplete', sessionId, requestId, reason: 'empty' });
-          return;
-        }
-        const reason = typeof waited?.reason === 'string' && waited.reason ? waited.reason : 'incomplete';
-        setDispatchIncomplete({ sessionId, label, reason });
-        settleDispatch({ status: 'incomplete', sessionId, requestId, reason });
-      } catch (error: any) {
-        if (attempt !== dispatchAttemptRef.current) return;
-        if (!admitted) {
-          dispatchAbortRef.current = null;
-          dispatchInFlightRef.current = false;
-          setDispatchBusy(false);
-          if (!controller.signal.aborted) {
-            setDispatchError(error?.message || bridge.t('aiDispatchFailed'));
-          }
-          return;
-        }
-        setDispatchIncomplete({ sessionId, label, reason: 'error' });
-        settleDispatch({ status: 'incomplete', sessionId, requestId, reason: 'error', message: error?.message });
-      }
-    }, [bridge, dispatchIntent, dispatchTarget, sessionList, settleDispatch]);
 
     const handleOpenConversation = useCallback((sessionId: string) => {
       const status = bridge.openSession(sessionId);
@@ -654,6 +476,8 @@ export function createConsoleShell(bridge: ConsoleBridge) {
     }, [novelWork, novelPickerRequested, novelPickerBusy]);
 
     const showWorkspaceBar = mode === 'game';
+    // The title as DSH shows it, or the same short id the session picker falls back to.
+    const labelOf = (sessionId: string) => sessionList.find((session) => session.id === sessionId)?.title || sessionId.slice(0, 12);
 
     return (
       <div
@@ -678,10 +502,14 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 type="button"
                 className="mc-mode-pill"
                 aria-pressed={mode === m.id}
-                onClick={() => attemptSwitch('mode', () => {
-                  if (m.id !== mode) setNovelPage(null);
-                  setMode(m.id);
-                })}
+                onClick={() => {
+                  // Re-selecting the current tab leaves nothing, so it asks nothing.
+                  if (m.id === mode) return;
+                  attemptSwitch('mode', () => {
+                    setNovelPage(null);
+                    setMode(m.id);
+                  });
+                }}
               >
                 <ModeIcon mode={m.id} size={13} />
                 <span>{bridge.t(m.labelKey)}</span>
@@ -724,31 +552,40 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           </div>
         ) : null}
 
-        {dispatchIncomplete ? (
+        {stateError ? (
+          <div className="mc-banner error mc-state-error" role="alert">
+            <span>{bridge.t('hostStateFailed')}: {stateError}</span>
+            <button type="button" className="mc-btn compact" onClick={() => void loadCatalog()}>{bridge.t('retry')}</button>
+          </div>
+        ) : null}
+
+        {aiState.incomplete ? (
           <div className="mc-banner mc-dispatch-incomplete" role="status">
             <span>
               {bridge.t(
-                dispatchIncomplete.reason === 'input-required'
+                aiState.incomplete.reason === 'input-required'
                   ? 'aiDispatchWaitInput'
-                  : dispatchIncomplete.reason === 'timeout'
+                  : aiState.incomplete.reason === 'timeout'
                     ? 'aiDispatchWaitTimeout'
-                    : dispatchIncomplete.reason === 'empty'
+                    : aiState.incomplete.reason === 'empty'
                       ? 'aiDispatchWaitEmpty'
-                      : 'aiDispatchWaitFailed',
-              )}: {dispatchIncomplete.label}
+                      : aiState.incomplete.reason === 'stopped'
+                        ? 'aiDispatchWaitStopped'
+                        : 'aiDispatchWaitFailed',
+              )}: {aiState.incomplete.label}
             </span>
             <div className="mc-row tight">
               <button
                 type="button"
                 className="mc-btn compact"
-                onClick={() => handleOpenConversation(dispatchIncomplete.sessionId)}
+                onClick={() => handleOpenConversation(aiState.incomplete!.sessionId)}
               >
                 {bridge.t('aiDispatchViewConversation')}
               </button>
               <button
                 type="button"
                 className="mc-btn compact"
-                onClick={() => setDispatchIncomplete(null)}
+                onClick={store.ai.dismissIncomplete}
               >
                 {bridge.t('close')}
               </button>
@@ -756,21 +593,21 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           </div>
         ) : null}
 
-        {dispatchSuccess ? (
+        {aiState.success ? (
           <div className="mc-banner success mc-dispatch-success" role="status">
-            <span>{bridge.t('aiDispatchSuccess')}: {dispatchSuccess.label}</span>
+            <span>{bridge.t('aiDispatchSuccess')}: {aiState.success.label}</span>
             <div className="mc-row tight">
               <button
                 type="button"
                 className="mc-btn compact"
-                onClick={() => handleOpenConversation(dispatchSuccess.sessionId)}
+                onClick={() => handleOpenConversation(aiState.success!.sessionId)}
               >
                 {bridge.t('aiDispatchViewConversation')}
               </button>
               <button
                 type="button"
                 className="mc-btn compact"
-                onClick={() => setDispatchSuccess(null)}
+                onClick={store.ai.dismissSuccess}
               >
                 {bridge.t('close')}
               </button>
@@ -798,7 +635,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 value={workspaceInput}
                 onChange={(e) => setWorkspaceInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     applyWorkspace(workspaceInput);
                   }
@@ -833,15 +670,12 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 preferencesReady={preferencesReady}
                 preferencesError={preferencesError}
                 onMediaPreference={saveMediaPreference}
-                localImages={localImages}
                 call={bridge.call}
                 storage={bridge.storage}
+                store={store}
                 onOpenSettings={() => setSettingsOpen(true)}
-                onAiDispatch={openAiDispatch}
                 onOpenConversation={handleOpenConversation}
                 say={say}
-                initialDrafts={mediaDraftsRef.current ?? undefined}
-                onDraftsChange={syncMediaDrafts}
               />
             ) : mode === 'inspiration' ? (
               <InspirationView
@@ -849,6 +683,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 call={bridge.call}
                 storage={bridge.storage}
                 onUsePrompt={handleUsePrompt}
+                browse={store.inspiration}
               />
             ) : mode === 'game' ? (
               <GameWorkbench
@@ -857,7 +692,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                 workspaceRevision={workspaceRevision}
                 call={bridge.call}
                 storage={bridge.storage}
-                onAiDispatch={openAiDispatch}
+                ai={store.ai}
                 onOpenConversation={handleOpenConversation}
                 say={say}
                 onPickWorkspace={handlePickWorkspace}
@@ -884,6 +719,7 @@ export function createConsoleShell(bridge: ConsoleBridge) {
                     onOpenConversation={handleNovelConversation}
                     say={say}
                     onRegisterGuard={registerGuard}
+                    sessionLabel={labelOf}
                   />
                 ) : (
                   <NovelTemplateLaunch key={novelPage.template.id} t={bridge.t} call={bridge.call} template={novelPage.template} onOpenWork={openTemplateWork} />
@@ -905,14 +741,14 @@ export function createConsoleShell(bridge: ConsoleBridge) {
 
         <SessionDispatchDialog
           t={bridge.t}
-          open={Boolean(dispatchIntent)}
+          open={Boolean(aiState.intent)}
           sessions={sessionList}
-          requested={dispatchTarget}
-          busy={dispatchBusy}
-          error={dispatchError}
-          onSelect={selectDispatchTarget}
-          onConfirm={() => void confirmAiDispatch()}
-          onCancel={cancelAiDispatch}
+          requested={aiState.target}
+          busy={aiState.busy}
+          error={aiState.error}
+          onSelect={store.ai.select}
+          onConfirm={() => void store.ai.confirm({ workspace: workspaceRef.current, labelOf })}
+          onCancel={() => store.ai.cancel()}
         />
 
         <SessionDispatchDialog
@@ -933,8 +769,11 @@ export function createConsoleShell(bridge: ConsoleBridge) {
 
         {settingsOpen ? (
           <SettingsDialog
+            key={state ? 'loaded' : 'pending'}
             t={bridge.t}
-            state={state || {}}
+            state={state}
+            loadError={stateError}
+            onReload={() => void loadCatalog()}
             call={bridge.call}
             appearance={theme.preference}
             onAppearanceChange={theme.setPreference}
@@ -948,7 +787,9 @@ export function createConsoleShell(bridge: ConsoleBridge) {
           />
         ) : null}
 
-        {toast ? <div className="mc-toast">{toast}</div> : null}
+        <div className="mc-toast-region" role="status" aria-live="polite">
+          {toast ? <div className="mc-toast">{toast}</div> : null}
+        </div>
       </div>
     );
   }

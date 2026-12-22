@@ -173,7 +173,7 @@ export function NovelCreateForm(props: Props) {
   return (
     <>
       {inline ? <div className="mc-novel-create-inline">{form}</div>
-        : <NovelLibraryDialog title={t('novelLibraryCreate')} closeLabel={t('close')} onClose={props.onClose} busy={submitting} inert={browse}>{form}</NovelLibraryDialog>}
+        : <NovelLibraryDialog dismissOnBackdrop={false} title={t('novelLibraryCreate')} closeLabel={t('close')} onClose={props.onClose} busy={submitting} inert={browse}>{form}</NovelLibraryDialog>}
       {browse ? <Picker t={browseT} call={callBrowse} onClose={closeBrowse} onSelect={async (selected) => {
         setPath(selected);
         closeBrowse();

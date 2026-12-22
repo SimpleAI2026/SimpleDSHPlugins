@@ -96,6 +96,9 @@ export interface NovelRunPanelProps {
   onResume: () => void;
   onCancel: () => void;
   onRebuild: () => void;
+  /** The run action whose request is still in flight. */
+  pending?: '' | 'resume' | 'cancel' | 'rebuild';
+  sessionLabel: (sessionId: string) => string;
   onOpenConversation: (sessionId: string) => void;
   onOpenArtifact: (runId: string, name: string) => void;
   onRefresh: () => Promise<void> | void;
@@ -114,6 +117,8 @@ export function NovelRunPanel({
   onResume,
   onCancel,
   onRebuild,
+  pending = '',
+  sessionLabel,
   onOpenConversation,
   onOpenArtifact,
   onRefresh,
@@ -281,13 +286,13 @@ export function NovelRunPanel({
             <span className={`mc-status-badge ${run.status}`} data-run-status-badge>{t(RUN_STATUS_KEYS[run.status] || run.status)}</span>
             <span className="mc-spacer" />
             {run.status === 'queued' || run.status === 'running' ? (
-              <button type="button" className="mc-btn" onClick={onCancel}>{t('novelCancelRun')}</button>
+              <button type="button" className="mc-btn" disabled={Boolean(pending)} aria-busy={pending === 'cancel'} onClick={onCancel}>{t(pending === 'cancel' ? 'novelCancelling' : 'novelCancelRun')}</button>
             ) : null}
             {run.status === 'failed' || run.status === 'cancelled' || ((run.status === 'queued' || run.status === 'running') && run.active === false) ? (
-              <button type="button" className="mc-btn primary" onClick={onResume}>{t('novelRetryFromFailed')}</button>
+              <button type="button" className="mc-btn primary" disabled={Boolean(pending)} aria-busy={pending === 'resume'} onClick={onResume}>{t(pending === 'resume' ? 'novelResuming' : 'novelRetryFromFailed')}</button>
             ) : null}
             {run.status === 'projection_pending' ? (
-              <button type="button" className="mc-btn primary" onClick={onRebuild}>{t('novelRebuildProjection')}</button>
+              <button type="button" className="mc-btn primary" disabled={Boolean(pending)} aria-busy={pending === 'rebuild'} onClick={onRebuild}>{t(pending === 'rebuild' ? 'novelRebuilding' : 'novelRebuildProjection')}</button>
             ) : null}
           </div>
 
@@ -345,7 +350,7 @@ export function NovelRunPanel({
               <span className="mc-spinner" aria-hidden="true" />
               <span>
                 {t('novelWaitingAi').replace('{stage}', t(STAGE_LABEL_KEYS[currentStage] || 'novelStageDraft'))}
-                {run.sessionId ? ` · ${run.sessionId}` : ''}
+                {run.sessionId ? ` · ${sessionLabel(run.sessionId)}` : ''}
               </span>
               {run.sessionId ? (
                 <button type="button" className="mc-btn compact" onClick={() => onOpenConversation(run.sessionId)}>

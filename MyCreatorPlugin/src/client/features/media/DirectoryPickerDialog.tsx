@@ -149,7 +149,7 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
   );
   if (inline) return (
     <section className="mc-novel-directory-picker" aria-labelledby={heading} onKeyDown={(event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !selecting) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && !selecting) {
         event.preventDefault();
         close();
       }
@@ -159,7 +159,8 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
   );
   return (
     <div className="mc-modal-backdrop" role="presentation" onClick={(event) => {
-      if (event.target === event.currentTarget) close();
+      // A typed folder name is kept: only an untouched picker closes on a backdrop click.
+      if (event.target === event.currentTarget && !folderName.trim()) close();
     }}>
       <div className="mc-modal mc-directory-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('chooseSaveDirectory')}>
         {contents}

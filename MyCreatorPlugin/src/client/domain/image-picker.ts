@@ -141,6 +141,7 @@ export function createLocalImagePool() {
   const candidates = new Map<string, LocalImageCandidate>();
   const listeners = new Set<() => void>();
   const derived = new Map<string, { limits: string; data: PreparedImage }>();
+  const weights = new Map<string, number>();
   let sourceBytes = 0;
   let derivedBytes = 0;
 
@@ -228,6 +229,7 @@ export function createLocalImagePool() {
       };
       candidates.set(key, candidate);
       sourceBytes += retainedBytes;
+      weights.set(key, retainedBytes);
       cache(key, limits, data);
       publish();
       return candidate;
@@ -244,12 +246,27 @@ export function createLocalImagePool() {
     },
     importFile,
     prepare,
+    /** Keeps only the named candidates, releasing the preview URLs of the others. */
+    retain(keys: ReadonlySet<string>) {
+      let removed = false;
+      for (const [key, candidate] of candidates) {
+        if (keys.has(key)) continue;
+        URL.revokeObjectURL(candidate.url);
+        dropCached(key);
+        candidates.delete(key);
+        sourceBytes -= weights.get(key) ?? 0;
+        weights.delete(key);
+        removed = true;
+      }
+      if (removed) publish();
+    },
     clear() {
       scope.abort();
       scope = new AbortController();
       for (const candidate of candidates.values()) URL.revokeObjectURL(candidate.url);
       candidates.clear();
       derived.clear();
+      weights.clear();
       sourceBytes = 0;
       derivedBytes = 0;
       publish();

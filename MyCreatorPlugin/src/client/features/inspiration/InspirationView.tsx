@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { InspirationBrowse } from '../../app/console-store.ts';
 import { useDialogFocus } from '../../ui/useDialogFocus.ts';
 
 export type InspirationMediaType = 'image' | 'video';
@@ -64,6 +64,8 @@ interface Props {
   call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   storage: any;
   onUsePrompt: (prompt: string, mediaType: InspirationMediaType) => void;
+  /** Where the author was, kept by the plugin so leaving the page loses nothing. */
+  browse: InspirationBrowse;
 }
 
 type Language = 'zh' | 'en';
@@ -363,20 +365,20 @@ function InspirationMedia({
   );
 }
 
-export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
+export function InspirationView({ t, call, storage, onUsePrompt, browse }: Props) {
   const [catalog, setCatalog] = useState<InspirationCatalog | null>(() => catalogCache);
   const [catalogLoading, setCatalogLoading] = useState(() => catalogCache === null);
   const [catalogError, setCatalogError] = useState('');
-  const [activeLibraryId, setActiveLibraryId] = useState('');
+  const [activeLibraryId, setActiveLibraryId] = useState(browse.libraryId);
   const [library, setLibrary] = useState<InspirationLibrary | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState('');
   const [libraryRetry, setLibraryRetry] = useState(0);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(FAVORITES_PAGE_LIMIT);
-  const [selectedKey, setSelectedKey] = useState('');
+  const [search, setSearch] = useState(browse.search);
+  const [category, setCategory] = useState(browse.category);
+  const [onlyFavorites, setOnlyFavorites] = useState(browse.onlyFavorites);
+  const [visibleLimit, setVisibleLimit] = useState(browse.visibleLimit || FAVORITES_PAGE_LIMIT);
+  const [selectedKey, setSelectedKey] = useState(browse.selectedKey);
   const [favorites, setFavorites] = useState<Set<string>>(() => {
     const loaded = storage?.loadInspirationFavorites?.();
     return new Set(Array.isArray(loaded) ? loaded : []);
@@ -433,15 +435,8 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
   const activeLibrary = library && library.id === effectiveLibraryId ? library : null;
 
   useEffect(() => {
-    setSearch('');
-    setCategory('');
-    setOnlyFavorites(false);
-    setVisibleLimit(FAVORITES_PAGE_LIMIT);
-    setSelectedKey('');
-    setLightbox(null);
-    setCopyFeedback(null);
-    setLibraryError('');
-  }, [effectiveLibraryId]);
+    Object.assign(browse, { libraryId: activeLibraryId, search, category, onlyFavorites, visibleLimit, selectedKey });
+  }, [browse, activeLibraryId, search, category, onlyFavorites, visibleLimit, selectedKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -457,7 +452,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
       setLibraryLoading(false);
       setLibraryError('');
       const first = cached.cases.find((item) => item.featured) ?? cached.cases[0];
-      setSelectedKey(first?.id ?? '');
+      setSelectedKey((current) => (cached.cases.some((item) => item.id === current) ? current : first?.id ?? ''));
       return undefined;
     }
     setLibrary(null);
@@ -469,7 +464,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
         setLibrary(next);
         setLibraryLoading(false);
         const first = next.cases.find((item) => item.featured) ?? next.cases[0];
-        setSelectedKey(first?.id ?? '');
+        setSelectedKey((current) => (next.cases.some((item) => item.id === current) ? current : first?.id ?? ''));
       })
       .catch(() => {
         if (cancelled || !mounted.current) return;
@@ -479,9 +474,11 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
     return () => { cancelled = true; };
   }, [effectiveLibraryId, libraryRetry, call, t]);
 
-  useEffect(() => {
+  // A new filter starts from the first page; restoring a visit keeps what was loaded.
+  const changeFilter = (apply: () => void) => {
+    apply();
     setVisibleLimit(FAVORITES_PAGE_LIMIT);
-  }, [search, category, onlyFavorites]);
+  };
 
   const categories = useMemo(() => {
     if (!activeLibrary) return [];
@@ -602,20 +599,38 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
     setCopyFeedback(ok ? { key, status: 'copied' } : { key, status: 'failed' });
   };
 
+  // Remember the scroll position, and put it back once the same list is on screen again.
+  const rootRef = useRef<HTMLElement>(null);
+  const restoreScroll = useRef(browse.scrollTop);
+  useEffect(() => {
+    const scroller = rootRef.current?.closest<HTMLElement>('.mc-scroll');
+    if (!scroller) return undefined;
+    const remember = () => { browse.scrollTop = scroller.scrollTop; };
+    scroller.addEventListener('scroll', remember, { passive: true });
+    return () => scroller.removeEventListener('scroll', remember);
+  }, [browse]);
+  useLayoutEffect(() => {
+    if (!activeLibrary || !restoreScroll.current) return;
+    const scroller = rootRef.current?.closest<HTMLElement>('.mc-scroll');
+    if (scroller) scroller.scrollTop = restoreScroll.current;
+    restoreScroll.current = 0;
+  }, [activeLibrary]);
+
   const selectLibrary = (id: string) => {
     if (id === effectiveLibraryId) return;
     setActiveLibraryId(id);
+    setSearch('');
+    setCategory('');
+    setOnlyFavorites(false);
+    setVisibleLimit(FAVORITES_PAGE_LIMIT);
+    setSelectedKey('');
+    browse.scrollTop = 0;
     setLibrary(null);
     setLibraryLoading(true);
     setLibraryError('');
     setLightbox(null);
     setCopyFeedback(null);
   };
-
-  const categoryOptions: SelectOption[] = [
-    { value: '', label: t('inspirationAllCategories') },
-    ...categories.map((name) => ({ value: name, label: translateTag(name, language) })),
-  ];
 
   const renderContent = activeLibrary ? (
     <>
@@ -625,7 +640,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
           <input
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => changeFilter(() => setSearch(event.target.value))}
             placeholder={t('inspirationSearchPlaceholder')}
             aria-label={t('inspirationSearchPlaceholder')}
           />
@@ -634,27 +649,17 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
           type="button"
           className={`mc-insp-fav-filter${onlyFavorites ? ' active' : ''}`}
           aria-pressed={onlyFavorites}
-          onClick={() => setOnlyFavorites((value) => !value)}
+          onClick={() => changeFilter(() => setOnlyFavorites((value) => !value))}
         >
           {onlyFavorites ? '★' : '☆'} {t('inspirationOnlyFavorites')}{favoriteCount > 0 ? ` (${favoriteCount})` : ''}
         </button>
-        <JimengSelect
-          label={t('inspirationAllCategories')}
-          hideLabel
-          value={category}
-          options={categoryOptions}
-          width={170}
-          searchable
-          onChange={setCategory}
-          ariaLabel={t('inspirationAllCategories')}
-        />
       </div>
 
       <nav className="mc-insp-catnav" aria-label={t('inspirationCategoryNav')}>
         <button
           type="button"
           className={`mc-insp-chip${category === '' ? ' active' : ''}`}
-          onClick={() => setCategory('')}
+          onClick={() => changeFilter(() => setCategory(''))}
         >
           <span>{t('inspirationAllCategories')}</span>
           <em>{baseFiltered.length}</em>
@@ -667,7 +672,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
               type="button"
               disabled={count === 0}
               className={`mc-insp-chip${category === name ? ' active' : ''}`}
-              onClick={() => setCategory(name)}
+              onClick={() => changeFilter(() => setCategory(name))}
             >
               <span>{translateTag(name, language)}</span>
               <em>{count}</em>
@@ -893,7 +898,7 @@ export function InspirationView({ t, call, storage, onUsePrompt }: Props) {
   ) : null;
 
   return (
-    <section className="mc-insp" aria-label={t('modeInspiration')}>
+    <section className="mc-insp" aria-label={t('modeInspiration')} ref={rootRef}>
       {catalogLoading ? (
         <div className="mc-insp-empty" role="status">{t('inspirationLoading')}</div>
       ) : catalogError ? (

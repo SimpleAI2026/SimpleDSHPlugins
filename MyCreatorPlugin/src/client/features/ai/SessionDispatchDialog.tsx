@@ -1,4 +1,4 @@
-import { useDialogFocus } from '../../ui/useDialogFocus.ts';
+import { Modal } from '../../ui/Modal.tsx';
 import { NEW_SESSION_TARGET } from '../../domain/ai-dispatch.ts';
 
 export interface SessionOption {
@@ -42,20 +42,12 @@ export function SessionDispatchDialog({
   confirmLabelKey = 'aiDispatchConfirm',
   busyLabelKey = 'aiDispatchSending',
 }: Props) {
-  const dialogRef = useDialogFocus(open, onCancel);
   if (!open) return null;
 
   const confirmText = busy ? t(busyLabelKey) : error ? t('aiDispatchRetry') : t(confirmLabelKey);
 
   return (
-    <div
-      className="mc-modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onCancel();
-      }}
-    >
-      <div className="mc-modal mc-session-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-label={t(titleKey)}>
+    <Modal className="mc-session-modal" label={t(titleKey)} onClose={onCancel}>
         <div className="mc-modal-head">
           <span>{t(titleKey)}</span>
         </div>
@@ -107,7 +99,6 @@ export function SessionDispatchDialog({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

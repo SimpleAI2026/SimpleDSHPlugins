@@ -1,6 +1,8 @@
 import type { ClientHeartbeat, CreatorMode, UiCommand } from '../types.ts';
 
 const CLIENT_TTL_MS = 25000;
+/** A command no client picked up in this time is stale and must not fire later. */
+const COMMAND_TTL_MS = 60000;
 
 export function createUiBridge() {
   let latestHeartbeat: ClientHeartbeat | null = null;
@@ -15,8 +17,11 @@ export function createUiBridge() {
     activeMode?: CreatorMode;
     activeWorkspace?: string;
     activeSessionId?: string;
+    ackSeq?: number;
   }) {
     const now = Date.now();
+    // Acknowledged commands are done: a reloaded page must not run them again.
+    if (pendingCommand && payload.ackSeq === pendingCommand.seq) pendingCommand = null;
     latestHeartbeat = {
       clientId: typeof payload.clientId === 'string' && payload.clientId.trim() ? payload.clientId.trim() : 'default',
       mainSlotReady: payload.mainSlotReady === true,
@@ -78,6 +83,7 @@ export function createUiBridge() {
 
   function getUiState() {
     const status = isClientReady();
+    if (pendingCommand && Date.now() - pendingCommand.updatedAt > COMMAND_TTL_MS) pendingCommand = null;
     return {
       clientReady: status.ready,
       heartbeat: status.heartbeat,

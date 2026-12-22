@@ -1247,6 +1247,549 @@
         "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-auto-approval"
       ],
       "githubCommand": "dsh plugin --profile web add github:ECNU/EduWork#path:/packages/dsh-auto-approval"
+    },
+    "nexu-io/open-design--packages-dsh-runtime": {
+      "installSpec": "github:nexu-io/open-design#path:/packages/dsh-runtime",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:nexu-io/open-design#path:/packages/dsh-runtime"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:nexu-io/open-design#path:/packages/dsh-runtime"
+    },
+    "reactive-resume/reactive-resume--packages-dsh-plugin": {
+      "installSpec": "dsh-plugin-reactive-resume",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-reactive-resume",
+        "dsh plugin --profile web add github:reactive-resume/reactive-resume#path:/packages/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:reactive-resume/reactive-resume#path:/packages/dsh-plugin"
+    },
+    "alchaincyf/nuwa-skill": {
+      "installSpec": "github:alchaincyf/nuwa-skill",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:alchaincyf/nuwa-skill"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:alchaincyf/nuwa-skill"
+    },
+    "esengine/DeepSeek-Reasonix--integrations-dsh-plugin": {
+      "installSpec": "github:esengine/DeepSeek-Reasonix#path:/integrations/dsh-plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:esengine/DeepSeek-Reasonix#path:/integrations/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:esengine/DeepSeek-Reasonix#path:/integrations/dsh-plugin"
+    },
+    "alchaincyf/huashu-design": {
+      "installSpec": "github:alchaincyf/huashu-design",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:alchaincyf/huashu-design"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:alchaincyf/huashu-design"
+    },
+    "citrolabs/ego-lite--plugins-ego": {
+      "installSpec": "github:citrolabs/ego-lite#path:/plugins/ego",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:citrolabs/ego-lite#path:/plugins/ego"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:citrolabs/ego-lite#path:/plugins/ego"
+    },
+    "OthmanAdi/planning-with-files--.dsh-packages-dsh-planning-with-files": {
+      "installSpec": "dsh-planning-with-files",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-planning-with-files",
+        "dsh plugin --profile web add github:OthmanAdi/planning-with-files#path:/.dsh/packages/dsh-planning-with-files"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:OthmanAdi/planning-with-files#path:/.dsh/packages/dsh-planning-with-files"
+    },
+    "backnotprop/plannotator--apps-dsh-plugin": {
+      "installSpec": "@plannotator/dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @plannotator/dsh",
+        "dsh plugin --profile web add github:backnotprop/plannotator#path:/apps/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:backnotprop/plannotator#path:/apps/dsh-plugin"
+    },
+    "kunkundi/crossdesk--apps-mcp-integrations-deepseek-harness": {
+      "installSpec": "github:kunkundi/crossdesk#path:/apps/mcp/integrations/deepseek-harness",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:kunkundi/crossdesk#path:/apps/mcp/integrations/deepseek-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:kunkundi/crossdesk#path:/apps/mcp/integrations/deepseek-harness"
+    },
+    "doocs/md--apps-dsh": {
+      "installSpec": "@doocs/dsh-md",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @doocs/dsh-md",
+        "dsh plugin --profile web add github:doocs/md#path:/apps/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:doocs/md#path:/apps/dsh"
+    },
+    "Fei-Craft/DS-Bot--ds-bot": {
+      "installSpec": "ds-bot",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add ds-bot",
+        "dsh plugin --profile web add github:Fei-Craft/DS-Bot#path:/ds-bot"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Fei-Craft/DS-Bot#path:/ds-bot"
+    },
+    "ZSeven-W/op-studio--packages-op-dsh": {
+      "installSpec": "@zseven-w/dsh-openpencil",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @zseven-w/dsh-openpencil",
+        "dsh plugin --profile web add github:ZSeven-W/op-studio#path:/packages/op-dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ZSeven-W/op-studio#path:/packages/op-dsh"
+    },
+    "nexu-io/opengame--integrations-dsh-plugin": {
+      "installSpec": "github:nexu-io/opengame#path:/integrations/dsh/plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:nexu-io/opengame#path:/integrations/dsh/plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:nexu-io/opengame#path:/integrations/dsh/plugin"
+    },
+    "vinvcn/mattpocock-skills-zh-CN--dsh-plugin": {
+      "installSpec": "@vinvcn/dsh-mattpocock-skills-zh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @vinvcn/dsh-mattpocock-skills-zh",
+        "dsh plugin --profile web add github:vinvcn/mattpocock-skills-zh-CN#path:/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:vinvcn/mattpocock-skills-zh-CN#path:/dsh-plugin"
+    },
+    "onehumanbeing/esp32-iphone-agent--integrations-dsh": {
+      "installSpec": "dsh-esp32agent",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-esp32agent",
+        "dsh plugin --profile web add github:onehumanbeing/esp32-iphone-agent#path:/integrations/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:onehumanbeing/esp32-iphone-agent#path:/integrations/dsh"
+    },
+    "Minglink/dsh-infinite-gen-n": {
+      "installSpec": "github:Minglink/dsh-infinite-gen-n",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Minglink/dsh-infinite-gen-n"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Minglink/dsh-infinite-gen-n"
+    },
+    "openBitFun/OpenBitFun--extensions-dsh-openbitfun": {
+      "installSpec": "github:openBitFun/OpenBitFun#path:/extensions/dsh-openbitfun",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:openBitFun/OpenBitFun#path:/extensions/dsh-openbitfun"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:openBitFun/OpenBitFun#path:/extensions/dsh-openbitfun"
+    },
+    "crafter-station/petdex--packages-petdex-desktop-native-integrations-dsh": {
+      "installSpec": "github:crafter-station/petdex#path:/packages/petdex-desktop-native/integrations/dsh",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:crafter-station/petdex#path:/packages/petdex-desktop-native/integrations/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:crafter-station/petdex#path:/packages/petdex-desktop-native/integrations/dsh"
+    },
+    "rpamis/comet--plugin-dsh": {
+      "installSpec": "comet-dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add comet-dsh-plugin",
+        "dsh plugin --profile web add github:rpamis/comet#path:/plugin/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:rpamis/comet#path:/plugin/dsh"
+    },
+    "Minglink/dsh-jailbreak-workflow": {
+      "installSpec": "github:Minglink/dsh-jailbreak-workflow",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Minglink/dsh-jailbreak-workflow"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Minglink/dsh-jailbreak-workflow"
+    },
+    "angusdevgo/Seep-Reverse-Lab--packages-seep-lab": {
+      "installSpec": "seep-lab",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add seep-lab",
+        "dsh plugin --profile web add github:angusdevgo/Seep-Reverse-Lab#path:/packages/seep-lab"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:angusdevgo/Seep-Reverse-Lab#path:/packages/seep-lab"
+    },
+    "oneclickvirt/ecs": {
+      "installSpec": "dsh-plugin-goecs",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-goecs",
+        "dsh plugin --profile web add github:oneclickvirt/ecs"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:oneclickvirt/ecs"
+    },
+    "oceanbase/powercontext--integrations-dsh-plugins-powercontext": {
+      "installSpec": "github:oceanbase/powercontext#path:/integrations/dsh/plugins/powercontext",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:oceanbase/powercontext#path:/integrations/dsh/plugins/powercontext"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:oceanbase/powercontext#path:/integrations/dsh/plugins/powercontext"
+    },
+    "Devin-AXIS/deepseek-design--packages-deepseek-design": {
+      "installSpec": "deepseek-idesign",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add deepseek-idesign",
+        "dsh plugin --profile web add github:Devin-AXIS/deepseek-design#path:/packages/deepseek-design"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Devin-AXIS/deepseek-design#path:/packages/deepseek-design"
+    },
+    "Devin-AXIS/deepseek-design--packages-deepseek-video": {
+      "installSpec": "deepseek-ivideo",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add deepseek-ivideo",
+        "dsh plugin --profile web add github:Devin-AXIS/deepseek-design#path:/packages/deepseek-video"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Devin-AXIS/deepseek-design#path:/packages/deepseek-video"
+    },
+    "Ebony-Vinyl/EAC-design-world": {
+      "installSpec": "eac-design-world",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add eac-design-world",
+        "dsh plugin --profile web add github:Ebony-Vinyl/EAC-design-world"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Ebony-Vinyl/EAC-design-world"
+    },
+    "memorax-ai/memorax-code--packages-ts-memorax-code-dsh-adapter": {
+      "installSpec": "github:memorax-ai/memorax-code#path:/packages/ts/memorax-code-dsh-adapter",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:memorax-ai/memorax-code#path:/packages/ts/memorax-code-dsh-adapter"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:memorax-ai/memorax-code#path:/packages/ts/memorax-code-dsh-adapter"
+    },
+    "nexu-io/opentv--integrations-dsh-plugin": {
+      "installSpec": "github:nexu-io/opentv#path:/integrations/dsh/plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:nexu-io/opentv#path:/integrations/dsh/plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:nexu-io/opentv#path:/integrations/dsh/plugin"
+    },
+    "openartifactsai/open-artifacts--plugins-dsh": {
+      "installSpec": "dsh-open-artifacts",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-open-artifacts",
+        "dsh plugin --profile web add github:openartifactsai/open-artifacts#path:/plugins/dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:openartifactsai/open-artifacts#path:/plugins/dsh"
+    },
+    "CallMeGuLab/dsh-purge-safe": {
+      "installSpec": "github:CallMeGuLab/dsh-purge-safe",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:CallMeGuLab/dsh-purge-safe"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:CallMeGuLab/dsh-purge-safe"
+    },
+    "yexi-by/dsh-unrestricted": {
+      "installSpec": "github:yexi-by/dsh-unrestricted",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:yexi-by/dsh-unrestricted"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:yexi-by/dsh-unrestricted"
+    },
+    "Ebony-Vinyl/EAC-Pack": {
+      "installSpec": "github:Ebony-Vinyl/EAC-Pack",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Ebony-Vinyl/EAC-Pack"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Ebony-Vinyl/EAC-Pack"
+    },
+    "Rimagination/scansci-pdf--dsh-plugin": {
+      "installSpec": "scansci-pdf",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add scansci-pdf",
+        "dsh plugin --profile web add github:Rimagination/scansci-pdf#path:/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Rimagination/scansci-pdf#path:/dsh-plugin"
+    },
+    "ZSeven-W/dsh-game-studio": {
+      "installSpec": "@zseven-w/dsh-game-studio",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @zseven-w/dsh-game-studio",
+        "dsh plugin --profile web add github:ZSeven-W/dsh-game-studio"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ZSeven-W/dsh-game-studio"
+    },
+    "Chorus-AIDLC/Chorus--packages-chorus-dsh": {
+      "installSpec": "@chorus-aidlc/chorus-dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @chorus-aidlc/chorus-dsh",
+        "dsh plugin --profile web add github:Chorus-AIDLC/Chorus#path:/packages/chorus-dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Chorus-AIDLC/Chorus#path:/packages/chorus-dsh"
+    },
+    "mem9-ai/mem9--dsh-plugin": {
+      "installSpec": "@mem9/dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @mem9/dsh-plugin",
+        "dsh plugin --profile web add github:mem9-ai/mem9#path:/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:mem9-ai/mem9#path:/dsh-plugin"
+    },
+    "agentrq/agentrq--plugins-deepseek-harness": {
+      "installSpec": "@agentrq/dsh-plugin-agentrq",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @agentrq/dsh-plugin-agentrq",
+        "dsh plugin --profile web add github:agentrq/agentrq#path:/plugins/deepseek-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:agentrq/agentrq#path:/plugins/deepseek-harness"
+    },
+    "beiyege-01/dsh-voice-ai-girlfriend--dsh-plugin": {
+      "installSpec": "github:beiyege-01/dsh-voice-ai-girlfriend#path:/dsh-plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:beiyege-01/dsh-voice-ai-girlfriend#path:/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:beiyege-01/dsh-voice-ai-girlfriend#path:/dsh-plugin"
+    },
+    "wzc520pyfm/gen-ai-pose-image": {
+      "installSpec": "gen-ai-pose-image",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add gen-ai-pose-image",
+        "dsh plugin --profile web add github:wzc520pyfm/gen-ai-pose-image"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:wzc520pyfm/gen-ai-pose-image"
+    },
+    "YaoZeyuan/stablog": {
+      "installSpec": "dsh-plugin-stablog",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin-stablog",
+        "dsh plugin --profile web add github:YaoZeyuan/stablog"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:YaoZeyuan/stablog"
+    },
+    "ZXEB/dsh-purge": {
+      "installSpec": "github:ZXEB/dsh-purge",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:ZXEB/dsh-purge"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ZXEB/dsh-purge"
+    },
+    "ThinkFlowLab/OpenDirector--plugins-deepseek-harness": {
+      "installSpec": "dsh-opendirector",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-opendirector",
+        "dsh plugin --profile web add github:ThinkFlowLab/OpenDirector#path:/plugins/deepseek-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ThinkFlowLab/OpenDirector#path:/plugins/deepseek-harness"
+    },
+    "c3cvld7aag/fujiang-dsh": {
+      "installSpec": "fujiang-armor",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add fujiang-armor",
+        "dsh plugin --profile web add github:c3cvld7aag/fujiang-dsh"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:c3cvld7aag/fujiang-dsh"
+    },
+    "keli-wen/agy-staff": {
+      "installSpec": "github:keli-wen/agy-staff",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:keli-wen/agy-staff"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:keli-wen/agy-staff"
+    },
+    "yzlin286-wq/Deepscient--deepscient": {
+      "installSpec": "github:yzlin286-wq/Deepscient#path:/deepscient",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:yzlin286-wq/Deepscient#path:/deepscient"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:yzlin286-wq/Deepscient#path:/deepscient"
+    },
+    "zenstory-ai/oh-story-dsh--packages-dsh-plugin": {
+      "installSpec": "@oh-story/dsh",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @oh-story/dsh",
+        "dsh plugin --profile web add github:zenstory-ai/oh-story-dsh#path:/packages/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:zenstory-ai/oh-story-dsh#path:/packages/dsh-plugin"
+    },
+    "mindscale-noah/MindMemOS--plugins-deepseek-harness-plugin": {
+      "installSpec": "@mindmemos/deepseek-harness-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @mindmemos/deepseek-harness-plugin",
+        "dsh plugin --profile web add github:mindscale-noah/MindMemOS#path:/plugins/deepseek-harness-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:mindscale-noah/MindMemOS#path:/plugins/deepseek-harness-plugin"
+    },
+    "hovocope135-tech/DSH-projects--plugin": {
+      "installSpec": "github:hovocope135-tech/DSH-projects#path:/plugin",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:hovocope135-tech/DSH-projects#path:/plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:hovocope135-tech/DSH-projects#path:/plugin"
+    },
+    "modelgo/dsh-modelgo-provider": {
+      "installSpec": "@model-go/dsh-modelgo-provider",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @model-go/dsh-modelgo-provider",
+        "dsh plugin --profile web add github:modelgo/dsh-modelgo-provider"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:modelgo/dsh-modelgo-provider"
+    },
+    "ilyautov/humanizer-ru": {
+      "installSpec": "humanizer-ru",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add humanizer-ru",
+        "dsh plugin --profile web add github:ilyautov/humanizer-ru"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ilyautov/humanizer-ru"
+    },
+    "QCYTSN/dsh-dafeiyu": {
+      "installSpec": "dsh-dafeiyu",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-dafeiyu",
+        "dsh plugin --profile web add github:QCYTSN/dsh-dafeiyu"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:QCYTSN/dsh-dafeiyu"
+    },
+    "ccch1mneyyy/working-activity--packages-activity-working-activity": {
+      "installSpec": "dsh-working-activity",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-working-activity",
+        "dsh plugin --profile web add github:ccch1mneyyy/working-activity#path:/packages/activity/working-activity"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:ccch1mneyyy/working-activity#path:/packages/activity/working-activity"
+    },
+    "echoVic/boss-skill--integrations-deepseek-harness": {
+      "installSpec": "dsh-boss-mode",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-boss-mode",
+        "dsh plugin --profile web add github:echoVic/boss-skill#path:/integrations/deepseek-harness"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:echoVic/boss-skill#path:/integrations/deepseek-harness"
+    },
+    "firstintent/ccteam--dsh-plugins-ccteam-ui": {
+      "installSpec": "@ccteam/ccteam-ui",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @ccteam/ccteam-ui",
+        "dsh plugin --profile web add github:firstintent/ccteam#path:/dsh-plugins/ccteam-ui"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:firstintent/ccteam#path:/dsh-plugins/ccteam-ui"
+    },
+    "dshplugin/dsh-plugin-hub": {
+      "installSpec": "dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-plugin",
+        "dsh plugin --profile web add github:dshplugin/dsh-plugin-hub"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:dshplugin/dsh-plugin-hub"
+    },
+    "Burns1028/moa-plus": {
+      "installSpec": "github:Burns1028/moa-plus",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Burns1028/moa-plus"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Burns1028/moa-plus"
+    },
+    "Fanqi89/dsh-craft-anything": {
+      "installSpec": "dsh-craft-anything",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-craft-anything",
+        "dsh plugin --profile web add github:Fanqi89/dsh-craft-anything"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Fanqi89/dsh-craft-anything"
+    },
+    "1692775560/dsh-Mimir-Academic-research--packages-mimir": {
+      "installSpec": "dsh-mimir",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add dsh-mimir",
+        "dsh plugin --profile web add github:1692775560/dsh-Mimir-Academic-research#path:/packages/mimir"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:1692775560/dsh-Mimir-Academic-research#path:/packages/mimir"
+    },
+    "dondai44423/bladebro--npm-bladebro": {
+      "installSpec": "bladebro",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add bladebro",
+        "dsh plugin --profile web add github:dondai44423/bladebro#path:/npm/bladebro"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:dondai44423/bladebro#path:/npm/bladebro"
+    },
+    "aerovato/operator-memory--packages-deepseek": {
+      "installSpec": "@aerovato/operator-deepseek",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @aerovato/operator-deepseek",
+        "dsh plugin --profile web add github:aerovato/operator-memory#path:/packages/deepseek"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:aerovato/operator-memory#path:/packages/deepseek"
+    },
+    "Windsander/Mebular--packages-dsh-plugin": {
+      "installSpec": "@mebular/dsh-plugin",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @mebular/dsh-plugin",
+        "dsh plugin --profile web add github:Windsander/Mebular#path:/packages/dsh-plugin"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Windsander/Mebular#path:/packages/dsh-plugin"
+    },
+    "Unclecheng-li/DeepSec--dsh-plugins-deepsec-shield": {
+      "installSpec": "github:Unclecheng-li/DeepSec#path:/dsh-plugins/deepsec-shield",
+      "installSource": "github",
+      "installCommands": [
+        "dsh plugin --profile web add github:Unclecheng-li/DeepSec#path:/dsh-plugins/deepsec-shield"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:Unclecheng-li/DeepSec#path:/dsh-plugins/deepsec-shield"
+    },
+    "xiaods/k8e--plugins-deepseek-harness-packages-dsh-k8e-sandbox-bundle": {
+      "installSpec": "@k8e-sandbox/dsh-k8e-sandbox-bundle",
+      "installSource": "npm",
+      "installCommands": [
+        "dsh plugin --profile web add @k8e-sandbox/dsh-k8e-sandbox-bundle",
+        "dsh plugin --profile web add github:xiaods/k8e#path:/plugins/deepseek-harness/packages/dsh-k8e-sandbox-bundle"
+      ],
+      "githubCommand": "dsh plugin --profile web add github:xiaods/k8e#path:/plugins/deepseek-harness/packages/dsh-k8e-sandbox-bundle"
     }
   }
 }

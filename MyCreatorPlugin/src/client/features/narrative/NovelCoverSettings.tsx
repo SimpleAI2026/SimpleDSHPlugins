@@ -118,7 +118,7 @@ export function NovelCoverSettings({ t, call, work, onClose, onSaved }: NovelLib
 
   const showCurrent = !draft;
   return (
-    <NovelLibraryDialog title={formatNovelText(t('novelLibrarySettingsFor'), { title: work.title })}
+    <NovelLibraryDialog dismissOnBackdrop={false} title={formatNovelText(t('novelLibrarySettingsFor'), { title: work.title })}
       closeLabel={t('close')} busy={saving} onClose={onClose}>
       <div className="mc-modal-body">
         <div className="mc-novel-library-cover-settings">

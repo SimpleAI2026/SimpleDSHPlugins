@@ -1,10 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis';
 import { createHostClient } from './api/host-client.ts';
 import { createConsoleShell } from './app/ConsoleShell.tsx';
+import { createConsoleStore } from './app/console-store.ts';
+import { createPageNotice } from './ui/page-notice.ts';
 import { createToolViewComponents } from './features/chat/ToolViews.tsx';
 import { LOCALE_NS, sharedConsoleLocale } from './i18n.ts';
 import { createWorksStorage } from './storage/works-storage.ts';
-import { CREATOR_MODES, DEFAULT_MODE, resolveVisibleMode, type CreatorMode } from './types.ts';
+import { DEFAULT_MODE, resolveVisibleMode, type CreatorMode } from './types.ts';
 import { PanelIcon } from './ui/Icons.tsx';
 
 const PANEL_KEY = 'mycreator';
@@ -22,6 +24,8 @@ export function apply(ctx: Context) {
 
   let mainRegistered = false;
   let lastHandledSeq = 0;
+  /** A command that arrived before the workbench was there to take it (F12). */
+  let waitingCommand: { mode?: CreatorMode; workspace?: string } | null = null;
   let activeMode: CreatorMode = DEFAULT_MODE;
   let activeWorkspace = '';
   let activeSessionId = '';
@@ -42,26 +46,19 @@ export function apply(ctx: Context) {
 
   const applyUiCommand = (action: 'open' | 'close', cmd?: { mode?: CreatorMode; workspace?: string }) => {
     if (action === 'close') {
+      waitingCommand = null;
       switchMainPanel(null);
       return;
     }
-    // 无参打开时复用上一次交接快照（5.4）
-    let snapshot = cmd && (cmd.mode || cmd.workspace) ? cmd : undefined;
-    if (!snapshot) {
-      const handoff = storage.loadHandoff();
-      if (handoff) {
-        snapshot = {
-          ...(CREATOR_MODES.some((m) => m.id === handoff.mode) ? { mode: handoff.mode as CreatorMode } : {}),
-          ...(handoff.workspace ? { workspace: handoff.workspace } : {}),
-        };
-      }
+    // Without arguments the workbench restores its own last state.
+    let next = cmd && (cmd.mode || cmd.workspace) ? cmd : undefined;
+    if (next?.mode) {
+      if (next.mode === 'novel') next = { mode: 'novel' };
+      next = { ...next, mode: resolveVisibleMode(next.mode, storage.loadModeVisibility()) };
     }
-    if (snapshot?.mode) {
-      if (snapshot.mode === 'novel') snapshot = { mode: 'novel' };
-      snapshot = { ...snapshot, mode: resolveVisibleMode(snapshot.mode, storage.loadModeVisibility()) };
-    }
-    if (snapshot && (snapshot.mode || snapshot.workspace)) {
-      for (const fn of listeners) fn(snapshot);
+    if (next) {
+      if (listeners.size === 0) waitingCommand = next;
+      else for (const fn of listeners) fn(next);
     }
     switchMainPanel(PANEL_KEY);
   };
@@ -78,11 +75,14 @@ export function apply(ctx: Context) {
         activeMode,
         activeWorkspace,
         sessionId: activeSessionId,
+        ...(lastHandledSeq ? { ackSeq: lastHandledSeq } : {}),
       });
       const cmd = res?.uiCommand;
-      if (cmd && Number.isFinite(cmd.seq) && cmd.seq > lastHandledSeq) {
+      // The Host drops acknowledged commands, so a different number is a new one (even after a restart).
+      if (cmd && Number.isFinite(cmd.seq) && cmd.seq !== lastHandledSeq) {
         lastHandledSeq = cmd.seq;
         applyUiCommand(cmd.action, { mode: cmd.mode, workspace: cmd.workspace });
+        void sendHeartbeat();
       }
     } catch {
       /* host route may still be initializing */
@@ -102,6 +102,9 @@ export function apply(ctx: Context) {
     return switchMainPanel(null) ? 'fallback' : 'unavailable';
   };
 
+  const store = createConsoleStore({ call, storage, t: locale.t });
+  const pageNotice = createPageNotice();
+
   const Workbench = createConsoleShell({
     t: locale.t,
     getIdeas: locale.getIdeas,
@@ -111,8 +114,15 @@ export function apply(ctx: Context) {
     returnToChat: () => switchMainPanel(null),
     openSession,
     getThemeService: () => (ctx as any).get?.('theme'),
+    onThemeChange: (listener) => (ctx as any).on?.('theme/change', listener),
+    notify: pageNotice.show,
     subscribeCommand: (fn) => {
       listeners.add(fn);
+      if (waitingCommand) {
+        const command = waitingCommand;
+        waitingCommand = null;
+        fn(command);
+      }
       return () => listeners.delete(fn);
     },
     reportActiveState: (mode, ws, sessionId) => {
@@ -121,11 +131,19 @@ export function apply(ctx: Context) {
       activeSessionId = sessionId || '';
       void sendHeartbeat();
     },
-  });
+  }, store);
 
   const { UiControlToolView, MediaToolView, ProjectToolView } = createToolViewComponents({
     t: locale.t,
-    onLiveUiCommand: (action, mode) => applyUiCommand(action, mode ? { mode } : undefined),
+    onLiveUiCommand: (action, mode, seq) => {
+      // The heartbeat may deliver the same command; run it once and acknowledge it.
+      if (seq !== undefined) {
+        if (seq === lastHandledSeq) return;
+        lastHandledSeq = seq;
+      }
+      applyUiCommand(action, mode ? { mode } : undefined);
+      if (seq !== undefined) void sendHeartbeat();
+    },
     onOpenPanel: () => { switchMainPanel(PANEL_KEY); },
   });
 
@@ -163,6 +181,10 @@ export function apply(ctx: Context) {
   );
 
   if (typeof window !== 'undefined') {
+    ctx.effect(() => () => {
+      store.dispose();
+      pageNotice.dispose();
+    }, 'mycreator: console state');
     ctx.effect(() => {
       void sendHeartbeat();
       const timer = window.setInterval(() => {

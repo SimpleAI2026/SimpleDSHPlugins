@@ -101,15 +101,15 @@ test('client registers 精选插件 sidebar entry and main panel', async () => {
   assert.ok(document.getElementById('dsh-star500-plugin-style'), 'style installed');
 });
 
-test('panel shows title, update time and 141 cards with rank, name, category, plain description, install button, footer stars and GitHub link', async () => {
+test('panel shows title, update time and 204 cards with rank, name, category, plain description, install button, footer stars and GitHub link', async () => {
   const { document } = await mount();
   assert.equal(document.querySelector('.s500-title').textContent, '精选插件');
   assert.equal(
     document.querySelector('.s500-subtitle').textContent,
-    'GitHub Stars > 500 的 DeepSeek Harness 插件，共 141 个，按 Star 排名排列。数据来源：docs/dsh-star-top500-2026-12-14.csv，更新时间：2026-12-14 10:19',
+    'GitHub Stars > 500 的 DeepSeek Harness 插件，共 204 个，按 Star 排名排列。数据来源：docs/dsh-star-top500-2026-12-21.csv，更新时间：2026-12-21 17:03',
   );
   const cards = [...document.querySelectorAll('.s500-card')];
-  assert.equal(cards.length, 141);
+  assert.equal(cards.length, 204);
   assert.deepEqual(cards.map((c) => Number(c.dataset.rank)), data.plugins.map((p) => p.rank));
   for (const [i, card] of cards.entries()) {
     const p = data.plugins[i];
@@ -153,7 +153,7 @@ test('panel has no images, comments, recent additions or added date; no 功能 l
     assert.equal(chrome.includes(banned), false, 'must not contain ' + banned);
   }
   assert.equal(rootEl.querySelectorAll('textarea, form').length, 0);
-  assert.equal(rootEl.querySelectorAll('button.s500-install').length, 141);
+  assert.equal(rootEl.querySelectorAll('button.s500-install').length, 204);
 });
 
 test('without pluginManager, clicking 安装 shows the market install commands and never claims installation', async () => {
@@ -240,13 +240,13 @@ test('category filter, search, combined filtering and empty state', async () => 
   const { document, act } = await mount();
   await act(async () => { filterTab(document, '市场分类').click(); });
   const chips = [...document.querySelectorAll('.s500-chip')];
-  assert.equal(chips[0].textContent, '全部（141）');
-  assert.equal(chips.length, 22);
+  assert.equal(chips[0].textContent, '全部（204）');
+  assert.equal(chips.length, 23);
   const memory = chips.find((c) => c.textContent.startsWith('记忆（'));
-  assert.equal(memory.textContent, '记忆（13）');
+  assert.equal(memory.textContent, '记忆（19）');
   await act(async () => { memory.click(); await tick(); });
   let cards = [...document.querySelectorAll('.s500-card')];
-  assert.equal(cards.length, 13);
+  assert.equal(cards.length, 19);
   assert.ok(cards.every((c) => c.querySelector('.s500-tag').textContent === '记忆'));
 
   const all = document.querySelectorAll('.s500-chip')[0];
@@ -260,7 +260,7 @@ test('category filter, search, combined filtering and empty state', async () => 
   });
   cards = [...document.querySelectorAll('.s500-card')];
   assert.ok(cards.length >= 1);
-  assert.ok(cards.some((c) => c.dataset.rank === '1'));
+  assert.ok(cards.some((c) => c.dataset.pluginId === 'tt-a1i/archify--integrations-deepseek-harness'));
 
   await act(async () => {
     setValue.call(input, 'zzz-no-such-plugin-zzz');
