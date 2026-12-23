@@ -1,9 +1,9 @@
 {
   "name": "dsh-star500-plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Star500Plugin: 「精选插件」— curated DeepSeek Harness plugin market listing plugins with GitHub Stars > 500.",
+  "description": "Star500Plugin: curated DeepSeek Harness plugins (GitHub Stars > 500) and read-only Skill and MCP repository markets (GitHub Stars > 1000).",
   "license": "MIT",
   "keywords": [
     "deepseek-harness",
@@ -11,6 +11,8 @@
     "dsh-plugin",
     "curated",
     "plugin-market",
+    "skill-market",
+    "mcp-market",
     "star500"
   ],
   "main": "./lib/index.js",
@@ -26,7 +28,7 @@
   ],
   "scripts": {
     "data": "node scripts/generate-data.mjs",
-    "data:check": "node scripts/generate-data.mjs --check",
+    "data:check": "node scripts/generate-data.mjs --check && node scripts/check-topics.mjs",
     "build": "node scripts/build.mjs",
     "check:build": "node scripts/build.mjs --check",
     "check:bundle": "node scripts/check-bundle.mjs",

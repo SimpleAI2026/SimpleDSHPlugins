@@ -1,34 +1,25 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import {
   ALL_CATEGORY,
   categoryCounts,
   filterPlugins,
-  formatStars,
   isSafeHttpUrl,
   type CuratedPlugin,
   type Purpose,
 } from './filter.ts';
 import { installInfoFor, runInstall, type InstallOutcome, type PluginManagerRemote } from './install.ts';
 import { useMarketLayout } from './layout.ts';
+import { ExternalLink, MarketCard, MarketDialog, MarketToolbar, StarCount, type ViewMode } from './MarketViews.tsx';
 
 export interface CuratedMarketProps {
   plugins: readonly CuratedPlugin[];
   purposes: readonly Purpose[];
   source: string;
   updatedAt?: string | null;
-  canReturn: boolean;
-  onReturn: () => void;
+  active: boolean;
+  beforeHide: RefObject<(() => void) | null>;
   /** 返回 DSH 的 pluginManager Remote；不可用时返回 undefined。 */
   getPluginManager?: () => PluginManagerRemote | undefined;
-}
-
-function ExternalLink({ href, label, name }: { href: string; label: string; name: string }) {
-  if (!href || !isSafeHttpUrl(href)) return null;
-  return (
-    <a className="s500-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`${name} 的${label}`}>
-      {label} ↗
-    </a>
-  );
 }
 
 type InstallState =
@@ -136,17 +127,11 @@ function InstallPanel({
 }
 
 
-/** 点击卡片时，若落点在这些交互元素（安装按钮、安装确认区、链接等）内，则不打开详情弹窗。 */
-const CARD_INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, label, [role="button"], .s500-install-panel';
-
 const INSTALL_SOURCE_LABEL: Record<string, string> = {
   npm: 'npm 预构建包',
   release: 'GitHub Release 预构建包',
   github: 'GitHub 源码',
 };
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function PluginDetailModal({
   plugin,
@@ -157,45 +142,8 @@ function PluginDetailModal({
   returnFocusTo: HTMLElement | null;
   onClose: () => void;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const info = installInfoFor(plugin.id);
-  const titleId = 's500-modal-title';
-
-  useEffect(() => {
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== 'Tab' || !dialogRef.current) return;
-      const items = [...dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
-      if (items.length === 0) return;
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || !dialogRef.current.contains(active))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (active === last || !dialogRef.current.contains(active))) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-      if (returnFocusTo && returnFocusTo.isConnected) returnFocusTo.focus();
-    };
-    // 仅在弹窗挂载/卸载时处理焦点与键盘监听。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const copy = async (cmd: string) => {
     try {
@@ -206,40 +154,11 @@ function PluginDetailModal({
     }
   };
 
-  const repoSafe = Boolean(plugin.repoUrl) && isSafeHttpUrl(plugin.repoUrl);
-
   return (
-    <div
-      className="s500-modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        ref={dialogRef}
-        className="s500-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        data-plugin-id={plugin.id}
-      >
-        <header className="s500-modal-head">
-          <span className="s500-rank" title={'Star 排名第 ' + plugin.rank} aria-label={'Star 排名第 ' + plugin.rank}>
-            #{plugin.rank}
-          </span>
-          <h3 className="s500-modal-title" id={titleId}>
-            {plugin.name}
-          </h3>
-          <button ref={closeRef} type="button" className="s500-modal-close" aria-label="关闭详情" onClick={onClose}>
-            <span aria-hidden="true">×</span>
-          </button>
-        </header>
-        <div className="s500-modal-body">
+    <MarketDialog entry={plugin} opener={returnFocusTo} onClose={onClose}>
           <div className="s500-modal-meta">
             <span className="s500-tag">{plugin.category}</span>
-            <span className="s500-stars" aria-label={'GitHub Stars ' + plugin.stars}>
-              <span aria-hidden="true">★</span> {plugin.stars.toLocaleString('en-US')}
-            </span>
+            <StarCount stars={plugin.stars} exact />
           </div>
 
           <section className="s500-modal-section">
@@ -269,10 +188,8 @@ function PluginDetailModal({
             <div className="s500-modal-field-wide">
               <dt>仓库地址</dt>
               <dd>
-                {repoSafe ? (
-                  <a className="s500-link s500-modal-repo" href={plugin.repoUrl} target="_blank" rel="noopener noreferrer">
-                    {plugin.repoUrl} ↗
-                  </a>
+                {isSafeHttpUrl(plugin.repoUrl) ? (
+                  <ExternalLink href={plugin.repoUrl} name={plugin.name} showUrl />
                 ) : (
                   plugin.repoUrl || '—'
                 )}
@@ -311,9 +228,7 @@ function PluginDetailModal({
               <p className="s500-install-msg">没有记录该插件的安装命令，请到「GitHub 仓库」查看安装方式。</p>
             )}
           </section>
-        </div>
-      </div>
-    </div>
+    </MarketDialog>
   );
 }
 
@@ -343,40 +258,10 @@ function PluginCard({
     else onState(installed ? { ...state, collapsed: false } : { phase: 'confirm' });
   };
 
-  const onCardClick = (e: ReactMouseEvent<HTMLElement>) => {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest(CARD_INTERACTIVE_SELECTOR)) return;
-    // 用户正在选中文本时不弹出详情。
-    const selection = e.currentTarget.ownerDocument.getSelection?.();
-    if (selection && !selection.isCollapsed && e.currentTarget.contains(selection.anchorNode)) return;
-    onOpenDetail(plugin, e.currentTarget);
-  };
-
-  const onCardKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
-    if (e.target !== e.currentTarget) return;
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    onOpenDetail(plugin, e.currentTarget);
-  };
-
   return (
-    <article
-      className="s500-card"
-      data-rank={plugin.rank}
-      data-plugin-id={plugin.id}
-      tabIndex={0}
-      aria-haspopup="dialog"
-      title="点击查看详情"
-      onClick={onCardClick}
-      onKeyDown={onCardKeyDown}
-    >
-      <header className="s500-card-head">
-        <span className="s500-rank" title={`Star 排名第 ${plugin.rank}`} aria-label={`Star 排名第 ${plugin.rank}`}>
-          #{plugin.rank}
-        </span>
-        <h3 className="s500-name" title={plugin.name}>
-          {plugin.name}
-        </h3>
+    <MarketCard entry={plugin} description={plugin.description} href={plugin.repoUrl}
+      onOpen={(card) => onOpenDetail(plugin, card)}
+      action={(
         <button
           type="button"
           className={`s500-install${installed ? ' is-installed' : ''}`}
@@ -387,16 +272,15 @@ function PluginCard({
         >
           {installed ? '已安装' : state.phase === 'running' ? '安装中…' : '安装'}
         </button>
-      </header>
-      <div className="s500-meta">
-        <span className="s500-tag">{plugin.category}</span>
-        <span className="s500-purposes" aria-label="用途">
-          {plugin.purposes.map((id) => <span key={id}>{purposeNames.get(id)}</span>)}
-        </span>
-      </div>
-      <p className="s500-desc" title={plugin.description}>
-        {plugin.description}
-      </p>
+      )}
+      meta={(
+        <>
+          <span className="s500-tag">{plugin.category}</span>
+          <span className="s500-purposes" aria-label="用途">
+            {plugin.purposes.map((id) => <span key={id}>{purposeNames.get(id)}</span>)}
+          </span>
+        </>
+      )}>
       {expanded ? (
         <InstallPanel
           plugin={plugin}
@@ -406,42 +290,21 @@ function PluginCard({
           onCancel={closeInstall}
         />
       ) : null}
-      <footer className="s500-card-foot">
-        <span className="s500-stars" title={`GitHub Stars：${plugin.stars}`} aria-label={`GitHub Stars ${plugin.stars}`}>
-          <span aria-hidden="true">★</span> {formatStars(plugin.stars)}
-        </span>
-        <ExternalLink href={plugin.repoUrl} label="GitHub 仓库" name={plugin.name} />
-      </footer>
-    </article>
+    </MarketCard>
   );
 }
 
 const FILTER_TABS = [['purpose', '用途'], ['category', '市场分类']] as const;
 type FilterTab = (typeof FILTER_TABS)[number][0];
-const VIEW_MODES = [['card', '卡片视图'], ['list', '列表视图']] as const;
-type ViewMode = (typeof VIEW_MODES)[number][0];
 
-function ViewIcon({ mode }: { mode: ViewMode }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-      strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {mode === 'card' ? (
-        <path d="M2 2h4.5v4.5H2zm7.5 0H14v4.5H9.5zM2 9.5h4.5V14H2zm7.5 0H14V14H9.5z" />
-      ) : (
-        <path d="M2.25 3.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5" />
-      )}
-    </svg>
-  );
-}
-
-export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn, onReturn, getPluginManager }: CuratedMarketProps) {
+export function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHide, getPluginManager }: CuratedMarketProps) {
   const [category, setCategory] = useState<string>(ALL_CATEGORY);
   const [purpose, setPurpose] = useState('');
   const [query, setQuery] = useState('');
   const [filterTab, setFilterTab] = useState<FilterTab>('purpose');
   const [mode, setMode] = useState<ViewMode>('card');
-  const [dismissViewTip, setDismissViewTip] = useState(false);
   const [detail, setDetail] = useState<CuratedPlugin | null>(null);
+  const closeDetail = useCallback(() => setDetail(null), []);
   const [installs, setInstalls] = useState<ReadonlyMap<string, InstallState>>(() => new Map());
   const latestInstalls = useRef(installs);
   const inFlight = useRef(new Set<string>());
@@ -449,7 +312,6 @@ export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn,
   const detailOpener = useRef<HTMLElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
-  const viewSwitch = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const resultCount = useRef<HTMLSpanElement>(null);
@@ -458,21 +320,12 @@ export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn,
   const categories = useMemo(() => categoryCounts(plugins), [plugins]);
   const purposeNames = useMemo(() => new Map(purposes.map(({ id, label }) => [id, label])), [purposes]);
   const visible = useMemo(() => filterPlugins(plugins, { category, purpose, query }), [plugins, category, purpose, query]);
-  const capture = useMarketLayout(mode, visible, filterTab, root, grid, toolbar);
+  const capture = useMarketLayout(mode, visible, filterTab, root, grid, toolbar, active);
+  useImperativeHandle(beforeHide, () => () => { capture(true); closeDetail(); });
 
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
-  }, []);
-
-  useEffect(() => {
-    const controls = viewSwitch.current;
-    if (!controls) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && controls.querySelector('button:is(:hover, :focus-visible)')) setDismissViewTip(true);
-    };
-    controls.ownerDocument.addEventListener('keydown', dismiss);
-    return () => controls.ownerDocument.removeEventListener('keydown', dismiss);
   }, []);
 
   const manager = () => {
@@ -482,7 +335,7 @@ export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn,
       return undefined;
     }
   };
-  const managerAvailable = Boolean(manager()); // Look up the local Remote facade, not its install state.
+  const managerAvailable = active && Boolean(manager()); // Look up the local Remote facade, not its install state.
   const recordInstall = (id: string, state: InstallState) => {
     const next = new Map(latestInstalls.current);
     if (state.phase === 'idle') next.delete(id);
@@ -544,44 +397,13 @@ export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn,
 
   return (
     <div className="s500-root" ref={root}>
-      <div className="s500-header">
-        <div className="s500-title-block">
-          <h2 className="s500-title">精选插件</h2>
-          <p className="s500-subtitle">
-            GitHub Stars &gt; 500 的 DeepSeek Harness 插件，共 {plugins.length} 个，按 Star 排名排列。数据来源：{source}
-            {updatedAt ? `，更新时间：${updatedAt}` : ''}
-          </p>
-        </div>
-        {canReturn ? (
-          <button type="button" className="s500-back" onClick={onReturn}>
-            返回对话
-          </button>
-        ) : null}
-      </div>
+      <p className="s500-subtitle">
+        GitHub Stars &gt; 500 的 DeepSeek Harness 插件，共 {plugins.length} 个，按 Star 排名排列。数据来源：{source}
+        {updatedAt ? `，更新时间：${updatedAt}` : ''}
+      </p>
 
-      <div className="s500-toolbar" ref={toolbar}>
-        <input
-          type="search"
-          ref={search}
-          className="s500-search"
-          placeholder="搜索插件，按名称或描述…"
-          aria-label="搜索插件，按名称或描述"
-          value={query}
-          onChange={(e) => {
-            capture();
-            setQuery(e.currentTarget.value);
-          }}
-        />
-        <div className="s500-view-switch" ref={viewSwitch} role="group" aria-label="显示方式" data-tip-dismissed={dismissViewTip || undefined}>
-          {VIEW_MODES.map(([viewMode, label]) => (
-            <button key={viewMode} type="button" aria-label={label} data-tooltip={label}
-              aria-pressed={mode === viewMode} onClick={() => selectMode(viewMode)}
-              onMouseEnter={() => setDismissViewTip(false)} onFocus={() => setDismissViewTip(false)}>
-              <ViewIcon mode={viewMode} />
-            </button>
-          ))}
-        </div>
-      </div>
+      <MarketToolbar active={active} toolbar={toolbar} search={search} label="搜索插件，按名称或描述" query={query} mode={mode}
+        onQuery={(next) => { capture(); setQuery(next); }} onMode={selectMode} />
 
       <div className="s500-filters">
         <div className="s500-filter-tabs" role="tablist" aria-label="插件筛选">
@@ -676,8 +498,8 @@ export function CuratedMarket({ plugins, purposes, source, updatedAt, canReturn,
         </div>
       ) : null}
 
-      {detail ? (
-        <PluginDetailModal plugin={detail} returnFocusTo={detailOpener.current} onClose={() => setDetail(null)} />
+      {active && detail ? (
+        <PluginDetailModal plugin={detail} returnFocusTo={detailOpener.current} onClose={closeDetail} />
       ) : null}
     </div>
   );

@@ -34,8 +34,12 @@ export function categoryCounts(plugins: readonly CuratedPlugin[]): CategoryCount
     .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category, 'zh-Hans-CN'));
 }
 
-function normalize(text: string): string {
+export function normalizeMarketQuery(text: string): string {
   return text.trim().toLocaleLowerCase();
+}
+
+export function matchesMarketQuery(name: string, description: string, query: string): boolean {
+  return !query || normalizeMarketQuery(name).includes(query) || normalizeMarketQuery(description).includes(query);
 }
 
 /** 市场分类、用途及名称/简介搜索可叠加；结果按 star 排名升序。 */
@@ -44,14 +48,11 @@ export function filterPlugins(
   options: { category?: string; purpose?: string; query?: string },
 ): CuratedPlugin[] {
   const category = options.category ?? ALL_CATEGORY;
-  const query = normalize(options.query ?? '');
+  const query = normalizeMarketQuery(options.query ?? '');
   return plugins
     .filter((p) => (category === ALL_CATEGORY ? true : p.category === category))
     .filter((p) => !options.purpose || p.purposes.includes(options.purpose))
-    .filter((p) => {
-      if (!query) return true;
-      return normalize(p.name).includes(query) || normalize(p.description).includes(query);
-    })
+    .filter((p) => matchesMarketQuery(p.name, p.description, query))
     .sort((a, b) => a.rank - b.rank);
 }
 

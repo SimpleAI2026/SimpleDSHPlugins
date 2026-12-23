@@ -78,16 +78,25 @@ async function mount({ pluginManager, observeNetwork = false, setupWindow } = {}
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const setSearch = (document, value) => {
-  const input = document.querySelector('.s500-search');
-  Object.getOwnPropertyDescriptor(document.defaultView.HTMLInputElement.prototype, 'value').set.call(input, value);
-  input.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
+const setInput = (input, value) => {
+  const window = input.ownerDocument.defaultView;
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value);
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
 };
+const setSearch = (scope, value) => setInput(scope.querySelector('.s500-search'), value);
 const setPurpose = (document, value) => {
   document.querySelector(`.s500-chip[data-purpose="${value}"]`).click();
 };
 const filterTab = (document, label) => [...document.querySelectorAll('.s500-filter-tabs [role="tab"]')].find((tab) => tab.textContent === label);
 const viewButton = (document, mode) => document.querySelector(`.s500-view-switch button:${mode === 'card' ? 'first' : 'last'}-child`);
+const marketTab = (document, label) => [...document.querySelectorAll('[aria-label="市场榜单"] [role="tab"]')].find((tab) => tab.textContent === label);
+const marketPage = (document, label) => document.getElementById(marketTab(document, label).getAttribute('aria-controls'));
+const buttonText = (scope, text) => [...scope.querySelectorAll('button')].find((button) => button.textContent.trim() === text);
+// jsdom does not resolve all inherited theme variables; CSSOM exposes their authored values on matching rules.
+const matchedStyleValues = (element, property) => [...element.ownerDocument.styleSheets]
+  .flatMap((sheet) => [...sheet.cssRules])
+  .filter((rule) => rule.selectorText && element.matches(rule.selectorText))
+  .map((rule) => rule.style.getPropertyValue(property)).filter(Boolean);
 
 test('client registers 精选插件 sidebar entry and main panel', async () => {
   const { registrations, document } = await mount();
@@ -99,6 +108,665 @@ test('client registers 精选插件 sidebar entry and main panel', async () => {
   assert.equal(side.options.id, 'star500-curated');
   assert.equal(side.options.label(), '精选插件');
   assert.ok(document.getElementById('dsh-star500-plugin-style'), 'style installed');
+});
+
+test('market tabs are keyboard accessible inside the original panel', async () => {
+  const { registrations, document, window, act, selected, unmount } = await mount();
+  try {
+    assert.deepEqual(registrations.map(({ options }) => options.name), ['main', 'sidebar.panellist']);
+    const tabs = [...document.querySelectorAll('[aria-label="市场榜单"] [role="tab"]')];
+    assert.deepEqual(tabs.map((tab) => tab.textContent), ['精选插件', 'Skill 市场', 'MCP 市场']);
+    const [curated, skill, mcp] = tabs;
+    const panelFor = (tab) => document.getElementById(tab.getAttribute('aria-controls'));
+    const assertActive = (current) => {
+      for (const tab of tabs) {
+        assert.equal(tab.getAttribute('aria-selected'), String(tab === current));
+        assert.equal(tab.tabIndex, tab === current ? 0 : -1);
+        assert.equal(panelFor(tab).hidden, tab !== current);
+        assert.equal(panelFor(tab).hasAttribute('inert'), tab !== current);
+      }
+    };
+    assertActive(curated);
+    assert.equal(panelFor(curated).querySelectorAll('.s500-card').length, 204);
+    assert.equal(panelFor(skill).childElementCount, 0, 'inactive Skill view is not initially mounted');
+    assert.equal(panelFor(mcp).childElementCount, 0, 'inactive MCP view is not initially mounted');
+    assert.ok(tabs.every((tab) => panelFor(tab).getAttribute('aria-labelledby') === tab.id));
+    const key = (tab, value) => act(async () => {
+      tab.focus();
+      tab.dispatchEvent(new window.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
+    });
+    await key(curated, 'ArrowLeft');
+    assertActive(mcp);
+    assert.equal(document.activeElement, mcp);
+    assert.equal(panelFor(mcp).querySelectorAll('.s500-card').length, 60);
+    await key(mcp, 'ArrowRight');
+    assertActive(curated);
+    assert.equal(document.activeElement, curated);
+    await key(curated, 'ArrowRight');
+    assertActive(skill);
+    assert.equal(document.activeElement, skill);
+    await key(skill, 'Home');
+    assert.equal(document.activeElement, curated);
+    await key(curated, 'End');
+    assertActive(mcp);
+    assert.equal(document.activeElement, mcp);
+    assert.equal(document.querySelectorAll('.s500-back').length, 1);
+    await act(async () => { document.querySelector('.s500-back').click(); });
+    assert.deepEqual(selected, [null]);
+  } finally {
+    await unmount();
+  }
+});
+
+test('all Star500 search fields replace extra focus decorations with an accent border', async () => {
+  const { document, window, act, unmount } = await mount({ setupWindow: ({ document }) => {
+    const style = document.createElement('style');
+    style.textContent = 'input[type="search"]:focus { outline: 2px solid red; box-shadow: 0 0 0 2px red; }';
+    document.head.append(style);
+  } });
+  try {
+    const assertFocused = (input) => {
+      assert.equal(input.type, 'search');
+      assert.equal(document.activeElement, input);
+      const style = window.getComputedStyle(input);
+      assert.equal(style.outline, 'none');
+      assert.equal(style.boxShadow, 'none');
+      assert.equal(style.borderWidth, '1px');
+      assert.equal(style.borderStyle, 'solid');
+      assert.equal(matchedStyleValues(input, 'border-color').at(-1), 'var(--s500-accent)');
+    };
+    const curatedSearch = marketPage(document, '精选插件').querySelector('input[type="search"]');
+    curatedSearch.focus();
+    assertFocused(curatedSearch);
+    for (const market of ['Skill 市场', 'MCP 市场']) {
+      await act(async () => { marketTab(document, market).click(); });
+      const scope = marketPage(document, market);
+      const search = scope.querySelector('input[type="search"]');
+      search.focus();
+      assertFocused(search);
+      await act(async () => { buttonText(scope, '更多').click(); });
+      assertFocused(scope.querySelector('input[aria-label="搜索主题标签"]'));
+    }
+
+    const outside = document.createElement('input');
+    outside.type = 'search';
+    document.body.append(outside);
+    outside.focus();
+    assert.equal(window.getComputedStyle(outside).boxShadow, '0 0 0 2px red');
+  } finally {
+    await unmount();
+  }
+});
+
+test('all three markets outline card tags without changing list tags, detail tags or selected filters', async () => {
+  const { document, window, act, unmount } = await mount();
+  try {
+    for (const [market, rank, expected] of [
+      ['精选插件', 1, [data.plugins[0].category]],
+      ['Skill 市场', 2, ['ai', 'assistant', 'own-your-data', '+4']],
+      ['MCP 市场', 1, ['cli', 'mcp', 'agent-skills', '+17']],
+    ]) {
+      await act(async () => { marketTab(document, market).click(); });
+      const scope = marketPage(document, market);
+      const card = () => scope.querySelector(`.s500-grid .s500-card[data-rank="${rank}"]`);
+      const tags = () => [...card().querySelectorAll('.s500-tag')];
+      const outline = 'var(--dsw-alias-border-l1, var(--s500-border))';
+      assert.deepEqual(tags().map(({ textContent }) => textContent), expected);
+      for (const tag of tags()) {
+        const style = window.getComputedStyle(tag);
+        assert.equal(style.borderWidth, '1px');
+        assert.equal(style.borderStyle, 'solid');
+        assert.equal(matchedStyleValues(tag, 'background').at(-1), 'transparent');
+        assert.equal(matchedStyleValues(tag, 'border-color').at(-1), outline);
+        assert.equal(style.overflowWrap, 'anywhere');
+      }
+      const pressed = scope.querySelector('.s500-chip[aria-pressed="true"]');
+      assert.ok(pressed);
+      assert.equal(matchedStyleValues(pressed, 'border-color').includes(outline), false);
+
+      await act(async () => { viewButton(scope, 'list').click(); });
+      assert.deepEqual(tags().map(({ textContent }) => textContent), expected);
+      assert.equal(matchedStyleValues(tags()[0], 'border-color').includes(outline), false);
+
+      await act(async () => { card().click(); });
+      const detailTag = scope.querySelector('.s500-modal .s500-tag');
+      assert.ok(detailTag);
+      assert.equal(matchedStyleValues(detailTag, 'border-color').includes(outline), false);
+      await act(async () => { scope.querySelector('.s500-modal-close').click(); });
+    }
+  } finally {
+    await unmount();
+  }
+});
+
+test('Skill repository card, list and details show snapshot fields but never install controls', async () => {
+  const { window, document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const market = marketPage(document, 'Skill 市场');
+    assert.equal(market.querySelector('.s500-subtitle')?.textContent.trim(),
+      'GitHub Stars > 1000 的 Skill 仓库，共 1,581 个，按 Star 排名排列。数据来源：docs/skill-market-2026-12-22.csv，更新时间：2026-12-22 20:59（北京时间）');
+    const card = market.querySelector('.s500-card[data-rank="2"]');
+    const description = 'The AI that really does things. Any OS. Any Platform. The lobster way. 🦞 ';
+    assert.equal(card.querySelector('.s500-name').textContent, 'openclaw/openclaw');
+    assert.equal(card.querySelector('.s500-desc').textContent, description);
+    assert.equal(window.getComputedStyle(card.querySelector('.s500-desc')).whiteSpace, 'pre-wrap');
+    assert.equal(card.querySelector('.s500-stars').getAttribute('aria-label'), 'GitHub Stars 396612');
+    assert.match(card.textContent, /117 个 Skill/);
+    const link = card.querySelector('a');
+    assert.equal(link.getAttribute('href'), 'https://github.com/openclaw/openclaw');
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener noreferrer');
+    link.addEventListener('click', (event) => event.preventDefault());
+    await act(async () => { link.click(); });
+    assert.equal(market.querySelector('[role="dialog"]'), null);
+    await act(async () => { viewButton(market, 'list').click(); });
+    assert.equal(window.getComputedStyle(card.querySelector('.s500-desc')).textOverflow, 'ellipsis');
+    await act(async () => { card.focus(); card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    const detail = market.querySelector('[role="dialog"]');
+    assert.equal(detail.querySelector('.s500-modal-desc').textContent, description);
+    assert.match(detail.textContent, /396,612/);
+    assert.deepEqual([...detail.querySelectorAll('.s500-tag')].map((item) => item.textContent),
+      ['ai', 'assistant', 'own-your-data', 'personal', 'crustacean', 'molty', 'openclaw']);
+    assert.equal(detail.querySelector('a').getAttribute('href'), link.getAttribute('href'));
+    assert.equal(document.activeElement, detail.querySelector('.s500-modal-close'));
+    await act(async () => { detail.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    assert.equal(market.querySelector('[role="dialog"]'), null);
+    assert.equal(document.activeElement, card);
+    await act(async () => { setSearch(market, 'anthropics/financial-services'); });
+    const absent = market.querySelector('.s500-card[data-rank="110"]');
+    assert.equal(absent.querySelector('.s500-desc').textContent, '暂无简介');
+    assert.match(absent.textContent, /无标签/);
+    assert.doesNotMatch(market.textContent, /安装|已安装/);
+    assert.equal(market.querySelector('.s500-install, .s500-install-cmds'), null);
+  } finally {
+    await unmount();
+  }
+});
+
+test('market switch retains all reading anchors and keeps observers on the active view only', async () => {
+  const observed = new Set();
+  const { window, document, act, unmount } = await mount({ setupWindow: (window) => {
+    window.ResizeObserver = class {
+      targets = new Set();
+      constructor() { observed.add(this); }
+      observe(target) { this.targets.add(target); }
+      disconnect() { observed.delete(this); }
+    };
+  } });
+  const watches = (panel) => [...observed].some((observer) => [...observer.targets].some((target) => panel.contains(target)));
+  const position = (panel, scrollTop) => {
+    const viewport = panel.querySelector('.s500-root');
+    const grid = panel.querySelector('.s500-grid');
+    const rect = (top, height) => new window.DOMRect(0, top, 280, height);
+    viewport.getBoundingClientRect = () => rect(0, 240);
+    panel.querySelector('.s500-toolbar').getBoundingClientRect = () => rect(0, 40);
+    grid.getBoundingClientRect = () => rect(80 - viewport.scrollTop, 5000);
+    Object.defineProperties(viewport, { scrollHeight: { value: 5000 }, clientHeight: { value: 240 } });
+    [...grid.children].forEach((card, i) => { card.getBoundingClientRect = () => rect(80 + i * 100 - viewport.scrollTop, 100); });
+    viewport.scrollTop = scrollTop;
+    return viewport;
+  };
+  const ids = (market) => [...market.querySelector('.s500-grid').children].map((entry) => entry.dataset.pluginId);
+  try {
+    const curated = marketPage(document, '精选插件');
+    const skill = marketPage(document, 'Skill 市场');
+    const mcp = marketPage(document, 'MCP 市场');
+    await act(async () => { setPurpose(curated, 'development-debugging'); viewButton(curated, 'list').click(); });
+    const pluginRows = ids(curated);
+    assert.ok(pluginRows.length > 3 && pluginRows.length < 204);
+    const pluginViewport = position(curated, 260);
+    assert.equal(watches(curated), true);
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    assert.equal(watches(curated), false, 'hidden plug-in view must stop observing geometry');
+    assert.equal(watches(skill), true);
+    await act(async () => { setSearch(skill, 'Claude'); viewButton(skill, 'list').click(); });
+    await act(async () => { buttonText(skill, '下一页').click(); });
+    const skillRows = ids(skill);
+    const skillViewport = position(skill, 220);
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    assert.equal(watches(skill), false);
+    assert.equal(watches(mcp), true);
+    await act(async () => { buttonText(mcp, '无标签（91）').click(); });
+    await act(async () => { buttonText(mcp, '下一页').click(); });
+    const mcpRows = ids(mcp);
+    assert.equal(mcpRows.length, 31);
+    const mcpViewport = position(mcp, 410);
+    pluginViewport.scrollTop = 0; // A hidden scroll box can lose its raw scroll offset.
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    assert.equal(watches(skill), false);
+    assert.equal(watches(mcp), false);
+    assert.equal(pluginViewport.scrollTop, 260);
+    assert.deepEqual(ids(curated), pluginRows);
+    assert.equal(curated.querySelector('.s500-grid').dataset.view, 'list');
+    skillViewport.scrollTop = 0;
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    assert.equal(skillViewport.scrollTop, 220);
+    assert.equal(skill.querySelector('.s500-search').value, 'Claude');
+    assert.equal(skill.querySelector('.s500-grid').dataset.view, 'list');
+    assert.deepEqual(ids(skill), skillRows);
+    mcpViewport.scrollTop = 0;
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    assert.equal(mcpViewport.scrollTop, 410);
+    assert.equal(mcp.querySelector('.s500-search').value, '');
+    assert.equal(mcp.querySelector('.s500-grid').dataset.view, 'card');
+    assert.equal(buttonText(mcp, '无标签（91）').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(ids(mcp), mcpRows);
+  } finally {
+    await unmount();
+  }
+  assert.equal(observed.size, 0);
+});
+
+for (const label of ['Skill 市场', 'MCP 市场']) test(`a confirmed DSH plugin install finishes once while ${label} is active`, async () => {
+  const calls = [];
+  let finish;
+  const pluginManager = { installBundle: (spec) => new Promise((resolve) => { calls.push(spec); finish = resolve; }) };
+  const { document, act, unmount } = await mount({ pluginManager });
+  try {
+    const curated = marketPage(document, '精选插件');
+    const install = curated.querySelector('.s500-install');
+    await act(async () => { install.click(); });
+    await act(async () => { curated.querySelector('.s500-install-confirm').click(); marketTab(document, label).click(); });
+    assert.equal(install.textContent, '安装中…');
+    assert.equal(calls.length, 1);
+    await act(async () => { finish({ ok: true, value: { application: 'applied' } }); });
+    assert.equal(marketPage(document, label).querySelector('.s500-install'), null);
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    assert.equal(install.textContent, '已安装');
+    assert.equal(calls.length, 1);
+  } finally {
+    await unmount();
+  }
+});
+
+test('the Skill market shows twenty shortcuts and exactly 100 distinct topics across five groups', async () => {
+  const { document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    const quick = () => skill.querySelector('.s500-tag-filter [role="group"]');
+    const count = () => skill.querySelector('.s500-results-summary .s500-count').textContent.trim();
+    assert.ok(quick(), 'the quick tag chips are visible before expanding anything');
+    assert.ok(buttonText(quick(), '全部（1,581）'));
+    assert.ok(buttonText(quick(), '无标签（432）'));
+    assert.deepEqual([...quick().querySelectorAll('[data-topic]')].map((tag) => tag.dataset.topic), [
+      'agent-skills', 'ai-agent', 'claude-code', 'codex', 'mcp', 'llm', 'claude', 'cursor', 'cli', 'devtools',
+      'coding-agent', 'python', 'typescript', 'openclaw', 'prompt-engineering', 'automation', 'multi-agent', 'video-editing', 'deployment', 'opencode',
+    ]);
+    assert.equal(quick().getAttribute('aria-label'), '主题标签快捷筛选');
+    const more = buttonText(skill, '更多');
+    assert.equal(more.getAttribute('aria-expanded'), 'false');
+    assert.match(more.getAttribute('aria-label'), /更多.*搜索/);
+    assert.ok(more.querySelector('svg[aria-hidden="true"]'));
+    assert.equal(skill.querySelector('select, .s500-tag-search'), null);
+    const quickOpenClaw = () => quick().querySelector('[data-topic="openclaw"]');
+    await act(async () => { quickOpenClaw().click(); });
+    assert.equal(count(), '匹配 80 个 Skill 仓库');
+    assert.equal(quickOpenClaw().getAttribute('aria-pressed'), 'true');
+    assert.ok(document.activeElement === quickOpenClaw());
+    assert.equal(more.getAttribute('aria-expanded'), 'false');
+
+    await act(async () => { more.click(); });
+    assert.equal(more.textContent.trim(), '收起');
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+    assert.equal(more.getAttribute('aria-label'), '收起主题标签');
+    assert.equal(skill.querySelectorAll('[data-topic]').length, 24);
+    assert.equal(skill.querySelector('[data-topic="openclaw"]').getAttribute('aria-pressed'), 'true');
+    const seen = new Set();
+    for (let group = 1; group <= 5; group++) {
+      const choices = [...skill.querySelectorAll('[data-topic]')];
+      assert.equal(choices.length, group === 5 ? 4 : 24);
+        for (const { dataset: { topic } } of choices) {
+          assert.ok(!seen.has(topic), `Repeated topic: ${topic}`);
+          seen.add(topic);
+      }
+      assert.equal(count(), '匹配 80 个 Skill 仓库');
+      if (group < 5) await act(async () => { buttonText(skill, '下一组标签').click(); });
+    }
+    assert.equal(seen.size, 100);
+    assert.equal(seen.has('mcp-server'), false);
+    assert.equal(buttonText(skill, '下一组标签').disabled, true);
+    await act(async () => { more.click(); });
+    assert.equal(more.textContent.trim(), '更多');
+    assert.equal(quickOpenClaw().getAttribute('aria-pressed'), 'true');
+    assert.ok(document.activeElement === more);
+    assert.equal(count(), '匹配 80 个 Skill 仓库');
+  } finally {
+    await unmount();
+  }
+});
+
+test('topic picker searches partial and long-tail aliases without altering repository results until selection', async () => {
+  const { window, document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    const trigger = buttonText(skill, '更多');
+    assert.ok(trigger, 'the Skill market provides its own topic filter');
+    const choices = document.getElementById(trigger.getAttribute('aria-controls'));
+    const query = () => choices.querySelector('input[aria-label="搜索主题标签"]');
+    const results = () => skill.querySelector('.s500-results-summary .s500-count');
+    const count = () => results().textContent.trim();
+    const tags = () => [...choices.querySelectorAll('[data-topic]')];
+    await act(async () => { trigger.click(); });
+    assert.equal(document.activeElement, query());
+    assert.equal(tags().length, 24);
+    assert.ok(buttonText(choices, '全部（1,581）'));
+    assert.ok(buttonText(choices, '无标签（432）'));
+    assert.equal(count(), '匹配 1,581 个 Skill 仓库');
+    const firstTag = tags()[0].dataset.topic;
+    await act(async () => { buttonText(choices, '下一组标签').click(); });
+    assert.notEqual(tags()[0].dataset.topic, firstTag);
+    assert.equal(document.activeElement?.dataset.topic, tags()[0].dataset.topic, 'keyboard users land on the new group rather than after it');
+    await act(async () => { setInput(query(), '  MCP-SERV  '); });
+    assert.deepEqual(tags().map((button) => button.dataset.topic), ['mcp']);
+    assert.equal(tags()[0].textContent, 'MCP（248）');
+    await act(async () => { setInput(query(), '  COMPETITOR-ANALYSIS  '); });
+    assert.deepEqual(tags().map((button) => button.dataset.topic), ['market-research']);
+    assert.equal(count(), '匹配 1,581 个 Skill 仓库');
+    await act(async () => { tags()[0].click(); });
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(document.activeElement, trigger);
+    assert.equal(skill.querySelector('[data-rank="1571"] .s500-name').textContent, 'arnabbagxd/Brand-building-skills');
+    assert.ok(skill.querySelector('[aria-label="移除主题标签：市场研究"]'));
+    await act(async () => { trigger.click(); });
+    await act(async () => { setInput(query(), 'tag-not-present-zzzz'); });
+    assert.match(choices.textContent, /没有匹配的主题标签/);
+    assert.ok(skill.querySelector('[data-rank="1571"]'));
+    await act(async () => { query().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    assert.equal(document.activeElement, trigger);
+    await act(async () => { trigger.click(); });
+    await act(async () => { buttonText(choices, '无标签（432）').click(); });
+    assert.equal(count(), '匹配 432 个 Skill 仓库');
+    assert.ok(skill.querySelector('[data-rank="3"]'));
+    await act(async () => { setSearch(skill, 'mattpocock/skills'); trigger.click(); });
+    assert.equal(count(), '匹配 1 个 Skill 仓库');
+    assert.ok(buttonText(choices, '无标签（432）'), 'tag counts do not follow repository keywords');
+    await act(async () => { buttonText(choices, '全部（1,581）').click(); });
+    assert.equal(count(), '匹配 1 个 Skill 仓库');
+    assert.equal(skill.querySelector('.s500-search').value, 'mattpocock/skills');
+  } finally {
+    await unmount();
+  }
+});
+
+test('Skill market pagination preserves source ranks, layouts and market state and can reset the result', async () => {
+  const { document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    const grid = skill.querySelector('.s500-grid');
+    const ranks = () => [...grid.children].map((item) => Number(item.dataset.rank));
+    assert.equal(grid.childElementCount, 60);
+    assert.deepEqual(ranks(), Array.from({ length: 60 }, (_, i) => i + 1));
+    const summary = skill.querySelector('.s500-results-summary .s500-count');
+    const last = buttonText(skill, '末页');
+    assert.ok(last, 'the local snapshot is browsable beyond the first 60 cards');
+    await act(async () => { last.click(); });
+    assert.deepEqual(ranks(), Array.from({ length: 21 }, (_, i) => i + 1561));
+    assert.equal(document.activeElement, summary);
+    assert.equal(summary.textContent.trim(), '匹配 1,581 个 Skill 仓库');
+    assert.match(skill.textContent, /第 27 \/ 27 页/);
+    await act(async () => { viewButton(skill, 'list').click(); });
+    assert.equal(grid.dataset.view, 'list');
+    const card = grid.lastElementChild;
+    assert.equal(card.querySelector('.s500-name').textContent, 'officecli/officedex');
+    await act(async () => { card.click(); });
+    assert.equal(skill.querySelector('[role="dialog"] .s500-rank').textContent, '#1581');
+    await act(async () => { skill.querySelector('.s500-modal-close').click(); });
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    assert.equal(grid.dataset.view, 'list');
+    assert.equal(ranks().at(-1), 1581);
+    const trigger = buttonText(skill, '更多');
+    await act(async () => { trigger.click(); });
+    await act(async () => { buttonText(skill, '下一组标签').click(); });
+    const tagQuery = skill.querySelector('[aria-label="搜索主题标签"]');
+    await act(async () => { setInput(tagQuery, 'openclaw'); });
+    assert.equal(ranks().at(-1), 1581);
+    await act(async () => { setInput(tagQuery, ''); });
+    assert.equal(ranks().at(-1), 1581);
+    await act(async () => { setInput(tagQuery, 'openclaw'); });
+    await act(async () => { skill.querySelector('[data-topic="openclaw"]').click(); });
+    assert.equal(ranks()[0], 2);
+    assert.match(skill.textContent, /第 1 \/ 2 页/);
+    await act(async () => { buttonText(skill, '下一页').click(); });
+    const tagSecondPageRanks = ranks();
+    assert.equal(tagSecondPageRanks.length, 20);
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    assert.deepEqual(ranks(), tagSecondPageRanks);
+    assert.ok(skill.querySelector('[aria-label="移除主题标签：OpenClaw"]'));
+    await act(async () => { setSearch(skill, 'does-not-exist-zzzx'); });
+    assert.equal(summary.textContent.trim(), '匹配 0 个 Skill 仓库');
+    assert.equal(grid.childElementCount, 0);
+    assert.match(skill.querySelector('.s500-empty').textContent, /没有匹配的 Skill 仓库/);
+    await act(async () => { buttonText(skill, '清除搜索与筛选').click(); });
+    assert.equal(document.activeElement, skill.querySelector('.s500-toolbar .s500-search'));
+    assert.equal(grid.dataset.view, 'list');
+    assert.equal(grid.childElementCount, 60);
+    assert.equal(ranks()[0], 1);
+    assert.equal(skill.querySelector('[aria-label^="移除主题标签"]'), null);
+  } finally {
+    await unmount();
+  }
+});
+
+test('browsing the bundled Skill market needs neither a GitHub request nor any Remote method', async () => {
+  const remoteCalls = [];
+  const pluginManager = new Proxy({}, { get: (_, method) => (...args) => { remoteCalls.push([method, args]); } });
+  const { document, window, act, network, rerender, unmount } = await mount({ pluginManager, observeNetwork: true });
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    assert.equal(skill.querySelectorAll('.s500-card').length, 60);
+    for (const [control, action] of [
+      ['分页', () => buttonText(skill, '下一页').click()],
+      ['标签展开', () => buttonText(skill, '更多').click()],
+      ['标签查询', () => setInput(skill.querySelector('[aria-label="搜索主题标签"]'), 'openclaw')],
+      ['标签选择', () => skill.querySelector('[data-topic="openclaw"]').click()],
+      ['仓库搜索', () => setSearch(skill, 'OPENCLAW/OPENCLAW')],
+      ['列表', () => viewButton(skill, 'list').click()],
+      ['详情', () => skill.querySelector('.s500-card').click()],
+    ]) {
+      await act(async () => { action(); });
+      assert.deepEqual(network, [], control);
+      assert.deepEqual(remoteCalls, [], control);
+    }
+    assert.equal(skill.querySelector('.s500-modal-title').textContent, 'openclaw/openclaw');
+    const link = skill.querySelector('.s500-modal a');
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await act(async () => { link.click(); });
+    await act(async () => { skill.querySelector('.s500-modal-close').click(); });
+    await rerender();
+    skill.querySelector('.s500-root').dispatchEvent(new window.Event('scroll'));
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    assert.equal(skill.querySelector('.s500-card .s500-name').textContent, 'openclaw/openclaw');
+    assert.deepEqual(network, []);
+    assert.deepEqual(remoteCalls, []);
+  } finally {
+    await unmount();
+  }
+});
+
+test('paging from the bottom reveals the focused summary below the sticky toolbar', async () => {
+  const { document, window, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    await act(async () => { buttonText(skill, '更多').click(); });
+    const viewport = skill.querySelector('.s500-root');
+    const toolbar = skill.querySelector('.s500-toolbar');
+    const summary = skill.querySelector('.s500-results-summary .s500-count');
+    const rect = (y, height) => new window.DOMRect(0, y, 280, height);
+    viewport.getBoundingClientRect = () => rect(0, 160);
+    toolbar.getBoundingClientRect = () => rect(0, 40);
+    summary.getBoundingClientRect = () => rect(360 - viewport.scrollTop, 20);
+    Object.defineProperties(viewport, { scrollHeight: { value: 6000 }, clientHeight: { value: 160 } });
+    viewport.scrollTop = 800;
+    const bottom = skill.querySelector('nav[aria-label="仓库结果底部翻页"]');
+    await act(async () => { buttonText(bottom, '下一页').click(); });
+    assert.equal(document.activeElement, summary);
+    assert.ok(summary.getBoundingClientRect().top >= toolbar.getBoundingClientRect().bottom);
+    assert.ok(summary.getBoundingClientRect().bottom <= viewport.getBoundingClientRect().bottom, 'the summary is visible with the picker still expanded');
+    assert.match(document.getElementById(summary.getAttribute('aria-describedby')).textContent, /第 2 \/ 27 页/);
+  } finally {
+    await unmount();
+  }
+});
+
+test('MCP cards, list and details preserve ranked source metadata and explicit GitHub links', async () => {
+  const { document, window, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    const mcp = marketPage(document, 'MCP 市场');
+    assert.equal(mcp.querySelector('.s500-subtitle').textContent.trim(),
+      'GitHub Stars > 1000 的 MCP 仓库，共 634 个，按 Star 排名排列。数据来源：docs/mcp-market-2026-12-23.md，更新时间：2026-12-23 11:44（北京时间）');
+    const card = () => mcp.querySelector('.s500-card');
+    const ranks = () => [...mcp.querySelectorAll('.s500-card')].map((item) => Number(item.dataset.rank));
+    assert.deepEqual(ranks(), Array.from({ length: 60 }, (_, i) => i + 1));
+    assert.equal(card().querySelector('.s500-stars').title, 'GitHub Stars：508041');
+    await act(async () => { buttonText(mcp, '末页').click(); });
+    assert.deepEqual(ranks(), Array.from({ length: 34 }, (_, i) => 601 + i));
+    assert.match(mcp.querySelector('.s500-page-range').textContent, /第 11 \/ 11 页/);
+    await act(async () => { viewButton(mcp, 'list').click(); });
+    assert.deepEqual(ranks(), Array.from({ length: 34 }, (_, i) => 601 + i));
+    const last = mcp.querySelector('[data-rank="634"]');
+    assert.equal(last.querySelector('.s500-name').textContent, 'sbroenne/mcp-server-excel');
+    assert.equal(last.querySelector('.s500-stars').getAttribute('aria-label'), 'GitHub Stars 1001');
+
+    await act(async () => { setSearch(mcp, '  T8Y2/DBX  '); });
+    assert.deepEqual(ranks(), [31]);
+    assert.match(card().querySelector('.s500-desc').textContent, /Server, CLI, desktop and Docker\. \| 轻量级/);
+    assert.deepEqual([...card().querySelectorAll('.s500-tag')].map((tag) => tag.textContent), ['clickhouse', 'database', 'database-client', '+15']);
+    const link = card().querySelector('a');
+    assert.equal(link.href, 'https://github.com/t8y2/dbx');
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener noreferrer');
+    link.addEventListener('click', (event) => event.preventDefault());
+    await act(async () => { link.click(); });
+    assert.equal(mcp.querySelector('[role="dialog"]'), null);
+    await act(async () => { card().click(); });
+    const modal = mcp.querySelector('[role="dialog"]');
+    assert.equal(modal.querySelector('.s500-modal-desc').textContent, card().querySelector('.s500-desc').textContent);
+    assert.equal(modal.querySelector('.s500-stars').textContent.trim(), '★ 34,331');
+    assert.equal(modal.querySelectorAll('.s500-tag').length, 18);
+    assert.equal(modal.querySelector('.s500-tag:last-child').textContent, 'mcp');
+    assert.equal(modal.querySelector('a').href, link.href);
+    assert.equal(mcp.querySelector('.s500-skill-count'), null);
+    await act(async () => { modal.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    assert.equal(document.activeElement, card());
+
+    for (const [query, text] of [['PostHog/posthog', /:hedgehog:/], ['Ataraxy-Labs/sem', /Semantic version control =&gt;/]]) {
+      await act(async () => { setSearch(mcp, query); });
+      assert.match(card().querySelector('.s500-desc').textContent, text);
+    }
+    await act(async () => { setSearch(mcp, 'brave/brave-search-mcp-server'); });
+    assert.deepEqual(ranks(), [443]);
+    assert.equal(card().querySelector('.s500-desc').textContent, '暂无简介');
+    assert.equal(card().querySelector('.s500-tag').textContent, '无标签');
+  } finally {
+    await unmount();
+  }
+});
+
+test('MCP has its own 100 topics and filters by full aliases intersected with repository search', async () => {
+  const { document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    const mcp = marketPage(document, 'MCP 市场');
+    const result = () => mcp.querySelector('.s500-results-summary .s500-count').textContent.trim();
+    await act(async () => { buttonText(mcp, '无标签（91）').click(); });
+    assert.equal(result(), '匹配 91 个 MCP 仓库');
+    assert.ok(mcp.querySelector('[data-rank="9"]'));
+    await act(async () => { setSearch(mcp, 'forloopcodes/contextplus'); });
+    assert.equal(result(), '匹配 0 个 MCP 仓库');
+    await act(async () => { buttonText(mcp, '全部（634）').click(); });
+    assert.equal(result(), '匹配 1 个 MCP 仓库');
+    assert.equal(mcp.querySelector('.s500-card .s500-tag').textContent, 'mcp-server');
+    await act(async () => { setSearch(mcp, ''); });
+    await act(async () => { buttonText(mcp, '末页').click(); });
+    assert.match(mcp.querySelector('.s500-page-range').textContent, /第 11 \/ 11 页/);
+    await act(async () => { buttonText(mcp, '更多').click(); });
+    const more = mcp.querySelector('.s500-tag-picker');
+    const topicSearch = more.querySelector('input');
+    const keys = [];
+    for (let group = 0; group < 5; group++) {
+      for (const option of more.querySelectorAll('[data-topic]')) {
+        keys.push(option.dataset.topic);
+        assert.ok(Number(option.textContent.match(/（(\d+)）$/)[1]) >= 3);
+      }
+      if (group < 4) await act(async () => { buttonText(more, '下一组标签').click(); });
+    }
+    assert.equal(keys.length, 100);
+    assert.equal(new Set(keys).size, 100);
+    assert.ok(!keys.includes('mcp'));
+    await act(async () => { setInput(topicSearch, '  WEBSEARCH  '); });
+    assert.match(mcp.querySelector('.s500-page-range').textContent, /第 11 \/ 11 页/);
+    const [webSearch] = more.querySelectorAll('[data-topic]');
+    assert.equal(webSearch.textContent, '网页搜索（14）');
+    await act(async () => { webSearch.click(); });
+    assert.match(mcp.querySelector('.s500-page-range').textContent, /第 1 \/ 1 页/);
+    assert.equal(result(), '匹配 14 个 MCP 仓库');
+    await act(async () => { setSearch(mcp, 'EXA-LABS/EXA-MCP-SERVER'); });
+    assert.equal(result(), '匹配 1 个 MCP 仓库');
+    assert.equal(mcp.querySelector('.s500-card').dataset.rank, '182');
+    await act(async () => { setSearch(mcp, 'brave/brave-search-mcp-server'); });
+    assert.equal(result(), '匹配 0 个 MCP 仓库');
+    await act(async () => { mcp.querySelector('[aria-label="移除主题标签：网页搜索"]').click(); });
+    assert.equal(result(), '匹配 1 个 MCP 仓库');
+    assert.equal(mcp.querySelector('.s500-toolbar input').value, 'brave/brave-search-mcp-server');
+    await act(async () => { viewButton(mcp, 'list').click(); setSearch(mcp, '暂无简介'); });
+    assert.equal(result(), '匹配 0 个 MCP 仓库');
+    assert.match(mcp.querySelector('.s500-empty').textContent, /没有匹配的 MCP 仓库/);
+    await act(async () => { buttonText(mcp, '清除搜索与筛选').click(); });
+    assert.equal(result(), '匹配 634 个 MCP 仓库');
+    assert.match(mcp.querySelector('.s500-page-range').textContent, /第 1 \/ 11 页/);
+    assert.equal(mcp.querySelector('.s500-grid').dataset.view, 'list');
+    assert.equal(document.activeElement, mcp.querySelector('.s500-toolbar input'));
+  } finally {
+    await unmount();
+  }
+});
+
+test('MCP browsing and explicit link activation do not call the network or plugin manager', async () => {
+  const remoteReads = [];
+  const pluginManager = new Proxy({}, { get: (_, key) => { remoteReads.push(key); } });
+  const { document, act, network, rerender, unmount } = await mount({ pluginManager, observeNetwork: true });
+  try {
+    const initialReads = [...remoteReads]; // 默认精选页可在本地检查安装接口是否可用。
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    const mcp = marketPage(document, 'MCP 市场');
+    for (const action of [
+      () => buttonText(mcp, '下一页').click(),
+      () => buttonText(mcp, '更多').click(),
+      () => setInput(mcp.querySelector('.s500-tag-search'), 'playwright'),
+      () => mcp.querySelector('[data-topic="browser-automation"]').click(),
+      () => setSearch(mcp, 'microsoft/playwright-mcp'),
+      () => viewButton(mcp, 'list').click(),
+    ]) await act(async () => { action(); });
+    assert.equal(mcp.querySelector('.s500-card .s500-name').textContent, 'microsoft/playwright-mcp');
+    const link = mcp.querySelector('.s500-card a');
+    assert.equal(link.getAttribute('href'), 'https://github.com/microsoft/playwright-mcp');
+    link.addEventListener('click', (event) => event.preventDefault());
+    await act(async () => { link.click(); });
+    assert.equal(mcp.querySelector('[role="dialog"]'), null);
+    await act(async () => { mcp.querySelector('.s500-card').click(); });
+    assert.equal(mcp.querySelector('.s500-modal-title').textContent, 'microsoft/playwright-mcp');
+    assert.equal(mcp.querySelector('.s500-install, .s500-install-panel, code, pre, textarea, form'), null);
+    assert.ok([...mcp.querySelectorAll('button')].every((b) => !/安装|接入|配置|复制/.test(`${b.textContent} ${b.getAttribute('aria-label')}`)));
+    await rerender();
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    assert.equal(mcp.querySelector('[role="dialog"]'), null);
+    assert.equal(mcp.querySelector('.s500-card .s500-name').textContent, 'microsoft/playwright-mcp');
+    assert.deepEqual(network, []);
+    assert.deepEqual(remoteReads, initialReads);
+  } finally {
+    await unmount();
+  }
 });
 
 test('panel shows title, update time and 204 cards with rank, name, category, plain description, install button, footer stars and GitHub link', async () => {

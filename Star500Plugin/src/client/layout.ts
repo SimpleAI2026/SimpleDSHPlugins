@@ -20,10 +20,23 @@ export function masonryPositions(heights: readonly number[], columns: number, wi
   return { items, height: Math.max(0, ...bottoms) - (items.length ? CARD_GAP : 0) };
 }
 
-type Anchor = { id?: string; offset: number };
+type Anchor = { id?: string; offset: number } | { scrollTop: number };
 
 function readingTop(root: HTMLElement, toolbar: HTMLElement | null): number {
   return Math.max(root.getBoundingClientRect().top + root.clientTop, toolbar?.getBoundingClientRect().bottom ?? -Infinity);
+}
+
+/** Reveal the focused control inside this market, without scrolling the host shell. */
+export function revealMarketFocus(target: HTMLElement | null, root: HTMLElement | null, toolbar: HTMLElement | null) {
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  if (!root) return;
+  const top = readingTop(root, toolbar);
+  const bottom = root.getBoundingClientRect().top + root.clientTop + root.clientHeight;
+  const rect = target.getBoundingClientRect();
+  if (rect.top < top || rect.bottom > bottom) {
+    root.scrollTop = Math.max(0, Math.min(root.scrollHeight - root.clientHeight, root.scrollTop + rect.top - top - 4));
+  }
 }
 
 function setProperty(element: HTMLElement, name: string, value: string) {
@@ -34,23 +47,31 @@ export function useMarketLayout(
   mode: 'card' | 'list', results: readonly unknown[], filterTab: string,
   root: RefObject<HTMLDivElement | null>, grid: RefObject<HTMLDivElement | null>,
   toolbar: RefObject<HTMLDivElement | null>,
+  active = true,
 ) {
   const anchor = useRef<Anchor | undefined>(undefined);
-  const capture = () => {
+  const capture = (beforeHide = false) => {
     const host = root.current;
     const content = grid.current;
-    if (!host || !content) return;
+    if (!active || !host || !content) return;
     const top = readingTop(host, toolbar.current);
     // Leave an unscrolled toolbar/header at its original position.
-    if (content.getBoundingClientRect().top > top || host.scrollTop === 0) return;
-    const item = Array.from(content.children).find((el) => el.getBoundingClientRect().bottom > top) as HTMLElement | undefined;
-    anchor.current = { id: item?.dataset.pluginId, offset: item ? item.getBoundingClientRect().top - top : 0 };
+    if (content.getBoundingClientRect().top > top || host.scrollTop === 0) {
+      if (beforeHide) anchor.current = { scrollTop: host.scrollTop };
+      return;
+    }
+    const item = Array.from(content.children).find((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.bottom > top && rect.bottom - top >= Math.min(rect.height, 24);
+    }) as HTMLElement | undefined;
+    anchor.current = !item && beforeHide ? { scrollTop: host.scrollTop } :
+      { id: item?.dataset.pluginId, offset: item ? item.getBoundingClientRect().top - top : 0 };
   };
 
   useLayoutEffect(() => {
     const host = root.current;
     const content = grid.current;
-    if (!host || !content) return;
+    if (!active || !host || !content) return;
     const cards = Array.from(content.children) as HTMLElement[];
     const view = content.ownerDocument.defaultView;
     const clear = () => {
@@ -104,24 +125,29 @@ export function useMarketLayout(
       observer.disconnect();
       if (frame !== undefined) view.cancelAnimationFrame(frame);
     };
-  }, [mode, results, root, grid, toolbar]);
+  }, [active, mode, results, root, grid, toolbar]);
 
   // Filter tabs can move the grid without changing its items or requiring another masonry pass.
   useLayoutEffect(() => {
+    if (!active) return; // Keep the saved anchor until the hidden view has real dimensions again.
     const host = root.current;
     const content = grid.current;
     const saved = anchor.current;
     anchor.current = undefined;
     if (!host || !content || !saved) return;
+    const max = Math.max(0, host.scrollHeight - host.clientHeight);
+    if ('scrollTop' in saved) {
+      host.scrollTop = Math.max(0, Math.min(max, saved.scrollTop));
+      return;
+    }
     const { id, offset } = saved;
     const card = id === undefined ? undefined : Array.from(content.children).find((item) => (item as HTMLElement).dataset.pluginId === id);
     const rect = (card ?? content).getBoundingClientRect();
-    const max = Math.max(0, host.scrollHeight - host.clientHeight);
     const top = readingTop(host, toolbar.current);
     const minReadable = Math.min(rect.height, 24);
     const keepVisible = card && offset >= minReadable - rect.height && offset < host.clientHeight - (top - host.getBoundingClientRect().top) ? offset : 0;
     host.scrollTop = Math.max(0, Math.min(max, host.scrollTop + rect.top - top - keepVisible));
-  }, [mode, results, filterTab, root, grid, toolbar]);
+  }, [active, mode, results, filterTab, root, grid, toolbar]);
 
   return capture;
 }

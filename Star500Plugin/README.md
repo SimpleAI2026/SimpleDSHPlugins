@@ -1,10 +1,10 @@
 # Star500Plugin — 精选插件
 
-「精选插件」是一个 DeepSeek Harness（DSH）插件，提供一个精选插件市场：只收录 `docs/dsh-star-top500-2026-12-21.csv` 中 **GitHub Stars > 500** 的 DSH 插件（当前 204 个），支持按用途查找及卡片／列表视图。
+「精选插件」是一个 DeepSeek Harness（DSH）插件，提供三个独立榜单。默认的「精选插件」收录 **GitHub Stars > 500** 的 DSH 插件（当前 204 个）；只读的「Skill 市场」和「MCP 市场」分别收录 **GitHub Stars > 1,000** 的 1,581 个 Skill 仓库和 634 个 MCP 仓库，各自提供 100 个主题标签筛选。
 
 - 包名：`dsh-star500-plugin`
 - 界面名称：精选插件
-- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`
+- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)
 
 ## 展示内容
 
@@ -68,13 +68,31 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 
 安装并重启后，左侧边栏会出现「精选插件」入口（星形图标）。点击后主区域切换为精选插件面板；点击面板右上角「返回对话」回到对话。
 
+## 浏览「Skill 市场」
+
+- 在该面板切换到「Skill 市场」。每项代表一个 GitHub 仓库，而不是一个 Skill；保留 CSV 的仓库全名、原排名、简介、Stars、Skill 数量和 GitHub 地址。卡片／列表共用排名，每页 60 个仓库，末页显示剩余项。详情显示完整简介、精确 Stars 和全部原始 Tags。
+- 筛选区默认显示「全部」「无标签」和前 20 个主题标签；「更多」可分页浏览全部 100 个主题，支持搜索显示名称或原始别名，如输入 `mcp-server` 可找到「MCP」。同一仓库在每个主题中只计一次，括号内为全榜单的仓库数。主题单选可与仓库名称／简介搜索叠加；标签搜索只改变标签选项，不改变仓库结果。
+- 卡片和详情保留 GitHub 原始标签，不用主题词替换。「无标签」只包含原始标签为空的仓库；有原始标签但未归入主题的仓库，仍可在「全部」中浏览或按仓库关键词找到。
+- 在三个市场间切换会保留各自的搜索、筛选、视图和阅读位置，两份仓库榜单还会分别保留页码。精选插件的安装进度不受切换影响。Skill 仓库仅可浏览和打开 GitHub，不代表 DSH 兼容，也不提供安装按钮、安装命令或已安装状态。
+
+## 浏览「MCP 市场」
+
+- 在同一面板切到「MCP 市场」。每项对应一个提供 MCP server 的 GitHub 仓库，而非一个可连接端点。用仓库全名或简介搜索，可与主题标签筛选叠加。卡片／列表每页 60 条，详情提供完整简介、精确 Stars、原始 GitHub 标签及仓库链接。
+- MCP 市场使用独立的 100 个主题，例如「网页搜索」「OCR 与 PDF」和「游戏开发」。点「更多」可按主题名称或别名查找；「无标签」只匹配没有原始 GitHub 标签的仓库。没有归到任何主题的仓库仍可通过「全部」或关键词找到。
+- 榜单只反映快照时的 GitHub Stars，不代表安全性、兼容性或当前可用性。不提供安装、配置生成、一键接入或已安装状态。
+
 ## 数据更新
 
-榜单在构建时从 CSV 生成，关联 `src/data/purposes.json` 中的人工策划标签，再内置到 Client bundle。更新榜单时需同步核对 `purposes` 词表和 `byPlugin` 条目映射：只为入选条目登记用途，每个 ID 至少一个已声明且不重复的标签。浏览、搜索、筛选及视图重绘不会取数、调用模型或查询安装状态。
+三个榜单分别从本地 CSV 或 Markdown 生成，再内置到 Client bundle；打包后的插件不读取仓库中的 `docs/`，浏览时也不会取数、调用模型或查询安装状态。
+
+- **精选插件**：从 `../docs/dsh-star-top500-<最新日期>.csv` 生成 [`src/data/curated.json`](src/data/curated.json)，只收录 GitHub Stars > 500 的 DSH 插件。换榜时在[生成脚本](scripts/generate-data.mjs)中记录新快照时间，并核对 [`src/data/purposes.json`](src/data/purposes.json) 的 `purposes` 词表及 `byPlugin` 映射（只为入选条目登记用途，每个 ID 至少一个已声明且不重复的标签）。精选榜单有增减时，同步核对 [安装映射](src/data/install-commands.json)；数据生成命令不改写安装映射。
+- **Skill 市场**：首版来源为 [仓库快照 CSV](../docs/skill-market-2026-12-22.csv)，由其[数据说明](../docs/skill-market-2026-12-22.md#数据读取)记录的读取时间是 **2026-12-22 20:59（北京时间）**。只收录 GitHub Stars > 1,000 的仓库，保留 CSV 原排名、简介及原始标签。更新时把新的七列 CSV 放入 `docs/`，在[生成脚本](scripts/generate-data.mjs)中显式更新 `SKILL_SOURCE` 和 `SKILL_UPDATED_AT`，不按文件日期自动切换，也不从网络补数。源 CSV 与生成的 [`src/data/skill-repositories.json`](src/data/skill-repositories.json) 同批纳入交付，让干净检出能重新生成和校验。
+- **MCP 市场**：首版来自 [2026-12-23 Markdown 仓库榜单](../docs/mcp-market-2026-12-23.md#完整表格)，数据读取于 **2026-12-23 11:44（北京时间）**。更新时保留六列表头，将新版 Markdown 放入 `docs/`，在[生成脚本](scripts/generate-data.mjs)中显式更新 `MCP_SOURCE`、`MCP_UPDATED_AT`，重新生成 [MCP 快照](src/data/mcp-repositories.json)。榜单不是全量：首版仍有 61,394 个 Glama 条目未查到 GitHub 信息，MCP Market 未获取到数据。
+- **主题词表**：[Skill 词表](src/data/skill-topics.json)和 [MCP 词表](src/data/mcp-topics.json)分别维护。用去首尾空白、不区分大小写的完整别名归类；改词表时保留稳定 ID 并核对含义。`data:check` 要求每份词表恰好 100 项，拒绝重名和冲突别名；Skill 每个主题至少匹配 1 个仓库，MCP 每个主题至少匹配 3 个，且不设通用「MCP」主题。
 
 ```sh
-npm run data         # 重新从 ../docs/dsh-star-top500-<最新日期>.csv 生成 src/data/curated.json
-npm run data:check   # 校验内置数据与 CSV 一致
+npm run data         # 本地生成三份快照
+npm run data:check   # 重算并比对三份快照，再校验两份主题词表
 npm run build
 ```
 

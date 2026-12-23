@@ -9,7 +9,7 @@ DeepSeek Harness（DSH）插件集合。每个插件放在仓库根目录下的�
 | 目录 | 包名 | 说明 | `dsh.bundle` |
 | --- | --- | --- | --- |
 | [`MyCreatorPlugin/`](./MyCreatorPlugin/) | `dsh-mycreator-plugin` | 创作工作台，覆盖图片、视频、灵感、游戏和小说 | 已声明，指向 `cordis.patch.yml` |
-| [`Star500Plugin/`](./Star500Plugin/) | `dsh-star500-plugin` | 「精选插件」，列出 GitHub Stars 大于 500 的 DSH 插件 | 已声明，指向 `cordis.patch.yml` |
+| [`Star500Plugin/`](./Star500Plugin/) | `dsh-star500-plugin` | 「精选插件」列出 GitHub Stars > 500 的 DSH 插件；「Skill 市场」和「MCP 市场」提供 GitHub Stars > 1,000 的只读仓库榜单 | 已声明，指向 `cordis.patch.yml` |
 
 其他目录不是插件：
 

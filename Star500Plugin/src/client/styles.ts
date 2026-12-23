@@ -4,8 +4,6 @@ export const CURATED_CSS = `
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.s500-root {
   --s500-bg: var(--dsw-alias-bg-base, #ffffff);
   --s500-surface: var(--dsw-alias-bg-layer-1, #ffffff);
   --s500-surface-2: var(--dsw-alias-bg-layer-2, #f5f6f8);
@@ -15,6 +13,23 @@ export const CURATED_CSS = `
   --s500-border: var(--dsw-alias-border-l2, rgba(31, 35, 40, 0.12));
   --s500-accent: var(--dsw-alias-brand-primary, #4d6bfe);
   --s500-star: #e3a008;
+  --s500-gutter: clamp(12px, 3vw, 28px);
+  background: var(--s500-bg);
+  color: var(--s500-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.s500-panel-header {
+  padding: 16px var(--s500-gutter) 0;
+}
+.s500-panel-header .s500-market-tabs { margin-bottom: 0; }
+.s500-market-page:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.s500-root {
   box-sizing: border-box;
   flex: 1 1 auto;
   min-height: 0;
@@ -22,7 +37,7 @@ export const CURATED_CSS = `
   overflow-anchor: none;
   scrollbar-gutter: stable;
   scroll-padding-top: var(--s500-scroll-padding, 72px);
-  padding: 24px clamp(12px, 3vw, 28px) 32px;
+  padding: 12px var(--s500-gutter) 32px;
   background: var(--s500-bg);
   color: var(--s500-text);
   font-size: 13px;
@@ -46,11 +61,11 @@ export const CURATED_CSS = `
   font-weight: 600;
   line-height: 1.3;
 }
-.s500-title-block { min-width: 0; overflow-wrap: anywhere; }
 .s500-subtitle {
-  margin: 4px 0 0;
+  margin: 0 0 8px;
   color: var(--s500-text-2);
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 .s500-back {
   flex: none;
@@ -80,13 +95,23 @@ export const CURATED_CSS = `
 .s500-search {
   flex: 1 1 9rem;
   min-width: 0;
-  border: 1px solid var(--s500-border);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--s500-border);
   background: var(--s500-surface);
   color: var(--s500-text);
   border-radius: 10px;
   padding: 9px 14px;
   font: inherit;
   outline: none;
+}
+.s500-panel-host .s500-search:focus {
+  border-color: var(--s500-accent);
+  outline: none;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  .s500-panel-host .s500-search:focus { border-color: Highlight; }
 }
 .s500-view-switch {
   display: inline-flex;
@@ -129,7 +154,7 @@ export const CURATED_CSS = `
   font-size: 12px;
   white-space: nowrap;
 }
-.s500-search:focus-visible, .s500-view-switch button:focus-visible,
+.s500-back:focus-visible, .s500-view-switch button:focus-visible,
 .s500-filter-tabs button:focus-visible, .s500-chip:focus-visible,
 .s500-clear-filter:focus-visible, .s500-count:focus-visible {
   outline: 2px solid var(--s500-accent);
@@ -292,6 +317,61 @@ export const CURATED_CSS = `
   border-radius: 6px;
   padding: 1px 8px;
 }
+.s500-grid[data-view='card'] .s500-tag {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--dsw-alias-border-l1, var(--s500-border));
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.s500-repo-root .s500-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.s500-repo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.s500-repo-tags .s500-tag, .s500-modal-repo { overflow-wrap: anywhere; }
+.s500-skill-count {
+  font-size: 12px;
+  color: var(--s500-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.s500-tag-filter { margin: 4px 0 12px; }
+.s500-tag-filter > .s500-filter-options { margin-bottom: 0; }
+.s500-tag-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.s500-tag-trigger[aria-expanded='true'] {
+  border-color: var(--s500-accent);
+  color: var(--s500-accent);
+}
+.s500-tag-picker {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--s500-border);
+  border-radius: 8px;
+  background: var(--s500-surface);
+}
+.s500-tag-search { width: min(100%, 24rem); margin-bottom: 8px; }
+.s500-tag-picker .s500-filter-options { margin-bottom: 8px; }
+.s500-page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.s500-repo-root .s500-count { color: var(--s500-text-2); }
+.s500-page-controls button:disabled { opacity: 0.55; cursor: default; }
+.s500-page-range { font-variant-numeric: tabular-nums; }
+.s500-repo-pagination { margin: 8px 0 12px; }
+.s500-grid + .s500-repo-pagination { margin: 12px 0 0; }
 .s500-desc {
   margin: 0;
   color: var(--s500-text-2);
@@ -553,5 +633,8 @@ export const CURATED_CSS = `
   .s500-modal-fields {
     grid-template-columns: 1fr;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s500-card { transition: none; }
 }
 `;
