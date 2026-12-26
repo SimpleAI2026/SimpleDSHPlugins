@@ -13,6 +13,7 @@ export function registerRoutes({
   diag,
   configStore,
   submissions,
+  autoSave,
   uiBridge,
   novel,
   novelLibrary,
@@ -26,6 +27,7 @@ export function registerRoutes({
   diag: { registered: boolean; error: string | null; connection: boolean };
   configStore: any;
   submissions: any;
+  autoSave?: any;
   uiBridge: any;
   novel: any;
   novelLibrary: ReturnType<typeof createNovelLibrary>;
@@ -86,7 +88,7 @@ export function registerRoutes({
         methods: ['GET', 'POST'],
         requestBody: 'buffered',
         fetch: createRouteHandler({
-          media, ctx, diag, configStore, submissions, uiBridge, inspiration, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace,
+          media, ctx, diag, configStore, submissions, autoSave, uiBridge, inspiration, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace,
         }),
       });
       diag.registered = true;

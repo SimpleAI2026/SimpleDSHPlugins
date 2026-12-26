@@ -24,6 +24,18 @@ import { westernFantasy } from './templates/western-fantasy.ts';
 import { wuxiaGulong } from './templates/wuxia-gulong.ts';
 import { wuxiaJinyong } from './templates/wuxia-jinyong.ts';
 import { xianxia } from './templates/xianxia.ts';
+import { scriptShortDrama } from './templates/script-short-drama.ts';
+import { scriptLongSeries } from './templates/script-long-series.ts';
+import { scriptFilmSequences } from './templates/script-film-sequences.ts';
+import { scriptHollywoodSpec } from './templates/script-hollywood-spec.ts';
+import { scriptHwAction } from './templates/script-hw-action.ts';
+import { scriptHwScifi } from './templates/script-hw-scifi.ts';
+import { scriptHwThriller } from './templates/script-hw-thriller.ts';
+import { scriptHwRomcom } from './templates/script-hw-romcom.ts';
+import { scriptKidsAdventure } from './templates/script-kids-adventure.ts';
+import { scriptKidsScience } from './templates/script-kids-science.ts';
+import { scriptKidsMusical } from './templates/script-kids-musical.ts';
+import { scriptKidsToddler } from './templates/script-kids-toddler.ts';
 
 const CONTENT: Readonly<Record<NovelTemplateId, NovelTemplateContent>> = {
   'three-act-structure': threeActStructure,
@@ -46,6 +58,18 @@ const CONTENT: Readonly<Record<NovelTemplateId, NovelTemplateContent>> = {
   'urban-realism': urbanRealism,
   'modern-romance': modernRomance,
   'historical-romance': historicalRomance,
+  'script-short-drama': scriptShortDrama,
+  'script-long-series': scriptLongSeries,
+  'script-film-sequences': scriptFilmSequences,
+  'script-hollywood-spec': scriptHollywoodSpec,
+  'script-hw-action': scriptHwAction,
+  'script-hw-scifi': scriptHwScifi,
+  'script-hw-thriller': scriptHwThriller,
+  'script-hw-romcom': scriptHwRomcom,
+  'script-kids-adventure': scriptKidsAdventure,
+  'script-kids-science': scriptKidsScience,
+  'script-kids-musical': scriptKidsMusical,
+  'script-kids-toddler': scriptKidsToddler,
 };
 
 function option(id: NovelTemplateId): NovelTemplateOption {

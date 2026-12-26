@@ -11,6 +11,12 @@ import {
   tryReadNovelState,
 } from './store.ts';
 import type { NovelState } from './schema.ts';
+import {
+  analyzeScriptText,
+  estimateScriptDuration,
+  END_MARKER_RE,
+  type ScriptAnalysis,
+} from './script-format.ts';
 
 export type CheckRule =
   | 'length'
@@ -19,7 +25,8 @@ export type CheckRule =
   | 'placeholder_leak'
   | 'brief_contract'
   | 'file_tamper'
-  | 'state_drift';
+  | 'state_drift'
+  | 'duration';
 
 export interface CheckEvidence {
   path?: string;
@@ -34,10 +41,26 @@ export interface CheckIssue {
   evidence: CheckEvidence[];
 }
 
+export interface CheckScriptDurationStats {
+  estMinSeconds: number;
+  estMaxSeconds: number;
+  midpointSeconds: number;
+  targetMinSeconds: number;
+  targetMaxSeconds: number;
+  speechZhUnits: number;
+  speechEnWords: number;
+  songZhUnits: number;
+  songEnWords: number;
+  actionBeats: number;
+  screenChars: number;
+  sceneCount: number;
+}
+
 export interface CheckStats {
   chars: number;
   paragraphs: number;
   repetitionRatio: number;
+  scriptDuration?: CheckScriptDurationStats;
 }
 
 export interface CheckReport {
@@ -52,7 +75,20 @@ export interface CheckReport {
 }
 
 const SENTENCE_END = /[。！？!?…」』”’]$/u;
+const SCRIPT_SENTENCE_END = /[。！？!?…」』”’.]$/u;
 const PLACEHOLDER_RE = /TODO|TBD|待补充|在此撰写|在此填写|占位|第\s*[XxNn]\s*章|待写|请填写|在此写作/gu;
+
+export function resolveChapterMinWords(state: NovelState | null | undefined): number {
+  const configured = Number(state?.book?.min_words_per_chapter);
+  if (Number.isFinite(configured) && configured > 0) return configured;
+  const script = state?.book?.script;
+  if (script) {
+    if (script.durationTier === '5m') return 1000;
+    if (script.durationTier === '10m') return 2200;
+    return 80;
+  }
+  return 2000;
+}
 
 export function countReadableChars(text: string): number {
   return normalizeText(text).replace(/\s+/g, '').length;
@@ -165,6 +201,114 @@ export function checkRepetition(text: string, path?: string): { issues: CheckIss
   return { issues, ratio: grams.ratio, paragraphs: paragraphs.length };
 }
 
+function checkScriptTruncation(text: string, path: string): CheckIssue[] {
+  const normalized = normalizeText(text);
+  const errors: CheckIssue[] = [];
+  const pairs: Array<[string, string]> = [['“', '”'], ['「', '」'], ['『', '』'], ['（', '）'], ['(', ')'], ['【', '】']];
+  for (const [open, close] of pairs) {
+    const openCount = [...normalized].filter((ch) => ch === open).length;
+    const closeCount = [...normalized].filter((ch) => ch === close).length;
+    if (openCount !== closeCount) {
+      addIssue(errors, 'truncation', `引号/括号未闭合：${open} ${openCount} 个，${close} ${closeCount} 个`, [
+        { ...(path ? { path } : {}), offset: 0, excerpt: `${open}${openCount} / ${close}${closeCount}` },
+      ]);
+    }
+  }
+  const asciiQuotes = [...normalized].filter((ch) => ch === '"').length;
+  if (asciiQuotes % 2 !== 0) {
+    addIssue(errors, 'truncation', '英文双引号未成对闭合', [{ ...(path ? { path } : {}), offset: 0, excerpt: '"' }]);
+  }
+
+  const rawLines = normalized.split('\n');
+  let end = rawLines.length;
+  while (end > 0 && !(rawLines[end - 1] ?? '').trim()) end -= 1;
+  let stripped = 0;
+  while (end > 0 && stripped < 2 && END_MARKER_RE.test((rawLines[end - 1] ?? '').trim())) {
+    end -= 1;
+    stripped += 1;
+    while (end > 0 && !(rawLines[end - 1] ?? '').trim()) end -= 1;
+  }
+  let tailText = rawLines.slice(0, end).join('\n').trimEnd();
+  while (tailText.endsWith('**')) tailText = tailText.slice(0, -2).trimEnd();
+  if (!tailText) {
+    if (normalized.trim()) {
+      addIssue(errors, 'truncation', '剧本缺少结束标记之前的正文内容', [
+        { path, offset: Math.max(0, normalized.trimEnd().length - 1), excerpt: normalized.trim().slice(0, 40) },
+      ]);
+    }
+    return errors;
+  }
+  const last = tailText.slice(-1);
+  if (!SCRIPT_SENTENCE_END.test(last)) {
+    const offset = normalized.lastIndexOf(last, normalized.trimEnd().length - 1);
+    addIssue(errors, 'truncation', `剧本结尾停在「${last}」，疑似截断（需要句末标点、闭合引号或剧本结束标记）`, [
+      { ...evidenceFor(normalized, Math.max(0, offset), path, 30), offset: Math.max(0, offset) },
+    ]);
+  }
+  return errors;
+}
+
+function checkScriptRepetition(analysis: ScriptAnalysis, normalized: string, path: string): { issues: CheckIssue[]; ratio: number; paragraphs: number } {
+  const issues: CheckIssue[] = [];
+  const lines = analysis.repetitionLines;
+  const seen = new Map<string, number>();
+  for (const item of lines) {
+    const compact = item.text.replace(/\s+/g, '');
+    if (compact.length < 20) continue;
+    const count = (seen.get(compact) || 0) + 1;
+    seen.set(compact, count);
+    if (count === 2) {
+      const trimStart = item.text.length - item.text.trimStart().length;
+      const offset = item.startOffset + trimStart;
+      issues.push({
+        rule: 'repetition',
+        message: `剧本重复段落（非唱段/场景头，≥20 字）出现多次：${compact.slice(0, 24)}…`,
+        evidence: [{ path, line: item.lineNumber, offset, excerpt: item.text.trim().slice(0, 40) }],
+      });
+    }
+  }
+
+  const sourceChars: string[] = [];
+  const originOffsets: number[] = [];
+  for (const item of lines) {
+    for (let i = 0; i < item.text.length; i += 1) {
+      const ch = item.text[i] ?? '';
+      if (/\s/u.test(ch)) continue;
+      sourceChars.push(ch);
+      originOffsets.push(item.startOffset + i);
+    }
+  }
+  const source = sourceChars.join('');
+  const size = 12;
+  let ratio = 0;
+  if (source.length >= size) {
+    const seenGrams = new Map<string, number>();
+    let repeated = 0;
+    let firstOffset: number | null = null;
+    for (let i = 0; i + size <= source.length; i += 1) {
+      const gram = source.slice(i, i + size);
+      const hit = seenGrams.get(gram);
+      if (hit !== undefined) {
+        repeated += 1;
+        if (firstOffset === null) firstOffset = i;
+      } else {
+        seenGrams.set(gram, i);
+      }
+    }
+    const total = Math.max(0, source.length - size + 1);
+    ratio = total > 0 ? repeated / total : 0;
+    if (ratio > 0.15 && firstOffset !== null) {
+      const originalOffset = originOffsets[firstOffset] ?? 0;
+      issues.push({
+        rule: 'repetition',
+        message: `剧本 12-gram 重复率 ${(ratio * 100).toFixed(1)}% 超过 15%，疑似退化`,
+        evidence: [evidenceFor(normalized, originalOffset, path)],
+      });
+    }
+  }
+  return { issues, ratio, paragraphs: lines.length };
+}
+
 export function checkPlaceholders(text: string, path?: string): CheckIssue[] {
   const normalized = normalizeText(text);
   const issues: CheckIssue[] = [];
@@ -229,9 +373,8 @@ export function runDeterministicChecks(input: DeterministicCheckInput): CheckRep
   const errors: CheckIssue[] = [];
   const warnings: CheckIssue[] = [];
 
-  const minWords = state?.book?.min_words_per_chapter && Number(state.book.min_words_per_chapter) > 0
-    ? Number(state.book.min_words_per_chapter)
-    : 2000;
+  const scriptProfile = state?.book?.script;
+  const minWords = resolveChapterMinWords(state);
   const chars = countReadableChars(normalized);
   if (chars < minWords) {
     addIssue(errors, 'length', `去空白字数 ${chars} 低于下限 ${minWords}`, [{
@@ -240,8 +383,33 @@ export function runDeterministicChecks(input: DeterministicCheckInput): CheckRep
       excerpt: `chars=${chars}<${minWords}`,
     }]);
   }
-  errors.push(...checkTruncation(normalized, path));
-  const repetition = checkRepetition(normalized, path);
+  let repetition: { issues: CheckIssue[]; ratio: number; paragraphs: number };
+  let scriptDurationStats: CheckScriptDurationStats | undefined;
+  if (scriptProfile) {
+    errors.push(...checkScriptTruncation(normalized, path));
+    const analysis = analyzeScriptText(normalized, scriptProfile.format);
+    repetition = checkScriptRepetition(analysis, normalized, path);
+    const estimate = estimateScriptDuration(analysis, scriptProfile);
+    scriptDurationStats = {
+      ...estimate,
+      speechZhUnits: analysis.speechZhUnits,
+      speechEnWords: analysis.speechEnWords,
+      songZhUnits: analysis.songZhUnits,
+      songEnWords: analysis.songEnWords,
+      actionBeats: analysis.actionBeats,
+      screenChars: analysis.screenChars,
+      sceneCount: analysis.sceneCount,
+    };
+    if (estimate.midpointSeconds < estimate.targetMinSeconds || estimate.midpointSeconds > estimate.targetMaxSeconds) {
+      addIssue(warnings, 'duration',
+        `剧本时长估算约 ${estimate.estMinSeconds}–${estimate.estMaxSeconds} 秒（中点 ${estimate.midpointSeconds} 秒），偏离目标窗口 ${estimate.targetMinSeconds}–${estimate.targetMaxSeconds} 秒。估算基于净台词 ${analysis.speechZhUnits} 字、动作拍 ${analysis.actionBeats} 个及设定语速参数，非实测成片时长；建议压缩过场/重复对白或补充有效动作节拍，作者确认估算合理可不处理。`,
+        [{ path, line: 1, offset: 0, excerpt: `est=${estimate.estMinSeconds}-${estimate.estMaxSeconds}s mid=${estimate.midpointSeconds}s` }],
+      );
+    }
+  } else {
+    errors.push(...checkTruncation(normalized, path));
+    repetition = checkRepetition(normalized, path);
+  }
   errors.push(...repetition.issues);
   errors.push(...checkPlaceholders(normalized, path));
 
@@ -271,6 +439,7 @@ export function runDeterministicChecks(input: DeterministicCheckInput): CheckRep
       chars,
       paragraphs: repetition.paragraphs,
       repetitionRatio: Number(repetition.ratio.toFixed(4)),
+      ...(scriptDurationStats ? { scriptDuration: scriptDurationStats } : {}),
     },
   };
 }

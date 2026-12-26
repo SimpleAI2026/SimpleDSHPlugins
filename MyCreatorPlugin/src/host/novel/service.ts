@@ -13,6 +13,7 @@ import { isDshSessionWaitDeadline, NOVEL_SESSION_WAIT_MINUTES, NOVEL_SESSION_WAI
 import { NovelError, novelErrorPayload } from './errors.ts';
 import {
   countReadableChars,
+  resolveChapterMinWords,
   runDeterministicChecks,
   summarizeChecks,
   type CheckReport,
@@ -191,7 +192,14 @@ function novelWaitDeadline(): NovelError {
 
 async function dispatchSessionPhase(
   ctx: any,
-  options: { sessionId: string; text: string; signal: AbortSignal; beforePrompt?: () => Promise<void>; requireIdle?: 'brief' | 'resume' },
+  options: {
+    sessionId: string;
+    text: string;
+    signal: AbortSignal;
+    beforePrompt?: () => Promise<void>;
+    requireIdle?: 'brief' | 'resume';
+    applyAgentModel?: (sessionId: string) => Promise<unknown>;
+  },
 ): Promise<SessionWaitResult> {
   const controller = requireSessionController(ctx);
   const { sessionId, text, signal } = options;
@@ -202,6 +210,15 @@ async function dispatchSessionPhase(
   await options.beforePrompt?.();
   const cursor = state.cursor;
   signal.throwIfAborted();
+  if (options.applyAgentModel) {
+    try {
+      await options.applyAgentModel(sessionId);
+    } catch (error: any) {
+      if (isAbortError(error) || signal?.aborted) throw abortError();
+      throw new NovelError('novel_agent_model_unavailable', error?.message || String(error), { code: error?.code });
+    }
+    signal.throwIfAborted();
+  }
   const requestId = randomUUID();
   try {
     await raceAbort(Promise.resolve(controller.prompt({
@@ -256,14 +273,15 @@ function stageErrorMessage(outline: ReturnType<typeof readOutlineState>): string
   return `第 ${outline.chapter} 章细纲尚未就绪（${outline.reason}）`;
 }
 
-function buildDraftPrompt(input: {
+export function buildDraftPrompt(input: {
   rootDir: string;
   run: NovelRunRecord;
+  state?: NovelState | null;
 }): string {
   const { rootDir, run } = input;
   const relDir = `.novel/runs/${run.runId}`;
   const absDir = join(rootDir, relDir);
-  return [
+  const lines = [
     `MyCreator 小说流水线 · 第 ${run.chapter} 章 · 起草（runId: ${run.runId}）`,
     '',
     `运行目录（绝对路径）：${absDir}`,
@@ -282,12 +300,27 @@ function buildDraftPrompt(input: {
     '- 正文不得引用“第X章”“在此撰写”等模板占位表达。',
     '',
     '完成后用一两句话说明 draft.md 已写好，不要粘贴全文。',
-  ].join('\n');
+  ];
+  const script = input.state?.book?.script;
+  if (script) {
+    const minWords = resolveChapterMinWords(input.state);
+    const lengthIdx = lines.findIndex((line) => line.startsWith('- 字数不得低于'));
+    if (lengthIdx >= 0) {
+      lines[lengthIdx] = `- 字数不得低于 ${minWords} 字（去空白总字符）；本集目标成片时长窗口为 ${script.targetSeconds.min}–${script.targetSeconds.max} 秒，按 context-pack 中文风基准的语速与动作拍预算控制净台词字数与动作拍数；结尾按格式契约完整收束，不留 TODO/占位/工程词。`;
+    }
+    const formatRule = script.format === 'hollywood-spec'
+      ? '- 本作品为剧本单集：严格使用 context-pack 文风基准约定的 hollywood-spec 格式（INT./EXT. 场景头、现在时动作段且段间空行、独立加粗人物 cue 如「**角色名**」+ 可选短括注 + 对白块且空行结束对白块），不在对白块里用「角色：台词」冒号行代替；只写剧本正文，不写小说心理旁白段落、分镜表或视频提示词。'
+      : '- 本作品为剧本单集：严格使用 context-pack 文风基准约定的 scene-beat 格式（## 场景头、△ 动作拍行、「角色（提示）：台词」对白行、[VO]/[OS]/[SFX]/[画面文字] 行首标记，音乐剧唱段用「♪ 角色：歌词」行）；只写剧本正文，不写小说心理旁白段落、分镜表或视频提示词。';
+    const insertAt = lines.findIndex((line) => line.startsWith('完成后用一两句话说明'));
+    lines.splice(insertAt > 0 ? insertAt - 1 : lines.length, 0, formatRule);
+  }
+  return lines.join('\n');
 }
 
-function buildReviewPrompt(input: {
+export function buildReviewPrompt(input: {
   rootDir: string;
   run: NovelRunRecord;
+  state?: NovelState | null;
 }): string {
   const { rootDir, run } = input;
   const relDir = `.novel/runs/${run.runId}`;
@@ -337,6 +370,18 @@ function buildReviewPrompt(input: {
     '按需修订（可选但推荐）：若有一个可信的修订方案，另写 revision.md（完整修订稿）与 revision-notes.json：',
     '{ "schema_version": 1, "notes": [ { "findingId": "R-001", "disposition": "applied|not_applied|waived", "note": "…" } ] }',
     'revision.md 必须是完整章节（字数、结尾、占位等规则与 draft.md 相同）；revision-notes.json 必须为每条已处理的 Finding 记录 disposition。',
+  );
+  const script = input.state?.book?.script;
+  if (script) {
+    lines.push(
+      '',
+      '剧本单集审稿补充（Finding 的 category 仍用上述枚举，rule 对应关系不新增 category）：',
+      `- 时长与字数：读取 checks.json 的 stats.scriptDuration 与本档目标窗口（${script.targetSeconds.min}–${script.targetSeconds.max} 秒），若时长偏短或偏长（duration warning）分析是净台词字数、动作拍数量还是过场水分导致，suggestion 给出具体压稿或补动作拍方案。`,
+      `- 格式与可演性：核对是否遵循 ${script.format === 'hollywood-spec' ? 'hollywood-spec（INT./EXT. 场景头、现在时动作段、独立加粗人物 cue 与对白块）' : 'scene-beat（## 场景头、△ 动作拍、角色：台词与行首方括号标记）'}；把大段不可拍心理旁白、镜头术语/分镜提示词或格式混写标为 style 类 Finding。`,
+      '- 钩子与适龄：核对开场钩子与集尾卡点（或终集闭合收束）是否兑现细纲；儿童题材另检查是否适龄、无恐吓羞辱教育或危险动作细节（若有则标 logic 或 style 并说明）。',
+    );
+  }
+  lines.push(
     '',
     '硬约束：',
     '- 不得修改 draft.md；不得修改 正文/、追踪/、大纲/、设定/ 中任何文件。',
@@ -401,6 +446,8 @@ export function createNovelService(ctx: any, options: {
   assertSession?: (root: string, sessionId: string, signal?: AbortSignal) => Promise<void>;
   assertRunRoot?: (root: string) => Promise<void>;
   templateForRoot?: (root: string) => Promise<{ templateId: string; templateVersion: number } | undefined>;
+  /** 投递前把目标会话切到已保存的 AI 模型偏好；失败时抛出可读错误，本阶段不投递。 */
+  applyAgentModel?: (sessionId: string, signal?: AbortSignal) => Promise<unknown>;
 } = {}): NovelService {
   const activeControllers = new Map<string, AbortController>();
   const activePromises = new Map<string, Promise<void>>();
@@ -498,7 +545,8 @@ export function createNovelService(ctx: any, options: {
       }
       if (text === undefined) {
         const waited = await dispatchSessionPhase(ctx, {
-          sessionId: run.sessionId, text: outlinePreparationPrompt(run.runId, context), signal, requireIdle: 'brief',
+          sessionId: run.sessionId, text: outlinePreparationPrompt(run.runId, context, state.book.script), signal, requireIdle: 'brief',
+          applyAgentModel: (sessionId) => options.applyAgentModel?.(sessionId, signal) ?? Promise.resolve(),
           beforePrompt: async () => {
             await options.assertRunRoot?.(root);
             await options.assertSession?.(root, run.sessionId, signal);
@@ -559,10 +607,11 @@ export function createNovelService(ctx: any, options: {
       return { stageStatus: 'skipped', summary: '审校当前章：使用当前正文快照，不调用起草 AI' };
     }
     const protectedBefore = snapshotProtected(root);
-    const prompt = buildDraftPrompt({ rootDir: root, run });
+    const prompt = buildDraftPrompt({ rootDir: root, run, state: readNovelState(root) });
     const waited = await dispatchSessionPhase(ctx, {
       sessionId: run.sessionId, text: prompt, signal,
       requireIdle: run.history?.some((entry) => entry.event === 'resume') ? 'resume' : undefined,
+      applyAgentModel: (sessionId) => options.applyAgentModel?.(sessionId, signal) ?? Promise.resolve(),
       beforePrompt: async () => {
         await options.assertRunRoot?.(root);
         await options.assertSession?.(root, run.sessionId, signal);
@@ -604,10 +653,11 @@ export function createNovelService(ctx: any, options: {
     const draftText = readRunArtifactOrNull(root, run.runId, 'draft.md');
     if (draftText === null) throw new NovelError('novel_artifact_missing', '缺少 draft.md，无法审稿');
     const protectedBefore = snapshotProtected(root);
-    const prompt = buildReviewPrompt({ rootDir: root, run });
+    const prompt = buildReviewPrompt({ rootDir: root, run, state: readNovelState(root) });
     await dispatchSessionPhase(ctx, {
       sessionId: run.sessionId, text: prompt, signal,
       requireIdle: run.history?.some((entry) => entry.event === 'resume') ? 'resume' : undefined,
+      applyAgentModel: (sessionId) => options.applyAgentModel?.(sessionId, signal) ?? Promise.resolve(),
       beforePrompt: async () => {
         await options.assertRunRoot?.(root);
         await options.assertSession?.(root, run.sessionId, signal);

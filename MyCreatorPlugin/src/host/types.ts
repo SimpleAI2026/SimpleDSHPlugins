@@ -20,6 +20,14 @@ export interface MyCreatorPluginConfig {
   videoModel?: string;
   imageChannelId?: string;
   videoChannelId?: string;
+  /** AI 会话派发所用模型：DeepSeek 路由 id；空表示跟随 DSH 默认。 */
+  agentProvider?: string;
+  /** AI 会话派发所用模型 id；空表示跟随 DSH 默认。 */
+  agentModel?: string;
+  /** AI 会话派发所用推理等级；空表示跟随模型默认。 */
+  agentReasoningEffort?: string;
+  /** 控制台生成结果是否由 Host 后台自动保存；缺省与历史配置均为开启。 */
+  autoSaveEnabled?: boolean;
   outputDir?: string;
   stateDir?: string;
   pollIntervalMs?: number;
@@ -47,6 +55,10 @@ export interface NormalizedConfig {
   videoModel: string;
   imageChannelId: string;
   videoChannelId: string;
+  agentProvider: string;
+  agentModel: string;
+  agentReasoningEffort: string;
+  autoSaveEnabled: boolean;
   outputDir: string;
   stateDir: string;
   pollIntervalMs: number;

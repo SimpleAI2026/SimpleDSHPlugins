@@ -1,0 +1,137 @@
+{
+  "name": "dsh-multica-plugin",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "description": "Multica workspace, issues, inbox, teams, and managed coding-agent runs for DeepSeek Harness.",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "multica",
+    "issues",
+    "coding-agents"
+  ],
+  "main": "./lib/index.js",
+  "bin": {
+    "dsh-multica-bridge": "./lib/bridge-cli.js"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./contracts": "./lib/contracts.js",
+    "./domain": "./lib/domain.js",
+    "./runtime-protocol": "./lib/runtime-protocol.js",
+    "./bridge-cli": "./lib/bridge-cli.js",
+    "./upstream-manifest": "./upstream/manifest.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/",
+    "cordis.patch.yml",
+    "locale/",
+    "migrations/",
+    "icon.svg",
+    "upstream/manifest.json",
+    "upstream/manifest.schema.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check:build": "node scripts/build.mjs --check",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "upstream:check": "node scripts/upstream-check.mjs",
+    "upstream:sync": "node scripts/upstream-sync.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "test:e2e:issues": "node scripts/e2e-issues.mjs",
+    "test:e2e:inbox": "node scripts/e2e-inbox.mjs",
+    "test:e2e:inbox-polish": "node scripts/e2e-inbox-polish.mjs",
+    "test:e2e:runs": "node scripts/e2e-runs.mjs",
+    "test:e2e:host-run": "node scripts/e2e-host-run.mjs",
+    "test:e2e:issue-execution": "node scripts/e2e-issue-execution.mjs",
+    "test:e2e:team": "node scripts/e2e-team.mjs",
+    "test:e2e:team-polish": "node scripts/e2e-team-polish.mjs",
+    "test:e2e:workspace": "node scripts/e2e-workspace.mjs",
+    "test:e2e:workbench": "node scripts/visual-check.mjs --interactions",
+    "test:e2e:install": "node scripts/e2e-install.mjs",
+    "test:e2e:desktop": "node scripts/e2e-desktop.mjs",
+    "test:e2e:tools": "node scripts/e2e-tools-conversation.mjs",
+    "test:performance": "node scripts/performance-check.mjs",
+    "test:upstream-rehearsal": "node scripts/upstream-rehearsal.mjs",
+    "test:security": "node scripts/security-check.mjs",
+    "test:recovery": "node scripts/recovery-check.mjs",
+    "smoke:claude": "node scripts/real-agent-smoke.mjs --provider claude",
+    "smoke:codex": "node scripts/real-agent-smoke.mjs --provider codex",
+    "smoke:antigravity": "node scripts/real-agent-smoke.mjs --provider antigravity",
+    "smoke:parallel": "node scripts/real-parallel-smoke.mjs",
+    "verify": "npm run typecheck && npm run upstream:check && npm run check:build && npm run check:bundle && npm test",
+    "prepare": "npm run build",
+    "smoke:kimi": "node scripts/real-kimi-smoke.mjs",
+    "smoke:dsh": "node scripts/real-dsh-smoke.mjs",
+    "test:e2e:p8": "node scripts/e2e-p8-workflow.mjs",
+    "test:process-audit": "node scripts/audit-test-processes.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-tool"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.5 <0.4.0-0",
+    "node": ">=24.22.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.1",
+    "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-tool": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-jobs": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/schemastery": "^3.20.0"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.96.2",
+    "i18next": "^26.0.8",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "zod": "^4.1.5",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-layout": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-client-ui-tool": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-credentials": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-jobs": "0.3.0-rc.5",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.5",
+    "@deepseek-ai/schemastery": "3.20.0",
+    "@playwright/test": "1.58.2",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.3.0",
+    "esbuild": "0.25.1",
+    "jsdom": "29.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "^5.9.0"
+  }
+}

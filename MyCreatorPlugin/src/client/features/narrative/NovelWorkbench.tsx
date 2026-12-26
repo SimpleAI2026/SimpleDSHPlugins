@@ -2,12 +2,12 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { MarkdownReader } from '../../ui/MarkdownReader.tsx';
 import { Modal } from '../../ui/Modal.tsx';
 import { JimengSelect, type SelectOption } from '../../ui/JimengSelect.tsx';
-import { isNovelTemplateId, novelTemplateLabelKey } from '../../../shared/novel-template.ts';
+import { isNovelTemplateId, isScriptNovelTemplate, novelTemplateLabelKey } from '../../../shared/novel-template.ts';
 import { NovelRunPanel } from './NovelRunPanel.tsx';
 import { NovelQuickGenerate } from './NovelQuickGenerate.tsx';
 import { NovelPromptField } from './NovelPromptField.tsx';
 import { novelSessionMessage } from './novel-session-message.ts';
-import { errorMessage, normalizeNovelChapters, type NovelChapterSummary } from './novel-library-model.ts';
+import { errorMessage, formatNovelText, normalizeNovelChapters, type NovelChapterSummary } from './novel-library-model.ts';
 import { copyPathOf, isReadonlyFile, useNovelFileBuffer } from './useNovelFileBuffer.ts';
 
 interface Props {
@@ -110,7 +110,7 @@ function PromptDialog({ title, description, actions, onDismiss }: {
   onDismiss: () => void;
 }) {
   return (
-    <Modal label={title} onClose={onDismiss}>
+    <Modal className="mc-confirm-modal" label={title} onClose={onDismiss}>
         <div className="mc-modal-head">
           <span>{title}</span>
         </div>
@@ -513,15 +513,18 @@ function NovelWorkDetail({
   else if (submitBusy) errorReason = t('novelSubmitting');
   const canSubmit = !errorReason;
 
+  const scriptWork = isScriptNovelTemplate(status?.templateId);
   const actionOptions: SelectOption[] = [
-    { value: 'write_next', label: t('novelActionWriteNext'), description: t('novelActionWriteNextDesc') },
-    { value: 'rewrite_chapter', label: t('novelActionRewrite'), description: t('novelActionRewriteDesc') },
-    { value: 'review_chapter', label: t('novelActionReview'), description: t('novelActionReviewDesc') },
+    { value: 'write_next', label: t(scriptWork ? 'novelScriptActionWriteNext' : 'novelActionWriteNext'), description: t(scriptWork ? 'novelScriptActionWriteNextDesc' : 'novelActionWriteNextDesc') },
+    { value: 'rewrite_chapter', label: t(scriptWork ? 'novelScriptActionRewrite' : 'novelActionRewrite'), description: t('novelActionRewriteDesc') },
+    { value: 'review_chapter', label: t(scriptWork ? 'novelScriptActionReview' : 'novelActionReview'), description: t('novelActionReviewDesc') },
   ];
   const chapterOptions: SelectOption[] = Array.from({ length: Math.max(1, maxChapter) }, (_, i) => i + 1).map((n) => ({
     value: String(n),
-    label: `${t('novelChapterPrefix')} ${String(n).padStart(3, '0')} ${t('novelChapterSuffix')}`,
-    description: n === nextChapterNumber ? t('novelNextChapterHint') : '',
+    label: scriptWork
+      ? formatNovelText(t('novelLibraryEpisodeNumber'), { n })
+      : `${t('novelChapterPrefix')} ${String(n).padStart(3, '0')} ${t('novelChapterSuffix')}`,
+    description: n === nextChapterNumber ? t(scriptWork ? 'novelNextEpisodeHint' : 'novelNextChapterHint') : '',
   }));
   const bookTitle = title;
 
@@ -548,7 +551,7 @@ function NovelWorkDetail({
         </button>
         {committed.state === 'ready' ? <>
           <span className="mc-status-pill">{t('novelTotalWords')} {committed.counts.totalWords}</span>
-          <span className="mc-status-pill">{t('novelChapterCount')} {committed.counts.chapterCount}</span>
+          <span className="mc-status-pill">{scriptWork ? formatNovelText(t('novelLibraryCountEpisodes'), { n: committed.counts.chapterCount }) : `${t('novelChapterCount')} ${committed.counts.chapterCount}`}</span>
         </> : committed.state === 'failed' ? (
           <span className="mc-meta mc-novel-summary-error" role="status">{t('novelCommittedSummaryFailed')}
             {committed.message !== t('novelCommittedSummaryFailed') ? ` · ${committed.message}` : ''}
@@ -623,7 +626,7 @@ function NovelWorkDetail({
                   disabled={!prevChapter || busy}
                   onClick={() => prevChapter && void openFile(prevChapter.path)}
                 >
-                  {t('novelPrevChapter')}
+                  {t(scriptWork ? 'novelPrevEpisode' : 'novelPrevChapter')}
                 </button>
                 <button
                   type="button"
@@ -631,7 +634,7 @@ function NovelWorkDetail({
                   disabled={!nextChapter || busy}
                   onClick={() => nextChapter && void openFile(nextChapter.path)}
                 >
-                  {t('novelNextChapter')}
+                  {t(scriptWork ? 'novelNextEpisode' : 'novelNextChapter')}
                 </button>
                 {selectedPath && viewMode === 'edit' && !selectedReadonly ? (
                   <button type="button" className="mc-btn primary" disabled={busy || !dirty} onClick={() => void handleSave()}>
@@ -712,6 +715,7 @@ function NovelWorkDetail({
             t={t}
             call={call}
             status={status}
+            scriptMode={scriptWork}
             editorBusy={busy}
             editorDirty={dirty}
             onPickSession={onPickSession}
@@ -793,13 +797,13 @@ function NovelWorkDetail({
                 ariaLabel={t('novelActionLabel')}
               />
               <JimengSelect
-                label={t('novelChapterLabel')}
+                label={t(scriptWork ? 'novelEpisodeLabel' : 'novelChapterLabel')}
                 hideLabel
                 value={String(chapter)}
                 options={chapterOptions}
                 width={170}
                 onChange={(value) => setChapter(Number(value) || 1)}
-                ariaLabel={t('novelChapterLabel')}
+                ariaLabel={t(scriptWork ? 'novelEpisodeLabel' : 'novelChapterLabel')}
               />
               <span className="mc-meta mc-novel-run-hint" data-novel-submit-hint>
                 {canSubmit ? t('novelReadyHint') : errorReason}
@@ -860,7 +864,7 @@ function NovelWorkDetail({
           {committedChapters.length > 0 ? (
             <section className="mc-gallery mc-project-gallery">
               <div className="mc-gallery-head">
-                <h2>{t('novelChaptersTitle')} ({committedChapters.length})</h2>
+                <h2>{t(scriptWork ? 'novelScriptChaptersTitle' : 'novelChaptersTitle')} ({committedChapters.length})</h2>
               </div>
               <div className="mc-project-grid">
                 {committedChapters.map((file) => {

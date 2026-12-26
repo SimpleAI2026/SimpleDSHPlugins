@@ -6,7 +6,6 @@ import { NEW_SESSION_TARGET } from '../domain/ai-dispatch.ts';
 import { pickReturnSession } from '../domain/return-session.ts';
 import { useObservable } from '../ui/useObservable.ts';
 import { createConsoleStore, type ConsoleStore } from './console-store.ts';
-import type { Appearance } from '../storage/works-storage.ts';
 import { SessionDispatchDialog } from '../features/ai/SessionDispatchDialog.tsx';
 import { SettingsDialog } from '../features/channels/SettingsDialog.tsx';
 import { GameWorkbench } from '../features/game/GameWorkbench.tsx';
@@ -19,7 +18,6 @@ import consoleCss from '../styles/style.css';
 import { CREATOR_MODES, DEFAULT_MODE_VISIBILITY, normalizeModeVisibility, resolveVisibleMode, type CreatorMode, type ModeVisibility } from '../types.ts';
 import { ModeIcon } from '../ui/Icons.tsx';
 import { JimengSelect } from '../ui/JimengSelect.tsx';
-import { useConsoleTheme } from './useConsoleTheme.ts';
 
 export interface ConsoleBridge {
   t: (key: string) => string;
@@ -31,8 +29,6 @@ export interface ConsoleBridge {
   openSession: (sessionId: string) => 'opened' | 'fallback' | 'unavailable';
   subscribeCommand: (listener: (cmd: { mode?: CreatorMode; workspace?: string }) => void) => () => void;
   reportActiveState: (mode: CreatorMode, workspace: string, sessionId: string) => void;
-  getThemeService?: () => any;
-  onThemeChange?: (listener: () => void) => (() => void) | void;
   /** A notice that stays visible after the workbench has closed. */
   notify: (message: string) => void;
 }
@@ -102,13 +98,6 @@ export function createConsoleShell(
       if (admittedSessionId || store.session.last) setHandoffSessionId(admittedSessionId || store.session.last);
     }, [admittedSessionId, aiState.success, aiState.incomplete]);
 
-    const themeBridge = useMemo(() => ({
-      loadAppearance: () => bridge.storage.loadAppearance?.() ?? 'auto',
-      saveAppearance: (next: Appearance) => bridge.storage.saveAppearance?.(next),
-      getThemeService: bridge.getThemeService,
-      onThemeChange: bridge.onThemeChange,
-    }), [bridge]);
-    const theme = useConsoleTheme(themeBridge);
     const visibleModes = useMemo(() => CREATOR_MODES.filter((item) => (
       item.id === 'image' || item.id === 'video' || item.id === 'inspiration' || modeVisibility[item.id]
     )), [modeVisibility]);
@@ -484,8 +473,6 @@ export function createConsoleShell(
         className="mc-root"
         ref={rootRef}
         data-layout={layoutSize}
-        data-mc-scheme={theme.dataScheme}
-        style={{ colorScheme: theme.scheme }}
       >
         <style data-plugin="dsh-mycreator-plugin">{consoleCss}</style>
 
@@ -775,8 +762,6 @@ export function createConsoleShell(
             loadError={stateError}
             onReload={() => void loadCatalog()}
             call={bridge.call}
-            appearance={theme.preference}
-            onAppearanceChange={theme.setPreference}
             modeVisibility={modeVisibility}
             onModeVisibilityChange={handleModeVisibilityChange}
             onClose={() => setSettingsOpen(false)}

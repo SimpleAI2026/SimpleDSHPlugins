@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-23
+goal: 形成可供用户审批的完整 OpenSpec，明确 DSH Bundle、TS 本地服务与持久化、多 CLI 智能体、界面
+  ASCII、公共库、上游映射和分阶段验收。

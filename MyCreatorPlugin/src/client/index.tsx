@@ -113,8 +113,6 @@ export function apply(ctx: Context) {
     isLayoutAvailable: () => Boolean(getLayout() && typeof getLayout().selectPanel === 'function'),
     returnToChat: () => switchMainPanel(null),
     openSession,
-    getThemeService: () => (ctx as any).get?.('theme'),
-    onThemeChange: (listener) => (ctx as any).on?.('theme/change', listener),
     notify: pageNotice.show,
     subscribeCommand: (fn) => {
       listeners.add(fn);

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-规定 MyCreator 工作台的单一主题样式来源、主题取值链、即梦暗色与浅色双皮肤、按钮与输入控件配色、顶部模式全局颜色、`auto|light|dark` 三态外观偏好、DSH 主题令牌继承与卸载清理，使工作台在 DSH 深色与浅色外壳下都保持可读、可比对的一致外观。
+规定 MyCreator 工作台的单一主题样式来源、主题取值链、即梦暗色与浅色双皮肤、按钮与输入控件配色、顶部模式全局颜色、DSH 主题令牌继承与卸载清理，使工作台在 DSH 深色与浅色外壳下都保持可读、可比对的一致外观。
 
 ## ADDED Requirements
 
@@ -26,12 +26,12 @@
 
 #### Scenario: 浅色皮肤下正文与控件对比度达标
 
-- **WHEN** 工作台在浅色外壳或用户手动选择浅色时渲染
+- **WHEN** 工作台在浅色外壳下渲染
 - **THEN** 正文与次要文本对底色的对比度不低于 4.5:1，输入框和选择器的边界及所有交互控件的键盘焦点轮廓对相邻配色不低于 3:1，且不出现浅灰底配浅灰字；普通按钮采用灰色装饰边框，主按钮采用主题色背景与高对比前景，不承担交互辨识的卡片边框和分隔线 MAY 保留较低对比度
 
 #### Scenario: 暗色皮肤保持即梦观感
 
-- **WHEN** 工作台在深色外壳或用户手动选择深色时渲染
+- **WHEN** 工作台在深色外壳下渲染
 - **THEN** 顶栏、输入卡、作品瀑布流与灯箱呈现毛玻璃与极光渐变观感，且所有文本仍满足对比度要求
 
 ### Requirement: 媒体与浮层底色随主题切换
@@ -48,24 +48,19 @@
 - **WHEN** 图片/视频模式渲染问候标题
 - **THEN** 标题呈现「前景渐变到品牌薄荷青」的渐变文字，而非单一纯色
 
-### Requirement: 三态外观偏好与持久化
+### Requirement: 工作台跟随 DSH 外壳主题
 
-控制台设置 MUST 提供「外观」选择器，取值为 `auto`（跟随系统/DSH 外壳，默认）、`light`、`dark`；选择结果 MUST 持久化到 `localStorage` 键 `mycreator.appearance.v1`，并在工作台挂载时恢复。手动选择时 `.mc-root` MUST 暴露 `data-mc-scheme="light"|"dark"`；`auto` MUST NOT 写该属性（交由外壳令牌与 `matchMedia` 决定）。
+工作台 MUST 始终跟随 DSH 外壳主题（`body[data-ds-dark-theme]` 与外壳令牌）。控制台设置 MUST NOT 提供外观的浅色 / 深色选择控件，MUST NOT 读写 `localStorage` 键 `mycreator.appearance.v1`，`.mc-root` MUST NOT 输出 `data-mc-scheme` 属性。原「三态外观偏好与持久化」由 `polish-mycreator-ui-consistency` 于 2026-12-24 经用户确认移除。
 
-#### Scenario: 手动切换立即生效并跨会话保留
+#### Scenario: 外壳切换即时生效
 
-- **WHEN** 用户在设置里把外观从「跟随系统」改为「深色」后关闭弹窗并重新进入工作台
-- **THEN** 当次即切换为深色，重新挂载后仍为深色，且设置选择器回显「深色」
+- **WHEN** DSH 外壳在浅色与深色之间切换
+- **THEN** 工作台随之切换，无需刷新页面
 
-#### Scenario: 跟随系统响应系统变化
+#### Scenario: 历史偏好值被忽略
 
-- **WHEN** 外观为 `auto` 且操作系统在会话中从浅色切到深色
-- **THEN** 工作台在无需刷新页面的情况下切换为深色皮肤
-
-#### Scenario: 非法存储值不导致崩溃
-
-- **WHEN** `mycreator.appearance.v1` 中存放了 `auto|light|dark` 之外的值或非字符串
-- **THEN** 工作台回退为 `auto` 并正常渲染
+- **WHEN** `mycreator.appearance.v1` 中留有历史值
+- **THEN** 工作台忽略该值，不输出 `data-mc-scheme`，设置中不出现外观选择器
 
 ### Requirement: DSH 主题订阅、回退与清理
 
@@ -83,7 +78,7 @@
 
 ### Requirement: 原生控件与 `color-scheme`
 
-`.mc-root` MUST 声明 `color-scheme: light dark`（手动模式时与 `data-mc-scheme` 一致），使原生滚动条、`<input type="password">`、`<input type="search">`、焦点环与文本选择色跟随主题；弹窗、灯箱与弹层 MUST 继承同一 `color-scheme`，MUST NOT 出现深色遮罩下的浅色原生控件或反之。
+`.mc-root` MUST 声明 `color-scheme: light dark`，使原生滚动条、`<input type="password">`、`<input type="search">`、焦点环与文本选择色跟随主题；弹窗、灯箱与弹层 MUST 继承同一 `color-scheme`，MUST NOT 出现深色遮罩下的浅色原生控件或反之。
 
 #### Scenario: 密码框与搜索框跟随主题
 
@@ -103,7 +98,7 @@
 #### Scenario: 组件没有分散的硬编码主题色
 
 - **WHEN** 检查 Client TS/TSX 的颜色、背景、装饰边框和阴影声明
-- **THEN** 这些声明均来自 `style.css` 的语义令牌，组件内只保留动态定位、尺寸和主题模式标记
+- **THEN** 这些声明均来自 `style.css` 的语义令牌，组件内只保留动态定位与尺寸
 
 ### Requirement: 浅色按钮交互配色与边框
 

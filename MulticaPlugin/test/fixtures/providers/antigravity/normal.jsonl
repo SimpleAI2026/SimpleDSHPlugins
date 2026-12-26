@@ -1,0 +1,5 @@
+{"event":"init","conversation_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","init":{"model":"antigravity-test"}}
+{"event":"step_update","step_update":{"step_index":0,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":{"parameters":{"CommandLine":"echo fixture"}}}}
+{"event":"step_update","step_update":{"step_index":0,"state":"ERROR","step_type":"tool","tool_name":"run_command","tool_info":{"output":"partial","error":{"type":"TOOL_ERROR","message":"synthetic failure"}}}}
+{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"Completed with a visible tool error","usage":{"input_tokens":8,"output_tokens":2}}}
+{"event":"result","result":{"conversation_id":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","status":"SUCCESS","response":"Completed with a visible tool error"}}

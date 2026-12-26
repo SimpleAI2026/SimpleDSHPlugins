@@ -25,7 +25,7 @@ const assistantResult = (text = '已完成') => ({
   output: { records: [{ type: 'event', event: { type: 'assistant/message', data: { message: { content: [{ type: 'text', text }] } } } }] },
 });
 
-async function setupHost(t, { sessionController = {} } = {}) {
+async function setupHost(t, { sessionController = {}, services: extraServices = {}, config = {} } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), 'mc-novel-state-'));
   t.after(() => rm(stateDir, { recursive: true, force: true, maxRetries: 2 }));
   const tools = new Map();
@@ -43,6 +43,7 @@ async function setupHost(t, { sessionController = {} } = {}) {
     return entry;
   }
   const services = {
+    ...extraServices,
     connection: {
       fetch: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path); } },
     },
@@ -94,7 +95,7 @@ async function setupHost(t, { sessionController = {} } = {}) {
     inject() {},
   };
   const mod = await import(hostUrl);
-  await mod.apply(ctx, { stateDir, outputDir: join(stateDir, 'output'), channels: [] });
+  await mod.apply(ctx, { stateDir, outputDir: join(stateDir, 'output'), channels: [], ...config });
   t.after(() => { for (const fn of cleanups.reverse()) fn(); });
   async function callApi(action, payload = {}) {
     const route = routes.get('/api/mycreator');
@@ -921,4 +922,149 @@ test('模板总纲预览只读：内置标识返回正文，未知标识拒绝�
   }
   assert.deepEqual((await host.callApi('novel_library_list')).data.works, []);
   assert.deepEqual(host.sessionCreates, []);
+});
+
+/* AI 协作模型：小说阶段投递前应用 */
+
+function agentModelServices({ order = [], validate, resolve } = {}) {
+  const selections = [];
+  const agent = {
+    model: {
+      current: () => selections.at(-1),
+      select: (selection) => { order.push('select'); selections.push({ ...selection }); },
+    },
+  };
+  const llm = {
+    listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek 账号' }],
+    listModels: async () => [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }, { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner' }],
+    resolveModelInfo: async (_provider, model) => ({
+      reasoning: {
+        efforts: model === 'deepseek-chat' ? [{ id: 'off', name: 'Off' }, { id: 'high', name: 'High' }] : [{ id: 'max', name: 'Max' }],
+        defaultEffort: model === 'deepseek-chat' ? 'high' : 'max',
+      },
+    }),
+    resolveCallConfig: async (selection) => {
+      order.push('validate');
+      if (validate) return validate(selection);
+      return selection;
+    },
+  };
+  const resolveAgent = async (sessionId) => {
+    order.push(`resolve:${sessionId}`);
+    if (resolve) return resolve(sessionId);
+    return { agent };
+  };
+  return { agent, llm, resolveAgent, selections, order };
+}
+
+function agentModelHost(t, driver, model, config) {
+  const basePrompt = driver.controller.prompt;
+  return setupHost(t, {
+    sessionController: {
+      ...driver.controller,
+      prompt: async (request, signal) => {
+        model.order.push('prompt');
+        return basePrompt(request, signal);
+      },
+      ...(model.resolveAgent ? { resolveAgent: model.resolveAgent } : {}),
+    },
+    services: model.llm ? { llm: model.llm } : {},
+    config,
+  });
+}
+
+test('小说流水线每个阶段投递前应用 AI 模型偏好，运行中更换只影响下一次派发', async (t) => {
+  const ws = await mkdtemp(join(tmpdir(), 'mc-novel-agent-model-'));
+  t.after(() => rm(ws, { recursive: true, force: true }));
+  const driver = createSessionDriver();
+  const model = agentModelServices({ order: [] });
+  const host = await agentModelHost(t, driver, model, { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' });
+  await scaffoldReady(host, ws);
+  driver.state.onDraft = async ({ runDir }) => {
+    const saved = await host.callApi('config', { patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-reasoner', agentReasoningEffort: 'max' } });
+    assert.equal(saved.data.ok, true, JSON.stringify(saved.data.error));
+    await writeFile(join(runDir, 'draft.md'), goodDraft(), 'utf8');
+  };
+
+  const started = await host.callApi('novel_run_start', { novelId: NOVEL_ID, runAction: 'write_next', chapter: 1, sessionId: SESSION_ID });
+  assert.equal(started.data.ok, true, JSON.stringify(started.data.error));
+  const run = await pollRun(host, started.data.run.runId, ['awaiting_commit', 'failed']);
+  assert.equal(run.status, 'awaiting_commit', JSON.stringify(run.error));
+  assert.equal(driver.prompts.length, 2);
+  assert.deepEqual(model.selections, [
+    { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' },
+    { provider: 'deepseek-account', model: 'deepseek-reasoner', reasoningEffort: 'max' },
+  ]);
+  assert.deepEqual(model.order, [
+    'validate', `resolve:${SESSION_ID}`, 'select', 'prompt',
+    'validate', `resolve:${SESSION_ID}`, 'select', 'prompt',
+  ]);
+});
+
+test('小说流水线从失败阶段恢复时应用当前 AI 模型偏好', async (t) => {
+  const ws = await mkdtemp(join(tmpdir(), 'mc-novel-agent-model-resume-'));
+  t.after(() => rm(ws, { recursive: true, force: true }));
+  const driver = createSessionDriver();
+  const model = agentModelServices({ order: [] });
+  const host = await agentModelHost(t, driver, model, { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' });
+  await scaffoldReady(host, ws);
+  driver.state.onDraft = async () => { /* 不写 draft.md，让起草阶段失败 */ };
+
+  const started = await host.callApi('novel_run_start', { novelId: NOVEL_ID, runAction: 'write_next', chapter: 1, sessionId: SESSION_ID });
+  const runId = started.data.run.runId;
+  const failed = await pollRun(host, runId, ['failed']);
+  assert.equal(failed.error.code, 'novel_artifact_missing');
+  assert.deepEqual(model.selections, [{ provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' }]);
+
+  const saved = await host.callApi('config', { patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-reasoner', agentReasoningEffort: '' } });
+  assert.equal(saved.data.ok, true, JSON.stringify(saved.data.error));
+  driver.state.onDraft = null;
+  const resumed = await host.callApi('novel_run_resume', { novelId: NOVEL_ID, runId });
+  assert.equal(resumed.data.ok, true, JSON.stringify(resumed.data.error));
+  const run = await pollRun(host, runId, ['awaiting_commit', 'failed']);
+  assert.equal(run.status, 'awaiting_commit', JSON.stringify(run.error));
+  assert.deepEqual(model.selections, [
+    { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' },
+    { provider: 'deepseek-account', model: 'deepseek-reasoner' },
+  ]);
+  assert.equal(Object.hasOwn(model.selections[1], 'reasoningEffort'), false);
+});
+
+test('小说流水线应用 AI 模型偏好失败时阶段标记失败且不投递', async (t) => {
+  const ws = await mkdtemp(join(tmpdir(), 'mc-novel-agent-model-fail-'));
+  t.after(() => rm(ws, { recursive: true, force: true }));
+  const driver = createSessionDriver();
+  const model = agentModelServices({
+    order: [],
+    validate: () => { throw Object.assign(new Error('UNSUPPORTED_REASONING_EFFORT'), { code: 'UNSUPPORTED_REASONING_EFFORT' }); },
+  });
+  const host = await agentModelHost(t, driver, model, { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' });
+  await scaffoldReady(host, ws);
+
+  const started = await host.callApi('novel_run_start', { novelId: NOVEL_ID, runAction: 'write_next', chapter: 1, sessionId: SESSION_ID });
+  const failed = await pollRun(host, started.data.run.runId, ['failed']);
+  assert.equal(failed.currentStage, 'draft');
+  assert.equal(failed.error.code, 'novel_agent_model_unavailable');
+  assert.match(failed.error.message, /UNSUPPORTED_REASONING_EFFORT/);
+  assert.deepEqual(driver.prompts, []);
+  assert.equal(existsSync(join(ws, '正文', '第001章.md')), false);
+});
+
+test('DSH 缺少会话模型选择能力时小说阶段降级使用会话自身模型并照常派发', async (t) => {
+  const ws = await mkdtemp(join(tmpdir(), 'mc-novel-agent-model-degrade-'));
+  t.after(() => rm(ws, { recursive: true, force: true }));
+  const driver = createSessionDriver();
+  const order = [];
+  const basePrompt = driver.controller.prompt;
+  const host = await setupHost(t, {
+    sessionController: { ...driver.controller, prompt: async (request, signal) => { order.push('prompt'); return basePrompt(request, signal); } },
+    config: { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' },
+  });
+  await scaffoldReady(host, ws);
+
+  const started = await host.callApi('novel_run_start', { novelId: NOVEL_ID, runAction: 'write_next', chapter: 1, sessionId: SESSION_ID });
+  const run = await pollRun(host, started.data.run.runId, ['awaiting_commit', 'failed']);
+  assert.equal(run.status, 'awaiting_commit', JSON.stringify(run.error));
+  assert.equal(driver.prompts.length, 2);
+  assert.deepEqual(order, ['prompt', 'prompt']);
 });

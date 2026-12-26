@@ -119,6 +119,7 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
               </button>
             ))}
             {!busy && listing?.entries.length === 0 ? <div className="mc-empty-inline">{t('directoryEmpty')}</div> : null}
+            {!busy && failedListing ? <div className="mc-empty-inline">{t('directoryLoadFailed')}</div> : null}
             {busy ? <div className="mc-empty-inline">{t('workspaceLoading')}</div> : null}
           </div>
           {listing?.truncated ? <div className="mc-meta">{t('directoryTruncated')}</div> : null}
@@ -135,14 +136,14 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
               {t('createFolder')}
             </button>
           </div>
-          <div className="mc-modal-foot">
-            <span className="mc-meta">{t('chooseSaveDirectoryHint')}</span>
-            <div className="mc-row">
-              <button type="button" className="mc-btn" disabled={selecting} onClick={close}>{t('cancel')}</button>
-              <button type="button" className="mc-btn primary" disabled={busy || selecting || !listing || !!failedListing} onClick={() => void choose()}>
-                {selecting ? t('savingFiles') : t('selectThisDirectory')}
-              </button>
-            </div>
+        </div>
+        <div className="mc-modal-foot">
+          <span className="mc-meta">{t('chooseSaveDirectoryHint')}</span>
+          <div className="mc-row">
+            <button type="button" className="mc-btn" disabled={selecting} onClick={close}>{t('cancel')}</button>
+            <button type="button" className="mc-btn primary" disabled={busy || selecting || !listing || !!failedListing} onClick={() => void choose()}>
+              {selecting ? t('savingFiles') : t('selectThisDirectory')}
+            </button>
           </div>
         </div>
     </>

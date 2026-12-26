@@ -30,6 +30,38 @@ type InstallState =
 
 const IDLE: InstallState = { phase: 'idle' };
 
+function installMessagePresentation(outcome: InstallOutcome): { className: string; role: 'status' | 'alert' } {
+  if (outcome.kind === 'installed') return { className: 'is-ok', role: 'status' };
+  if (outcome.kind === 'failed') return { className: 'is-error', role: 'alert' };
+  return { className: 'is-status', role: 'status' };
+}
+
+function CopyCommandButton({ command }: { command: string }) {
+  const feedbackId = useId();
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copy = async () => {
+    try {
+      const writeText = navigator.clipboard?.writeText;
+      if (typeof writeText !== 'function') throw new Error('Clipboard writeText unavailable');
+      await writeText.call(navigator.clipboard, command);
+      setStatus('copied');
+    } catch {
+      setStatus('failed');
+    }
+  };
+  return (
+    <>
+      <button type="button" className="s500-install-copy" aria-describedby={status === 'failed' ? feedbackId : undefined}
+        onClick={() => void copy()}>
+        {status === 'copied' ? '已复制' : '复制'}
+      </button>
+      {status === 'failed' ? (
+        <span id={feedbackId} className="s500-copy-error" role="status">复制失败，请手动选择命令</span>
+      ) : null}
+    </>
+  );
+}
+
 function InstallPanel({
   plugin,
   state,
@@ -44,16 +76,8 @@ function InstallPanel({
   onCancel: () => void;
 }) {
   const info = installInfoFor(plugin.id);
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = async (cmd: string) => {
-    try {
-      await navigator.clipboard.writeText(cmd);
-      setCopied(cmd);
-    } catch {
-      setCopied(null);
-    }
-  };
   const outcome = state.phase === 'done' ? state.outcome : null;
+  const message = outcome ? installMessagePresentation(outcome) : null;
   const showCommands = !managerAvailable || (outcome !== null && outcome.kind !== 'installed');
   return (
     <div className="s500-install-panel" role="group" aria-label={`${plugin.name} 的安装`}>
@@ -81,11 +105,8 @@ function InstallPanel({
               正在安装 <code>{info.installSpec}</code>…
             </p>
           ) : null}
-          {outcome ? (
-            <p
-              className={`s500-install-msg ${outcome.kind === 'installed' ? 'is-ok' : 'is-error'}`}
-              role={outcome.kind === 'installed' ? 'status' : 'alert'}
-            >
+          {outcome && message ? (
+            <p className={`s500-install-msg ${message.className}`} role={message.role}>
               {outcome.kind === 'installed'
                 ? `已安装${outcome.bundle ? ` ${outcome.bundle}` : ''}${outcome.version ? `@${outcome.version}` : ''}。${
                     outcome.restartRequired ? '需要重启 DSH 后生效。' : ''
@@ -101,9 +122,7 @@ function InstallPanel({
               {info.installCommands.map((cmd) => (
                 <li key={cmd}>
                   <code>{cmd}</code>
-                  <button type="button" className="s500-install-copy" onClick={() => copy(cmd)}>
-                    {copied === cmd ? '已复制' : '复制'}
-                  </button>
+                  <CopyCommandButton command={cmd} />
                 </li>
               ))}
             </ul>
@@ -142,17 +161,7 @@ function PluginDetailModal({
   returnFocusTo: HTMLElement | null;
   onClose: () => void;
 }) {
-  const [copied, setCopied] = useState<string | null>(null);
   const info = installInfoFor(plugin.id);
-
-  const copy = async (cmd: string) => {
-    try {
-      await navigator.clipboard.writeText(cmd);
-      setCopied(cmd);
-    } catch {
-      setCopied(null);
-    }
-  };
 
   return (
     <MarketDialog entry={plugin} opener={returnFocusTo} onClose={onClose}>
@@ -218,9 +227,7 @@ function PluginDetailModal({
                 {info.installCommands.map((cmd) => (
                   <li key={cmd}>
                     <code>{cmd}</code>
-                    <button type="button" className="s500-install-copy" onClick={() => copy(cmd)}>
-                      {copied === cmd ? '已复制' : '复制'}
-                    </button>
+                    <CopyCommandButton command={cmd} />
                   </li>
                 ))}
               </ul>

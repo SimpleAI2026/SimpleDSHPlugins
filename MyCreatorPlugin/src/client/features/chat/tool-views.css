@@ -27,3 +27,7 @@
 }
 .mc-tool-row .mc-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(148, 163, 184, 0.14)); }
 .mc-tool-row .mc-btn:focus-visible { outline: 2px solid var(--dsw-alias-interactive-border-focus, #38bdf8); outline-offset: 2px; }
+.mc-tool-row.mc-tool-row--error {
+  border-color: var(--dsw-alias-state-error-primary, #f87171);
+  background: rgba(248, 113, 113, 0.1);
+}

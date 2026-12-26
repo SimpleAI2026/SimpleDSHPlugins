@@ -122,12 +122,46 @@
 .mc-novel-library-dialog .mc-modal-foot { flex-shrink: 0; }
 .mc-novel-library-dialog-actions { justify-content: flex-end; margin-inline-start: auto; }
 .mc-novel-library-field { display: grid; min-width: 0; justify-items: start; gap: var(--mc-space-2); }
+.mc-novel-library-field > .mc-input { width: 100%; }
 .mc-novel-library-field p { margin: 0; }
 .mc-novel-template-shelf,
 .mc-novel-create-fields { display: grid; min-width: 0; gap: var(--mc-space-3); }
 .mc-novel-template-shelf > h2,
 .mc-novel-create-fields > h2 { margin: 0; font-size: 16px; }
 .mc-novel-template-shelf > p { margin: 0; }
+.mc-novel-template-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-2);
+  min-width: 0;
+}
+.mc-novel-template-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mc-space-2);
+  min-height: 34px;
+  padding: var(--mc-space-1) var(--mc-space-3);
+  border: 1px solid var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  background: var(--mc-surface);
+  color: var(--mc-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.mc-novel-template-tab:hover { background: var(--mc-hover); }
+.mc-novel-template-tab:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; }
+.mc-novel-template-tab.active {
+  background: var(--mc-active);
+  border-color: var(--mc-focus);
+  font-weight: 600;
+}
+.mc-novel-template-tab-count { color: var(--mc-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .mc-novel-template-tab { min-height: 38px; padding-inline: var(--mc-space-2); }
+}
 .mc-novel-template-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));
@@ -176,10 +210,12 @@
 .mc-novel-target-option > span { display: grid; min-width: 0; }
 .mc-novel-target-option:focus-within { outline: 2px solid var(--mc-focus); outline-offset: -2px; }
 .mc-novel-library-path { color: var(--mc-text); overflow-wrap: anywhere; }
-.mc-novel-library-cover-settings { display: flex; align-items: start; gap: var(--mc-space-4); flex-wrap: wrap; }
+.mc-novel-library-cover-settings { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--mc-space-4); align-items: start; }
+@media (max-width: 520px) {
+  .mc-novel-library-cover-settings { grid-template-columns: minmax(0, 1fr); }
+}
 .mc-novel-library-preview { display: grid; gap: var(--mc-space-2); width: min(100%, 160px); }
 .mc-novel-library-preview .mc-novel-library-cover { aspect-ratio: 3 / 4; border-radius: var(--mc-radius-md); }
-.mc-novel-library-cover-settings input[type='file'] { max-width: 100%; }
 
 .mc-novel-library-reader { width: min(820px, 100%); height: min(760px, 85vh); }
 .mc-novel-library-reader .mc-modal-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

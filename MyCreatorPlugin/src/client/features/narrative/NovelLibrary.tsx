@@ -1,6 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { NovelTemplateOption } from '../../../shared/novel-template.ts';
+import { isScriptNovelTemplate, type NovelTemplateOption } from '../../../shared/novel-template.ts';
 import { NovelCoverArt, NovelCoverSettings, novelCoverDataUrl } from './NovelCoverSettings.tsx';
+import {
+  NOVEL_TEMPLATE_SHELF_TABS, filterNovelTemplatesByTab, templateTabLabelKey, type NovelTemplateShelfTab,
+} from './novel-template-filter.ts';
 import { TrashIcon } from '../../ui/Icons.tsx';
 import { NovelCreateDialog } from './NovelCreateDialog.tsx';
 import { NovelDeleteDialog } from './NovelDeleteDialog.tsx';
@@ -69,7 +72,7 @@ function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onO
       </button>
       {hasStats ? (
         <div className="mc-meta mc-novel-library-summary">
-          <span>{formatNovelText(t('novelLibraryCountChapters'), { n: work.chapterCount! })}</span>
+          <span>{formatNovelText(t(isScriptNovelTemplate(work.templateId) ? 'novelLibraryCountEpisodes' : 'novelLibraryCountChapters'), { n: work.chapterCount! })}</span>
           <span aria-hidden="true">·</span>
           <span>{formatNovelText(t('novelLibraryCountWords'), { n: work.totalWords! })}</span>
         </div>
@@ -100,6 +103,7 @@ function NovelTemplateShelf({ t, call, works, onOpenTemplate }: NovelLibraryBrid
   const heading = useId();
   const [catalog, setCatalog] = useState<{ state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; templates: NovelTemplateOption[] }>({ state: 'loading' });
   const [revision, setRevision] = useState(0);
+  const [tab, setTab] = useState<NovelTemplateShelfTab>('all');
   useEffect(() => {
     const controller = new AbortController();
     void call('novel_library_templates', undefined, controller.signal).then((response) => {
@@ -128,19 +132,34 @@ function NovelTemplateShelf({ t, call, works, onOpenTemplate }: NovelLibraryBrid
         </div>
         <button type="button" className="mc-btn" onClick={() => { setCatalog({ state: 'loading' }); setRevision((current) => current + 1); }}>{t('retry')}</button>
       </div> : null}
-      {catalog.state === 'ready' ? <div className="mc-novel-template-grid">
-        {catalog.templates.map((template) => (
-          <button type="button" key={template.id} className="mc-novel-library-card mc-novel-template-card" aria-label={t(template.labelKey)}
-            aria-describedby={`${heading}-${template.id}`} onClick={() => onOpenTemplate(template)}>
-            <strong>{t(template.labelKey)}</strong>
-            <span className="mc-novel-template-tag">{t(template.structureKey)}</span>
-            <span id={`${heading}-${template.id}`} className="mc-meta">{t(template.descriptionKey)}</span>
-            <span className="mc-novel-library-open-hint" aria-hidden="true">
-              {t(used.has(template.id) ? 'novelLibraryContinueWriting' : 'novelLibraryUseTemplate')} <span>→</span>
-            </span>
-          </button>
-        ))}
-      </div> : null}
+      {catalog.state === 'ready' ? <>
+        <div className="mc-novel-template-tabs" role="group" aria-label={t('novelTemplateFilterGroup')}>
+          {NOVEL_TEMPLATE_SHELF_TABS.map((item) => {
+            const active = tab === item;
+            return (
+              <button type="button" key={item} aria-pressed={active} data-template-tab={item}
+                className={active ? 'mc-novel-template-tab active' : 'mc-novel-template-tab'}
+                onClick={() => setTab(item)}>
+                <span>{t(templateTabLabelKey(item))}</span>
+                <span className="mc-novel-template-tab-count">{filterNovelTemplatesByTab(catalog.templates, item).length}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mc-novel-template-grid">
+          {filterNovelTemplatesByTab(catalog.templates, tab).map((template) => (
+            <button type="button" key={template.id} className="mc-novel-library-card mc-novel-template-card" aria-label={t(template.labelKey)}
+              aria-describedby={`${heading}-${template.id}`} onClick={() => onOpenTemplate(template)}>
+              <strong>{t(template.labelKey)}</strong>
+              <span className="mc-novel-template-tag">{t(template.structureKey)}</span>
+              <span id={`${heading}-${template.id}`} className="mc-meta">{t(template.descriptionKey)}</span>
+              <span className="mc-novel-library-open-hint" aria-hidden="true">
+                {t(used.has(template.id) ? 'novelLibraryContinueWriting' : 'novelLibraryUseTemplate')} <span>→</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </> : null}
     </section>
   );
 }

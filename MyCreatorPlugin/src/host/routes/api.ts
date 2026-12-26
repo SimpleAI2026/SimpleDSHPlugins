@@ -5,6 +5,7 @@ import { runPreflight } from '../workspace/preflight.ts';
 import { revealDirectory } from '../media/artifacts.ts';
 import { buildGameHtml, exportGameZip, importGameAsset, readWorkspaceText, resolveInsideRoot, scanWorkspace, scaffoldProject, writeWorkspaceText } from '../workspace/projects.ts';
 import { generateDirectText, listDirectTextModels } from '../llm/direct-text.ts';
+import { agentModelPreference, applyAgentModel, listAgentModels } from '../llm/agent-model.ts';
 import type { InspirationStore } from '../inspiration/store.ts';
 import { materializeSessionImages } from '../session/attachments.ts';
 import { COLLABORATION_SESSION_WAIT_MS, isDshSessionWaitDeadline } from '../session/wait-budget.ts';
@@ -79,6 +80,7 @@ export function createRouteHandler({
   diag,
   configStore,
   submissions,
+  autoSave,
   uiBridge,
   inspiration,
   novel,
@@ -92,6 +94,7 @@ export function createRouteHandler({
   diag: { registered: boolean; error: string | null; connection: boolean };
   configStore: any;
   submissions: any;
+  autoSave?: any;
   uiBridge: any;
   inspiration: InspirationStore;
   novel: any;
@@ -191,6 +194,8 @@ export function createRouteHandler({
         }
         case 'llm_models':
           return json({ ok: true, ...await listDirectTextModels(ctx) });
+        case 'agent_models':
+          return json({ ok: true, ...await listAgentModels(ctx) });
         case 'llm_generate':
           return json({ ok: true, result: await generateDirectText(ctx, body, request.signal) });
         case 'media_preferences':
@@ -214,7 +219,14 @@ export function createRouteHandler({
         case 'generate': {
           try {
             const submission = await submissions.generate(body.submissionId);
-            return json({ ok: true, submission, task: submission.task });
+            try {
+              autoSave?.start(body.submissionId);
+            } catch {
+              /* 后台等待启动失败不影响已受理的生成结果 */
+            }
+            // 返回最新视图（含刚写入的 save.status = saving），客户端才不会把已完成的同步任务当作无需轮询。
+            const current = await submissions.get(body.submissionId, { refresh: false });
+            return json({ ok: true, submission: current, task: current.task });
           } catch (error: any) {
             const failure = ACTION_FAILURE(error);
             // 只透传：上游可能已受理才标「待核实」，确定性失败保持可重试（A1）
@@ -545,6 +557,8 @@ export function createRouteHandler({
           const requestId = typeof body.requestId === 'string' && body.requestId.trim()
             ? body.requestId.trim()
             : randomUUID();
+          // 投递前把目标会话的会话内模型选择设为已保存偏好；失败时不投递。
+          await applyAgentModel(ctx, sessionId, agentModelPreference(media.getConfig()));
           await controller.prompt({
             requestId,
             sessionId,

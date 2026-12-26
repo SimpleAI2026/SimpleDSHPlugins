@@ -6,7 +6,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { FIRST_CHAPTER_OUTLINE_PATH, type NovelTemplateMetadata } from '../../shared/novel-template.ts';
+import { FIRST_CHAPTER_OUTLINE_PATH, scriptTemplateMeta, type NovelTemplateMetadata } from '../../shared/novel-template.ts';
+import { cloneScriptBookProfile } from '../../shared/novel-script.ts';
 import { createInitialNovelState, isProjectionFile, readNovelState, stateFile, tryReadNovelState, writeAtomic } from './store.ts';
 import { buildProjectionFiles } from './projection.ts';
 import { validateNovelState, type NovelState } from './schema.ts';
@@ -88,6 +89,15 @@ function novelTemplates(title: string): Array<[string, string]> {
 /** 纯生成：书库创建自行验证并非覆盖式发布；不读取或写入所选目录。 */
 export function initialNovelSkeleton(title: string, createdAt: string, { templateId, templateVersion }: NovelTemplateMetadata = {}): Array<[string, string]> {
   const state = createInitialNovelState(title);
+  const scriptMeta = templateId === undefined ? undefined : scriptTemplateMeta(templateId);
+  if (scriptMeta) {
+    state.book.script = cloneScriptBookProfile(scriptMeta.bookProfile);
+    state.book.min_words_per_chapter = scriptMeta.minWordsPerChapter;
+    state.book.context_budget_chars = scriptMeta.contextBudgetChars;
+    state.book.target_words_per_chapter = scriptMeta.durationTier === '15-30s'
+      ? (scriptMeta.minWordsPerChapter === 80 ? 220 : 380)
+      : scriptMeta.durationTier === '5m' ? 1700 : 3400;
+  }
   const projection = buildProjectionFiles(null, state, createdAt);
   return [
     ...(templateId === undefined ? novelTemplates(title) : novelTemplateFiles(title, templateId, templateVersion)),

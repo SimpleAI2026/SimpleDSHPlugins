@@ -49,6 +49,7 @@ export function NovelCoverSettings({ t, call, work, onClose, onSaved }: NovelLib
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const fileReader = useRef<AbortController | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const writing = useRef(false);
   const mounted = useRef(false);
 
@@ -134,14 +135,14 @@ export function NovelCoverSettings({ t, call, work, onClose, onSaved }: NovelLib
             <span className="mc-meta">{t(showCurrent ? 'novelLibrarySavedCover' : 'novelLibraryCoverPreview')}</span>
           </div>
           <div className="mc-novel-library-field">
-            <label className="mc-novel-library-field">
-              <span>{t(cover || work.hasCover ? 'novelLibraryReplaceCover' : 'novelLibraryUploadCover')}</span>
-              <input type="file" accept={LOCAL_IMAGE_MIME_TYPES.join(',')} disabled={saving} onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (file) void selectFile(file);
-              }} />
-            </label>
+            <button type="button" className="mc-btn" disabled={saving} onClick={() => fileRef.current?.click()}>
+              {t(cover || work.hasCover ? 'novelLibraryReplaceCover' : 'novelLibraryUploadCover')}
+            </button>
+            <input ref={fileRef} type="file" hidden accept={LOCAL_IMAGE_MIME_TYPES.join(',')} disabled={saving} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void selectFile(file);
+            }} />
             <p className="mc-meta">{t('novelLibraryCoverLimits')}</p>
             {loading || selecting || (draft && !draft.decoded) ? <p role="status" className="mc-meta">{t('novelLibraryCoverLoading')}</p> : null}
           </div>

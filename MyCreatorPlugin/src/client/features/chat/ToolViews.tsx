@@ -31,7 +31,7 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
       : (phase === 'result' ? (ok ? `${t('toolOpenOk')}${mode ? ` (${mode})` : ''}` : t('toolOpenNoClient')) : t('toolOpening'));
 
     return (
-      <div className="mc-tool-row" data-tool={toolName}>
+      <div className={`mc-tool-row${phase === 'result' && !ok ? ' mc-tool-row--error' : ''}`} data-tool={toolName}>
         {styles}
         <span>✦</span>
         <span>{label}</span>
@@ -53,7 +53,7 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
     const summary = meta?.summary || (failed ? t('toolGenerateFailed') : phase === 'result' ? t('toolDone') : t('toolCalling'));
 
     return (
-      <div className="mc-tool-row" data-tool={toolName}>
+      <div className={`mc-tool-row${failed ? ' mc-tool-row--error' : ''}`} data-tool={toolName}>
         {styles}
         <span>{toolName === 'mycreator_video' ? '▶' : '◈'}</span>
         <span>{summary}</span>
@@ -74,7 +74,7 @@ export function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }: To
     const label = phase !== 'result' ? t('toolProjectRunning')
       : failed ? `${t('toolProjectFailed')}${meta?.error ? `: ${meta.error}` : ''}` : t('toolProjectDone');
     return (
-      <div className="mc-tool-row" data-tool={toolName}>
+      <div className={`mc-tool-row${failed ? ' mc-tool-row--error' : ''}`} data-tool={toolName}>
         {styles}
         <span>⌘</span>
         <span>{label}</span>

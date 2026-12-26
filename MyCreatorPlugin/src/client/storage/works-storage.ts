@@ -4,19 +4,10 @@ const WORKS_KEY = 'mycreator.works.v1';
 const HIDDEN_CHAT_KEY = 'mycreator.hidden_chat.v1';
 const MODE_KEY = 'mycreator.active_mode.v1';
 const WORKSPACE_KEY = 'mycreator.active_workspace.v1';
-const APPEARANCE_KEY = 'mycreator.appearance.v1';
 const HANDOFF_KEY = 'mycreator.handoff.v1';
 const NOVEL_HANDOFF_KEY = 'mycreator.novel.handoff.v1';
 const MODE_VISIBILITY_KEY = 'mycreator.mode_visibility.v1';
 const INSPIRATION_FAVORITES_KEY = 'mycreator.inspiration_favorites.v1';
-
-export type Appearance = 'auto' | 'light' | 'dark';
-
-export const APPEARANCE_OPTIONS: Appearance[] = ['auto', 'light', 'dark'];
-
-export function normalizeAppearance(raw: unknown): Appearance {
-  return raw === 'light' || raw === 'dark' ? raw : 'auto';
-}
 
 export function createWorksStorage() {
   function safeStorage(): Storage | null {
@@ -192,8 +183,6 @@ export function createWorksStorage() {
     saveMode: (m: string) => savePref(MODE_KEY, m),
     loadWorkspace: () => loadPref(WORKSPACE_KEY, ''),
     saveWorkspace: (w: string) => savePref(WORKSPACE_KEY, w),
-    loadAppearance: (): Appearance => normalizeAppearance(loadPref(APPEARANCE_KEY, 'auto')),
-    saveAppearance: (a: Appearance) => savePref(APPEARANCE_KEY, a),
     loadModeVisibility,
     saveModeVisibility,
     loadInspirationFavorites,

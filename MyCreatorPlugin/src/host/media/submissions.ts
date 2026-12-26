@@ -165,6 +165,23 @@ export function createSubmissionStore(directory: string, media: any, {
     };
   }
 
+  /** 统一的保存状态视图：自动保存与手动保存对控制台提交和对话来源提交一致。 */
+  function saveView(entry: any) {
+    const auto = entry.autoSave;
+    if (auto?.status === 'saving') return { status: 'saving' };
+    const files = Array.isArray(entry.saved) ? entry.saved : [];
+    const failed = Array.isArray(entry.savedFailed) ? entry.savedFailed : [];
+    if (files.length > 0 && failed.length === 0) return { status: 'saved', dir: entry.savedDir || auto?.dir, files };
+    if (auto?.status === 'failed' || failed.length > 0) {
+      return {
+        status: 'failed',
+        error: String(auto?.status === 'failed' && auto.error ? auto.error : (failed[0]?.error || '保存失败')),
+        ...(files.length ? { dir: entry.savedDir || auto?.dir, files } : {}),
+      };
+    }
+    return { status: 'none' };
+  }
+
   function view(entry: any, includeSnapshot = false) {
     let state = entry.state;
     if (state === 'prepared' && existsSync(storedPaths(entry.id).claim)) state = active.has(entry.id) ? 'submitting' : 'unknown';
@@ -178,6 +195,7 @@ export function createSubmissionStore(directory: string, media: any, {
       createdAt: entry.createdAt,
       snapshotAvailable: true,
       task: entry.task ? trimTask(entry.task) : null,
+      save: saveView(entry),
       error: entry.error || (state === 'unknown' ? { code: 'submission_unknown', message: '提交结果待核实，请恢复查询，避免重复生成' } : null),
       ...(entry.context?.source === 'chat'
         ? {
@@ -450,8 +468,21 @@ export function createSubmissionStore(directory: string, media: any, {
     const run = (async () => {
       const result = await media.saveArtifacts(entry.task, { artifactIndex, outputDir, signal });
       if (artifactIndex === undefined) {
-        const ok = (result.saved || []).filter((item: any) => item.path && !item.error);
-        if (ok.length > 0 && entry.context?.source === 'chat') update(id, { saved: ok });
+        const items = Array.isArray(result.saved) ? result.saved : [];
+        const ok = items.filter((item: any) => item.path && !item.error);
+        const failed = items.filter((item: any) => item.error);
+        if (ok.length > 0 || failed.length > 0) {
+          const patch: Record<string, any> = {
+            saved: ok,
+            savedDir: result.dir,
+            savedFailed: failed.map((item: any) => ({ index: item.index, error: item.error })),
+          };
+          // 若仍处于 saving（例如手动保存先行完成），将其结算为已保存；其它状态不触碰。
+          if (entry.autoSave?.status === 'saving' && ok.length > 0 && failed.length === 0) {
+            patch.autoSave = { status: 'saved', dir: result.dir, files: ok, at: Date.now() };
+          }
+          update(id, patch);
+        }
       }
       return result;
     })();
@@ -483,8 +514,36 @@ export function createSubmissionStore(directory: string, media: any, {
     return entries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, limit).map((entry) => view(entry));
   }
 
+  /** 仍在进行中、由控制台发起的提交（插件重启后据此恢复后台等待）。 */
+  function listPendingConsole() {
+    const entries: any[] = [];
+    const seen = new Set<string>();
+    for (const source of new Set([directory, legacyDirectory])) {
+      if (!source || !existsSync(source)) continue;
+      for (const name of readdirSync(source)) {
+        if (!name.endsWith('.json') || seen.has(name)) continue;
+        seen.add(name);
+        try {
+          const entry = decodeRecord(readFileSync(join(source, name), 'utf8'));
+          if (!entry?.id || !entry.snapshot || !entry.task) continue;
+          const pending = PENDING_STATUSES.has(entry.task.status);
+          const interruptedSave = entry.autoSave?.status === 'saving';
+          if (!pending && !interruptedSave) continue;
+          if (entry.context?.source === 'chat') continue;
+          if (source !== directory && entry.snapshotVersion === 2) continue;
+          entries.push(entry);
+        } catch {
+          /* ignore unreadable record */
+        }
+      }
+    }
+    return entries;
+  }
+
   return {
-    prepare, generate, get, task, save, listChat, referenceForEdit,
+    prepare, generate, get, task, save, listChat, listPendingConsole, referenceForEdit,
+    entry: (id: string) => read(id),
+    setAutoSave: (id: string, autoSave: Record<string, any> | undefined) => update(id, { autoSave }),
     stageReference: privateAssets.stageReference,
     discardReferenceLease: privateAssets.discardReferenceLease,
   };

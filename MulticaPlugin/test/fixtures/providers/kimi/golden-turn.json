@@ -1,0 +1,19 @@
+{
+  "responses": {
+    "initialize": [
+      "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":1,\"agentInfo\":{\"name\":\"Kimi Code CLI\",\"version\":\"0.33.0\"}}}"
+    ],
+    "session/new": [
+      "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"ses-golden\",\"update\":{\"sessionUpdate\":\"available_commands_update\",\"availableCommands\":[{\"name\":\"help\"}]}}}",
+      "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"sessionId\":\"ses-golden\",\"models\":{\"currentModelId\":\"kimi-code/k3\",\"availableModels\":[{\"modelId\":\"kimi-code/k3\",\"name\":\"K3\"}]}}}",
+      "{\"jsonrpc\":\"2.0\",\"id\":999,\"result\":{\"late\":\"unknown-id-must-be-ignored\"}}"
+    ],
+    "session/prompt": [
+      "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"ses-golden\",\"update\":{\"sessionUpdate\":\"agent_thought_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Plan the edit\"}}}}",
+      "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"ses-golden\",\"update\":{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"g-call-1\",\"title\":\"Write file: notes.txt\",\"kind\":\"edit\",\"rawInput\":{\"path\":\"notes.txt\",\"content\":\"hi\"}}}}",
+      "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"ses-golden\",\"update\":{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"g-call-1\",\"status\":\"completed\",\"rawOutput\":\"wrote 2 bytes\"}}}",
+      "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"ses-golden\",\"update\":{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Saved notes.txt\"}}}}",
+      "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"stopReason\":\"end_turn\",\"usage\":{\"inputTokens\":50,\"outputTokens\":12,\"totalTokens\":62}}}"
+    ]
+  }
+}

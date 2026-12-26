@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-25
+goal: 顶栏不再渲染品牌标题；用户可通过统一 Modal 新建并切换 Workspace；新初始化及可识别的内置默认 Workspace 使用
+  default 名称，现有 Host 工具与数据边界保持兼容。

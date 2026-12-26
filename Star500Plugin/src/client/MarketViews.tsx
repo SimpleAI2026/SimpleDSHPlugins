@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { formatStars, isSafeHttpUrl } from './filter.ts';
 
 type RankedEntry = { id: string; rank: number; name: string; stars: number };
@@ -15,13 +15,50 @@ export function StarCount({ stars, exact = false }: { stars: number; exact?: boo
   );
 }
 
+function ExternalLinkIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M5 11 11 5M5.5 5H11v5.5" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="m4.5 4.5 7 7m0-7-7 7" />
+    </svg>
+  );
+}
+
+export function BackIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+      strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M13 8H3m4-4L3 8l4 4" />
+    </svg>
+  );
+}
+
 export function ExternalLink({ href, name, showUrl = false }: { href: string; name: string; showUrl?: boolean }) {
   if (!isSafeHttpUrl(href)) return null;
   return (
     <a className={`s500-link${showUrl ? ' s500-modal-repo' : ''}`} href={href} target="_blank"
       rel="noopener noreferrer" aria-label={`${name} 的 GitHub 仓库`}>
-      {showUrl ? href : 'GitHub 仓库'} ↗
+      <span>{showUrl ? href : 'GitHub 仓库'}</span><ExternalLinkIcon />
     </a>
+  );
+}
+
+function NameWithBreaks({ name }: { name: string }) {
+  return (
+    <>
+      {name.split(/(?<=[/#_-])/).map((part, index) => (
+        <Fragment key={index}>{part}<wbr /></Fragment>
+      ))}
+    </>
   );
 }
 
@@ -52,7 +89,7 @@ export function MarketCard({ entry, description, href, meta, action, children, o
       }}>
       <header className="s500-card-head">
         <RankBadge rank={entry.rank} />
-        <h3 className="s500-name" title={entry.name}>{entry.name}</h3>
+        <h3 className="s500-name" title={entry.name}><NameWithBreaks name={entry.name} /></h3>
         {action}
       </header>
       <div className="s500-meta">{meta}</div>
@@ -122,7 +159,7 @@ export function MarketDialog({ entry, opener, fallback, onClose, children }: {
           <RankBadge rank={entry.rank} />
           <h3 className="s500-modal-title" id={titleId}>{entry.name}</h3>
           <button ref={closeRef} type="button" className="s500-modal-close" aria-label="关闭详情" onClick={onClose}>
-            <span aria-hidden="true">×</span>
+            <CloseIcon />
           </button>
         </header>
         <div className="s500-modal-body">{children}</div>

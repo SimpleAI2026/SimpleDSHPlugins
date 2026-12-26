@@ -61,8 +61,9 @@ export function mergeSubmissionWorks(current: any[], submission: any): any[] {
     recoveryRequired: submission.state === 'unknown',
     error: task?.error || submission.error || null,
     billing: task?.billing || null,
-    queryError: task?.queryError || null,
+  queryError: task?.queryError || null,
   };
+  if (submission.save && typeof submission.save === 'object') patch.save = submission.save;
   // 缺少任务信息时不得清空已有产物与任务标识（A7）
   if (hasTask && task.id) patch.taskId = task.id;
   if (hasTask && Array.isArray(task.artifacts) && task.artifacts.length > 0) {

@@ -8,6 +8,7 @@ import { createConfigStore } from './config/store.ts';
 import { createMediaPreferencesStore, mediaProfileStateDir } from './config/media-preferences.ts';
 import { createMediaService } from './media/service.ts';
 import { createSubmissionStore } from './media/submissions.ts';
+import { createAutoSave } from './media/auto-save.ts';
 import { createPrivateAssetStore } from './media/private-assets.ts';
 import { createUiBridge } from './ui/bridge.ts';
 import { registerRoutes } from './routes/register.ts';
@@ -17,6 +18,7 @@ import { registerOutlineGuard } from './hooks/outline-guard.ts';
 import { createNovelService } from './novel/service.ts';
 import { createNovelLibrary } from './novel/library.ts';
 import { createNovelSessions } from './novel/sessions.ts';
+import { agentModelPreference, applyAgentModel } from './llm/agent-model.ts';
 import { NovelError } from './novel/errors.ts';
 import { assertNovelPipelineTree } from './novel/files.ts';
 
@@ -72,6 +74,8 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
     privateAssets: createPrivateAssetStore(join(mediaStateDir, 'references')),
     legacyDirectory: configStore.submissionsDir,
   });
+  const autoSave = createAutoSave({ ctx, media, submissions, isEnabled: () => media.getConfig().autoSaveEnabled !== false });
+  ctx.effect(() => () => autoSave.dispose(), 'mycreator: auto-save cleanup');
   const uiBridge = createUiBridge();
   const host = ctx as any;
   const novelLibrary = createNovelLibrary({
@@ -100,12 +104,20 @@ export async function apply(ctx: Context, rawConfig: MyCreatorPluginConfig = {})
       const current = await novelLibrary.resolve(work.novelId, { write: true });
       assertNovelPipelineTree(current.path);
     },
+    async applyAgentModel(sessionId) {
+      await applyAgentModel(ctx, sessionId, agentModelPreference(media.getConfig()));
+    },
   });
 
   registerBundledSkills(ctx, packageRoot);
   registerOutlineGuard(ctx);
   registerTools({ ctx, media, submissions, uiBridge, novel, novelLibrary, novelSessions, getDefaultWorkspace });
-  registerRoutes({ ctx, media, diag, configStore, submissions, uiBridge, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace, packageRoot });
+  registerRoutes({ ctx, media, diag, configStore, submissions, autoSave, uiBridge, novel, novelLibrary, novelSessions, mediaPreferences, getDefaultWorkspace, packageRoot });
+  try {
+    autoSave.resumePending();
+  } catch {
+    /* 恢复失败不影响插件启动；进行中的提交仍可通过客户端轮询刷新 */
+  }
 }
 
 export default { name, inject, Config, apply };

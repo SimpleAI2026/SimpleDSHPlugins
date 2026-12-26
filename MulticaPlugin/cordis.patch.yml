@@ -1,0 +1,25 @@
+- insert:
+    - id: multica
+      name: dsh-multica-plugin
+      config:
+        stateDir: ''
+        defaultWorkspaceName: default
+        defaultIssuePrefix: MUL
+        enabledProviders: [claude, codex, antigravity, kimi, dsh]
+        providerPaths: {}
+        dshProfileBundle: ''
+        globalMaxConcurrentRuns: 6
+        runtimeMaxConcurrentRuns: 3
+        agentMaxConcurrentRuns: 2
+        allowInPlace: false
+        isolatedAutonomy: false
+        eventPollMs: 1000
+        hiddenEventPollMs: 5000
+        runtimeProbeIntervalMs: 120000
+        runTimeoutMs: 0
+        processTerminateGraceMs: 2000
+        cleanupConfirmMs: 10000
+        eventBatchLimit: 200
+        runEventMaxBytes: 262144
+        rawLogRetentionDays: 30
+        locale: followDSH

@@ -1,6 +1,6 @@
 {
   "name": "dsh-star500-plugin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Star500Plugin: curated DeepSeek Harness plugins (GitHub Stars > 500) and read-only Skill and MCP repository markets (GitHub Stars > 1000).",

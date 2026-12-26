@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"thread-golden","turn":{"id":"turn-golden"}}}
+{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"thread-golden","turnId":"turn-golden","item":{"id":"call-1","type":"commandExecution","command":"git status"}}}
+{"jsonrpc":"2.0","method":"item/agentMessage/delta","params":{"threadId":"thread-golden","turnId":"turn-golden","itemId":"message-1","delta":"Implemented"}}
+{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"thread-golden","turnId":"turn-golden","item":{"id":"call-1","type":"commandExecution","aggregatedOutput":"PASS","exitCode":0}}}
+{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"thread-golden","turnId":"turn-golden","item":{"id":"message-1","type":"agentMessage","phase":"final_answer","content":[{"type":"text","text":"Implemented by golden Codex"}]}}}
+{"jsonrpc":"2.0","method":"thread/tokenUsage/updated","params":{"threadId":"thread-golden","turnId":"turn-golden","tokenUsage":{"total":{"inputTokens":20,"outputTokens":5},"last":{"inputTokens":20,"outputTokens":5}}}}
+{"jsonrpc":"2.0","method":"turn/completed","params":{"threadId":"thread-golden","turn":{"id":"turn-golden","status":"completed"}}}

@@ -864,6 +864,7 @@ export function InspirationView({ t, call, storage, onUsePrompt, browse }: Props
                 <div className="mc-insp-actions">
                   <button
                     type="button"
+                    className={selectedCase.sourceUrl ? undefined : 'wide'}
                     onClick={() => void copyPrompt(selectedCase.id, selectedCase.prompt)}
                   >
                     {copyFeedback?.key === selectedCase.id
@@ -879,7 +880,7 @@ export function InspirationView({ t, call, storage, onUsePrompt, browse }: Props
                     >
                       {t('inspirationSource')}
                     </a>
-                  ) : <span />}
+                  ) : null}
                   <button
                     type="button"
                     className="primary mc-insp-make-large"

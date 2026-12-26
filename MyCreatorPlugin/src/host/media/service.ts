@@ -63,6 +63,12 @@ export function createMediaService(
   const moteDriver = createMoteDriver({ request, settle });
 
   async function persistInlineArtifacts(task: MediaTask): Promise<MediaTask> {
+    // 只有内联（data:）产物才需要落到产物目录；没有内联产物时不要触碰目录，
+    // 否则输出目录不可写会在生成阶段报错，而不是在保存阶段记为保存失败。
+    const inlineArtifacts = (task.artifacts || []).filter(
+      (artifact) => typeof artifact.url === 'string' && artifact.url.startsWith('data:'),
+    );
+    if (inlineArtifacts.length === 0) return task;
     const dir = resolveOutputDir();
     await mkdir(dir, { recursive: true });
     for (const [index, artifact] of (task.artifacts || []).entries()) {

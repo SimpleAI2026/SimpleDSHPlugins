@@ -45,9 +45,9 @@ async function mount(context, {
   const picked = [];
   const started = [];
   const refreshed = [];
-  const render = async ({ novelId = 'borderlands', key = novelId, status = firstChapter, instruction, editorBusy, editorDirty } = {}) => {
+  const render = async ({ novelId = 'borderlands', key = novelId, status = firstChapter, instruction, editorBusy, editorDirty, scriptMode } = {}) => {
     await act(async () => { root.render(React.createElement(module.exports.NovelQuickGenerate, {
-      key, novelId, status, editorBusy, editorDirty, t, templateLabel: t('novelLibraryTemplateSaveTheCat'),
+      key, novelId, status, editorBusy, editorDirty, scriptMode, t, templateLabel: t('novelLibraryTemplateSaveTheCat'),
       onPickSession: () => {
         picked.push(novelId);
         return pickSession(novelId, picked.length);
@@ -241,4 +241,21 @@ test('快捷生成等待当前文件保存，不使用可能过时的磁盘细�
   await render();
   await click(button('novelQuickGenerateFirst'));
   assert.equal(calls.length, 1);
+});
+
+test('scriptMode 下按钮显示首集/下一集（第 N 集），发送的内部章号与动作载荷不变', async (context) => {
+  const { container, button, calls, render } = await mount(context);
+  await render({ scriptMode: true });
+  assert.ok(button('novelQuickGenerateFirstEpisode'));
+  assert.ok(container.querySelector('.mc-novel-quick').textContent.includes(t('novelQuickHintEpisode')));
+  assert.ok(![...container.querySelectorAll('button')].some((node) => node.textContent.trim() === t('novelQuickGenerateFirst')));
+
+  await click(button('novelQuickGenerateFirstEpisode'));
+  assert.equal(calls.filter(({ action }) => action === 'novel_run_start').length, 1);
+  assertStart(calls.find(({ action }) => action === 'novel_run_start'), {
+    novelId: 'borderlands', chapter: 1, expectedStateRevision: 0, instruction: '', sessionId: 'session-1',
+  });
+
+  await render({ scriptMode: true, status: nextChapter });
+  assert.ok(button('novelQuickGenerateNextEpisode', 2));
 });

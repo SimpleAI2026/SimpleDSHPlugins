@@ -16,6 +16,7 @@
 - [x] 2.4 `.mc-root` 增加 `color-scheme` 与 `data-mc-scheme` 输出，弹窗/灯箱/弹层继承
 - [x] 2.5 `storage` 增加 `loadAppearance/saveAppearance`（键 `mycreator.appearance.v1`）；`ConsoleShell` 增加外观状态、`ctx.get('theme')` 订阅、`matchMedia` 回退与清理
 - [x] 2.6 `SettingsDialog` 新增「外观」段（`auto|light|dark` 的 `JimengSelect`），即时生效并持久化
+- 2026-12-24：`2.4`–`2.6` 的 `data-mc-scheme` 覆盖、外观偏好存储与外观选择器已由 `polish-mycreator-ui-consistency` 经用户确认移除；本 change 的「三态外观偏好与持久化」Requirement 已替换为「工作台跟随 DSH 外壳主题」。
 - [ ] 2.7 补测试 T1–T5；深/浅两色人工走查图片、视频、游戏、小说四模式与灯箱
 - [x] 2.8 保留装饰边框，给浅色按钮、输入框、选择器配置独立边框与焦点色，并自动验证其对代表性背景的对比度不低于 3:1（历史验收；按钮装饰边框按新需求由 11.3 返工，输入/选择器边界与焦点要求继续保留）
 

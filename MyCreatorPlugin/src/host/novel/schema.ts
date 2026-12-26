@@ -30,11 +30,14 @@ export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];
 export const REVIEW_CATEGORIES = ['setting', 'timeline', 'continuity', 'character', 'logic', 'foreshadow', 'style'] as const;
 export type ReviewCategory = (typeof REVIEW_CATEGORIES)[number];
 
+import { isScriptDurationTier, isScriptFormatKind, type ScriptBookProfile } from '../../shared/novel-script.ts';
+
 export interface NovelBookConfig {
   title?: string;
   min_words_per_chapter?: number;
   target_words_per_chapter?: number;
   context_budget_chars?: number;
+  script?: ScriptBookProfile;
   [key: string]: unknown;
 }
 
@@ -136,6 +139,37 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function isPositiveRangeTuple(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 2
+    && isPositiveNumber(value[0]) && isPositiveNumber(value[1])
+    && (value[0] as number) <= (value[1] as number);
+}
+
+function validateScriptBookConfig(value: unknown, errors: string[]): void {
+  if (!isRecord(value)) {
+    errors.push('book.script 必须是对象');
+    return;
+  }
+  if (!isScriptFormatKind(value.format)) errors.push(`book.script.format 必须是 ${['scene-beat', 'hollywood-spec'].join(' 或 ')}`);
+  if (!isScriptDurationTier(value.durationTier)) errors.push('book.script.durationTier 必须是 15-30s、5m 或 10m');
+  if (!isRecord(value.targetSeconds)
+    || !isPositiveNumber(value.targetSeconds.min) || !isPositiveNumber(value.targetSeconds.max)
+    || value.targetSeconds.min > value.targetSeconds.max) {
+    errors.push('book.script.targetSeconds 必须是 min<=max 的正数区间');
+  }
+  if (!isPositiveRangeTuple(value.speechCharsPerSecond)) {
+    errors.push('book.script.speechCharsPerSecond 必须是递增正数二元组');
+  }
+  if (!isPositiveRangeTuple(value.actionBeatSeconds)) {
+    errors.push('book.script.actionBeatSeconds 必须是递增正数二元组');
+  }
+  for (const key of ['speechEnWordsPerSecond', 'songCharsPerSecond', 'onScreenCharsPerSecond'] as const) {
+    if (value[key] !== undefined && !isPositiveRangeTuple(value[key])) {
+      errors.push(`book.script.${key} 必须是递增正数二元组`);
+    }
+  }
+}
+
 /** 允许枚举值外的历史脏数据？不：枚举非法必须确定性拒绝。 */
 export function validateNovelState(value: unknown): NovelValidation {
   const errors: string[] = [];
@@ -156,6 +190,7 @@ export function validateNovelState(value: unknown): NovelValidation {
     if (value.book.context_budget_chars !== undefined && !isPositiveNumber(value.book.context_budget_chars)) {
       errors.push('book.context_budget_chars 必须是正数');
     }
+    if (value.book.script !== undefined) validateScriptBookConfig(value.book.script, errors);
   }
 
   if (!isRecord(value.character_snapshots)) {

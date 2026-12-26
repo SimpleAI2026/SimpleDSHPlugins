@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/deepseek-ai/multica-plugin/upstream-manifest.schema.json",
+  "type": "object",
+  "required": ["schemaVersion", "upstream", "capabilities", "features", "files", "clientSupportFiles", "externalDependencies"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "upstream": {
+      "type": "object",
+      "required": ["repository", "commit", "description", "syncedAt", "licenseSha256", "noticeSha256"],
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "description": { "type": "string", "minLength": 1 },
+        "syncedAt": { "type": "string", "format": "date-time" },
+        "licenseSha256": { "type": "string", "pattern": "^([0-9a-f]{64})?$" },
+        "noticeSha256": { "type": "string", "pattern": "^([0-9a-f]{64})?$" }
+      }
+    },
+    "capabilities": { "type": "array", "minItems": 6, "uniqueItems": true, "items": { "type": "string" } },
+    "features": { "type": "array", "minItems": 22, "items": { "$ref": "#/$defs/feature" } },
+    "files": { "type": "array", "items": { "$ref": "#/$defs/file" } },
+    "clientSupportFiles": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "externalDependencies": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+  },
+  "$defs": {
+    "feature": {
+      "type": "object",
+      "required": ["id", "capability", "entries", "pluginEntries", "tests"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$" },
+        "capability": { "type": "string" },
+        "entries": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "pluginEntries": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "tests": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "rewriteTargets": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["source", "mode", "features", "tests", "status"],
+      "additionalProperties": true,
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "mirror": { "type": "string" },
+        "overlay": { "type": "string" },
+        "target": { "type": "string" },
+        "mode": { "enum": ["verbatim", "overlay", "rewrite-ts", "excluded"] },
+        "features": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "tests": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "status": { "enum": ["planned", "active"] },
+        "sourceSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "mirrorSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "overlaySha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,11 +1,12 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import type { ChannelConfig, ChannelDriver, MyCreatorPluginConfig, NormalizedChannel, NormalizedConfig } from '../types.ts';
 import { assertHttpUrl, DEFAULT_CHANNELS } from './schema.ts';
 import { getProviderPreset, listProviderPresets } from '../creator_api_sdk/presets.ts';
 import type { createMediaService } from '../media/service.ts';
 import { createConnectionVerificationStore } from './verification.ts';
+import { agentModelPreference, assertAgentModelPreference } from '../llm/agent-model.ts';
 
 export const PACKAGE_NAME = 'dsh-mycreator-plugin';
 export const DEFAULT_MINIMAX_BASE_URL = 'https://api.minimax.io';
@@ -13,6 +14,7 @@ export const DEFAULT_IMAGE_MODEL = 'image-01';
 export const DEFAULT_VIDEO_MODEL = 'MiniMax-Hailuo-2.3';
 const CHANNEL_DRIVERS = new Set<ChannelDriver>(['minimax', 'minimax-cn', 'metaso', 'volcengine', 'aliyun', 'kling', 'zhipu', 'vidu', 'tencent', 'baidu', 'google', 'openai-images', 'mote']);
 const PROVIDER_PRESET_IDS = new Set<string>(listProviderPresets().map((preset) => String(preset.id)));
+const AGENT_MODEL_KEYS = ['agentProvider', 'agentModel', 'agentReasoningEffort'] as const;
 
 export function trimBase(url: string): string {
   return String(url || '').trim().replace(/\/+$/, '');
@@ -87,12 +89,23 @@ export function normalizeConfig(
     ? Math.max(1000, Math.min(600000, Math.trunc(src.requestTimeoutMs as number)))
     : 60000;
 
+  // AI 模型偏好：provider 与 model 同为空或同非空；等级只在两者都非空时保留。
+  const agentProvider = typeof src.agentProvider === 'string' ? src.agentProvider.trim() : '';
+  const agentModel = typeof src.agentModel === 'string' ? src.agentModel.trim() : '';
+  const agentReasoningEffort = agentProvider && agentModel && typeof src.agentReasoningEffort === 'string'
+    ? src.agentReasoningEffort.trim()
+    : '';
+
   return {
     channels,
     imageModel: typeof src.imageModel === 'string' && src.imageModel.trim() ? src.imageModel.trim() : DEFAULT_IMAGE_MODEL,
     videoModel: typeof src.videoModel === 'string' && src.videoModel.trim() ? src.videoModel.trim() : DEFAULT_VIDEO_MODEL,
     imageChannelId: typeof src.imageChannelId === 'string' ? src.imageChannelId.trim() : '',
     videoChannelId: typeof src.videoChannelId === 'string' ? src.videoChannelId.trim() : '',
+    agentProvider,
+    agentModel,
+    agentReasoningEffort,
+    autoSaveEnabled: src.autoSaveEnabled !== false,
     outputDir: typeof src.outputDir === 'string' ? src.outputDir.trim() : '',
     stateDir,
     pollIntervalMs,
@@ -221,6 +234,17 @@ export function createConfigStore(
     for (const key of ['imageModel', 'videoModel', 'imageChannelId', 'videoChannelId', 'outputDir']) {
       if (typeof patch[key] === 'string') next[key] = (patch[key] as string).trim();
     }
+    for (const key of AGENT_MODEL_KEYS) {
+      if (typeof patch[key] === 'string') next[key] = (patch[key] as string).trim();
+    }
+    if (typeof patch.autoSaveEnabled === 'boolean') next.autoSaveEnabled = patch.autoSaveEnabled;
+    // 保存目录必须是绝对路径；拒绝时不做任何改动，原配置保持不变。
+    if (typeof next.outputDir === 'string' && next.outputDir && !isAbsolute(next.outputDir)) {
+      return {
+        status: 400,
+        data: { ok: false, error: { message: '保存目录必须是绝对路径', code: 'invalid_output_dir' } },
+      };
+    }
     if (typeof patch.allowNonLocalhostProxy === 'boolean') next.allowNonLocalhostProxy = patch.allowNonLocalhostProxy;
     if (typeof patch.confirmSpending === 'boolean') next.confirmSpending = patch.confirmSpending;
     if (Number.isFinite(patch.pollIntervalMs) && (patch.pollIntervalMs as number) >= 500) {
@@ -279,6 +303,17 @@ export function createConfigStore(
     }
     if (Object.keys(next).length === 0) {
       return { status: 400, data: { ok: false, error: { message: 'nothing to save' } } };
+    }
+    // AI 模型偏好只在 patch 携带字段时按当前目录校验；未携带时不校验、不改动。
+    if (AGENT_MODEL_KEYS.some((key) => Object.hasOwn(next, key))) {
+      try {
+        await assertAgentModelPreference(ctx, agentModelPreference({ ...media.getConfig(), ...next }));
+      } catch (error: any) {
+        return {
+          status: 400,
+          data: { ok: false, error: { message: error?.message || String(error), code: error?.code } },
+        };
+      }
     }
     media.configure(next);
     let mirrored = false;

@@ -5,6 +5,7 @@ import mcpTopics from '../data/mcp-topics.json';
 import skillSnapshot from '../data/skill-repositories.json';
 import skillTopics from '../data/skill-topics.json';
 import { CuratedMarket } from './CuratedMarket.tsx';
+import { BackIcon } from './MarketViews.tsx';
 import { RepositoryMarket } from './RepositoryMarket.tsx';
 import type { CuratedPlugin, Purpose } from './filter.ts';
 import { CURATED_CSS } from './styles.ts';
@@ -123,7 +124,7 @@ export function apply(ctx: Context) {
         <header className="s500-panel-header">
           <div className="s500-header">
             <h2 className="s500-title">{PANEL_LABEL}</h2>
-            {canReturn() && <button type="button" className="s500-back" onClick={returnToChat}>返回对话</button>}
+            {canReturn() && <button type="button" className="s500-back" onClick={returnToChat}><BackIcon />返回对话</button>}
           </div>
           <div className="s500-filter-tabs s500-market-tabs" role="tablist" aria-label="市场榜单">
             {MARKETS.map(([tab, label], index) => (

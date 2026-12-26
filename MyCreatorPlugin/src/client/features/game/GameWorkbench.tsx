@@ -587,7 +587,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
           + {t('gameNewTitle')}
         </button>
         <span className="mc-spacer" />
-        <button type="button" className="mc-btn primary" disabled={busy || aiLocked || !activeGame} onClick={() => void handleBuild()}>
+        <button type="button" className="mc-btn" disabled={busy || aiLocked || !activeGame} onClick={() => void handleBuild()}>
           {t('gameBuild')}
         </button>
         <button type="button" className="mc-btn" disabled={busy || aiLocked || !previewHtml} onClick={() => void handleExport()}>
@@ -692,7 +692,7 @@ export function GameWorkbench({ t, workspace, workspaceRevision, call, storage, 
                   <button
                     key={vp}
                     type="button"
-                    className={`mc-btn compact${viewportPreset === vp ? ' active' : ''}`}
+                    className={`mc-btn${viewportPreset === vp ? ' active' : ''}`}
                     onClick={() => setViewportPreset(vp)}
                   >
                     {vp === 'auto' ? t('gameViewportAuto') : vp === 'desktop' ? t('gameViewportDesktop') : t('gameViewportPortrait')}

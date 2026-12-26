@@ -49,12 +49,13 @@ function storeReceipt(novelId: string, receipt: Receipt | null) {
   } catch { /* in-memory deduplication still works */ }
 }
 
-export function NovelQuickGenerate({ novelId, templateLabel, t, call, status, editorBusy = false, editorDirty = false, onPickSession, onStarted, onRefresh }: NovelLibraryBridge & {
+export function NovelQuickGenerate({ novelId, templateLabel, t, call, status, editorBusy = false, editorDirty = false, scriptMode = false, onPickSession, onStarted, onRefresh }: NovelLibraryBridge & {
   novelId: string;
   templateLabel: string;
   status: QuickStatus;
   editorBusy?: boolean;
   editorDirty?: boolean;
+  scriptMode?: boolean;
   onPickSession?: (purpose?: 'generate' | 'choose') => Promise<string | null>;
   onStarted: (runId: string, run?: unknown) => void | Promise<void>;
   onRefresh: () => void | Promise<void>;
@@ -155,7 +156,7 @@ export function NovelQuickGenerate({ novelId, templateLabel, t, call, status, ed
   return <section className="mc-workbench-bar mc-novel-quick" ref={box} tabIndex={-1} aria-label={t('novelQuickLabel')} aria-busy={busy}>
     <div className="mc-stack">
       <strong>{templateLabel}</strong>
-      <span className="mc-meta">{t('novelQuickHint')}</span>
+      <span className="mc-meta">{t(scriptMode ? 'novelQuickHintEpisode' : 'novelQuickHint')}</span>
       {chapterLabel && missing ? <span className="mc-meta">{t('novelQuickWillPrepareOutline')}</span> : null}
       {block ? <span className="mc-meta">{t(block)}</span> : null}
     </div>
@@ -165,8 +166,8 @@ export function NovelQuickGenerate({ novelId, templateLabel, t, call, status, ed
         {t('novelQuickChangeSession')}
       </button> : null}
       <button type="button" ref={generateButton} className="mc-btn primary" onClick={() => void submit(false)} disabled={Boolean(block) || busy}>
-        {busy ? t('novelSubmitting') : chapter === 1 ? t('novelQuickGenerateFirst')
-          : chapterLabel ? formatNovelText(t('novelQuickGenerateNext'), { chapter: chapter! }) : t('novelQuickLabel')}
+        {busy ? t('novelSubmitting') : chapter === 1 ? t(scriptMode ? 'novelQuickGenerateFirstEpisode' : 'novelQuickGenerateFirst')
+          : chapterLabel ? formatNovelText(t(scriptMode ? 'novelQuickGenerateNextEpisode' : 'novelQuickGenerateNext'), { chapter: chapter! }) : t('novelQuickLabel')}
       </button>
     </div>
     <details className="mc-novel-quick-instruction" open={initialInstruction ? true : undefined}>

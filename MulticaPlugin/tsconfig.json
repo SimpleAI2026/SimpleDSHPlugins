@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "baseUrl": ".",
+    "paths": {
+      "@multica/dsh/*": ["src/client/*"],
+      "@multica/shared/*": ["src/shared/*"],
+      "@multica/core/*": ["overlays/packages/core/*", "upstream/packages/core/*"],
+      "@multica/ui/*": ["overlays/packages/ui/*", "upstream/packages/ui/*"],
+      "@multica/views/*": ["overlays/packages/views/*", "upstream/packages/views/*"]
+    },
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "types": ["node"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "test/**/*.ts",
+    "test/**/*.tsx",
+    "overlays/**/*.ts",
+    "overlays/**/*.tsx"
+  ],
+  "exclude": ["lib", "node_modules", ".cache"]
+}

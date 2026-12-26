@@ -54,11 +54,49 @@ test('模板清单标识唯一，中英文名称、简介和标签齐全', () =>
   }
 });
 
-test('清单恰为二十个模板，按结构写法在前、题材提纲在后的固定顺序', () => {
+test('清单为三十二个模板：前二十个小说提纲顺序不变，后十二个为剧本模板固定顺序', () => {
   assert.deepEqual(listNovelTemplates().map(({ id }) => id), [
     'three-act-structure', 'heros-journey', 'save-the-cat', 'qi-cheng-zhuan-he', 'snowflake-method',
     'wuxia-jinyong', 'wuxia-gulong', 'xianxia', 'eastern-fantasy', 'western-fantasy',
     'historical', 'time-travel', 'detective', 'suspense', 'spy',
     'science-fiction', 'apocalypse', 'urban-realism', 'modern-romance', 'historical-romance',
+    'script-short-drama', 'script-long-series', 'script-film-sequences',
+    'script-hollywood-spec', 'script-hw-action', 'script-hw-scifi', 'script-hw-thriller', 'script-hw-romcom',
+    'script-kids-adventure', 'script-kids-science', 'script-kids-musical', 'script-kids-toddler',
   ]);
+  for (const option of listNovelTemplates()) assert.equal(option.version, 1, option.id);
+});
+
+test('剧本模板元数据与筛选类、时长档、格式分布匹配规格', async () => {
+  const { SCRIPT_TEMPLATE_META, isScriptNovelTemplate, scriptTemplateMeta, NOVEL_TEMPLATE_VERSION } = await import('../src/shared/novel-template.ts');
+  assert.equal(NOVEL_TEMPLATE_VERSION, 1);
+  const scriptIds = NOVEL_TEMPLATE_IDS.filter((id) => isScriptNovelTemplate(id));
+  assert.equal(scriptIds.length, 12);
+  assert.equal(Object.keys(SCRIPT_TEMPLATE_META).length, 12);
+  for (const id of scriptIds) {
+    const meta = scriptTemplateMeta(id);
+    assert.ok(meta, id);
+    assert.equal(meta.format, meta.bookProfile.format);
+    assert.equal(meta.durationTier, meta.bookProfile.durationTier);
+    assert.equal(meta.contextBudgetChars, 24000);
+    assert.equal(meta.minWordsPerChapter, meta.bookProfile ? meta.minWordsPerChapter : 0);
+  }
+  // 各 meta 的 bookProfile 引用互不共享可变数组
+  const p1 = scriptTemplateMeta('script-hw-action').bookProfile;
+  const p2 = scriptTemplateMeta('script-hw-scifi').bookProfile;
+  assert.notEqual(p1, p2);
+  assert.notEqual(p1.speechCharsPerSecond, p2.speechCharsPerSecond);
+
+  const countBy = (fn) => scriptIds.reduce((acc, id) => {
+    const k = fn(scriptTemplateMeta(id));
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+  assert.deepEqual(countBy((m) => m.shelfFilter), { base: 3, hollywood: 5, kids: 4 });
+  assert.deepEqual(countBy((m) => m.durationTier), { '15-30s': 2, '5m': 4, '10m': 6 });
+  assert.deepEqual(countBy((m) => m.format), { 'scene-beat': 7, 'hollywood-spec': 5 });
+
+  // 未选中的早期草拟 ID 不能被当成合法模板
+  assert.equal(scriptTemplateMeta('script-short-revenge'), undefined);
+  assert.equal(scriptTemplateMeta('script-hw-western'), undefined);
 });

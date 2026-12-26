@@ -37,7 +37,7 @@ export function NovelDeleteDialog({ t, call, work, onClose, onDeleted }: NovelLi
   };
 
   return (
-    <NovelLibraryDialog title={formatNovelText(t('novelLibraryDeleteFor'), { title: work.title })} closeLabel={t('close')} busy={busy} onClose={onClose}>
+    <NovelLibraryDialog className="mc-confirm-modal" title={formatNovelText(t('novelLibraryDeleteFor'), { title: work.title })} closeLabel={t('close')} busy={busy} onClose={onClose}>
       <div className="mc-modal-body">
         <div className="mc-novel-library-field">
           <strong className="mc-novel-delete-title">{work.title}</strong>

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-24
+goal: 所有调用 DeepSeek Agent 的入口在派发前按设置切换会话内模型与思考等级；面向用户的 DeepSeek 动作文案统一为
+  AI；设置弹窗按功能分区且边缘对齐

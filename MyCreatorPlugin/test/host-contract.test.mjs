@@ -36,8 +36,8 @@ function apiRequest(action, payload = {}, requestInit = {}) {
   });
 }
 
-async function setupHost(t, rawConfig = {}, { delayedConnection = false, services = {}, workspaceDir } = {}) {
-  const stateDir = await mkdtemp(join(tmpdir(), 'mc-state-'));
+async function setupHost(t, rawConfig = {}, { delayedConnection = false, services = {}, workspaceDir, stateDir: providedStateDir } = {}) {
+  const stateDir = providedStateDir || await mkdtemp(join(tmpdir(), 'mc-state-'));
   const outputDir = join(stateDir, 'output');
   t.after(() => rm(stateDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
 
@@ -2012,4 +2012,785 @@ test('灵感缩略图路由按案例返回本地 WebP，并拒绝跨源、任意
   assert.equal(calls.length, 0, 'Host 不得为被拒绝或远程图片请求访问外部网络');
   host.dispose();
   assert.equal(host.routes.has('/api/mycreator/inspiration-image'), false, '路由应在插件卸载时清理');
+});
+
+/* AI 协作模型：目录、偏好存储与派发前应用 */
+
+const readHostState = async (host) => (await host.fetchExact(new Request('http://127.0.0.1/api/mycreator'))).json();
+
+const agentModelLlm = (overrides = {}) => ({
+  listProviders: () => [{ id: 'deepseek-account', name: 'DeepSeek 账号' }, { id: 'other', name: 'Other' }],
+  listModels: async (provider) => provider === 'deepseek-account'
+    ? [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }, { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner', description: '推理模型' }]
+    : [{ id: 'other-model', name: 'Other Model' }],
+  resolveModelInfo: async (_provider, model) => model === 'deepseek-chat'
+    ? { reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'high', name: 'High', description: '默认平衡' }], defaultEffort: 'high' } }
+    : { reasoning: { efforts: [{ id: 'max', name: 'Max' }], defaultEffort: 'max' } },
+  resolveCallConfig: async (config) => config,
+  ...overrides,
+});
+
+const agentModelAgent = () => {
+  const selections = [];
+  const agent = {
+    model: {
+      current: () => selections.at(-1),
+      select: (selection) => { selections.push({ ...selection }); },
+    },
+  };
+  return { agent, selections };
+};
+
+test('agent_models 列出全部已注册路由的模型与推理等级，并隔离单路由失败', async (t) => {
+  const resolved = [];
+  const llm = {
+    listProviders: () => [
+      { id: 'other', name: 'Other' },
+      { id: 'deepseek-account', name: 'DeepSeek 账号' },
+      { id: 'deepseek-official', name: 'DeepSeek API' },
+      { id: 'deepseek-broken', name: 'DeepSeek Broken' },
+    ],
+    listModels: async (provider) => {
+      if (provider === 'deepseek-broken') throw new Error('catalog unavailable');
+      if (provider === 'deepseek-official') return [];
+      if (provider === 'other') return [{ id: 'other-model', name: 'Other Model' }];
+      return [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }, { id: 'deepseek-reasoner', name: 'DeepSeek Reasoner', description: '推理模型' }];
+    },
+    resolveModelInfo: async (provider, model) => {
+      resolved.push([provider, model]);
+      if (model === 'deepseek-chat') {
+        return { reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'high', name: 'High' }], defaultEffort: 'high' } };
+      }
+      return { reasoning: undefined };
+    },
+    resolveCallConfig: async (config) => config,
+  };
+  const host = await setupHost(t, {}, {
+    services: {
+      llm,
+      sessionController: { resolveAgent: async () => ({ agent: agentModelAgent().agent }) },
+      agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' }) },
+    },
+  });
+
+  const { data } = await host.callApi('agent_models');
+  assert.equal(data.ok, true);
+  assert.equal(data.available, true);
+  assert.equal(data.applySupported, true);
+  assert.deepEqual(data.groups.map((group) => group.id), ['other', 'deepseek-account']);
+  assert.deepEqual(data.groups[0].models.map((model) => model.id), ['other-model']);
+  assert.deepEqual(data.groups[1].models.map((model) => model.id), ['deepseek-chat', 'deepseek-reasoner']);
+  assert.deepEqual(data.groups[1].models[0].efforts, [{ id: 'off', name: 'Off' }, { id: 'high', name: 'High' }]);
+  assert.equal(data.groups[1].models[0].defaultEffort, 'high');
+  assert.deepEqual(data.groups[1].models[1].efforts, []);
+  assert.equal(data.groups[1].models[1].description, '推理模型');
+  assert.deepEqual(data.failures.map((item) => item.id), ['deepseek-broken']);
+  assert.match(data.failures[0].message, /catalog unavailable/);
+  assert.deepEqual(data.dshDefault, { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' });
+  assert.deepEqual(resolved, [['other', 'other-model'], ['deepseek-account', 'deepseek-chat'], ['deepseek-account', 'deepseek-reasoner']]);
+});
+
+test('agent_models 在缺少目录能力或没有任何模型时如实报告不可用', async (t) => {
+  const missing = await setupHost(t);
+  const noService = await missing.callApi('agent_models');
+  assert.equal(noService.data.ok, true);
+  assert.equal(noService.data.available, false);
+  assert.equal(noService.data.applySupported, false);
+  assert.deepEqual(noService.data.groups, []);
+  assert.equal(typeof noService.data.reason, 'string');
+
+  const onlyOthers = await setupHost(t, {}, {
+    services: {
+      llm: {
+        listProviders: () => [{ id: 'other', name: 'Other' }],
+        listModels: async () => [{ id: 'other-model', name: 'Other Model' }],
+        resolveModelInfo: async () => ({}),
+        resolveCallConfig: async (config) => config,
+      },
+      sessionController: { resolveAgent: async () => ({ agent: agentModelAgent().agent }) },
+    },
+  });
+  const others = await onlyOthers.callApi('agent_models');
+  assert.equal(others.data.available, true, '非 DeepSeek 路由的模型同样列出');
+  assert.deepEqual(others.data.groups.map((group) => group.id), ['other']);
+  assert.equal(others.data.applySupported, true);
+
+  const empty = await setupHost(t, {}, {
+    services: {
+      llm: {
+        listProviders: () => [{ id: 'empty', name: 'Empty' }],
+        listModels: async () => [],
+        resolveModelInfo: async () => ({}),
+        resolveCallConfig: async (config) => config,
+      },
+    },
+  });
+  const none = await empty.callApi('agent_models');
+  assert.equal(none.data.available, false);
+  assert.deepEqual(none.data.groups, []);
+  assert.match(none.data.reason, /没有可用的模型/);
+  assert.equal(/DeepSeek/.test(none.data.reason), false, '不可用原因不限定 DeepSeek 路由');
+
+  const broken = await setupHost(t, {}, {
+    services: { llm: { listProviders: () => { throw new Error('registry offline'); }, listModels: async () => [], resolveModelInfo: async () => ({}) } },
+  });
+  const failed = await broken.callApi('agent_models');
+  assert.equal(failed.data.available, false);
+  assert.match(failed.data.reason, /registry offline/);
+});
+
+test('AI 模型偏好默认跟随 DSH 默认，目录内模型与等级可保存并回显', async (t) => {
+  const host = await setupHost(t, {}, { services: { llm: agentModelLlm() } });
+  const initial = await readHostState(host);
+  assert.equal(initial.agentProvider, '');
+  assert.equal(initial.agentModel, '');
+  assert.equal(initial.agentReasoningEffort, '');
+
+  const saved = await host.callApi('config', { patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' } });
+  assert.equal(saved.data.ok, true, JSON.stringify(saved.data.error));
+  const after = await readHostState(host);
+  assert.deepEqual([after.agentProvider, after.agentModel, after.agentReasoningEffort], ['deepseek-account', 'deepseek-chat', 'high']);
+
+  const noEffort = await host.callApi('config', { patch: { agentProvider: ' deepseek-account ', agentModel: ' deepseek-reasoner ', agentReasoningEffort: '' } });
+  assert.equal(noEffort.data.ok, true, JSON.stringify(noEffort.data.error));
+  const trimmed = await readHostState(host);
+  assert.deepEqual([trimmed.agentProvider, trimmed.agentModel, trimmed.agentReasoningEffort], ['deepseek-account', 'deepseek-reasoner', '']);
+
+  const cleared = await host.callApi('config', { patch: { agentProvider: '', agentModel: '', agentReasoningEffort: '' } });
+  assert.equal(cleared.data.ok, true, JSON.stringify(cleared.data.error));
+  const empty = await readHostState(host);
+  assert.deepEqual([empty.agentProvider, empty.agentModel, empty.agentReasoningEffort], ['', '', '']);
+});
+
+test('AI 模型偏好可保存自定义路由的模型，目录外、等级不匹配、不完整或目录不可用时被拒绝且原配置不变', async (t) => {
+  const host = await setupHost(t, {}, { services: { llm: agentModelLlm() } });
+  const seeded = await host.callApi('config', { patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' } });
+  assert.equal(seeded.data.ok, true, JSON.stringify(seeded.data.error));
+
+  const custom = await host.callApi('config', { patch: { agentProvider: 'other', agentModel: 'other-model', agentReasoningEffort: '' } });
+  assert.equal(custom.data.ok, true, JSON.stringify(custom.data.error));
+  const customState = await readHostState(host);
+  assert.deepEqual([customState.agentProvider, customState.agentModel, customState.agentReasoningEffort], ['other', 'other-model', '']);
+  const reseeded = await host.callApi('config', { patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' } });
+  assert.equal(reseeded.data.ok, true, JSON.stringify(reseeded.data.error));
+
+  const cases = [
+    { name: '目录外的服务商', patch: { agentProvider: 'unknown-provider', agentModel: 'other-model', agentReasoningEffort: '' }, code: 'agent_model_provider_invalid' },
+    { name: '目录外模型', patch: { agentProvider: 'deepseek-account', agentModel: 'missing-model', agentReasoningEffort: '' }, code: 'agent_model_invalid' },
+    { name: '等级不属于模型', patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'max' }, code: 'agent_reasoning_effort_invalid' },
+    { name: '只选服务商', patch: { agentProvider: 'deepseek-account', agentModel: '', agentReasoningEffort: '' }, code: 'agent_model_incomplete' },
+    { name: '只设等级', patch: { agentProvider: '', agentModel: '', agentReasoningEffort: 'high' }, code: 'agent_model_incomplete' },
+  ];
+  for (const item of cases) {
+    const { res, data } = await host.callApi('config', { patch: item.patch });
+    assert.equal(res.status, 400, item.name);
+    assert.equal(data.ok, false, item.name);
+    assert.equal(data.error.code, item.code, item.name);
+    assert.equal(typeof data.error.message, 'string', item.name);
+    const state = await readHostState(host);
+    assert.deepEqual([state.agentProvider, state.agentModel, state.agentReasoningEffort], ['deepseek-account', 'deepseek-chat', 'high'], item.name);
+  }
+
+  const offline = await setupHost(t);
+  const rejected = await offline.callApi('config', { patch: { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: '' } });
+  assert.equal(rejected.res.status, 400);
+  assert.equal(rejected.data.error.code, 'agent_model_catalog_unavailable');
+  assert.equal((await readHostState(offline)).agentModel, '');
+  const cleared = await offline.callApi('config', { patch: { agentProvider: '', agentModel: '', agentReasoningEffort: '' } });
+  assert.equal(cleared.data.ok, true, JSON.stringify(cleared.data.error));
+  const other = await offline.callApi('config', { patch: { imageModel: 'image-01-live' } });
+  assert.equal(other.data.ok, true, JSON.stringify(other.data.error));
+  assert.equal((await readHostState(offline)).imageModel, 'image-01-live');
+});
+
+test('session_prompt 投递前对目标会话应用 AI 模型偏好，且不改动 DSH 全局默认模型', async (t) => {
+  const order = [];
+  const { agent, selections } = agentModelAgent();
+  let selectModelCalls = 0;
+  let saveSelectionCalls = 0;
+  const host = await setupHost(t, { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' }, {
+    services: {
+      llm: { resolveCallConfig: async (config) => { order.push('validate'); return config; } },
+      sessionController: {
+        state: async () => { order.push('state'); return { cursor: 7, active: true, running: false, queue: null, pendingInput: [] }; },
+        prompt: async () => { order.push('prompt'); return { accepted: true }; },
+        resolveAgent: async (sessionId) => { order.push(`resolve:${sessionId}`); return { agent }; },
+        selectModel: async () => { selectModelCalls += 1; return { selected: {} }; },
+      },
+      agentDefaultModel: {
+        currentSelection: () => ({ provider: 'deepseek-account', model: 'deepseek-chat' }),
+        saveSelection: async () => { saveSelectionCalls += 1; },
+      },
+    },
+  });
+
+  const first = await host.callApi('session_prompt', { sessionId: 'session-1', prompt: '你好' });
+  assert.equal(first.data.ok, true, JSON.stringify(first.data.error));
+  assert.equal(first.data.accepted, true);
+  assert.deepEqual(order, ['state', 'validate', 'resolve:session-1', 'prompt']);
+  assert.deepEqual(selections, [{ provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' }]);
+  assert.equal(selectModelCalls, 0, '不得调用会保存全局默认模型的 selectModel');
+  assert.equal(saveSelectionCalls, 0, '不得写入 DSH 默认模型配置');
+
+  const second = await host.callApi('session_prompt', { sessionId: 'session-1', prompt: '再来' });
+  assert.equal(second.data.ok, true, JSON.stringify(second.data.error));
+  assert.deepEqual(order.slice(4), ['state', 'validate', 'resolve:session-1', 'prompt']);
+  assert.equal(selections.length, 1, '已一致时不得重复记录模型选择');
+});
+
+test('session_prompt 对已有会话同样应用偏好，空等级时省略 reasoningEffort', async (t) => {
+  const { agent, selections } = agentModelAgent();
+  const host = await setupHost(t, { agentProvider: 'deepseek-account', agentModel: 'deepseek-reasoner' }, {
+    services: {
+      llm: { resolveCallConfig: async (config) => config },
+      sessionController: {
+        state: async () => ({ cursor: 0, active: true, running: false, queue: null, pendingInput: [] }),
+        prompt: async () => ({ accepted: true }),
+        resolveAgent: async () => ({ agent }),
+      },
+    },
+  });
+
+  const { data } = await host.callApi('session_prompt', { sessionId: 'existing-session', prompt: '润色' });
+  assert.equal(data.ok, true, JSON.stringify(data.error));
+  assert.deepEqual(selections, [{ provider: 'deepseek-account', model: 'deepseek-reasoner' }]);
+  assert.equal(Object.hasOwn(selections[0], 'reasoningEffort'), false);
+});
+
+test('未设置 AI 模型偏好时 session_prompt 不调用任何模型选择能力', async (t) => {
+  let resolveCalls = 0;
+  let validateCalls = 0;
+  const host = await setupHost(t, {}, {
+    services: {
+      llm: { resolveCallConfig: async (config) => { validateCalls += 1; return config; } },
+      sessionController: {
+        state: async () => ({ cursor: 3, active: true, running: false, queue: null, pendingInput: [] }),
+        prompt: async () => ({ accepted: true }),
+        resolveAgent: async () => { resolveCalls += 1; return { agent: agentModelAgent().agent }; },
+      },
+    },
+  });
+
+  const { data } = await host.callApi('session_prompt', { sessionId: 'session-1', prompt: '你好' });
+  assert.equal(data.ok, true, JSON.stringify(data.error));
+  assert.equal(data.beforeSeq, 3);
+  assert.equal(resolveCalls, 0);
+  assert.equal(validateCalls, 0);
+});
+
+test('AI 模型偏好应用失败时 session_prompt 不投递提示词并返回可读错误', async (t) => {
+  const cases = [
+    {
+      name: '校验失败',
+      llm: { resolveCallConfig: async () => { throw Object.assign(new Error('UNSUPPORTED_REASONING_EFFORT'), { code: 'UNSUPPORTED_REASONING_EFFORT' }); } },
+      resolveAgent: async () => ({ agent: agentModelAgent().agent }),
+      code: 'agent_model_unavailable',
+      message: /UNSUPPORTED_REASONING_EFFORT/,
+    },
+    {
+      name: '会话正忙',
+      llm: { resolveCallConfig: async (config) => config },
+      resolveAgent: async () => ({ error: { code: 'session/agent-busy', message: 'session is owned by subagent routing' } }),
+      code: 'agent_model_session_unavailable',
+      message: /session\/agent-busy/,
+    },
+    {
+      name: '解析抛错',
+      llm: { resolveCallConfig: async (config) => config },
+      resolveAgent: async () => { throw Object.assign(new Error('目标 Session 不存在'), { code: 'session/not-found' }); },
+      code: 'agent_model_session_unavailable',
+      message: /目标 Session 不存在/,
+    },
+    {
+      name: 'Agent 不支持模型选择',
+      llm: { resolveCallConfig: async (config) => config },
+      resolveAgent: async () => ({ agent: { id: 'session-1' } }),
+      code: 'agent_model_session_unavailable',
+      message: /无法切换会话模型/,
+    },
+  ];
+  for (const item of cases) {
+    await t.test(item.name, async (t) => {
+      let promptCalls = 0;
+      const host = await setupHost(t, { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' }, {
+        services: {
+          llm: item.llm,
+          sessionController: {
+            state: async () => ({ cursor: 1, active: true, running: false, queue: null, pendingInput: [] }),
+            prompt: async () => { promptCalls += 1; return { accepted: true }; },
+            resolveAgent: item.resolveAgent,
+          },
+        },
+      });
+      const { data } = await host.callApi('session_prompt', { sessionId: 'session-1', prompt: '不要发送' });
+      assert.equal(data.ok, false);
+      assert.equal(data.error.code, item.code);
+      assert.match(data.error.message, item.message);
+      assert.equal(promptCalls, 0, '应用失败时不得投递提示词');
+      assert.equal(data.accepted, undefined, '不得报告已受理');
+    });
+  }
+});
+
+test('DSH 缺少会话模型选择能力时 session_prompt 降级使用会话自身模型并照常投递', async (t) => {
+  for (const [name, services] of [
+    ['控制器与 llm 都缺失', {}],
+    ['控制器缺少 resolveAgent', { llm: { resolveCallConfig: async (config) => config } }],
+    ['llm 缺少 resolveCallConfig', { sessionController: { resolveAgent: async () => ({ agent: agentModelAgent().agent }) } }],
+  ]) {
+    await t.test(name, async (t) => {
+      let promptCalls = 0;
+      const host = await setupHost(t, { agentProvider: 'deepseek-account', agentModel: 'deepseek-chat', agentReasoningEffort: 'high' }, {
+        services: {
+          ...services,
+          sessionController: {
+            state: async () => ({ cursor: 9, active: true, running: false, queue: null, pendingInput: [] }),
+            prompt: async () => { promptCalls += 1; return { accepted: true }; },
+            ...(services.sessionController || {}),
+          },
+        },
+      });
+      const { data } = await host.callApi('session_prompt', { sessionId: 'session-1', prompt: '照常发送' });
+      assert.equal(data.ok, true, JSON.stringify(data.error));
+      assert.equal(data.accepted, true);
+      assert.equal(data.beforeSeq, 9);
+      assert.equal(promptCalls, 1);
+    });
+  }
+});
+
+/* ===== add-mycreator-auto-download：配置与保存状态 ===== */
+
+async function waitFor(check, { timeoutMs = 8000, intervalMs = 50, label = 'condition' } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
+test('自动保存开关默认开启，随状态下发，保存布尔值后回显', async (t) => {
+  const fresh = await setupHost(t, { outputDir: undefined });
+  const freshState = await fresh.callApi('state');
+  assert.equal(freshState.data.autoSaveEnabled, true, '全新配置默认开启');
+  assert.equal(freshState.data.outputDirConfigured, '', '未配置目录时下发空值');
+
+  const legacy = await setupHost(t, { outputDir: undefined, autoSaveEnabled: undefined });
+  assert.equal((await legacy.callApi('state')).data.autoSaveEnabled, true, '历史配置缺少字段时默认开启');
+
+  const off = await fresh.callApi('config', { patch: { autoSaveEnabled: false } });
+  assert.equal(off.res.status, 200);
+  assert.equal(off.data.autoSaveEnabled, false);
+  assert.equal((await fresh.callApi('state')).data.autoSaveEnabled, false, '保存后状态回显');
+  const on = await fresh.callApi('config', { patch: { autoSaveEnabled: true } });
+  assert.equal(on.data.autoSaveEnabled, true);
+});
+
+test('保存目录必须是绝对路径，拒绝时原配置不变', async (t) => {
+  const host = await setupHost(t, { outputDir: '/tmp/mc-configured-output' });
+  const before = await host.callApi('state');
+  assert.equal(before.data.outputDirConfigured, '/tmp/mc-configured-output');
+  assert.equal(before.data.outputDir, '/tmp/mc-configured-output');
+
+  const rejected = await host.callApi('config', { patch: { outputDir: 'relative/output' } });
+  assert.equal(rejected.res.status, 400);
+  assert.match(rejected.data.error.message, /绝对路径/);
+  assert.equal((await host.callApi('state')).data.outputDirConfigured, '/tmp/mc-configured-output', '原目录配置保持不变');
+
+  const restored = await host.callApi('config', { patch: { outputDir: '' } });
+  assert.equal(restored.res.status, 200);
+  assert.equal(restored.data.outputDirConfigured, '', '恢复默认后配置清空');
+  assert.equal(restored.data.outputDir, join(host.stateDir, 'output'), '生效目录回到默认解析路径');
+});
+
+test('提交视图统一返回保存状态，保存成功后对所有来源记账', async (t) => {
+  const { createSubmissionStore } = await import(pathToFileURL(new URL('../src/host/media/submissions.ts', import.meta.url).pathname).href);
+  const dir = await mkdtemp(join(tmpdir(), 'mc-ledger-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const task = { id: 'task_save_view', type: 'image', status: 'succeeded', artifacts: [{ index: 0, kind: 'image', url: 'https://cdn.minimaxi.com/a.png' }] };
+  const media = {
+    channelById: () => ({ id: 'minimax', name: 'MiniMax', enabled: true, apiKey: 'k', baseUrl: 'https://api.minimaxi.com' }),
+    validateGeneration: () => {},
+    generateImage: async () => task,
+    getTask: async () => task,
+    resolveOutputDir: () => dir,
+    saveArtifacts: async (_task, options) => ({
+      dir: options.outputDir || dir,
+      saved: [{ index: 0, kind: 'image', path: join(options.outputDir || dir, 'task_save_view-0.png'), bytes: 8, mime_type: 'image/png' }],
+    }),
+  };
+  const store = createSubmissionStore(dir, media);
+  const snapshot = { kind: 'image', channelId: 'minimax', model: 'image-01', prompt: '保存状态', params: {}, references: [] };
+  await store.prepare('console_1', snapshot);
+  await store.generate('console_1');
+  await store.prepare('chat_1', snapshot, { source: 'chat' });
+  await store.generate('chat_1');
+
+  for (const id of ['console_1', 'chat_1']) {
+    assert.deepEqual((await store.get(id)).save, { status: 'none' }, `${id} 未保存`);
+  }
+
+  store.setAutoSave('console_1', { status: 'saving', at: Date.now() });
+  assert.equal((await store.get('console_1')).save.status, 'saving');
+  store.setAutoSave('console_1', { status: 'failed', error: 'EACCES: permission denied', at: Date.now() });
+  const failed = (await store.get('console_1')).save;
+  assert.equal(failed.status, 'failed');
+  assert.match(failed.error, /EACCES/);
+
+  await store.save('console_1');
+  const savedConsole = (await store.get('console_1')).save;
+  assert.equal(savedConsole.status, 'saved', '手动保存成功后覆盖失败状态');
+  assert.equal(savedConsole.dir, dir);
+  assert.equal(savedConsole.files.length, 1);
+
+  await store.save('chat_1');
+  assert.equal((await store.get('chat_1')).save.status, 'saved', '对话来源提交同样记账');
+  assert.equal(store.listChat()[0].save.status, 'saved');
+  assert.equal((await store.get('console_1')).task.status, 'succeeded', '保存不改变任务状态');
+});
+
+/* ===== add-mycreator-auto-download：后台等待与自动保存 ===== */
+
+const AUTO_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const autoVideoSnapshot = (prompt = '自动保存') => ({ kind: 'video', channelId: 'minimax', model: 'MiniMax-Hailuo-2.3', prompt, params: {}, references: [] });
+const autoImageSnapshot = (prompt = '自动保存图片') => ({ kind: 'image', channelId: 'minimax', model: 'image-01', prompt, params: {}, references: [] });
+
+function stubAutoVideo({ succeedAfter = 2, finalStatus = 'Success', artifactUrl = 'https://cdn.minimaxi.com/auto.mp4', taskId = 'vid_auto' } = {}) {
+  let queries = 0;
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/video_generation')) {
+      return new Response(JSON.stringify({ task_id: taskId, base_resp: { status_code: 0 } }), { status: 200 });
+    }
+    if (call.url.includes('/v1/query/video_generation')) {
+      queries += 1;
+      if (queries < succeedAfter) {
+        return new Response(JSON.stringify({ task_id: taskId, status: 'Processing', base_resp: { status_code: 0 } }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        task_id: taskId,
+        status: finalStatus,
+        ...(finalStatus === 'Success' ? { file_id: `file_${taskId}` } : {}),
+        base_resp: { status_code: 0 },
+      }), { status: 200 });
+    }
+    if (call.url.includes('/v1/files/retrieve')) {
+      return new Response(JSON.stringify({ file: { download_url: artifactUrl } }), { status: 200 });
+    }
+    if (call.url === artifactUrl) return new Response(AUTO_PNG, { status: 200 });
+    return new Response('{}', { status: 404 });
+  });
+  return { ...stub, get queries() { return queries; } };
+}
+
+function stubAutoImage({ urls = ['https://cdn.minimaxi.com/auto.png'], id = 'img_auto' } = {}) {
+  return stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/image_generation')) {
+      return new Response(JSON.stringify({ id, data: { image_urls: urls }, base_resp: { status_code: 0 } }), { status: 200 });
+    }
+    if (urls.includes(call.url)) return new Response(AUTO_PNG, { status: 200 });
+    return new Response('{}', { status: 404 });
+  });
+}
+
+const submissionView = async (host, id) => (await host.callApi('submission', { submissionId: id })).data.submission;
+
+test('后台自动保存：任务成功后保存到生效目录，控制台不再请求也完成', async (t) => {
+  const stub = stubAutoVideo({ succeedAfter: 2 });
+  t.after(stub.restore);
+  const host = await setupHost(t, { pollIntervalMs: 500 });
+  await host.callApi('prepare', { submissionId: 'sub_auto', snapshot: autoVideoSnapshot() });
+  const generated = await host.callApi('generate', { submissionId: 'sub_auto' });
+  assert.equal(generated.data.ok, true);
+  // 之后不再发起任何请求：后台等待必须自行完成保存。
+  await waitFor(() => stub.calls.some((call) => call.url === 'https://cdn.minimaxi.com/auto.mp4'), { label: '后台下载产物' });
+  const view = await submissionView(host, 'sub_auto');
+  assert.equal(view.task.status, 'succeeded');
+  assert.equal(view.save.status, 'saved');
+  assert.equal(view.save.dir, host.outputDir);
+  assert.equal(view.save.files.length, 1);
+  assert.equal(existsSync(join(host.outputDir, 'vid_auto-0.mp4')), true);
+});
+
+test('后台自动保存：同步完成的图片在受理后立即保存', async (t) => {
+  const stub = stubAutoImage();
+  t.after(stub.restore);
+  const host = await setupHost(t);
+  await host.callApi('prepare', { submissionId: 'sub_auto_img', snapshot: autoImageSnapshot() });
+  await host.callApi('generate', { submissionId: 'sub_auto_img' });
+  await waitFor(async () => (await submissionView(host, 'sub_auto_img')).save.status === 'saved', { label: '图片自动保存' });
+  const view = await submissionView(host, 'sub_auto_img');
+  assert.equal(view.save.dir, host.outputDir);
+  assert.equal(view.save.files.length, 1);
+  assert.equal(existsSync(view.save.files[0].path), true);
+});
+
+test('后台自动保存：任务失败时不保存', async (t) => {
+  const stub = stubAutoVideo({ succeedAfter: 1, finalStatus: 'Fail' });
+  t.after(stub.restore);
+  const host = await setupHost(t, { pollIntervalMs: 500 });
+  await host.callApi('prepare', { submissionId: 'sub_auto_failed', snapshot: autoVideoSnapshot() });
+  await host.callApi('generate', { submissionId: 'sub_auto_failed' });
+  await waitFor(() => stub.queries >= 1, { label: '后台查询' });
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const view = await submissionView(host, 'sub_auto_failed');
+  assert.equal(view.task.status, 'failed');
+  assert.deepEqual(view.save, { status: 'none' });
+  assert.equal(stub.calls.some((call) => call.url.includes('/v1/files/retrieve')), false, '失败任务不得发起保存');
+});
+
+test('后台自动保存：开关关闭时不保存', async (t) => {
+  const stub = stubAutoVideo({ succeedAfter: 1 });
+  t.after(stub.restore);
+  const host = await setupHost(t, { pollIntervalMs: 500, autoSaveEnabled: false });
+  await host.callApi('prepare', { submissionId: 'sub_auto_off', snapshot: autoVideoSnapshot() });
+  const generated = await host.callApi('generate', { submissionId: 'sub_auto_off' });
+  assert.equal(generated.data.submission.save.status, 'none', '开关关闭时 generate 视图不应进入 saving');
+  await waitFor(async () => {
+    const current = await host.callApi('submissions', { ids: ['sub_auto_off'] });
+    return current.data.submissions[0]?.submission?.task?.status === 'succeeded';
+  }, { label: '客户端轮询到任务完成' });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const view = await submissionView(host, 'sub_auto_off');
+  assert.equal(view.task.status, 'succeeded');
+  assert.deepEqual(view.save, { status: 'none' });
+  assert.equal(stub.calls.some((call) => call.url === 'https://cdn.minimaxi.com/auto.mp4'), false, '开关关闭时不得下载产物');
+});
+
+test('后台自动保存：同一提交只等待与保存一次', async (t) => {
+  const stub = stubAutoVideo({ succeedAfter: 3 });
+  t.after(stub.restore);
+  const host = await setupHost(t, { pollIntervalMs: 500 });
+  await host.callApi('prepare', { submissionId: 'sub_auto_once', snapshot: autoVideoSnapshot() });
+  await host.callApi('generate', { submissionId: 'sub_auto_once' });
+  await host.callApi('generate', { submissionId: 'sub_auto_once' });
+  await waitFor(async () => (await submissionView(host, 'sub_auto_once')).save.status === 'saved', { label: '自动保存' });
+  await host.callApi('generate', { submissionId: 'sub_auto_once' });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(stub.calls.filter((call) => call.url === 'https://cdn.minimaxi.com/auto.mp4').length, 1, '产物只保存一次');
+  assert.equal((await submissionView(host, 'sub_auto_once')).save.status, 'saved');
+});
+
+test('后台自动保存：目录不可写记为失败且任务状态不变', async (t) => {
+  const stub = stubAutoImage();
+  t.after(stub.restore);
+  const host = await setupHost(t);
+  const blocker = join(host.stateDir, 'blocker');
+  await writeFile(blocker, 'not a directory');
+  const blocked = await host.callApi('config', { patch: { outputDir: join(blocker, 'output') } });
+  assert.equal(blocked.res.status, 200);
+  await host.callApi('prepare', { submissionId: 'sub_auto_blocked', snapshot: autoImageSnapshot() });
+  await host.callApi('generate', { submissionId: 'sub_auto_blocked' });
+  await waitFor(async () => (await submissionView(host, 'sub_auto_blocked')).save.status === 'failed', { label: '保存失败' });
+  const view = await submissionView(host, 'sub_auto_blocked');
+  assert.equal(view.task.status, 'succeeded', '作品仍显示为生成成功');
+  assert.match(view.save.error, /ENOTDIR|EEXIST|not a directory|ENOENT/i);
+});
+
+test('后台自动保存：部分产物失败保留已写入文件', async (t) => {
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/image_generation')) {
+      return new Response(JSON.stringify({
+        id: 'img_partial',
+        data: { image_urls: ['https://cdn.minimaxi.com/partial-ok.png', 'https://cdn.minimaxi.com/partial-missing.png'] },
+        base_resp: { status_code: 0 },
+      }), { status: 200 });
+    }
+    if (call.url === 'https://cdn.minimaxi.com/partial-ok.png') return new Response(AUTO_PNG, { status: 200 });
+    if (call.url === 'https://cdn.minimaxi.com/partial-missing.png') return new Response('gone', { status: 404 });
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+  const host = await setupHost(t);
+  await host.callApi('prepare', { submissionId: 'sub_auto_partial', snapshot: autoImageSnapshot() });
+  await host.callApi('generate', { submissionId: 'sub_auto_partial' });
+  await waitFor(async () => (await submissionView(host, 'sub_auto_partial')).save.status === 'failed', { label: '部分失败' });
+  const view = await submissionView(host, 'sub_auto_partial');
+  assert.match(view.save.error, /404/);
+  assert.equal(view.save.files.length, 1, '已成功写入的文件保留');
+  assert.equal(existsSync(view.save.files[0].path), true);
+});
+
+test('后台自动保存：连续查询失败达到上限后停止且不记录保存失败', async (t) => {
+  let queries = 0;
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/video_generation')) {
+      return new Response(JSON.stringify({ task_id: 'vid_auto_flaky', base_resp: { status_code: 0 } }), { status: 200 });
+    }
+    if (call.url.includes('/v1/query/video_generation')) {
+      queries += 1;
+      return new Response('upstream exploded', { status: 500 });
+    }
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+  const host = await setupHost(t, { pollIntervalMs: 500 });
+  await host.callApi('prepare', { submissionId: 'sub_auto_flaky', snapshot: autoVideoSnapshot() });
+  await host.callApi('generate', { submissionId: 'sub_auto_flaky' });
+  await waitFor(() => queries >= 10, { timeoutMs: 15000, label: '查询失败上限' });
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  assert.equal(queries, 10, '达到上限后不再查询');
+  const view = await submissionView(host, 'sub_auto_flaky');
+  assert.deepEqual(view.save, { status: 'none' });
+});
+
+test('后台等待：已完成才保存，取消的任务不保存，jobs 优先注册，插件卸载中止等待', async () => {
+  const { createAutoSave } = await import(pathToFileURL(new URL('../src/host/media/auto-save.ts', import.meta.url).pathname).href);
+  const entries = new Map();
+  const saves = [];
+  const jobs = [];
+  const submissions = {
+    get: async (id) => {
+      const entry = entries.get(id);
+      return { id, task: entry.task, ...(entry.queryError ? { queryError: entry.queryError } : {}) };
+    },
+    entry: (id) => entries.get(id),
+    setAutoSave: (id, patch) => { entries.get(id).autoSave = patch; },
+    save: async (id) => { saves.push(id); return { dir: '/tmp/auto', saved: [{ index: 0, path: '/tmp/auto/x.png' }] }; },
+    listPendingConsole: () => [...entries.entries()].filter(([, entry]) => entry.pending && !entry.chat).map(([id]) => ({ id })),
+  };
+  const media = { getConfig: () => ({ pollIntervalMs: 10 }) };
+  const ctx = { get: (name) => (name === 'jobs' ? { start: (job) => jobs.push(job) } : undefined) };
+  const autoSave = createAutoSave({ ctx, media, submissions, isEnabled: () => true });
+
+  entries.set('done', { task: { id: 't0', status: 'succeeded' }, pending: true });
+  entries.set('pending', { task: { id: 't2', status: 'running' }, pending: true });
+  entries.set('chat', { task: { id: 't3', status: 'running' }, pending: true, chat: true });
+  entries.set('willCancel', { task: { id: 't1', status: 'running' }, pending: true });
+  entries.set('cancelled', { task: { id: 't9', status: 'cancelled' } });
+  assert.equal(autoSave.start('done'), true);
+  assert.equal(autoSave.start('done'), false, '同一提交只保留一个等待');
+  assert.equal(autoSave.start('cancelled'), false, '已取消的任务没有可等待的后台工作');
+  autoSave.resumePending();
+  assert.deepEqual(jobs.map((job) => job.kind), ['mycreator-media-auto-save', 'mycreator-media-auto-save', 'mycreator-media-auto-save'], '对话来源提交不恢复');
+  await jobs[0].run().done;
+  entries.get('willCancel').task = { id: 't1', status: 'cancelled' };
+  await jobs[2].run().done;
+  assert.deepEqual(saves, ['done'], '只有成功的任务保存；取消的任务不保存');
+  assert.equal(entries.get('done').autoSave?.status, 'saved');
+  assert.equal(entries.get('cancelled').autoSave, undefined);
+  autoSave.dispose();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(saves, ['done']);
+
+  // 插件卸载：进行中的等待被中止，切换为终态后也不再保存。
+  const again = [];
+  const later = createAutoSave({ ctx: { get: () => undefined }, media, submissions: { ...submissions, save: async (id) => { again.push(id); return { dir: '/tmp/auto', saved: [{ index: 0, path: '/tmp/auto/x.png' }] }; } }, isEnabled: () => true });
+  entries.set('unloaded', { task: { id: 't4', status: 'running' }, pending: true });
+  later.start('unloaded');
+  entries.get('unloaded').task = { id: 't4', status: 'succeeded' };
+  later.dispose();
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.deepEqual(again, [], '卸载后不再保存');
+  assert.equal(entries.get('unloaded').autoSave?.status, 'saving', '卸载中保留 saving 供重启恢复');
+});
+
+test('重启恢复：仍在进行中的控制台提交恢复等待，对话来源提交不恢复', async (t) => {
+  const stateDir = await mkdtemp(join(tmpdir(), 'mc-restart-'));
+  t.after(() => rm(stateDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }));
+  let succeed = false;
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/video_generation')) {
+      const chat = call.body?.prompt === '对话来源';
+      return new Response(JSON.stringify({ task_id: chat ? 'vid_chat' : 'vid_restart', base_resp: { status_code: 0 } }), { status: 200 });
+    }
+    if (call.url.includes('/v1/query/video_generation')) {
+      const chat = call.url.includes('vid_chat');
+      if (!succeed) return new Response(JSON.stringify({ task_id: chat ? 'vid_chat' : 'vid_restart', status: 'Processing', base_resp: { status_code: 0 } }), { status: 200 });
+      return new Response(JSON.stringify({ task_id: chat ? 'vid_chat' : 'vid_restart', status: 'Success', file_id: chat ? 'file_chat' : 'file_restart', base_resp: { status_code: 0 } }), { status: 200 });
+    }
+    if (call.url.includes('/v1/files/retrieve')) {
+      return new Response(JSON.stringify({ file: { download_url: call.url.includes('file_chat') ? 'https://cdn.minimaxi.com/chat.mp4' : 'https://cdn.minimaxi.com/restart.mp4' } }), { status: 200 });
+    }
+    if (call.url === 'https://cdn.minimaxi.com/restart.mp4' || call.url === 'https://cdn.minimaxi.com/chat.mp4') return new Response(AUTO_PNG, { status: 200 });
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+
+  const first = await setupHost(t, { stateDir, pollIntervalMs: 5000 }, { stateDir });
+  await first.callApi('prepare', { submissionId: 'sub_restart', snapshot: autoVideoSnapshot('控制台来源') });
+  await first.callApi('generate', { submissionId: 'sub_restart' });
+  await first.callApi('prepare', { submissionId: 'sub_restart_chat', snapshot: autoVideoSnapshot('对话来源') });
+  await first.callApi('generate', { submissionId: 'sub_restart_chat' });
+  // 把第二个提交改写为对话来源（工具发起的提交带 context.source = 'chat'）。
+  const findLedgerFiles = async (dir, depth = 0) => {
+    const found = [];
+    if (depth > 5) return found;
+    let entries;
+    try { entries = await readdir(dir, { withFileTypes: true }); } catch { return found; }
+    for (const item of entries) {
+      const full = join(dir, item.name);
+      if (item.isDirectory()) found.push(...await findLedgerFiles(full, depth + 1));
+      else if (item.name.endsWith('.json')) found.push(full);
+    }
+    return found;
+  };
+  let chatRecordFound = false;
+  for (const file of await findLedgerFiles(stateDir)) {
+    let record;
+    try { record = JSON.parse(await readFile(file, 'utf8')); } catch { continue; }
+    if (record?.id !== 'sub_restart_chat') continue;
+    record.context = { source: 'chat' };
+    delete record.autoSave; // 对话来源提交在真实路径中不会写入 autoSave 字段
+    await writeFile(file, JSON.stringify(record));
+    chatRecordFound = true;
+  }
+  assert.equal(chatRecordFound, true, '必须能定位对话来源提交的账本记录');
+  first.dispose();
+
+  succeed = true;
+  const second = await setupHost(t, { stateDir, pollIntervalMs: 500 }, { stateDir });
+  await waitFor(() => stub.calls.some((call) => call.url === 'https://cdn.minimaxi.com/restart.mp4'), { label: '重启后自动保存' });
+  const view = await submissionView(second, 'sub_restart');
+  assert.equal(view.save.status, 'saved');
+  assert.equal(view.save.dir, second.outputDir);
+  assert.equal(stub.calls.filter((call) => call.url === 'https://cdn.minimaxi.com/restart.mp4').length, 1, '只保存一次');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(stub.calls.some((call) => call.url === 'https://cdn.minimaxi.com/chat.mp4'), false, '对话来源提交不恢复');
+  assert.deepEqual((await submissionView(second, 'sub_restart_chat')).save, { status: 'none' });
+});
+
+test('回归：generate 响应即带 saving 状态，客户端轮询直到 saved，手动保存不抹掉记录', async (t) => {
+  let delayDownload = false;
+  let releaseDownload = null;
+  const gate = new Promise((resolve) => { releaseDownload = resolve; });
+  const stub = stubMiniMax((call) => {
+    if (call.url.endsWith('/v1/image_generation')) {
+      return new Response(JSON.stringify({
+        id: 'img_race', data: { image_urls: ['https://cdn.minimaxi.com/race.png'] }, base_resp: { status_code: 0 },
+      }), { status: 200 });
+    }
+    if (call.url === 'https://cdn.minimaxi.com/race.png') {
+      if (delayDownload) return gate.then(() => new Response(AUTO_PNG, { status: 200 }));
+      return new Response(AUTO_PNG, { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  });
+  t.after(stub.restore);
+
+  const host = await setupHost(t);
+  delayDownload = true;
+  await host.callApi('prepare', { submissionId: 'sub_race_save', snapshot: autoImageSnapshot() });
+  const generated = await host.callApi('generate', { submissionId: 'sub_race_save' });
+  assert.equal(generated.data.ok, true);
+  assert.equal(generated.data.submission.task.status, 'succeeded', '图片任务在响应里已完成');
+  assert.equal(generated.data.submission.save.status, 'saving', 'generate 响应必须反映自动保存正在进行，客户端才能继续轮询');
+
+  // 模拟客户端按「任务进行中或 save.status === saving」条件轮询 submissions
+  const firstPoll = await host.callApi('submissions', { ids: ['sub_race_save'] });
+  assert.equal(firstPoll.data.submissions[0].submission.save.status, 'saving', '第一次轮询仍处于保存中');
+
+  releaseDownload();
+  const saved = await waitFor(async () => {
+    const res = await host.callApi('submissions', { ids: ['sub_race_save'] });
+    const view = res.data.submissions[0].submission;
+    return view.save.status === 'saved' ? view : null;
+  }, { label: '轮询看到已保存' });
+  assert.equal(saved.save.files.length, 1);
+  assert.ok(existsSync(saved.save.files[0].path), '产物已写入生效目录');
+
+  // 手动再次保存不会抹掉保存状态
+  await host.callApi('download', { submissionId: 'sub_race_save', reveal: false });
+  assert.equal((await submissionView(host, 'sub_race_save')).save.status, 'saved', '后续保存后仍是已保存');
 });

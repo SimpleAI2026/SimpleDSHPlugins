@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { JimengSelect } from '../../ui/JimengSelect.tsx';
+import { isScriptNovelTemplate } from '../../../shared/novel-template.ts';
 import { MarkdownReader } from '../../ui/MarkdownReader.tsx';
 import { NovelLibraryDialog } from './NovelLibraryDialog.tsx';
 import {
@@ -9,6 +10,9 @@ import {
 
 type RequestState<T> = { state: 'loading' } | { state: 'failed'; message: string } | { state: 'ready'; data: T };
 type ChapterPages = { chapter: number; title: string; pages: string[] };
+
+/** 正文首个块就是一级标题时不再重复渲染页面标题。 */
+const startsWithHeading = (text: string | undefined) => /^(?:\s|<!--[\s\S]*?-->)*#\s+\S/.test(text ?? '');
 
 export function NovelLibraryReader({ t, call, work, onClose }: NovelLibraryBridge & { work: NovelWorkCard; onClose: () => void }) {
   const [manifest, setManifest] = useState<RequestState<NovelChapterSummary[]>>({ state: 'loading' });
@@ -83,8 +87,10 @@ export function NovelLibraryReader({ t, call, work, onClose }: NovelLibraryBridg
     event.preventDefault();
     turnPage(event.key === 'ArrowLeft' ? -1 : 1);
   };
+  const scriptWork = isScriptNovelTemplate(work.templateId);
+  const chapterSelectText = t(scriptWork ? 'novelLibraryEpisodeSelect' : 'novelLibraryChapterSelect');
   const chapterLabel = (entry: NovelChapterSummary) => {
-    const number = formatNovelText(t('novelLibraryChapterNumber'), { n: entry.chapter });
+    const number = formatNovelText(t(scriptWork ? 'novelLibraryEpisodeNumber' : 'novelLibraryChapterNumber'), { n: entry.chapter });
     return entry.title ? `${number} · ${entry.title}` : number;
   };
 
@@ -106,8 +112,8 @@ export function NovelLibraryReader({ t, call, work, onClose }: NovelLibraryBridg
       className="mc-novel-library-reader" onKeyDown={onKeyDown}>
       <div className="mc-novel-library-reader-toolbar">
         {summaries?.length ? <div className="mc-novel-library-chapter-select">
-          <span>{t('novelLibraryChapterSelect')}</span>
-          <JimengSelect value={String(chapterIndex)} ariaLabel={t('novelLibraryChapterSelect')}
+          <span>{chapterSelectText}</span>
+          <JimengSelect value={String(chapterIndex)} ariaLabel={chapterSelectText}
             options={summaries.map((entry, index) => ({ value: String(index), label: chapterLabel(entry) }))}
             onChange={(index) => navigateChapter(Number(index), 0)} width={300} />
         </div> : null}
@@ -123,7 +129,7 @@ export function NovelLibraryReader({ t, call, work, onClose }: NovelLibraryBridg
         {summaries?.length === 0 ? <p className="mc-empty-inline">{t('novelLibraryNoChapters')}</p> : null}
         {content ? (
           <div key={`${content.chapter}-${pageIndex}`} className="mc-novel-library-reader-page">
-            <h2>{chapterLabel(content)}</h2>
+            {!startsWithHeading(content.pages[0]) ? <h2>{chapterLabel(content)}</h2> : null}
             {currentText?.trim() ? <MarkdownReader content={currentText} commentsFiltered /> : <p className="mc-meta">{t('novelLibraryEmptyChapter')}</p>}
           </div>
         ) : null}

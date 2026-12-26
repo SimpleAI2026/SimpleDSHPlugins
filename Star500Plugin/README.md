@@ -4,7 +4,7 @@
 
 - 包名：`dsh-star500-plugin`
 - 界面名称：精选插件
-- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)
+- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)、[`polish-star500-market-visuals`](../openspec/changes/polish-star500-market-visuals/proposal.md)
 
 ## 展示内容
 
@@ -21,7 +21,9 @@
 | 安装按钮 | 位于卡片头部右侧，与插件名称同一行 |
 | 底部 | 左侧显示 GitHub Stars，右侧显示 CSV「GitHub 仓库」跳转链接，在新窗口打开。不展示「市场页面」链接；卡片头部也不再显示 GitHub Stars |
 
-默认卡片按内容高度排成瀑布流，窄面板自动使用单列。搜索框旁的网格／列表图标可切换视图；列表里的摘要可能缩略，打开详情可读全文。切换保留筛选条件和当前阅读条目。
+默认卡片按内容高度排成瀑布流，窄面板自动使用单列。卡片模式中的插件名称与仓库名称可换行完整显示；搜索框旁的网格／列表图标切换视图后，列表名称和摘要仍单行缩略，打开详情可读全文。切换保留筛选条件和当前阅读条目。
+
+视觉与可访问性约定：三个市场共用 DSH 浅／深色主题变量与高对比文字／焦点 token；搜索框保持单圈焦点，按钮、链接和卡片有统一键盘焦点。桌面鼠标环境保持紧凑尺寸，触屏／粗指针设备的按钮与搜索输入点击区域不小于 44×44px；减少动效偏好下不使用过渡动画。外链、返回和关闭使用统一线性 SVG 图标，不改变链接属性与可访问名称。
 
 面板还提供：
 
@@ -42,7 +44,7 @@
 - 能取到 DSH Web Client 的 `remote.pluginManager`（DSH 插件管理的 Remote 服务，提供 `installBundle`）时：卡片内展开确认区，显示将要安装的 spec；点击「确认安装」后调用 `installBundle(spec, { enabled: true })`，安装到当前 profile。成功时显示「已安装 …」，需要重启时提示重启；失败时以错误样式显示原因和诊断信息（包括需要放行的构建脚本），并列出市场页面的安装命令供手动安装。
 - 取不到该服务时：不执行任何安装，卡片内提示「当前环境没有可用的插件安装接口，未执行安装」，并列出市场页面的安装命令，可复制后手动执行。
 
-只有 `installBundle` 返回成功结果时，按钮才会变成「已安装」。同一插件的安装尚未结束时，重复点击确认或切换、筛选视图不会再次安装。该 Remote 调用在桌面 App 中是否对第三方插件开放，尚未实测。
+只有 `installBundle` 返回成功结果时，按钮才会变成「已安装」。安装取消或执行时接口已不可用，以普通状态提示展示原因、保留手动安装命令（接口仍可用时可重试），不显示为错误告警；真实失败才使用错误样式和 alert。卡片安装区与详情弹窗中的「复制」在写入成功后显示「已复制」；剪贴板被拒绝或不可用时提示「复制失败，请手动选择命令」，原命令保持完整可选，重新复制成功会清除失败提示。同一插件的安装尚未结束时，重复点击确认或切换、筛选视图不会再次安装。该 Remote 调用在桌面 App 中是否对第三方插件开放，尚未实测。
 
 ## 安装
 

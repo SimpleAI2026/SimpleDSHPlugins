@@ -173,7 +173,7 @@ test('all Star500 search fields replace extra focus decorations with an accent b
       assert.equal(style.boxShadow, 'none');
       assert.equal(style.borderWidth, '1px');
       assert.equal(style.borderStyle, 'solid');
-      assert.equal(matchedStyleValues(input, 'border-color').at(-1), 'var(--s500-accent)');
+      assert.equal(matchedStyleValues(input, 'border-color').at(-1), 'var(--s500-accent-strong)');
     };
     const curatedSearch = marketPage(document, '精选插件').querySelector('input[type="search"]');
     curatedSearch.focus();
@@ -193,6 +193,69 @@ test('all Star500 search fields replace extra focus decorations with an accent b
     document.body.append(outside);
     outside.focus();
     assert.equal(window.getComputedStyle(outside).boxShadow, '0 0 0 2px red');
+  } finally {
+    await unmount();
+  }
+});
+
+test('all Star500 controls share visible focus rules and coarse-pointer touch targets', async () => {
+  const { document, window, act, unmount } = await mount();
+  try {
+    const rules = [...document.getElementById('dsh-star500-plugin-style').sheet.cssRules];
+    const ruleText = rules.map((rule) => rule.cssText).join('\n');
+    assert.match(ruleText, /@media \(pointer: coarse\)/);
+    assert.match(ruleText, /@media \(prefers-reduced-motion: reduce\)/);
+    assert.match(ruleText, /@media \(forced-colors: active\)/);
+    assert.doesNotMatch(ruleText, /font-size:\s*11px/);
+
+    const curated = marketPage(document, '精选插件');
+    const controls = [
+      document.querySelector('.s500-back'),
+      curated.querySelector('.s500-view-switch button'),
+      curated.querySelector('.s500-chip'),
+      curated.querySelector('.s500-install'),
+      curated.querySelector('.s500-card-foot a'),
+    ];
+    for (const control of controls) {
+      await act(async () => control.focus());
+      assert.equal(document.activeElement, control);
+      const style = window.getComputedStyle(control);
+      assert.equal(style.outlineWidth, '2px');
+      assert.equal(style.outlineStyle, 'solid');
+    }
+
+    assert.ok(rules.some((rule) => rule.selectorText?.includes('.s500-card:focus-visible')));
+  } finally {
+    await unmount();
+  }
+});
+
+test('card names wrap in full while list names stay compact and ellipsized', async () => {
+  const { document, window, act, unmount } = await mount();
+  try {
+    for (const market of ['精选插件', 'Skill 市场', 'MCP 市场']) {
+      await act(async () => { marketTab(document, market).click(); });
+      const scope = marketPage(document, market);
+      const firstCard = scope.querySelector('.s500-card');
+      const name = firstCard.querySelector('.s500-name');
+      const expected = name.textContent;
+      let style = window.getComputedStyle(name);
+      assert.equal(style.whiteSpace, 'normal');
+      assert.equal(style.overflowWrap, 'break-word');
+      assert.notEqual(style.overflow, 'hidden');
+
+      await act(async () => { viewButton(scope, 'list').click(); });
+      style = window.getComputedStyle(name);
+      assert.equal(name.textContent, expected);
+      assert.equal(style.whiteSpace, 'nowrap');
+      assert.equal(style.textOverflow, 'ellipsis');
+      assert.equal(style.overflow, 'hidden');
+
+      await act(async () => { viewButton(scope, 'card').click(); });
+      style = window.getComputedStyle(name);
+      assert.equal(style.whiteSpace, 'normal');
+      assert.equal(style.overflowWrap, 'break-word');
+    }
   } finally {
     await unmount();
   }
@@ -885,12 +948,119 @@ test('with pluginManager, a failed install is shown as failure with diagnostics'
   const err = card.querySelector('.s500-install-msg.is-error');
   assert.ok(err, 'failure message');
   assert.equal(err.getAttribute('role'), 'alert');
+  assert.ok(err.classList.contains('is-error'));
   assert.ok(err.textContent.includes('安装过程出错'));
   assert.ok(err.textContent.includes('ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED'));
   assert.ok(err.textContent.includes('some-pkg'));
   assert.equal(card.querySelector('.s500-install-msg.is-ok'), null);
   assert.equal(card.querySelector('.s500-install').textContent, '安装');
   assert.ok(card.querySelector('.s500-install-cmds'), 'manual commands offered after failure');
+});
+
+test('install unavailable at execution time uses status semantics with manual commands', async () => {
+  let available = true;
+  const pluginManager = new Proxy({}, {
+    get: (_target, key) => {
+      if (key !== 'installBundle') return undefined;
+      return available ? async () => ({ ok: true, value: { application: 'applied' } }) : undefined;
+    },
+  });
+  const { document, act, unmount } = await mount({ pluginManager });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    await act(async () => { card.querySelector('.s500-install').click(); });
+    available = false;
+    await act(async () => { card.querySelector('.s500-install-confirm').click(); await tick(); });
+    const message = card.querySelector('.s500-install-msg.is-status');
+    assert.ok(message);
+    assert.equal(message.getAttribute('role'), 'status');
+    assert.match(message.textContent, /未执行安装/);
+    assert.equal(card.querySelector('.s500-install-msg.is-error'), null);
+    assert.equal(card.querySelector('[role="alert"]'), null);
+    assert.equal(card.querySelector('.s500-install').textContent, '安装');
+    assert.ok(card.querySelectorAll('.s500-install-cmds code').length > 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test('command copy reports failure with recovery and succeeds on retry', async () => {
+  const commands = [];
+  let calls = 0;
+  const { document, act, unmount } = await mount({ setupWindow: (window) => {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (command) => {
+          calls += 1;
+          commands.push(command);
+          if (calls === 1) throw new Error('NotAllowedError');
+        },
+      },
+    });
+  } });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    await act(async () => { card.querySelector('.s500-install').click(); });
+    const expectedCommand = card.querySelector('.s500-install-cmds code').textContent;
+    const button = card.querySelector('.s500-install-copy');
+
+    await act(async () => { button.click(); await tick(); });
+    assert.equal(button.textContent, '复制');
+    const feedback = card.querySelector('.s500-copy-error');
+    assert.ok(feedback);
+    assert.equal(feedback.getAttribute('role'), 'status');
+    assert.equal(feedback.textContent, '复制失败，请手动选择命令');
+    assert.equal(button.getAttribute('aria-describedby'), feedback.id);
+    assert.equal(card.querySelector('.s500-install-cmds code').textContent, expectedCommand);
+    assert.equal(window.getComputedStyle(card.querySelector('.s500-install-cmds code')).userSelect, 'all');
+
+    await act(async () => { button.click(); await tick(); });
+    assert.equal(calls, 2);
+    assert.deepEqual(commands, [expectedCommand, expectedCommand]);
+    assert.equal(button.textContent, '已复制');
+    assert.equal(card.querySelector('.s500-copy-error'), null);
+    assert.equal(button.getAttribute('aria-describedby'), null);
+  } finally {
+    await unmount();
+  }
+});
+
+test('missing clipboard API is handled and detail modal uses the same copy component', async () => {
+  let calls = 0;
+  const { document, act, unmount } = await mount({ setupWindow: (window) => {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => { calls += 1; } },
+    });
+  } });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    await act(async () => { card.querySelector('.s500-install').click(); });
+    const panelButton = card.querySelector('.s500-install-copy');
+    await act(async () => { panelButton.click(); await tick(); });
+    assert.equal(panelButton.textContent, '已复制');
+    assert.equal(calls, 1);
+
+    await act(async () => { card.querySelector('.s500-install-cancel').click(); });
+    await act(async () => { card.querySelector('.s500-name').click(); });
+    const modalButton = document.querySelector('.s500-modal .s500-install-copy');
+    await act(async () => { modalButton.click(); await tick(); });
+    assert.equal(modalButton.textContent, '已复制');
+    assert.equal(calls, 2);
+    await act(async () => { document.querySelector('.s500-modal-close').click(); });
+
+    const currentWindow = card.ownerDocument.defaultView;
+    Object.defineProperty(currentWindow.navigator, 'clipboard', { configurable: true, value: undefined });
+    assert.equal(currentWindow.navigator.clipboard, undefined);
+    await act(async () => { card.querySelector('.s500-install').click(); });
+    const missingButton = card.querySelector('.s500-install-copy');
+    await act(async () => { missingButton.click(); await tick(); });
+    assert.match(card.querySelector('.s500-copy-error').textContent, /复制失败，请手动选择命令/);
+    assert.equal(card.querySelector('.s500-install-cmds code').textContent.length > 0, true);
+  } finally {
+    await unmount();
+  }
 });
 
 test('with pluginManager, a rejected remote call is shown as failure', async () => {
@@ -939,12 +1109,35 @@ test('category filter, search, combined filtering and empty state', async () => 
   assert.equal(document.querySelector('.s500-empty p').textContent, '没有匹配的插件');
 });
 
-test('return button switches main panel back to conversation', async () => {
-  const { document, selected, act } = await mount();
-  const back = document.querySelector('.s500-back');
-  assert.equal(back.textContent, '返回对话');
-  await act(async () => { back.click(); await tick(); });
-  assert.deepEqual(selected, [null]);
+test('return button switches main panel back to conversation and uses accessible linear icons', async () => {
+  const { document, selected, act, unmount } = await mount();
+  try {
+    const back = document.querySelector('.s500-back');
+    assert.equal(back.textContent, '返回对话');
+    const backSvg = back.querySelector('svg');
+    assert.equal(backSvg.getAttribute('aria-hidden'), 'true');
+    assert.equal(backSvg.getAttribute('focusable'), 'false');
+    const link = document.querySelector('.s500-card-foot a');
+    const originalHref = link.getAttribute('href');
+    assert.equal(link.getAttribute('target'), '_blank');
+    assert.equal(link.getAttribute('rel'), 'noopener noreferrer');
+    assert.equal(link.querySelector('svg')?.getAttribute('aria-hidden'), 'true');
+    assert.equal(link.textContent.includes('↗'), false);
+
+    const card = document.querySelector('.s500-card');
+    await act(async () => { card.click(); });
+    const close = document.querySelector('.s500-modal-close');
+    assert.equal(close.getAttribute('aria-label'), '关闭详情');
+    assert.equal(close.textContent, '');
+    assert.equal(close.querySelector('svg')?.getAttribute('aria-hidden'), 'true');
+    await act(async () => { close.click(); });
+
+    await act(async () => { back.click(); await tick(); });
+    assert.deepEqual(selected, [null]);
+    assert.equal(link.getAttribute('href'), originalHref);
+  } finally {
+    await unmount();
+  }
 });
 
 test('clicking a card opens a detail modal with more info; close button, Escape and backdrop close it', async () => {
@@ -1156,7 +1349,12 @@ test('one in-flight install survives both layouts and filtering; a cancelled ins
   assert.equal(card().querySelector('.s500-install').disabled, true);
   assert.equal(calls.length, 1);
   await act(async () => { finish({ ok: true, value: { application: 'cancelled' } }); });
-  assert.match(card().querySelector('[role="alert"]').textContent, /已取消/);
+  const cancelled = card().querySelector('.s500-install-msg.is-status');
+  assert.ok(cancelled);
+  assert.match(cancelled.textContent, /已取消/);
+  assert.equal(cancelled.getAttribute('role'), 'status');
+  assert.equal(cancelled.classList.contains('is-error'), false);
+  assert.equal(card().querySelector('[role="alert"]'), null);
   await act(async () => { card().querySelector('.s500-install-confirm').click(); });
   assert.equal(calls.length, 2);
   await act(async () => { finish({ ok: true, value: { application: 'applied' } }); });

@@ -1,0 +1,2623 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "repository": "https://github.com/multica-ai/multica",
+    "commit": "424f961ff6a134ef031f9fdf62e6206bfdcd28db",
+    "description": "v0.17.2-18-g424f961ff",
+    "syncedAt": "2026-12-23T16:05:19Z",
+    "licenseSha256": "ab9cbfff46e034c8f2810a3387959310d18b54f4a0fe5a0c0ccc85e6624fa9b0",
+    "noticeSha256": "ae1d27215675c4305be1b51a31a913b936a56c2d2266c234ca140596b9a04eab"
+  },
+  "capabilities": [
+    "multica-issue-tracking",
+    "multica-inbox",
+    "multica-team-management",
+    "multica-agent-execution",
+    "multica-dsh-workbench",
+    "multica-workspace-management",
+    "multica-upstream-synchronization"
+  ],
+  "features": [
+    {
+      "id": "shell.main",
+      "capability": "multica-dsh-workbench",
+      "entries": [
+        "packages/views/layout/app-shell-context.tsx",
+        "packages/views/layout/panel-nav.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "test/client-shell.test.ts",
+        "test/shell-navigation.test.ts",
+        "test/shared-ui.test.ts",
+        "test/visual-contract.test.ts",
+        "test/workspace-dialog.test.ts",
+        "test/client-hardening.test.ts",
+        "scripts/visual-check.mjs"
+      ]
+    },
+    {
+      "id": "shell.workspace",
+      "capability": "multica-workspace-management",
+      "entries": [
+        "packages/core/types/workspace.ts"
+      ],
+      "pluginEntries": [
+        "src/client/app/WorkspaceCreateDialog.tsx",
+        "src/host/modules/workspace/service.ts",
+        "src/host/config.ts"
+      ],
+      "tests": [
+        "test/workspace-dialog.test.ts",
+        "test/workspace-service.test.ts",
+        "test/provider-config-five.test.ts",
+        "test/tools.test.ts",
+        "scripts/e2e-workspace.mjs"
+      ]
+    },
+    {
+      "id": "inbox.page",
+      "capability": "multica-inbox",
+      "entries": [
+        "packages/views/inbox/components/inbox-page.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs",
+        "test/inbox-ui.test.ts",
+        "test/inbox-pagination.test.ts"
+      ]
+    },
+    {
+      "id": "inbox.list",
+      "capability": "multica-inbox",
+      "entries": [
+        "packages/views/inbox/components/inbox-list.tsx",
+        "packages/views/inbox/components/inbox-list-item.tsx",
+        "packages/views/inbox/components/inbox-tabs.tsx"
+      ],
+      "pluginEntries": [],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ]
+    },
+    {
+      "id": "inbox.actions",
+      "capability": "multica-inbox",
+      "entries": [
+        "packages/views/inbox/components/use-leave-inbox-row.ts",
+        "packages/views/inbox/components/use-inbox-snooze.ts",
+        "packages/views/inbox/components/inbox-snooze-menu.tsx"
+      ],
+      "pluginEntries": [],
+      "tests": [
+        "scripts/e2e-inbox.mjs",
+        "test/inbox-pagination.test.ts",
+        "test/inbox-triage.test.ts"
+      ]
+    },
+    {
+      "id": "inbox.state",
+      "capability": "multica-inbox",
+      "entries": [
+        "packages/core/inbox/queries.ts",
+        "packages/core/inbox/mutations.ts",
+        "packages/core/inbox/filter-store.ts",
+        "packages/core/inbox/selection-store.ts",
+        "packages/core/types/inbox.ts"
+      ],
+      "pluginEntries": [
+        "src/client/api/event-source.ts"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs",
+        "test/inbox-pagination.test.ts"
+      ]
+    },
+    {
+      "id": "issue.surface",
+      "capability": "multica-issue-tracking",
+      "entries": [
+        "packages/views/issues/surface/issue-surface.tsx",
+        "packages/views/issues/components/list-view.tsx",
+        "packages/views/issues/components/board-view.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "test/issue-execution-ui.test.ts",
+        "test/issue-latest-run.test.ts"
+      ]
+    },
+    {
+      "id": "issue.detail",
+      "capability": "multica-issue-tracking",
+      "entries": [
+        "packages/views/issues/components/issue-detail.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "test/inbox-ui.test.ts",
+        "test/issue-execution-ui.test.ts"
+      ]
+    },
+    {
+      "id": "issue.create",
+      "capability": "multica-issue-tracking",
+      "entries": [
+        "packages/views/modals/create-issue.tsx",
+        "packages/views/modals/create-issue-dialog.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "test/issue-i18n.test.ts",
+        "test/issue-execution-ui.test.ts"
+      ]
+    },
+    {
+      "id": "issue.state",
+      "capability": "multica-issue-tracking",
+      "entries": [
+        "packages/core/issues/queries.ts",
+        "packages/core/issues/mutations.ts",
+        "packages/core/issues/blockers.ts",
+        "packages/core/types/issue.ts"
+      ],
+      "pluginEntries": [
+        "src/client/api/host-client.ts"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ]
+    },
+    {
+      "id": "issue.activity",
+      "capability": "multica-issue-tracking",
+      "entries": [
+        "packages/views/issues/components/comment-card.tsx",
+        "packages/views/issues/components/comment-input.tsx",
+        "packages/views/issues/components/process-activity-block.tsx"
+      ],
+      "pluginEntries": [],
+      "tests": [
+        "scripts/e2e-issues.mjs"
+      ]
+    },
+    {
+      "id": "run.log",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "packages/views/issues/components/execution-log-section.tsx",
+        "packages/views/issues/components/issue-runs-dialog.tsx",
+        "packages/views/issues/components/issue-run-timeline.ts"
+      ],
+      "pluginEntries": [
+        "overlays/packages/views/issues/components/execution-log-section.tsx",
+        "overlays/packages/views/issues/components/issue-runs-dialog.tsx",
+        "overlays/packages/views/issues/components/issue-run-timeline.ts",
+        "src/client/api/run-data.ts"
+      ],
+      "tests": [
+        "scripts/e2e-issue-execution.mjs",
+        "test/run-log.test.ts",
+        "test/run-ui.test.ts",
+        "test/issue-execution-ui.test.ts",
+        "test/run-manual-dispatch.test.ts"
+      ]
+    },
+    {
+      "id": "run.transcript",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "packages/views/common/task-transcript/agent-transcript-dialog.tsx",
+        "packages/views/common/task-transcript/build-steps.ts",
+        "packages/views/common/task-transcript/trace-event-presenter.ts",
+        "packages/views/common/task-transcript/redact.ts"
+      ],
+      "pluginEntries": [
+        "overlays/packages/views/common/task-transcript/agent-transcript-dialog.tsx",
+        "overlays/packages/views/common/task-transcript/build-steps.ts",
+        "src/client/api/run-data.ts"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts",
+        "test/run-ui.test.ts",
+        "test/run-events.test.ts"
+      ]
+    },
+    {
+      "id": "team.agents",
+      "capability": "multica-team-management",
+      "entries": [
+        "packages/views/agents/components/agents-page.tsx",
+        "packages/views/agents/components/agent-detail-page.tsx",
+        "packages/views/agents/create/manual-create-agent-page.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/model-picker.test.ts",
+        "test/multi-select.test.ts",
+        "scripts/e2e-team-polish.mjs"
+      ]
+    },
+    {
+      "id": "team.runtimes",
+      "capability": "multica-team-management",
+      "entries": [
+        "packages/views/runtimes/components/runtimes-page.tsx",
+        "packages/views/runtimes/components/runtime-detail-page.tsx",
+        "packages/views/runtimes/components/runtime-list.tsx",
+        "packages/views/runtimes/components/runtime-machines.ts"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "test/team-ui.test.ts"
+      ]
+    },
+    {
+      "id": "team.members",
+      "capability": "multica-team-management",
+      "entries": [
+        "packages/views/members/member-detail-page.tsx",
+        "packages/views/members/member-profile-card.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "scripts/e2e-team-polish.mjs"
+      ]
+    },
+    {
+      "id": "team.squads",
+      "capability": "multica-team-management",
+      "entries": [
+        "packages/views/squads/components/squads-page.tsx",
+        "packages/views/squads/components/squad-detail-page.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/MulticaShell.tsx"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/multi-select.test.ts",
+        "scripts/e2e-team-polish.mjs"
+      ]
+    },
+    {
+      "id": "provider.claude",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "server/pkg/agent/claude.go",
+        "server/pkg/agent/claude_process.go",
+        "server/pkg/agent/claude_supplement.go"
+      ],
+      "pluginEntries": [
+        "src/host/agent/providers/claude.ts",
+        "src/host/agent/providers/claude-protocol.ts",
+        "src/host/agent/providers/channel.ts"
+      ],
+      "tests": [
+        "test/claude-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/agent/providers/claude.ts",
+        "src/host/agent/providers/claude-protocol.ts",
+        "src/host/agent/providers/channel.ts"
+      ]
+    },
+    {
+      "id": "provider.codex",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "server/pkg/agent/codex.go",
+        "server/pkg/agent/codex_process.go"
+      ],
+      "pluginEntries": [
+        "src/host/agent/providers/codex.ts",
+        "src/host/agent/providers/codex-rpc.ts",
+        "src/host/agent/providers/codex-protocol.ts",
+        "src/host/agent/providers/channel.ts"
+      ],
+      "tests": [
+        "test/codex-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/agent/providers/codex.ts",
+        "src/host/agent/providers/codex-rpc.ts",
+        "src/host/agent/providers/codex-protocol.ts",
+        "src/host/agent/providers/channel.ts"
+      ]
+    },
+    {
+      "id": "provider.antigravity",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "server/pkg/agent/antigravity.go",
+        "server/pkg/agent/antigravity_supplement.go"
+      ],
+      "pluginEntries": [
+        "src/host/agent/providers/antigravity.ts",
+        "src/host/agent/providers/antigravity-protocol.ts",
+        "src/host/agent/providers/channel.ts"
+      ],
+      "tests": [
+        "test/antigravity-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/agent/providers/antigravity.ts",
+        "src/host/agent/providers/antigravity-protocol.ts",
+        "src/host/agent/providers/channel.ts"
+      ]
+    },
+    {
+      "id": "backend.issue",
+      "capability": "multica-issue-tracking",
+      "entries": [
+        "server/internal/service/issue.go",
+        "server/internal/service/issue_trigger.go",
+        "server/internal/service/issue_blocker.go"
+      ],
+      "pluginEntries": [
+        "src/host/modules/issue/service.ts",
+        "src/host/modules/issue/repository.ts",
+        "src/host/modules/issue/rules.ts"
+      ],
+      "tests": [
+        "test/issue-service.test.ts",
+        "test/host-hardening.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/modules/issue/service.ts",
+        "src/host/modules/issue/repository.ts",
+        "src/host/modules/issue/rules.ts"
+      ]
+    },
+    {
+      "id": "backend.inbox",
+      "capability": "multica-inbox",
+      "entries": [
+        "server/internal/handler/inbox.go",
+        "server/internal/inbox/create.go",
+        "server/internal/inbox/deliver.go",
+        "server/internal/inbox/snooze.go"
+      ],
+      "pluginEntries": [
+        "src/host/modules/inbox/service.ts",
+        "src/host/modules/inbox/repository.ts",
+        "src/host/modules/inbox/rules.ts"
+      ],
+      "tests": [
+        "test/inbox-actions.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/modules/inbox/service.ts",
+        "src/host/modules/inbox/repository.ts",
+        "src/host/modules/inbox/rules.ts"
+      ]
+    },
+    {
+      "id": "backend.run",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "server/internal/service/task.go",
+        "server/internal/service/task_claim_decision.go",
+        "server/internal/handler/task_cancellation_actor.go",
+        "server/pkg/agent/launch.go",
+        "server/pkg/agent/proc_other.go",
+        "server/pkg/agent/proc_windows.go",
+        "server/pkg/agent/stream_scanner.go",
+        "server/pkg/redact/redact.go",
+        "server/internal/daemon/execenv/local_worktree.go",
+        "server/internal/daemon/execenv/gitroot_lock.go",
+        "server/internal/daemon/execenv/execenv.go",
+        "server/pkg/agent/stream_json_result.go",
+        "server/internal/daemon/localenv/detect.go"
+      ],
+      "pluginEntries": [
+        "src/host/modules/run/service.ts",
+        "src/host/modules/run/repository.ts",
+        "src/host/modules/run/scheduler.ts",
+        "src/host/modules/run/recovery.ts",
+        "src/host/agent/process.ts",
+        "src/host/agent/process-unix.ts",
+        "src/host/agent/process-windows.ts",
+        "src/host/agent/stream.ts",
+        "src/host/agent/normalize.ts",
+        "src/host/agent/workdir.ts",
+        "src/host/agent/permissions.ts",
+        "src/host/agent/supervisor.ts",
+        "src/host/agent/providers/types.ts",
+        "src/host/modules/run/retry-policy.ts",
+        "src/host/agent/process-inspector.ts",
+        "src/host/agent/providers/registry.ts",
+        "src/host/agent/command.ts"
+      ],
+      "tests": [
+        "test/run-service.test.ts",
+        "test/scheduler.test.ts",
+        "test/process.test.ts",
+        "test/stream.test.ts",
+        "test/workdir.test.ts",
+        "test/permissions.test.ts",
+        "test/supervisor.test.ts",
+        "test/run-retry.test.ts",
+        "test/recovery.test.ts",
+        "test/host-hardening.test.ts",
+        "test/provider-registry.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/modules/run/service.ts",
+        "src/host/modules/run/repository.ts",
+        "src/host/modules/run/scheduler.ts",
+        "src/host/modules/run/recovery.ts",
+        "src/host/agent/process.ts",
+        "src/host/agent/process-unix.ts",
+        "src/host/agent/process-windows.ts",
+        "src/host/agent/stream.ts",
+        "src/host/agent/normalize.ts",
+        "src/host/agent/workdir.ts",
+        "src/host/agent/permissions.ts",
+        "src/host/agent/supervisor.ts",
+        "src/host/agent/providers/types.ts",
+        "src/host/modules/run/retry-policy.ts",
+        "src/host/agent/process-inspector.ts",
+        "src/host/agent/providers/registry.ts",
+        "src/host/agent/command.ts"
+      ]
+    },
+    {
+      "id": "team.models",
+      "capability": "multica-team-management",
+      "entries": [
+        "server/pkg/agent/models.go"
+      ],
+      "pluginEntries": [
+        "src/host/agent/providers/models.ts",
+        "src/client/ui/ModelPicker.tsx",
+        "src/client/app/provider-label.ts"
+      ],
+      "tests": [
+        "test/runtime-models.test.ts",
+        "test/model-snapshot.test.ts",
+        "test/model-picker.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/agent/providers/models.ts"
+      ]
+    },
+    {
+      "id": "shell.locale",
+      "capability": "multica-dsh-workbench",
+      "entries": [
+        "packages/core/i18n/pick-locale.ts",
+        "packages/core/i18n/user-locale-sync.tsx"
+      ],
+      "pluginEntries": [
+        "src/client/app/locale.ts",
+        "src/client/app/copy.ts"
+      ],
+      "tests": [
+        "test/locale.test.ts",
+        "test/i18n-contract.test.ts",
+        "test/issue-i18n.test.ts"
+      ]
+    },
+    {
+      "id": "provider.kimi",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "server/pkg/agent/kimi.go",
+        "server/pkg/agent/hermes.go",
+        "server/pkg/agent/acp_session.go",
+        "server/pkg/agent/acp_effort.go",
+        "server/pkg/agent/acp_deliverable.go",
+        "server/pkg/agent/acp_stop_reason.go",
+        "server/pkg/agent/acp_usage.go"
+      ],
+      "pluginEntries": [
+        "src/host/agent/providers/kimi.ts",
+        "src/host/agent/providers/kimi-protocol.ts",
+        "src/host/agent/providers/acp-client.ts",
+        "src/host/agent/providers/channel.ts"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts",
+        "test/model-snapshot.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/agent/providers/kimi.ts",
+        "src/host/agent/providers/kimi-protocol.ts",
+        "src/host/agent/providers/acp-client.ts"
+      ]
+    },
+    {
+      "id": "provider.dsh",
+      "capability": "multica-agent-execution",
+      "entries": [
+        "server/pkg/agent/dsh.go",
+        "server/internal/daemon/dsh_profile.go",
+        "server/internal/daemon/dsh_probe_diagnostics.go",
+        "server/internal/daemon/agents_probe.go"
+      ],
+      "pluginEntries": [
+        "src/host/agent/providers/dsh.ts",
+        "src/host/agent/providers/dsh-protocol.ts",
+        "src/host/agent/providers/dsh-profile.ts"
+      ],
+      "tests": [
+        "test/dsh-adapter.test.ts",
+        "test/dsh-profile-ui.test.ts",
+        "test/smoke-guard.test.ts"
+      ],
+      "rewriteTargets": [
+        "src/host/agent/providers/dsh.ts",
+        "src/host/agent/providers/dsh-protocol.ts",
+        "src/host/agent/providers/dsh-profile.ts"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "source": "server/pkg/agent/claude.go",
+      "target": "src/host/agent/providers/claude.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.claude"
+      ],
+      "tests": [
+        "test/claude-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "62288da4cd2a19ebf9fb95db55e2d4aa55e7f59fe4ea05b1c262f0c5915c8333"
+    },
+    {
+      "source": "server/pkg/agent/claude_process.go",
+      "target": "src/host/agent/providers/claude-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.claude"
+      ],
+      "tests": [
+        "test/claude-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "78b800bfc3da976410b23e6ce857630491f8b1f75f909020543c9674e6afa057"
+    },
+    {
+      "source": "server/pkg/agent/claude_supplement.go",
+      "target": "src/host/agent/providers/claude-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.claude"
+      ],
+      "tests": [
+        "test/claude-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "1c7871ae2e39caa0a6461cf3202ca655e215088325edf2fd401f454ac68f0bb9"
+    },
+    {
+      "source": "server/pkg/agent/codex.go",
+      "target": "src/host/agent/providers/codex.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.codex"
+      ],
+      "tests": [
+        "test/codex-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "2efbbfe06f8b28905f596b16965c7817b819f4b4c43a09debe5af61768b00a9a"
+    },
+    {
+      "source": "server/pkg/agent/codex_process.go",
+      "target": "src/host/agent/providers/codex-rpc.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.codex"
+      ],
+      "tests": [
+        "test/codex-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "0b96d57243d932df82a629bc62c5c730858177263dca8abb6f4d57db211499b6"
+    },
+    {
+      "source": "server/pkg/agent/antigravity.go",
+      "target": "src/host/agent/providers/antigravity.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.antigravity"
+      ],
+      "tests": [
+        "test/antigravity-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "c3222926f28b6b118e48bebece525c25d941f1485790e4e08ae77c07c5962004"
+    },
+    {
+      "source": "server/pkg/agent/antigravity_supplement.go",
+      "target": "src/host/agent/providers/antigravity-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.antigravity"
+      ],
+      "tests": [
+        "test/antigravity-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "1b2781aba7e40f8dc77ed7de4b2bcbd01348b4415097783ddff87c893f739bbb"
+    },
+    {
+      "source": "server/internal/service/issue.go",
+      "target": "src/host/modules/issue/service.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.issue"
+      ],
+      "tests": [
+        "test/issue-service.test.ts",
+        "test/host-hardening.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "adb8e89fec9ce3b336d741251c7a849fb182901d3b70f58ef779f8e858df5af7"
+    },
+    {
+      "source": "server/internal/service/issue_trigger.go",
+      "target": "src/host/modules/issue/rules.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.issue"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "fd7aaeebdaf087c481729e3712eca0059e5cc54d88f103f85372f61e0fef051c"
+    },
+    {
+      "source": "server/internal/service/issue_blocker.go",
+      "target": "src/host/modules/issue/repository.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.issue"
+      ],
+      "tests": [
+        "test/issue-relations.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "76e767a2ad9a92bac4a6c26d1a38e9323c2ee50e58f4c4b7ce02024f6ab7ff36"
+    },
+    {
+      "source": "server/internal/handler/inbox.go",
+      "target": "src/host/modules/inbox/service.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.inbox"
+      ],
+      "tests": [
+        "test/inbox-actions.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "31a2d951aaa9639b3f2809a670718e926b22999ba7143457b4a7d6e3cf98545b"
+    },
+    {
+      "source": "server/internal/inbox/create.go",
+      "target": "src/host/modules/inbox/rules.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.inbox"
+      ],
+      "tests": [
+        "test/inbox-actions.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "e04637cf092514037a0512163220e77280718f2fe9f263e4e5fd929765ac7883"
+    },
+    {
+      "source": "server/internal/inbox/deliver.go",
+      "target": "src/host/modules/inbox/repository.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.inbox"
+      ],
+      "tests": [
+        "test/inbox-actions.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "af249aeab1bd4c293d104c68f7e3692f7658122c923cfd3ec400325fe2edb3eb"
+    },
+    {
+      "source": "server/internal/inbox/snooze.go",
+      "target": "src/host/modules/inbox/rules.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.inbox"
+      ],
+      "tests": [
+        "test/inbox-actions.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "7eceeea4e96331be76a6ee74336eaa7286eeae786642d3ff2eb61883eac585fc"
+    },
+    {
+      "source": "server/internal/service/task.go",
+      "target": "src/host/modules/run/service.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/run-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ecdf614228441be64489c650bfd51df9701e01a0e8fdd694b3565a285f9df83e"
+    },
+    {
+      "source": "server/internal/service/task.go",
+      "target": "src/host/modules/run/retry-policy.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/run-retry.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ecdf614228441be64489c650bfd51df9701e01a0e8fdd694b3565a285f9df83e"
+    },
+    {
+      "source": "server/internal/service/task_claim_decision.go",
+      "target": "src/host/modules/run/scheduler.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/scheduler.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "023e5b359963f85e8c8bb568f0c926fe55b9a6210c0586b0bd6fb2a0784402f4"
+    },
+    {
+      "source": "server/internal/handler/task_cancellation_actor.go",
+      "target": "src/host/modules/run/recovery.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/recovery.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "cd2065b24cc2101e7dc6965b68080c8c4d12c1009548669c1f8f67701d19ae3b"
+    },
+    {
+      "source": "server/pkg/agent/launch.go",
+      "target": "src/host/agent/process.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/process.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "33e890cb30b6e4b1429d593d8eaca5a403d90f5dd70c76a00137c86f00109d9a"
+    },
+    {
+      "source": "server/pkg/agent/launch.go",
+      "target": "src/host/agent/permissions.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/permissions.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "33e890cb30b6e4b1429d593d8eaca5a403d90f5dd70c76a00137c86f00109d9a"
+    },
+    {
+      "source": "server/pkg/agent/proc_other.go",
+      "target": "src/host/agent/process-unix.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/process.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "73c703fa394666f1cf66f7ef0313747407b5ad4ebefb604bcfa03fe0b681b7b1"
+    },
+    {
+      "source": "server/pkg/agent/proc_other.go",
+      "target": "src/host/agent/process-inspector.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/recovery.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "73c703fa394666f1cf66f7ef0313747407b5ad4ebefb604bcfa03fe0b681b7b1"
+    },
+    {
+      "source": "server/internal/daemon/localenv/detect.go",
+      "target": "src/host/agent/providers/registry.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/provider-registry.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "42cc2bc55a7aaf96438d1fbb7b947ec94e04a9ee37798811ca5f0510871f79ac"
+    },
+    {
+      "source": "server/pkg/agent/launch.go",
+      "target": "src/host/agent/command.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/provider-registry.test.ts",
+        "test/process.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "33e890cb30b6e4b1429d593d8eaca5a403d90f5dd70c76a00137c86f00109d9a"
+    },
+    {
+      "source": "server/pkg/agent/proc_windows.go",
+      "target": "src/host/agent/process-windows.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/process.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "7519f71c483bee200c7eb60a65406cdd84d59f89c9b77ff7540ce6c3ac5315e7"
+    },
+    {
+      "source": "server/pkg/agent/stream_scanner.go",
+      "target": "src/host/agent/stream.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/stream.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "c2d3db85f9634962e661df110f50c8de6d51443f6a22ee4f1ac61971422a7346"
+    },
+    {
+      "source": "server/pkg/redact/redact.go",
+      "target": "src/host/agent/normalize.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/stream.test.ts",
+        "test/secrets.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "fc9c982d61f868cd4bbe84347a9f5f6d24abe42e9f81aeac97c8433dbdbb7fe4"
+    },
+    {
+      "source": "server/internal/daemon/execenv/local_worktree.go",
+      "target": "src/host/agent/workdir.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/workdir.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "aba1b8c5a9e337e37ba976f0e3ca86e3a7b4d56aa10393a6935689b00f238d69"
+    },
+    {
+      "source": "server/internal/daemon/execenv/gitroot_lock.go",
+      "target": "src/host/agent/workdir.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/workdir.test.ts",
+        "test/scheduler.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "4fa3eefbb005e39b458bc7cf7a16a8c9aec3cee2390f529956a34786384f0bd0"
+    },
+    {
+      "source": "server/internal/daemon/execenv/execenv.go",
+      "target": "src/host/agent/supervisor.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/supervisor.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "afc02abaea84ac540e041e64fc0880f2d4f4fbd1b8293b115735eba2d2442fac"
+    },
+    {
+      "source": "server/pkg/agent/stream_json_result.go",
+      "target": "src/host/agent/supervisor.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "backend.run"
+      ],
+      "tests": [
+        "test/supervisor.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "d4437cb41a3d7e439e4404305a82fdcf2958c2049f2f9f29a2c85e4c6424ac84"
+    },
+    {
+      "source": "packages/core/types/account-deletion.ts",
+      "mirror": "upstream/packages/core/types/account-deletion.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "61ccd1b2c9c075808cb8af1ba16977f5e4c5c7cdd76ce2ce3e060f457ac0dc04",
+      "mirrorSha256": "61ccd1b2c9c075808cb8af1ba16977f5e4c5c7cdd76ce2ce3e060f457ac0dc04"
+    },
+    {
+      "source": "packages/core/types/activity.ts",
+      "mirror": "upstream/packages/core/types/activity.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "a1b12d419fc58b95a64d5c53b0472e362814a708c2ee198ff0e1d65d68d1451c",
+      "mirrorSha256": "a1b12d419fc58b95a64d5c53b0472e362814a708c2ee198ff0e1d65d68d1451c"
+    },
+    {
+      "source": "packages/core/types/agent.ts",
+      "mirror": "upstream/packages/core/types/agent.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "7b8f534699de38ba90055e6a990d15f39275696f4fc9b297e4c4ab0cf3057651",
+      "mirrorSha256": "7b8f534699de38ba90055e6a990d15f39275696f4fc9b297e4c4ab0cf3057651"
+    },
+    {
+      "source": "packages/core/types/api.ts",
+      "mirror": "upstream/packages/core/types/api.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "e98cd9ce84a8bcb3e12f1ccacacafeb23008f761080d989c61ce64d49a6ee462",
+      "mirrorSha256": "e98cd9ce84a8bcb3e12f1ccacacafeb23008f761080d989c61ce64d49a6ee462"
+    },
+    {
+      "source": "packages/core/types/attachment-url.test.ts",
+      "mirror": "upstream/packages/core/types/attachment-url.test.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "875b9a2ee0605d051387654019cdbebe2783059e6ee89737da4ec61431cd0bee",
+      "mirrorSha256": "875b9a2ee0605d051387654019cdbebe2783059e6ee89737da4ec61431cd0bee"
+    },
+    {
+      "source": "packages/core/types/attachment-url.ts",
+      "mirror": "upstream/packages/core/types/attachment-url.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "a22f35cc8c700929bd9dde7331b7b269c134213c7bb5369193f7305bf72882d1",
+      "mirrorSha256": "a22f35cc8c700929bd9dde7331b7b269c134213c7bb5369193f7305bf72882d1"
+    },
+    {
+      "source": "packages/core/types/attachment.ts",
+      "mirror": "upstream/packages/core/types/attachment.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "1705bb012eb1d38decd22dfa5be157059cd8ef3841b57b7174b9ecfe9cf3aacc",
+      "mirrorSha256": "1705bb012eb1d38decd22dfa5be157059cd8ef3841b57b7174b9ecfe9cf3aacc"
+    },
+    {
+      "source": "packages/core/types/autopilot.ts",
+      "mirror": "upstream/packages/core/types/autopilot.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "e6fead7cbe86215093b7b8e5e85208f09fefc8b02f4c7629af9dfcce0a8681aa",
+      "mirrorSha256": "e6fead7cbe86215093b7b8e5e85208f09fefc8b02f4c7629af9dfcce0a8681aa"
+    },
+    {
+      "source": "packages/core/types/billing.ts",
+      "mirror": "upstream/packages/core/types/billing.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "0e602d5f839e1839cb6c5f02a4d72bd1cea1e0727c60476d150e6aa6ef3107f7",
+      "mirrorSha256": "0e602d5f839e1839cb6c5f02a4d72bd1cea1e0727c60476d150e6aa6ef3107f7"
+    },
+    {
+      "source": "packages/core/types/chat.ts",
+      "mirror": "upstream/packages/core/types/chat.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "4f3e50ebf84fd2b6c91f7c35b7aba85b44e259ca93a62152ae6876d78ea4f23b",
+      "mirrorSha256": "4f3e50ebf84fd2b6c91f7c35b7aba85b44e259ca93a62152ae6876d78ea4f23b"
+    },
+    {
+      "source": "packages/core/types/comment.ts",
+      "mirror": "upstream/packages/core/types/comment.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "e3a59ebd84b768648f0eec6e0a8a61e28a99ff1e703632cddd776da191b13638",
+      "mirrorSha256": "e3a59ebd84b768648f0eec6e0a8a61e28a99ff1e703632cddd776da191b13638"
+    },
+    {
+      "source": "packages/core/types/composio.ts",
+      "mirror": "upstream/packages/core/types/composio.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "07850c6373e2400a3a55d2bb50f87f5b36e1c4af912aec3ac49d3fa663a96064",
+      "mirrorSha256": "07850c6373e2400a3a55d2bb50f87f5b36e1c4af912aec3ac49d3fa663a96064"
+    },
+    {
+      "source": "packages/core/types/connected-apps.ts",
+      "mirror": "upstream/packages/core/types/connected-apps.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "85589537699c0c7889a93282b7afc982a8b99a7ab27621cc07d3159f6cc2f961",
+      "mirrorSha256": "85589537699c0c7889a93282b7afc982a8b99a7ab27621cc07d3159f6cc2f961"
+    },
+    {
+      "source": "packages/core/types/dingtalk.ts",
+      "mirror": "upstream/packages/core/types/dingtalk.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "17aa9aa798a7812b5ae1a6905e20e1015a273d0cb76d1eb8453eab6d2223f9c4",
+      "mirrorSha256": "17aa9aa798a7812b5ae1a6905e20e1015a273d0cb76d1eb8453eab6d2223f9c4"
+    },
+    {
+      "source": "packages/core/types/doc.ts",
+      "mirror": "upstream/packages/core/types/doc.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "195d6165372e4949fab7b4dacde53e03771bea01a7f478c0488fcc2b61af934b",
+      "mirrorSha256": "195d6165372e4949fab7b4dacde53e03771bea01a7f478c0488fcc2b61af934b"
+    },
+    {
+      "source": "packages/core/types/environment.ts",
+      "mirror": "upstream/packages/core/types/environment.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "67dccfe312b587b377e5b320a467343f12bba27ef4897fa631e6774745750a8e",
+      "mirrorSha256": "67dccfe312b587b377e5b320a467343f12bba27ef4897fa631e6774745750a8e"
+    },
+    {
+      "source": "packages/core/types/events.ts",
+      "mirror": "upstream/packages/core/types/events.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "330551ad0d9254431205170f36d259b1c3acf809955183cd87679d4cd1fb8516",
+      "mirrorSha256": "330551ad0d9254431205170f36d259b1c3acf809955183cd87679d4cd1fb8516"
+    },
+    {
+      "source": "packages/core/types/github.ts",
+      "mirror": "upstream/packages/core/types/github.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "86400ee3797630d568bfabe1d794833b571b281b5320c807e684bcb2ff3d12d0",
+      "mirrorSha256": "86400ee3797630d568bfabe1d794833b571b281b5320c807e684bcb2ff3d12d0"
+    },
+    {
+      "source": "packages/core/types/inbox.ts",
+      "mirror": "upstream/packages/core/types/inbox.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "726d0685272ef342f7203ff2a96b506c34ef94406a02de205bf576133919007c",
+      "mirrorSha256": "726d0685272ef342f7203ff2a96b506c34ef94406a02de205bf576133919007c"
+    },
+    {
+      "source": "packages/core/types/index.ts",
+      "mirror": "upstream/packages/core/types/index.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "592e2aad177a9a7a73157a5752c5184b1b6357c7bdaf3f5f492aaa2bb03e5f66",
+      "mirrorSha256": "592e2aad177a9a7a73157a5752c5184b1b6357c7bdaf3f5f492aaa2bb03e5f66"
+    },
+    {
+      "source": "packages/core/types/issue-status.ts",
+      "mirror": "upstream/packages/core/types/issue-status.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "d830edd9e8bd1c3ea42409c92e7d9b2f3f5b9f5e1fcede1c90487917a0a4db7c",
+      "mirrorSha256": "d830edd9e8bd1c3ea42409c92e7d9b2f3f5b9f5e1fcede1c90487917a0a4db7c"
+    },
+    {
+      "source": "packages/core/types/issue-wakeup.ts",
+      "mirror": "upstream/packages/core/types/issue-wakeup.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "a311a61a3b93dbb9813dfb995c661057f1ce0721b1ddd277a54a48ef2bb986f7",
+      "mirrorSha256": "a311a61a3b93dbb9813dfb995c661057f1ce0721b1ddd277a54a48ef2bb986f7"
+    },
+    {
+      "source": "packages/core/types/issue-workflow.ts",
+      "mirror": "upstream/packages/core/types/issue-workflow.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "949ab4134e64e58341f666bf2536c58db00ca48ae07506552be388465662c824",
+      "mirrorSha256": "949ab4134e64e58341f666bf2536c58db00ca48ae07506552be388465662c824"
+    },
+    {
+      "source": "packages/core/types/issue.ts",
+      "mirror": "upstream/packages/core/types/issue.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "73b6dc3cb2ecd76cc9568341d04d5e52f9d44c9b05028ca339573d7d3f5817d8",
+      "mirrorSha256": "73b6dc3cb2ecd76cc9568341d04d5e52f9d44c9b05028ca339573d7d3f5817d8"
+    },
+    {
+      "source": "packages/core/types/label.ts",
+      "mirror": "upstream/packages/core/types/label.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "598b35a9beb87bebb49ae0793261ea8e01a06ee8024982fa7358fa740a666f2e",
+      "mirrorSha256": "598b35a9beb87bebb49ae0793261ea8e01a06ee8024982fa7358fa740a666f2e"
+    },
+    {
+      "source": "packages/core/types/lark.ts",
+      "mirror": "upstream/packages/core/types/lark.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "53fc60ac2a341880c5e41b713242289ad0966c852bcdf6046fa4c88c12344bbe",
+      "mirrorSha256": "53fc60ac2a341880c5e41b713242289ad0966c852bcdf6046fa4c88c12344bbe"
+    },
+    {
+      "source": "packages/core/types/notification-preference.ts",
+      "mirror": "upstream/packages/core/types/notification-preference.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "06928df1059302ed755be64a7cc039f28823ac7ddd28c764d4eaab8972aeb7c7",
+      "mirrorSha256": "06928df1059302ed755be64a7cc039f28823ac7ddd28c764d4eaab8972aeb7c7"
+    },
+    {
+      "source": "packages/core/types/pin.ts",
+      "mirror": "upstream/packages/core/types/pin.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "38ba87efafcd755a4d12c0f61bf175681a8ae28ec426dd600c3097f05ade055d",
+      "mirrorSha256": "38ba87efafcd755a4d12c0f61bf175681a8ae28ec426dd600c3097f05ade055d"
+    },
+    {
+      "source": "packages/core/types/plugin.ts",
+      "mirror": "upstream/packages/core/types/plugin.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "4c01bf0ec36926d6fd9cf318ff7bdfc0426fb54e4252b5a631dc6f96c0e3ad18",
+      "mirrorSha256": "4c01bf0ec36926d6fd9cf318ff7bdfc0426fb54e4252b5a631dc6f96c0e3ad18"
+    },
+    {
+      "source": "packages/core/types/project.ts",
+      "mirror": "upstream/packages/core/types/project.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "80e49f5863a37ac5dfcba7942ed8ad05ccf87f961222358f7a3ee671a3cde678",
+      "mirrorSha256": "80e49f5863a37ac5dfcba7942ed8ad05ccf87f961222358f7a3ee671a3cde678"
+    },
+    {
+      "source": "packages/core/types/property.test.ts",
+      "mirror": "upstream/packages/core/types/property.test.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ec9182bab532b57c7ee0e3a6939086b822ee83b1e20ab0461de973d235c9e271",
+      "mirrorSha256": "ec9182bab532b57c7ee0e3a6939086b822ee83b1e20ab0461de973d235c9e271"
+    },
+    {
+      "source": "packages/core/types/property.ts",
+      "mirror": "upstream/packages/core/types/property.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ec3c18bcb9a327aa4c4c6f057bdb5ad8db32b1c678ceabb65adbb1d8e91bf673",
+      "mirrorSha256": "ec3c18bcb9a327aa4c4c6f057bdb5ad8db32b1c678ceabb65adbb1d8e91bf673"
+    },
+    {
+      "source": "packages/core/types/quick-action.ts",
+      "mirror": "upstream/packages/core/types/quick-action.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "a2b9852df1f488d3a1d4a83db7658f0edb8b4dbb1f455de2f591dd82d94f733c",
+      "mirrorSha256": "a2b9852df1f488d3a1d4a83db7658f0edb8b4dbb1f455de2f591dd82d94f733c"
+    },
+    {
+      "source": "packages/core/types/slack.ts",
+      "mirror": "upstream/packages/core/types/slack.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "81ab969c7d9078da253379ab5adcb4547319167168ed6a9a599b39bf69f2fafd",
+      "mirrorSha256": "81ab969c7d9078da253379ab5adcb4547319167168ed6a9a599b39bf69f2fafd"
+    },
+    {
+      "source": "packages/core/types/squad.ts",
+      "mirror": "upstream/packages/core/types/squad.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "5817722ce594a2c3820c7e1369cadccef8a00e1c783b556ee6bd82a3647674d3",
+      "mirrorSha256": "5817722ce594a2c3820c7e1369cadccef8a00e1c783b556ee6bd82a3647674d3"
+    },
+    {
+      "source": "packages/core/types/storage.ts",
+      "mirror": "upstream/packages/core/types/storage.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "0cbd8b83eef8f169fe9f44d00cb40446ca2d47e1867beb2ef3a3ebc66b124453",
+      "mirrorSha256": "0cbd8b83eef8f169fe9f44d00cb40446ca2d47e1867beb2ef3a3ebc66b124453"
+    },
+    {
+      "source": "packages/core/types/subscriber.ts",
+      "mirror": "upstream/packages/core/types/subscriber.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "29bc42225d6b1e9fe62a18d61c3a1e6a13d13180d4ebd0c4ca06c2b13a18743a",
+      "mirrorSha256": "29bc42225d6b1e9fe62a18d61c3a1e6a13d13180d4ebd0c4ca06c2b13a18743a"
+    },
+    {
+      "source": "packages/core/types/telegram.ts",
+      "mirror": "upstream/packages/core/types/telegram.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "d1351d8a979f6ae278196f0f585f68c4d57b16ea270f319365d397010ea9ce7a",
+      "mirrorSha256": "d1351d8a979f6ae278196f0f585f68c4d57b16ea270f319365d397010ea9ce7a"
+    },
+    {
+      "source": "packages/core/types/vcs.ts",
+      "mirror": "upstream/packages/core/types/vcs.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "7c422b16e671d011f0c42150a3e37f97adb0290f1346f0813ffe237f8a7b7273",
+      "mirrorSha256": "7c422b16e671d011f0c42150a3e37f97adb0290f1346f0813ffe237f8a7b7273"
+    },
+    {
+      "source": "packages/core/types/wecom.ts",
+      "mirror": "upstream/packages/core/types/wecom.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "989d3370909b62f1756aa4fad0dd75c02f53c9ffa5ba4a30fa2c41a329b3fae3",
+      "mirrorSha256": "989d3370909b62f1756aa4fad0dd75c02f53c9ffa5ba4a30fa2c41a329b3fae3"
+    },
+    {
+      "source": "packages/core/types/weixin.ts",
+      "mirror": "upstream/packages/core/types/weixin.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ba488271dc8bd32686161e7c17df2c15edc56a6496b0cfccad9dbdc08dfaa7cf",
+      "mirrorSha256": "ba488271dc8bd32686161e7c17df2c15edc56a6496b0cfccad9dbdc08dfaa7cf"
+    },
+    {
+      "source": "packages/core/types/workspace.ts",
+      "mirror": "upstream/packages/core/types/workspace.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "bfe9f70fc33d5e8a0ccd50d35ffab0c2f4ddf80bae8018d9e9bf97008cab8082",
+      "mirrorSha256": "bfe9f70fc33d5e8a0ccd50d35ffab0c2f4ddf80bae8018d9e9bf97008cab8082"
+    },
+    {
+      "source": "packages/core/issues/config/index.ts",
+      "mirror": "upstream/packages/core/issues/config/index.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "c9fa8fddcb7104e20feb2b4e99dce85e24902f1cb6e7bc5c49a69e2cddea6a5c",
+      "mirrorSha256": "c9fa8fddcb7104e20feb2b4e99dce85e24902f1cb6e7bc5c49a69e2cddea6a5c"
+    },
+    {
+      "source": "packages/core/issues/config/priority.ts",
+      "mirror": "upstream/packages/core/issues/config/priority.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "1cb7460bbbf093399058323d442cc5b32ca7d885754e97ff78fcf2a41d1ecb28",
+      "mirrorSha256": "1cb7460bbbf093399058323d442cc5b32ca7d885754e97ff78fcf2a41d1ecb28"
+    },
+    {
+      "source": "packages/core/issues/config/status.ts",
+      "mirror": "upstream/packages/core/issues/config/status.ts",
+      "mode": "verbatim",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "2573881bcf3d2d7559523f873e6bb3af6cc257be9c3de018946a85bcd46fc7a3",
+      "mirrorSha256": "2573881bcf3d2d7559523f873e6bb3af6cc257be9c3de018946a85bcd46fc7a3"
+    },
+    {
+      "source": "packages/views/issues/components/priority-icon.tsx",
+      "mirror": "upstream/packages/views/issues/components/priority-icon.tsx",
+      "mode": "verbatim",
+      "features": [
+        "issue.surface"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "861b0a58dd419b39fd7a3709650495ab0c710f1c545df8f797a1d3441ba8093a",
+      "mirrorSha256": "861b0a58dd419b39fd7a3709650495ab0c710f1c545df8f797a1d3441ba8093a"
+    },
+    {
+      "source": "packages/views/issues/surface/issue-surface.tsx",
+      "mirror": "upstream/packages/views/issues/surface/issue-surface.tsx",
+      "overlay": "overlays/packages/views/issues/surface/issue-surface.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.surface"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "scripts/e2e-issue-execution.mjs",
+        "test/issue-execution-ui.test.ts",
+        "test/issue-latest-run.test.ts",
+        "scripts/visual-interactions.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "18511dab64fc48db60676dfb81a6fb5e4cbc077fc79528fc72ebb44943b9523b",
+      "mirrorSha256": "18511dab64fc48db60676dfb81a6fb5e4cbc077fc79528fc72ebb44943b9523b",
+      "overlaySha256": "b25b268049f35605f70685da9a2079b58e6f85d84c555f9c5238f61cc2c3e62d"
+    },
+    {
+      "source": "packages/views/issues/components/list-view.tsx",
+      "mirror": "upstream/packages/views/issues/components/list-view.tsx",
+      "overlay": "overlays/packages/views/issues/components/list-view.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.surface"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "scripts/e2e-issue-execution.mjs",
+        "test/issue-execution-ui.test.ts",
+        "scripts/visual-interactions.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "3957c94cd79c44d0dc02630d6f54737e4a2b213325cf7cb94e614e3a5e9a8097",
+      "mirrorSha256": "3957c94cd79c44d0dc02630d6f54737e4a2b213325cf7cb94e614e3a5e9a8097",
+      "overlaySha256": "b54f21b38253f81329665b77e1137a53a8f6a3d9dc6f7a66f5f192c31840164d"
+    },
+    {
+      "source": "packages/views/issues/components/board-view.tsx",
+      "mirror": "upstream/packages/views/issues/components/board-view.tsx",
+      "overlay": "overlays/packages/views/issues/components/board-view.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.surface"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "scripts/e2e-issue-execution.mjs",
+        "test/issue-execution-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "8eacb8e8f19bd0da50324f7ef1988043b9b493f28c5d5e6c9091fd4ebe53c5c9",
+      "mirrorSha256": "8eacb8e8f19bd0da50324f7ef1988043b9b493f28c5d5e6c9091fd4ebe53c5c9"
+    },
+    {
+      "source": "packages/views/issues/components/issue-detail.tsx",
+      "mirror": "upstream/packages/views/issues/components/issue-detail.tsx",
+      "overlay": "overlays/packages/views/issues/components/issue-detail.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.detail"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "scripts/e2e-issue-execution.mjs",
+        "test/inbox-ui.test.ts",
+        "test/issue-execution-ui.test.ts",
+        "scripts/visual-interactions.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "1c40c4c0303f19194fb6667f5e8ac016b667ced679f6575cff9cab14c63629e4",
+      "mirrorSha256": "1c40c4c0303f19194fb6667f5e8ac016b667ced679f6575cff9cab14c63629e4",
+      "overlaySha256": "80290d8e2d1ee6cce631d7187b1e3c7036b8cf62f7329f7d7a078879e364ad6e"
+    },
+    {
+      "source": "packages/views/modals/create-issue.tsx",
+      "mirror": "upstream/packages/views/modals/create-issue.tsx",
+      "overlay": "overlays/packages/views/modals/create-issue.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.create"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "f20827dee827f8c93f14354e9ab95a9ff222b9a61066ab9d4f5af4e971cd5834",
+      "mirrorSha256": "f20827dee827f8c93f14354e9ab95a9ff222b9a61066ab9d4f5af4e971cd5834"
+    },
+    {
+      "source": "packages/views/modals/create-issue-dialog.tsx",
+      "mirror": "upstream/packages/views/modals/create-issue-dialog.tsx",
+      "overlay": "overlays/packages/views/modals/create-issue-dialog.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.create"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "scripts/e2e-issue-execution.mjs",
+        "test/issue-i18n.test.ts",
+        "test/issue-execution-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "2a809c2f027ca04b0e0e9747db75f201513162691e5bb2742edf0c65848e9199",
+      "mirrorSha256": "2a809c2f027ca04b0e0e9747db75f201513162691e5bb2742edf0c65848e9199"
+    },
+    {
+      "source": "packages/views/issues/components/comment-card.tsx",
+      "mirror": "upstream/packages/views/issues/components/comment-card.tsx",
+      "overlay": "overlays/packages/views/issues/components/comment-card.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.activity"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "522f1af9ed06ab39b099bcc6530bad33e125f0ed868130a642eadedf2bde0e93",
+      "mirrorSha256": "522f1af9ed06ab39b099bcc6530bad33e125f0ed868130a642eadedf2bde0e93"
+    },
+    {
+      "source": "packages/views/issues/components/comment-input.tsx",
+      "mirror": "upstream/packages/views/issues/components/comment-input.tsx",
+      "overlay": "overlays/packages/views/issues/components/comment-input.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.activity"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs",
+        "scripts/visual-interactions.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "00ee708893d4b81cabbcfceb0deb30ef6d2f9dfca63c0cb8b596c8f9b4a020db",
+      "mirrorSha256": "00ee708893d4b81cabbcfceb0deb30ef6d2f9dfca63c0cb8b596c8f9b4a020db",
+      "overlaySha256": "43b6f186c9461b24fbc47251897203f2a31f37772050f3c1734cd26d9ecc2ffd"
+    },
+    {
+      "source": "packages/views/issues/components/process-activity-block.tsx",
+      "mirror": "upstream/packages/views/issues/components/process-activity-block.tsx",
+      "overlay": "overlays/packages/views/issues/components/process-activity-block.tsx",
+      "mode": "overlay",
+      "features": [
+        "issue.activity"
+      ],
+      "tests": [
+        "scripts/e2e-issues.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "da0bc252d44ec6ef924ec126a5012e46d37bb0de969205e56c1f79c4a163e4da",
+      "mirrorSha256": "da0bc252d44ec6ef924ec126a5012e46d37bb0de969205e56c1f79c4a163e4da"
+    },
+    {
+      "source": "packages/views/layout/app-shell-context.tsx",
+      "mirror": "upstream/packages/views/layout/app-shell-context.tsx",
+      "overlay": "overlays/packages/views/layout/app-shell-context.tsx",
+      "mode": "overlay",
+      "features": [
+        "shell.main"
+      ],
+      "tests": [
+        "test/client-shell.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "f88558e6e9b604d1a3ddec12d0fa2b144d5fc54fdfd139c80237d0ca90cfc56a",
+      "mirrorSha256": "f88558e6e9b604d1a3ddec12d0fa2b144d5fc54fdfd139c80237d0ca90cfc56a"
+    },
+    {
+      "source": "packages/views/layout/panel-nav.tsx",
+      "mirror": "upstream/packages/views/layout/panel-nav.tsx",
+      "overlay": "overlays/packages/views/layout/panel-nav.tsx",
+      "mode": "overlay",
+      "features": [
+        "shell.main"
+      ],
+      "tests": [
+        "test/client-shell.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "a0db011451aa2fa91ef84bd4b3221d849b4a0997e4fd82027e9c4624612692a6",
+      "mirrorSha256": "a0db011451aa2fa91ef84bd4b3221d849b4a0997e4fd82027e9c4624612692a6"
+    },
+    {
+      "source": "packages/views/inbox/components/inbox-page.tsx",
+      "mirror": "upstream/packages/views/inbox/components/inbox-page.tsx",
+      "overlay": "overlays/packages/views/inbox/components/inbox-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs",
+        "scripts/e2e-inbox-polish.mjs",
+        "test/inbox-ui.test.ts",
+        "test/inbox-pagination.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "005fce8425529f5dd9145c0694302f7de84f6f9dd8617c76ec05fb4f8813b7d1",
+      "mirrorSha256": "005fce8425529f5dd9145c0694302f7de84f6f9dd8617c76ec05fb4f8813b7d1"
+    },
+    {
+      "source": "packages/views/inbox/components/inbox-list.tsx",
+      "mirror": "upstream/packages/views/inbox/components/inbox-list.tsx",
+      "overlay": "overlays/packages/views/inbox/components/inbox-list.tsx",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "03fa5eb383ba90ab02ea9f3efeab7ae175851cf5ef0f00bb03344517c6e46f05",
+      "mirrorSha256": "03fa5eb383ba90ab02ea9f3efeab7ae175851cf5ef0f00bb03344517c6e46f05"
+    },
+    {
+      "source": "packages/views/inbox/components/inbox-list-item.tsx",
+      "mirror": "upstream/packages/views/inbox/components/inbox-list-item.tsx",
+      "overlay": "overlays/packages/views/inbox/components/inbox-list-item.tsx",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "6782b2e07c624a409efe32a50e5ba02a3e4b053af52cf9cf3db2fe6de1e79667",
+      "mirrorSha256": "6782b2e07c624a409efe32a50e5ba02a3e4b053af52cf9cf3db2fe6de1e79667"
+    },
+    {
+      "source": "packages/views/inbox/components/inbox-tabs.tsx",
+      "mirror": "upstream/packages/views/inbox/components/inbox-tabs.tsx",
+      "overlay": "overlays/packages/views/inbox/components/inbox-tabs.tsx",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "3a9e56d638c0f95bd4199dd9798b72d2c1c2eda1fd1d21f92547e05d6d5a28e2",
+      "mirrorSha256": "3a9e56d638c0f95bd4199dd9798b72d2c1c2eda1fd1d21f92547e05d6d5a28e2"
+    },
+    {
+      "source": "packages/views/inbox/components/use-leave-inbox-row.ts",
+      "mirror": "upstream/packages/views/inbox/components/use-leave-inbox-row.ts",
+      "overlay": "overlays/packages/views/inbox/components/use-leave-inbox-row.ts",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs",
+        "scripts/e2e-inbox-polish.mjs",
+        "test/inbox-pagination.test.ts",
+        "test/inbox-triage.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "0064334c9eca40bd0d03ffe5c4b8bba9f0ffec080e364d7a3888d0fd3ecec57f",
+      "mirrorSha256": "0064334c9eca40bd0d03ffe5c4b8bba9f0ffec080e364d7a3888d0fd3ecec57f"
+    },
+    {
+      "source": "packages/views/inbox/components/use-inbox-snooze.ts",
+      "mirror": "upstream/packages/views/inbox/components/use-inbox-snooze.ts",
+      "overlay": "overlays/packages/views/inbox/components/use-inbox-snooze.ts",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "a390caa03d6094842b95d392b3a58018c98de686b5b84343e883b639c5a8283a",
+      "mirrorSha256": "a390caa03d6094842b95d392b3a58018c98de686b5b84343e883b639c5a8283a"
+    },
+    {
+      "source": "packages/views/inbox/components/inbox-snooze-menu.tsx",
+      "mirror": "upstream/packages/views/inbox/components/inbox-snooze-menu.tsx",
+      "overlay": "overlays/packages/views/inbox/components/inbox-snooze-menu.tsx",
+      "mode": "overlay",
+      "features": [
+        "inbox.page",
+        "inbox.list",
+        "inbox.actions"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "50202001fb581dfc25782847fdb076e110640d7eea04fb9849b63e5bc46d6550",
+      "mirrorSha256": "50202001fb581dfc25782847fdb076e110640d7eea04fb9849b63e5bc46d6550"
+    },
+    {
+      "source": "packages/core/inbox/queries.ts",
+      "mirror": "upstream/packages/core/inbox/queries.ts",
+      "overlay": "overlays/packages/core/inbox/queries.ts",
+      "mode": "overlay",
+      "features": [
+        "inbox.state"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs",
+        "scripts/e2e-inbox-polish.mjs",
+        "test/inbox-pagination.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "fb1d435d61ab4ad1bbe36f6b8367e2b9d285081de8e2258775b2f107eff13260",
+      "mirrorSha256": "fb1d435d61ab4ad1bbe36f6b8367e2b9d285081de8e2258775b2f107eff13260"
+    },
+    {
+      "source": "packages/core/inbox/mutations.ts",
+      "mirror": "upstream/packages/core/inbox/mutations.ts",
+      "overlay": "overlays/packages/core/inbox/mutations.ts",
+      "mode": "overlay",
+      "features": [
+        "inbox.state"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "25603d18dc34281a4ead372daa2c963b0fc3a4784f27030bc56cd1c28bba2186",
+      "mirrorSha256": "25603d18dc34281a4ead372daa2c963b0fc3a4784f27030bc56cd1c28bba2186"
+    },
+    {
+      "source": "packages/core/inbox/filter-store.ts",
+      "mirror": "upstream/packages/core/inbox/filter-store.ts",
+      "overlay": "overlays/packages/core/inbox/filter-store.ts",
+      "mode": "overlay",
+      "features": [
+        "inbox.state"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "f5d5f868a1043f3adfa235b7c92ae55bcd118ccdec14b685d29f41fce00a4f92",
+      "mirrorSha256": "f5d5f868a1043f3adfa235b7c92ae55bcd118ccdec14b685d29f41fce00a4f92"
+    },
+    {
+      "source": "packages/core/inbox/selection-store.ts",
+      "mirror": "upstream/packages/core/inbox/selection-store.ts",
+      "overlay": "overlays/packages/core/inbox/selection-store.ts",
+      "mode": "overlay",
+      "features": [
+        "inbox.state"
+      ],
+      "tests": [
+        "scripts/e2e-inbox.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "92e8bfeb573ade141204e86ad6db8ed3eb813e2f9ebc66c5e5de12792b51bb13",
+      "mirrorSha256": "92e8bfeb573ade141204e86ad6db8ed3eb813e2f9ebc66c5e5de12792b51bb13"
+    },
+    {
+      "source": "packages/views/issues/components/execution-log-section.tsx",
+      "mirror": "upstream/packages/views/issues/components/execution-log-section.tsx",
+      "overlay": "overlays/packages/views/issues/components/execution-log-section.tsx",
+      "mode": "overlay",
+      "features": [
+        "run.log"
+      ],
+      "tests": [
+        "test/run-log.test.ts",
+        "test/issue-execution-ui.test.ts",
+        "test/run-manual-dispatch.test.ts",
+        "scripts/visual-interactions.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "c7379de6c5c54d149221b9558adcfccb99068ef34f3f875a38cbadf14a8149ee",
+      "mirrorSha256": "c7379de6c5c54d149221b9558adcfccb99068ef34f3f875a38cbadf14a8149ee",
+      "overlaySha256": "dc189cd5580c18e65e74b689691fea41097d66b069b4c9e801fc6eedc3285774"
+    },
+    {
+      "source": "packages/views/issues/components/issue-runs-dialog.tsx",
+      "mirror": "upstream/packages/views/issues/components/issue-runs-dialog.tsx",
+      "overlay": "overlays/packages/views/issues/components/issue-runs-dialog.tsx",
+      "mode": "overlay",
+      "features": [
+        "run.log"
+      ],
+      "tests": [
+        "test/run-log.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "fcb246d055f753227376160e4854a6f25c98476ef1e746d7d26ef875e83091a7",
+      "mirrorSha256": "fcb246d055f753227376160e4854a6f25c98476ef1e746d7d26ef875e83091a7"
+    },
+    {
+      "source": "packages/views/issues/components/issue-run-timeline.ts",
+      "mirror": "upstream/packages/views/issues/components/issue-run-timeline.ts",
+      "overlay": "overlays/packages/views/issues/components/issue-run-timeline.ts",
+      "mode": "overlay",
+      "features": [
+        "run.log"
+      ],
+      "tests": [
+        "test/run-log.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "e01e8820d5ddd252697872e5fd3d2bd86465ab9096e621f11afc63e4dff2f303",
+      "mirrorSha256": "e01e8820d5ddd252697872e5fd3d2bd86465ab9096e621f11afc63e4dff2f303"
+    },
+    {
+      "source": "packages/views/common/task-transcript/agent-transcript-dialog.tsx",
+      "mirror": "upstream/packages/views/common/task-transcript/agent-transcript-dialog.tsx",
+      "overlay": "overlays/packages/views/common/task-transcript/agent-transcript-dialog.tsx",
+      "mode": "overlay",
+      "features": [
+        "run.transcript"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ef9b2f296906b4779f583302a9590ea08a3e37ee173f6e25ca4ba9ba4402dd2a",
+      "mirrorSha256": "ef9b2f296906b4779f583302a9590ea08a3e37ee173f6e25ca4ba9ba4402dd2a"
+    },
+    {
+      "source": "packages/views/common/task-transcript/build-steps.ts",
+      "mirror": "upstream/packages/views/common/task-transcript/build-steps.ts",
+      "overlay": "overlays/packages/views/common/task-transcript/build-steps.ts",
+      "mode": "overlay",
+      "features": [
+        "run.transcript"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "cf871b79a97c76503fd93ce5443d551c36cbc7b07237af20bb735509ced06ced",
+      "mirrorSha256": "cf871b79a97c76503fd93ce5443d551c36cbc7b07237af20bb735509ced06ced"
+    },
+    {
+      "source": "packages/views/common/task-transcript/trace-event-presenter.ts",
+      "mirror": "upstream/packages/views/common/task-transcript/trace-event-presenter.ts",
+      "mode": "verbatim",
+      "features": [
+        "run.transcript"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "dbec5aeb4b424152af856b2ae388aa6839e81fed1edf9cda50c787325e474786",
+      "mirrorSha256": "dbec5aeb4b424152af856b2ae388aa6839e81fed1edf9cda50c787325e474786"
+    },
+    {
+      "source": "packages/views/common/task-transcript/redact.ts",
+      "mirror": "upstream/packages/views/common/task-transcript/redact.ts",
+      "mode": "verbatim",
+      "features": [
+        "run.transcript"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "1a7b7c8fbad90d9663a8a4a30f4809395f0ce7b13e468c1754cede6bb75156da",
+      "mirrorSha256": "1a7b7c8fbad90d9663a8a4a30f4809395f0ce7b13e468c1754cede6bb75156da"
+    },
+    {
+      "source": "packages/core/security/redact-secrets.ts",
+      "mirror": "upstream/packages/core/security/redact-secrets.ts",
+      "mode": "verbatim",
+      "features": [
+        "run.transcript"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "8cdb2cda8454a5005855807a10f0a5d239d013d74dea15377d5ebf9c7f5d1063",
+      "mirrorSha256": "8cdb2cda8454a5005855807a10f0a5d239d013d74dea15377d5ebf9c7f5d1063"
+    },
+    {
+      "source": "packages/core/utils.ts",
+      "mirror": "upstream/packages/core/utils.ts",
+      "mode": "verbatim",
+      "features": [
+        "run.transcript"
+      ],
+      "tests": [
+        "test/run-transcript.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "8f97765f4d7c91a4bcfc14f6ccbae895e98e79397a7dd019ff8de6e1a3c0c1e4",
+      "mirrorSha256": "8f97765f4d7c91a4bcfc14f6ccbae895e98e79397a7dd019ff8de6e1a3c0c1e4"
+    },
+    {
+      "source": "server/pkg/agent/testdata/claude-code-2.1.280-background-ends-before-result.jsonl",
+      "mirror": "upstream/server/pkg/agent/testdata/claude-code-2.1.280-background-ends-before-result.jsonl",
+      "mode": "verbatim",
+      "features": [
+        "provider.claude"
+      ],
+      "tests": [
+        "test/claude-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "1aa0f946d3fcaa984019148c2229a6e7937788ccafefce7f18007f1438231705",
+      "mirrorSha256": "1aa0f946d3fcaa984019148c2229a6e7937788ccafefce7f18007f1438231705"
+    },
+    {
+      "source": "server/pkg/agent/testdata/claude-code-2.1.258-list-models.jsonl",
+      "mirror": "upstream/server/pkg/agent/testdata/claude-code-2.1.258-list-models.jsonl",
+      "mode": "verbatim",
+      "features": [
+        "provider.claude"
+      ],
+      "tests": [
+        "test/claude-adapter.test.ts",
+        "test/provider-integration.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "fc0128075aa21bb7c8763c518b98525dfcf0c05c5ac89e71f2e5aabedaf57858",
+      "mirrorSha256": "fc0128075aa21bb7c8763c518b98525dfcf0c05c5ac89e71f2e5aabedaf57858"
+    },
+    {
+      "source": "packages/views/agents/components/agents-page.tsx",
+      "mirror": "upstream/packages/views/agents/components/agents-page.tsx",
+      "overlay": "overlays/packages/views/agents/components/agents-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.agents"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/model-picker.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "143c8949c6f8dd2be211ed803fdcfe44cd19c87b890aa4def4cc69332b3404f6",
+      "mirrorSha256": "143c8949c6f8dd2be211ed803fdcfe44cd19c87b890aa4def4cc69332b3404f6"
+    },
+    {
+      "source": "packages/views/agents/components/agent-detail-page.tsx",
+      "mirror": "upstream/packages/views/agents/components/agent-detail-page.tsx",
+      "overlay": "overlays/packages/views/agents/components/agent-detail-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.agents"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/multi-select.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "c7138ccece22b2be2f70a706cfd1ce503e70b0d42b14cf156103bad69ab7794d",
+      "mirrorSha256": "c7138ccece22b2be2f70a706cfd1ce503e70b0d42b14cf156103bad69ab7794d"
+    },
+    {
+      "source": "packages/views/agents/create/manual-create-agent-page.tsx",
+      "mirror": "upstream/packages/views/agents/create/manual-create-agent-page.tsx",
+      "overlay": "overlays/packages/views/agents/create/manual-create-agent-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.agents"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/model-picker.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "f9fc93dda19865567e68f1914f0b5ccdf4bdac4b94a3051a022000187a377262",
+      "mirrorSha256": "f9fc93dda19865567e68f1914f0b5ccdf4bdac4b94a3051a022000187a377262"
+    },
+    {
+      "source": "packages/views/runtimes/components/runtimes-page.tsx",
+      "mirror": "upstream/packages/views/runtimes/components/runtimes-page.tsx",
+      "overlay": "overlays/packages/views/runtimes/components/runtimes-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.runtimes"
+      ],
+      "tests": [
+        "test/team-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "f87aee986932ec0d23f12a4cc04a974064d6b731a29e6736761c0f3e3d1572a5",
+      "mirrorSha256": "f87aee986932ec0d23f12a4cc04a974064d6b731a29e6736761c0f3e3d1572a5"
+    },
+    {
+      "source": "packages/views/runtimes/components/runtime-detail-page.tsx",
+      "mirror": "upstream/packages/views/runtimes/components/runtime-detail-page.tsx",
+      "overlay": "overlays/packages/views/runtimes/components/runtime-detail-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.runtimes"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "scripts/visual-interactions.mjs"
+      ],
+      "status": "active",
+      "sourceSha256": "41663d20774fa923e58fe7547d06464a5949edef8908bdbdfb5fd7964a4eb577",
+      "mirrorSha256": "41663d20774fa923e58fe7547d06464a5949edef8908bdbdfb5fd7964a4eb577",
+      "overlaySha256": "96b17196b71b741ed9316c863cb3e66d0467ab44df53d3b6b3add393324f80f5"
+    },
+    {
+      "source": "packages/views/runtimes/components/runtime-list.tsx",
+      "mirror": "upstream/packages/views/runtimes/components/runtime-list.tsx",
+      "overlay": "overlays/packages/views/runtimes/components/runtime-list.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.runtimes"
+      ],
+      "tests": [
+        "test/team-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "19a7fe99a6488599343e0c65eb9d381c5563238cf2ab744185ac746a44a144cd",
+      "mirrorSha256": "19a7fe99a6488599343e0c65eb9d381c5563238cf2ab744185ac746a44a144cd"
+    },
+    {
+      "source": "packages/views/runtimes/components/runtime-machines.ts",
+      "mirror": "upstream/packages/views/runtimes/components/runtime-machines.ts",
+      "overlay": "overlays/packages/views/runtimes/components/runtime-machines.ts",
+      "mode": "overlay",
+      "features": [
+        "team.runtimes"
+      ],
+      "tests": [
+        "test/team-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "2dc21cd63005e37253d3f21358440b8b4963a0a9564b48b69ffbb962a18230cf",
+      "mirrorSha256": "2dc21cd63005e37253d3f21358440b8b4963a0a9564b48b69ffbb962a18230cf"
+    },
+    {
+      "source": "packages/views/members/member-detail-page.tsx",
+      "mirror": "upstream/packages/views/members/member-detail-page.tsx",
+      "overlay": "overlays/packages/views/members/member-detail-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.members"
+      ],
+      "tests": [
+        "test/team-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "52e84807465f73b3ffe040bd329b3eccba0be792cdb774243442b0c0e3f8d84e",
+      "mirrorSha256": "52e84807465f73b3ffe040bd329b3eccba0be792cdb774243442b0c0e3f8d84e"
+    },
+    {
+      "source": "packages/views/members/member-profile-card.tsx",
+      "mirror": "upstream/packages/views/members/member-profile-card.tsx",
+      "overlay": "overlays/packages/views/members/member-profile-card.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.members"
+      ],
+      "tests": [
+        "test/team-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "72d1904374459a931906fe7b8d1707c092a1a93043367d0bdc3e3371b22dbf03",
+      "mirrorSha256": "72d1904374459a931906fe7b8d1707c092a1a93043367d0bdc3e3371b22dbf03"
+    },
+    {
+      "source": "packages/views/squads/components/squads-page.tsx",
+      "mirror": "upstream/packages/views/squads/components/squads-page.tsx",
+      "overlay": "overlays/packages/views/squads/components/squads-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.squads"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/multi-select.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "8acec997aaebab495f14806ebe9c78c0b992a718220c465c24c7b50f7c5fc293",
+      "mirrorSha256": "8acec997aaebab495f14806ebe9c78c0b992a718220c465c24c7b50f7c5fc293"
+    },
+    {
+      "source": "packages/views/squads/components/squad-detail-page.tsx",
+      "mirror": "upstream/packages/views/squads/components/squad-detail-page.tsx",
+      "overlay": "overlays/packages/views/squads/components/squad-detail-page.tsx",
+      "mode": "overlay",
+      "features": [
+        "team.squads"
+      ],
+      "tests": [
+        "test/team-ui.test.ts",
+        "test/multi-select.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "21cd10ae226c374d91a217d820d8ef03bfc2726b28c72a654914d651c06301cc",
+      "mirrorSha256": "21cd10ae226c374d91a217d820d8ef03bfc2726b28c72a654914d651c06301cc"
+    },
+    {
+      "source": "packages/core/issues/queries.ts",
+      "mirror": "upstream/packages/core/issues/queries.ts",
+      "overlay": "overlays/packages/core/issues/queries.ts",
+      "mode": "overlay",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "149ff46510b2c7f317975f7e80591779b5060c011fcca7299334cbd3f75480e5",
+      "mirrorSha256": "149ff46510b2c7f317975f7e80591779b5060c011fcca7299334cbd3f75480e5"
+    },
+    {
+      "source": "packages/core/issues/mutations.ts",
+      "mirror": "upstream/packages/core/issues/mutations.ts",
+      "overlay": "overlays/packages/core/issues/mutations.ts",
+      "mode": "overlay",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "ac83f3a1c839ca3311173503d6a81c60060918ddfdfa23681b9c6ee19c586ca8",
+      "mirrorSha256": "ac83f3a1c839ca3311173503d6a81c60060918ddfdfa23681b9c6ee19c586ca8"
+    },
+    {
+      "source": "packages/core/issues/blockers.ts",
+      "mirror": "upstream/packages/core/issues/blockers.ts",
+      "overlay": "overlays/packages/core/issues/blockers.ts",
+      "mode": "overlay",
+      "features": [
+        "issue.state"
+      ],
+      "tests": [
+        "test/issue-service.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "5dfb5b726a9d81d17e19d31dbebd4313cc638739b036993f837e918cf1e12849",
+      "mirrorSha256": "5dfb5b726a9d81d17e19d31dbebd4313cc638739b036993f837e918cf1e12849"
+    },
+    {
+      "source": "server/pkg/agent/models.go",
+      "target": "src/host/agent/providers/models.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "team.models"
+      ],
+      "tests": [
+        "test/runtime-models.test.ts",
+        "test/model-snapshot.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "0d625aef775adfe5d14f0425c44ec07af92558afd1b9fcaca6c456289fbe0d77"
+    },
+    {
+      "source": "server/pkg/agent/kimi.go",
+      "target": "src/host/agent/providers/kimi.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts",
+        "test/model-snapshot.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "929e0b5c2510ea6fe1456192bb3ae538068a482cb083c3a7fa84e3a27b5c45d8"
+    },
+    {
+      "source": "server/pkg/agent/hermes.go",
+      "target": "src/host/agent/providers/acp-client.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "70cc61e47e46fc55141d02057886af3bc15e9f3c46e72bc68de6586714d377a3"
+    },
+    {
+      "source": "server/pkg/agent/acp_session.go",
+      "target": "src/host/agent/providers/kimi-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "9447ab294bf3002987bb0294acdfd1fd0fde9cb355bee09b33b210fd629fc89d"
+    },
+    {
+      "source": "server/pkg/agent/acp_effort.go",
+      "target": "src/host/agent/providers/kimi-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "d2fc73485dea0455e6bd4622cd8273c637e67dc81b7282060caebb699f80d1d6"
+    },
+    {
+      "source": "server/pkg/agent/acp_deliverable.go",
+      "target": "src/host/agent/providers/kimi-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "f44590173a59e8c51f2e5fd8dc7ca51358fa940a5d903762b79d6f31aeb13312"
+    },
+    {
+      "source": "server/pkg/agent/acp_stop_reason.go",
+      "target": "src/host/agent/providers/kimi-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "7fcd007d51a5ce0d3f99e22f5a5b9701dbde54825f53332e0fea15a720b5c597"
+    },
+    {
+      "source": "server/pkg/agent/acp_usage.go",
+      "target": "src/host/agent/providers/kimi-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.kimi"
+      ],
+      "tests": [
+        "test/kimi-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "26c540fbf5cefdc441ab91a15ef284fe287aa1bf6b29e280b697aad1bd782bc1"
+    },
+    {
+      "source": "server/pkg/agent/dsh.go",
+      "target": "src/host/agent/providers/dsh.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.dsh"
+      ],
+      "tests": [
+        "test/dsh-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "c4435815ca1d212cf0ca2c14c8b3a8d68d1c08cf32b112e16f43897a9741eaac"
+    },
+    {
+      "source": "server/internal/daemon/dsh_profile.go",
+      "target": "src/host/agent/providers/dsh-profile.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.dsh"
+      ],
+      "tests": [
+        "test/dsh-adapter.test.ts",
+        "test/dsh-profile-ui.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "f8a63ed9a08c905547ebfd4e385dff0f2d298f37e238251dff30bd889b81b018"
+    },
+    {
+      "source": "server/internal/daemon/dsh_probe_diagnostics.go",
+      "target": "src/host/agent/providers/dsh-protocol.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.dsh"
+      ],
+      "tests": [
+        "test/dsh-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "cb4e814b21a39eed6aadcd0046636b1cb80509733f47ecb54c8efc934440ddf8"
+    },
+    {
+      "source": "server/internal/daemon/agents_probe.go",
+      "target": "src/host/agent/providers/dsh-profile.ts",
+      "mode": "rewrite-ts",
+      "features": [
+        "provider.dsh"
+      ],
+      "tests": [
+        "test/dsh-adapter.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "f0412809389da7390ca4476d9151c7bf14196543a4f4a0a2e397725680358d00"
+    },
+    {
+      "source": "packages/core/i18n/pick-locale.ts",
+      "mode": "excluded",
+      "features": [
+        "shell.locale"
+      ],
+      "tests": [
+        "test/locale.test.ts",
+        "test/i18n-contract.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "9245914936c430287163e725aa42eec2f702614abc48eb96743d1964edeae498",
+      "reason": "Reference only: plugin resolves locale from DSH ctx.locale runtime rather than @formatjs/intl-localematcher"
+    },
+    {
+      "source": "packages/core/i18n/user-locale-sync.tsx",
+      "mode": "excluded",
+      "features": [
+        "shell.locale"
+      ],
+      "tests": [
+        "test/locale.test.ts",
+        "test/i18n-contract.test.ts"
+      ],
+      "status": "active",
+      "sourceSha256": "c2705948bf3b151726a1ba1d004365ba25afccd7312ee7c03d8404511f37942e",
+      "reason": "Reference only: plugin follows DSH client locale context rather than Multica server user account locale"
+    }
+  ],
+  "clientSupportFiles": [
+    "src/css.d.ts",
+    "src/client/index.tsx",
+    "src/client/ui/PanelIcon.tsx",
+    "src/client/types.ts",
+    "src/client/api/multica-data.ts",
+    "src/client/app/run-outcome.ts",
+    "src/client/app/WorkspaceCreateDialog.tsx",
+    "src/client/ui/Modal.tsx",
+    "src/client/ui/Markdown.tsx",
+    "src/client/ui/AreaIcon.tsx",
+    "src/client/api/team-data.ts",
+    "src/client/app/team-copy.ts",
+    "src/client/app/ui-intents.ts",
+    "src/client/ui/MulticaToolView.tsx",
+    "src/client/ui/Badge.tsx",
+    "src/client/ui/Button.tsx",
+    "src/client/ui/EmptyState.tsx",
+    "src/client/ui/Icons.tsx",
+    "src/client/ui/Notice.tsx",
+    "src/client/ui/Select.tsx",
+    "src/client/ui/ModelPicker.tsx",
+    "src/client/ui/MultiSelect.tsx"
+  ],
+  "externalDependencies": [
+    "react",
+    "react-dom",
+    "react/jsx-runtime",
+    "@deepseek-ai/*",
+    "@multica/dsh/*",
+    "@multica/shared/*",
+    "@tanstack/react-query",
+    "react-markdown",
+    "remark-gfm",
+    "zod",
+    "zustand",
+    "zustand/middleware",
+    "zustand/vanilla"
+  ]
+}

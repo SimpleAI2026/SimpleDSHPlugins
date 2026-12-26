@@ -26,7 +26,6 @@ import {
   primaryMedia,
   removeWork,
   waterfallColumnCount,
-  WORK_CARD_WIDTH,
 } from '../../domain/works.ts';
 import { RatioBoxIcon } from '../../ui/Icons.tsx';
 import { AiWaitVeil } from '../../ui/AiWaitVeil.tsx';
@@ -82,7 +81,7 @@ function RemoveWorksDialog({ t, removal, onCancel, onConfirm }: {
       .replace('{cancelled}', String(cancelled));
   }
   return (
-    <Modal label={title} onClose={onCancel}>
+    <Modal className="mc-confirm-modal" label={title} onClose={onCancel}>
         <div className="mc-modal-head"><span>{title}</span></div>
         <div className="mc-modal-body">
           <p className="mc-hint">{detail}</p>
@@ -104,6 +103,16 @@ const STATUS_KEYS: Record<string, string> = {
 
 /** The outcome is unknown: not running, and not to be presented as such. */
 const isUnknownOutcome = (item: any) => item.status === 'submission_unknown';
+
+/** 失败、结果未知与已取消的卡片需要可辨的状态样式，而不只是一个小圆点。 */
+const tileFallbackVariant = (item: any): '' | 'error' | 'unknown' | 'cancelled' => {
+  if (item.status === 'submission_unknown' || item.recoveryRequired) return 'unknown';
+  if (item.status === 'failed' || item.error) return 'error';
+  if (item.status === 'cancelled' || item.status === 'canceled') return 'cancelled';
+  return '';
+};
+
+const tileFallbackIcon = (item: any): string => ({ error: '!', unknown: '?', cancelled: '–' })[tileFallbackVariant(item) as 'error' | 'unknown' | 'cancelled'] || '';
 
 /** 运行环境可能缺少全局 AbortController（例如受限沙箱），缺失时退化为不可中止 */
 function createAbortController(): AbortController | null {
@@ -195,7 +204,7 @@ export function MediaStudio({
     maxBytes: generationImageMaxBytes,
     ...(currentContract?.provider === 'aliyun' && kind === 'video' ? { allowAlpha: false } : {}),
   };
-  // A local pick is shared by generation and DeepSeek polish. Prepare it once
+  // A local pick is shared by generation and AI polish. Prepare it once
   // to the stricter route/model budget, and use the same pool cache key in both flows.
   const pickerImageLimits: ImageProcessingLimits = {
     ...generationImageLimits,
@@ -345,7 +354,7 @@ export function MediaStudio({
         if (disposed) return;
         const cur = works.get();
         const ids = [...new Set(cur
-          .filter((i) => i.submissionId && isPending(i) && i.status !== 'prepared' && !i.recoveryRequired && !hiddenChat.current.has(i.submissionId))
+          .filter((i) => i.submissionId && ((isPending(i) && i.status !== 'prepared' && !i.recoveryRequired) || i.save?.status === 'saving') && !hiddenChat.current.has(i.submissionId))
           .map((i) => i.submissionId))];
         const legacyIds = [...new Set(cur.filter((i) => !i.submissionId && isPending(i) && i.taskId).map((i) => i.taskId))];
         const pending = ids.length + legacyIds.length;
@@ -568,6 +577,21 @@ export function MediaStudio({
       const out = downloadOutcome(res);
       say(`${t('saveFilesDone')} ${out.succeeded} · ${res.dir}`);
       if (!res.revealed) setItemError(item.id, `${t('revealDirectoryFailed')}: ${res.revealError || res.dir}`);
+      const rows = Array.isArray(res?.saved) ? res.saved : [];
+      if (rows.length > 0) {
+        works.commit((records) => records.map((entry) => (entry.id === item.id
+          ? {
+              ...entry,
+              save: out.failed.length > 0
+                ? {
+                    status: 'failed',
+                    error: String(out.failed[0]?.error || t('saveFailed')),
+                    ...(out.succeeded > 0 ? { dir: res.dir, files: rows.filter((row: any) => row?.path && !row?.error) } : {}),
+                  }
+                : { status: 'saved', dir: res.dir, files: rows },
+            }
+          : entry)));
+      }
     } catch (cause: any) {
       setItemError(item.id, cause?.message || t('saveFailed'));
       throw cause;
@@ -617,6 +641,24 @@ export function MediaStudio({
 
   const matchesKind = (item: any) => (kind === 'video' ? item.type === 'video' : item.type !== 'video');
   const statusLabel = (status: string) => (STATUS_KEYS[status] ? t(STATUS_KEYS[status]!) : status);
+  const autoSaveOff = state?.autoSaveEnabled === false;
+  const workSaveOf = (item: any): { status: string; dir?: string; error?: string } => {
+    const save = item?.save;
+    if (!save || typeof save !== 'object') return { status: 'none' };
+    if (save.status === 'saving' || save.status === 'saved' || save.status === 'failed') return save;
+    return { status: 'none' };
+  };
+  const renderSaveStatus = (item: any) => {
+    const save = workSaveOf(item);
+    if (save.status === 'saving') return <div className="mc-work-save-state" role="status">{t('workSaveSaving')}</div>;
+    if (save.status === 'saved') return <div className="mc-work-save-state">{t('workSaveSaved')}{save.dir ? `：${save.dir}` : ''}</div>;
+    if (save.status === 'failed') {
+      return <div className="mc-work-save-state error" role="status">{t('workSaveFailed')}{save.error ? `：${save.error}` : ''}</div>;
+    }
+    return null;
+  };
+  const showSaveButton = (item: any) => !(workSaveOf(item).status === 'saved' && !autoSaveOff);
+  const saveButtonBusy = (item: any) => savingId === item.id || workSaveOf(item).status === 'saving';
   const channelLabel = (channelId: string): string => {
     if (!channelId) return '';
     const channel = (Array.isArray(state?.channels) ? state.channels : []).find((entry: any) => entry?.id === channelId);
@@ -893,10 +935,10 @@ export function MediaStudio({
               }}
               placeholder={t('promptPlaceholder')}
             />
-            {aiPending ? (
-              <AiWaitVeil t={t} session={polish?.session ?? null} onOpenConversation={onOpenConversation} onStop={ai.stop} />
-            ) : null}
           </div>
+          {aiPending ? (
+            <AiWaitVeil t={t} session={polish?.session ?? null} onOpenConversation={onOpenConversation} onStop={ai.stop} />
+          ) : null}
         </div>
 
         {composerError ? <div className="mc-notice error" role="alert">{composerError}</div> : null}
@@ -935,11 +977,11 @@ export function MediaStudio({
             <button
               type="button"
               className="mc-select-trigger mc-select-trigger--unknown"
-              aria-label={t('notConfigured')}
-              onClick={onOpenSettings}
-              title={t('needKey')}
+              aria-label={catalogStatus === 'failed' ? t('mediaCatalogFailedShort') : t('notConfigured')}
+              onClick={catalogStatus === 'failed' ? onReloadCatalog : onOpenSettings}
+              title={catalogStatus === 'failed' ? t('retry') : t('needKey')}
             >
-              <span className="mc-select-value">{t('notConfigured')}</span>
+              <span className="mc-select-value">{catalogStatus === 'failed' ? t('mediaCatalogFailedShort') : t('notConfigured')}</span>
               <svg className="mc-select-chevron" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -1125,7 +1167,7 @@ export function MediaStudio({
         ) : (
           <div
             className="mc-grid"
-            style={{ gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, ${WORK_CARD_WIDTH}px))` }}
+            style={{ gridTemplateColumns: `repeat(${waterfallColumns}, minmax(0, 1fr))` }}
           >
             {waterfallItems.map((column, columnIndex) => (
               <div className="mc-waterfall-column" key={columnIndex}>
@@ -1177,7 +1219,8 @@ export function MediaStudio({
                         )}</span>
                       </div>
                     ) : (
-                      <div className="mc-tile-fallback">
+                      <div className={`mc-tile-fallback${tileFallbackVariant(item) ? ` ${tileFallbackVariant(item)}` : ''}`}>
+                        {tileFallbackIcon(item) ? <span className="mc-tile-fallback-icon" aria-hidden="true">{tileFallbackIcon(item)}</span> : null}
                         {isUnknownOutcome(item) ? <strong>{statusLabel(item.status)}</strong> : null}
                         {item.error?.message || (isUnknownOutcome(item) ? null : statusLabel(item.status))}
                       </div>
@@ -1187,8 +1230,18 @@ export function MediaStudio({
                         className={`mc-tile-status-dot${item.status === 'failed' || item.status === 'submission_unknown' || item.status === 'cancelled' || item.status === 'canceled' || item.recoveryRequired || item.error || item.queryError ? ' failed' : ''}`}
                         aria-hidden="true"
                       />
+                      <span className="mc-work-badge-text">{statusLabel(item.status)}</span>
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    className="mc-tile-remove"
+                    aria-label={t('delete')}
+                    title={t('delete')}
+                    onClick={() => setRemoval({ mode: 'one', item })}
+                  >
+                    ×
+                  </button>
                   <div className="mc-tile-body">
                     {item.queryError ? (
                       <div className="mc-notice warning">
@@ -1202,6 +1255,7 @@ export function MediaStudio({
                       <span>{item.model || '-'}</span>
                       <span>{channelLabel(item.channelId)}</span>
                     </div>
+                    {renderSaveStatus(item)}
                     <div className="mc-tile-actions">
                       {unsent ? (
                         <button type="button" className="mc-btn" disabled={generationLocked} onClick={() => void submitSnapshot(null, item.submissionId)}>{t('continueSubmission')}</button>
@@ -1218,18 +1272,11 @@ export function MediaStudio({
                         <button type="button" className="mc-btn" onClick={() => useAsRef(item)}>{t('reuse')}</button>
                       ) : null}
                       <button type="button" className="mc-btn" onClick={() => void editOne(item)}>{t('editAgain')}</button>
-                      {media ? (
-                        <button type="button" className="mc-btn" disabled={savingId === item.id} onClick={() => void downloadOne(item)}>
+                      {media && showSaveButton(item) ? (
+                        <button type="button" className="mc-btn" disabled={saveButtonBusy(item)} onClick={() => void downloadOne(item)}>
                           {savingId === item.id ? t('savingFiles') : t('download')}
                         </button>
                       ) : null}
-                      <button
-                        type="button"
-                        className="mc-btn danger"
-                        onClick={() => setRemoval({ mode: 'one', item })}
-                      >
-                        {t('delete')}
-                      </button>
                     </div>
                   </div>
                 </article>
@@ -1304,14 +1351,15 @@ export function MediaStudio({
                   <div className="mc-meta">
                     {t('lightboxModel')}: {previewItem.model || '-'} · {t('lightboxChannel')}: {channelLabel(previewItem.channelId) || '-'} · {t('lightboxStatus')}: {statusLabel(previewItem.status)}
                   </div>
+                  {renderSaveStatus(previewItem)}
                   {previewItem.error?.message ? (
                     <div className="mc-notice error">{previewItem.error.message}</div>
                   ) : null}
                   {itemErrors[previewItem.id] ? <div className="mc-notice error" role="alert">{itemErrors[previewItem.id]}</div> : null}
                   <div className="mc-lightbox-actions">
                     <button type="button" className="mc-btn primary" onClick={() => void editOne(previewItem)}>{t('editAgain')}</button>
-                    {primaryMedia(previewItem) ? (
-                      <button type="button" className="mc-btn" disabled={savingId === previewItem.id} onClick={() => void downloadOne(previewItem)}>
+                    {primaryMedia(previewItem) && showSaveButton(previewItem) ? (
+                      <button type="button" className="mc-btn" disabled={saveButtonBusy(previewItem)} onClick={() => void downloadOne(previewItem)}>
                         {savingId === previewItem.id ? t('savingFiles') : t('download')}
                       </button>
                     ) : null}

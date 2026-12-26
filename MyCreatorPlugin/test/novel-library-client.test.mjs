@@ -12,6 +12,7 @@ import { paginateNovelChapter } from '../src/client/features/narrative/novel-lib
 import { listNovelTemplates } from '../src/host/novel/templates.ts';
 import { MAX_NOVEL_COVER_BYTES } from '../src/shared/novel-cover.ts';
 import { FIRST_CHAPTER_OUTLINE_PATH } from '../src/shared/novel-template.ts';
+import { filterNovelTemplatesByTab } from '../src/client/features/narrative/novel-template-filter.ts';
 
 const require = createRequire(import.meta.url);
 const { EN } = createConsoleLocale();
@@ -925,7 +926,7 @@ test('Host 拒绝移除（如有进行中的运行）时显示原因并保留作
   assert.ok(card(container, 'Busy Book'));
 });
 
-test('模板区是单一清单：二十张卡、无分组，是否已有作品决定入口文案', async (context) => {
+test('模板区是单一清单：默认全部三十二张卡、无分组，是否已有作品决定入口文案', async (context) => {
   let works = [];
   const { container, dom, app } = await mount(context, {
     novel_library_list: async () => ({ works }),
@@ -937,7 +938,7 @@ test('模板区是单一清单：二十张卡、无分组，是否已有作品�
   assert.equal(shelf().querySelectorAll('h2').length, 1);
   assert.equal(shelf().querySelectorAll('h3').length, 0);
   const cards = [...shelf().querySelectorAll('button.mc-novel-template-card')];
-  assert.equal(cards.length, 20);
+  assert.equal(cards.length, 32);
   assert.deepEqual(cards.map((node) => node.getAttribute('aria-label')), listNovelTemplates().map(({ labelKey }) => tEnglish(labelKey)));
   assert.ok(cards.every((node) => node.querySelector('.mc-novel-template-tag').textContent));
   assert.match(hint(), /^Use Template/);
@@ -978,4 +979,126 @@ test('模板启动页先给出只读总纲预览，书名默认空，预览失�
   assert.deepEqual(calls.filter(({ action }) => action === 'novel_template_preview').map(({ payload }) => payload.templateId), ['three-act-structure', 'three-act-structure']);
   assert.deepEqual(targetCalls(calls), [{ templateId: 'three-act-structure' }]);
   assert.equal(createCalls(calls).length, 0);
+});
+
+test('阅读器不重复显示章节标题：正文以一级标题开头时只保留正文标题', async (context) => {
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [work('a', 'Novel')] }),
+    novel_library_read: async ({ chapter }) => chapter ? {
+      chapter, title: 'First', content: '# Chapter 2 · First\n\nBody paragraph',
+    } : { chapters: [{ chapter: 2, title: 'First' }] },
+  });
+  await click(byButton(container, 'Reading Mode: Novel'));
+  const page = container.querySelector('.mc-novel-library-reader-page');
+  const headings = [...page.querySelectorAll('h1, h2, h3')];
+  assert.equal(headings.length, 1, '章节标题只出现一次');
+  assert.equal(headings[0].tagName, 'H1');
+  assert.match(headings[0].textContent, /Chapter 2 · First/);
+});
+
+test('正文没有一级标题时阅读器保留页面标题', async (context) => {
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [work('a', 'Novel')] }),
+    novel_library_read: async ({ chapter }) => chapter ? {
+      chapter, title: 'First', content: 'Body paragraph without a heading',
+    } : { chapters: [{ chapter: 2, title: 'First' }] },
+  });
+  await click(byButton(container, 'Reading Mode: Novel'));
+  const page = container.querySelector('.mc-novel-library-reader-page');
+  const headings = [...page.querySelectorAll('h1, h2, h3')];
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0].tagName, 'H2');
+  assert.match(headings[0].textContent, /Chapter 2 · First/);
+});
+
+test('封面设置用按钮触发文件选择，原生文件输入框不直接显示', async (context) => {
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [work('a', 'Book A')] }),
+    novel_library_cover: async () => ({ cover: null }),
+  });
+  await click(byButton(container, 'Settings: Book A'));
+  const settings = dialog(container);
+  assert.ok(byButton(settings, 'Choose Local Cover'), '文件选择由按钮触发');
+  assert.equal(settings.querySelector('input[type="file"]').hidden, true, '原生文件输入框不直接显示');
+});
+
+test('模板筛选纯函数：5 个筛选标签对应 32/20/3/5/4 张卡且基础体裁恰含三张', () => {
+  const all = listNovelTemplates();
+  assert.equal(all.length, 32);
+  const counts = {};
+  for (const tab of ['all', 'outline', 'base', 'hollywood', 'kids']) {
+    counts[tab] = filterNovelTemplatesByTab(all, tab).length;
+  }
+  assert.deepEqual(counts, { all: 32, outline: 20, base: 3, hollywood: 5, kids: 4 });
+  assert.deepEqual(filterNovelTemplatesByTab(all, 'base').map(({ id }) => id), [
+    'script-short-drama', 'script-long-series', 'script-film-sequences',
+  ]);
+  assert.ok(filterNovelTemplatesByTab(all, 'hollywood').every(({ id }) => id.startsWith('script-h')));
+  assert.ok(filterNovelTemplatesByTab(all, 'kids').every(({ id }) => id.startsWith('script-kids-')));
+});
+
+test('书架筛选标签 DOM：单一 h2 与单一 grid、aria-pressed 切换、切筛选零 Host 调用', async (context) => {
+  const { container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_library_templates: templateCatalog,
+  });
+  const shelf = container.querySelector('.mc-novel-template-shelf');
+  const cardCount = () => shelf.querySelectorAll('button.mc-novel-template-card').length;
+  const tabs = () => [...shelf.querySelectorAll('button[data-template-tab]')];
+  assert.equal(shelf.querySelectorAll('h2').length, 1);
+  assert.equal(shelf.querySelectorAll('h3').length, 0);
+  assert.equal(shelf.querySelectorAll('.mc-novel-template-grid').length, 1);
+  assert.equal(cardCount(), 32);
+  assert.equal(tabs().length, 5);
+  assert.equal(tabs()[0].getAttribute('aria-pressed'), 'true');
+
+  const beforeCalls = calls.length;
+  for (const [tab, expected] of [['outline', 20], ['base', 3], ['hollywood', 5], ['kids', 4], ['all', 32]]) {
+    await click(shelf.querySelector(`button[data-template-tab="${tab}"]`));
+    assert.equal(cardCount(), expected, tab);
+    assert.equal(shelf.querySelectorAll('.mc-novel-template-grid').length, 1);
+    assert.equal(tabs().filter((node) => node.getAttribute('aria-pressed') === 'true').length, 1);
+    assert.equal(shelf.querySelector('button[data-template-tab].active')?.getAttribute('data-template-tab'), tab);
+    assert.equal(shelf.querySelectorAll('h2').length, 1);
+  }
+  assert.equal(calls.length, beforeCalls, '切换筛选标签不发起任何 Host 请求');
+});
+
+test('剧本作品在书架作品卡与阅读器中显示「集」，小说作品仍显示「章」', async (context) => {
+  const scriptWork = work('s1', 'ShortScript', { templateId: 'script-short-drama', templateVersion: 1, chapterCount: 1, totalWords: 260 });
+  const novelBook = work('n1', 'NovelBook', { templateId: 'three-act-structure', templateVersion: 1, chapterCount: 3, totalWords: 6500 });
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [scriptWork, novelBook] }),
+    novel_library_templates: templateCatalog,
+    novel_library_read: async ({ novelId, chapter }) => chapter
+      ? { chapter, title: novelId === 's1' ? '表盖刻痕' : '开场', content: '正文第一行，没有一级标题。' }
+      : { chapters: novelId === 's1' ? [{ chapter: 1, title: '表盖刻痕' }] : [{ chapter: 3, title: '开场' }] },
+  });
+  assert.match(card(container, 'ShortScript').querySelector('.mc-novel-library-summary').textContent, /Episodes: 1/);
+  assert.match(card(container, 'NovelBook').querySelector('.mc-novel-library-summary').textContent, /Chapters: 3/);
+
+  await click(byButton(container, 'Reading Mode: ShortScript'));
+  assert.match(dialog(container).textContent, /Episode 1 · 表盖刻痕/);
+  assert.ok(byButton(dialog(container), 'Episodes'), '剧本阅读器选择器文案为剧集');
+  await click(byButton(dialog(container), 'Close'));
+
+  await click(byButton(container, 'Reading Mode: NovelBook'));
+  assert.match(dialog(container).textContent, /Chapter 3 · 开场/);
+});
+
+test('shell 打开剧本作品进入工作台：快捷按钮与动作显示「集」，小说模板作品仍显示「章」', async (context) => {
+  const scriptWork = work('sw', 'ScriptWork', { templateId: 'script-short-drama', templateVersion: 1 });
+  const { container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: [scriptWork] }),
+    novel_library_templates: templateCatalog,
+    novel_status: async () => ({
+      initialized: true, nextChapter: 1, stateRevision: 0,
+      outline: { ready: true, path: FIRST_CHAPTER_OUTLINE_PATH }, templateId: 'script-short-drama',
+    }),
+  }, { shell: true });
+  await click(byButton(container, 'ScriptWork'));
+  assert.ok(container.querySelector('.mc-novel-quick'), '进入快捷续写工作台');
+  assert.ok(byButton(container, 'Generate First Episode'), '首集按钮文案');
+  assert.match(container.querySelector('.mc-novel-quick').textContent, /Draft one episode/);
+  assert.equal(calls.filter(({ action }) => action === 'novel_run_start').length, 0, '打开页面不自动启动生成');
 });
