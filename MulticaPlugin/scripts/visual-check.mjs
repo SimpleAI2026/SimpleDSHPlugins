@@ -6,12 +6,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import { spawnManagedProcess } from '../src/host/agent/process.ts';
 import { buildArtifacts } from './build.mjs';
-import { openMultica } from './e2e-helpers.mjs';
+import { dismissOnboarding, dismissPreviewNotice, installPluginBundle, openMultica } from './e2e-helpers.mjs';
 import { interactionChecks } from './visual-interactions.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const outputRoot = path.join(root, '.cache/e2e/visual');
-const VISUAL_KINDS = ['issues', 'inbox', 'inbox-modal', 'team', 'team-runtimes', 'team-squads', 'team-members', 'team-agent-modal', 'team-nested-confirm', 'team-squad-modal', 'team-squad-popover', 'run', 'about', 'workspace-modal'];
+const VISUAL_KINDS = ['issues', 'inbox', 'inbox-modal', 'team', 'team-runtimes', 'team-squads', 'team-members', 'team-agent-modal', 'team-nested-confirm', 'team-squad-modal', 'team-squad-popover', 'run', 'workspace-modal'];
 
 function fixtureState() {
   const now = new Date().toISOString();
@@ -52,7 +52,7 @@ function fixtureState() {
   ].map((event, index) => ({ id: crypto.randomUUID(), runId: run.id, sequence: index + 1, provider: 'claude', providerType: event.type, event, truncated: index === 2, omittedBytes: index === 2 ? 128 : 0, createdAt: now }));
   issue.latestRun = { id: run.id, status: run.status, createdAt: run.createdAt, updatedAt: run.updatedAt };
   issue2.latestRun = null;
-  return { workspaceId, ownerId, agentId, runtimeId, issue, issues: [issue, issue2], inbox, run, runs: [run], runtimes, agents, squads, events };
+  return { workspaceId, ownerId, agentId, runtimeId, issue, issues: [issue, issue2], inbox, run, runs: [run], runtimes, agents, squads, events, chatRuns: [], chatEventsByRun: {}, chatSendRequests: [], agentCreatePayloads: [] };
 }
 
 function inboxItem(issue, now) {
@@ -70,6 +70,14 @@ function respond(route, result) {
 
 function reject(route, status, code, message, options = {}) {
   return route.fulfill({ status, json: { ok: false, error: { code, message, retryable: false, ...options } } });
+}
+
+function emitOutbox(state, type, entityId, entityVersion) {
+  const outbox = state.outbox ?? (state.outbox = []);
+  const maxExisting = outbox.reduce((max, event) => Math.max(max, Number(event.seq) || 0), 0);
+  const seq = Math.max(state.outboxSeq ?? 0, maxExisting) + 1;
+  state.outboxSeq = seq;
+  outbox.push({ seq, workspaceId: state.workspaceId, type, entityId, entityVersion: entityVersion ?? null, occurredAt: new Date().toISOString(), payload: {} });
 }
 
 async function mockApi(state) {
@@ -94,8 +102,17 @@ async function mockApi(state) {
       case 'inbox.archive': { const item = state.inbox.find((entry) => entry.id === payload.id); if (item) item.archived = true; return respond(route, { changed: 1 }); }
       case 'inbox.restore': { const item = state.inbox.find((entry) => entry.id === payload.id); if (item) item.archived = false; return respond(route, { changed: 1 }); }
       case 'issue.list': {
-        const items = payload.parentId ? state.issues.filter((item) => item.parentIssueId === payload.parentId) : state.issues;
+        const source = payload.parentId ? (state.childIssues ?? []) : state.issues;
+        const items = payload.parentId ? source.filter((item) => item.parentIssueId === payload.parentId) : source;
         return respond(route, { items, total: items.length, nextCursor: null });
+      }
+      case 'workspace.create': {
+        if (state.workspaceCreateFailures > 0) {
+          state.workspaceCreateFailures -= 1;
+          return reject(route, 409, 'workspace_slug_conflict', 'Workspace slug already exists', { field: 'name' });
+        }
+        const now = new Date().toISOString();
+        return respond(route, { id: crypto.randomUUID(), name: payload.name, slug: String(payload.name).toLowerCase().replaceAll(/[^a-z0-9]+/g, '-'), description: null, issuePrefix: 'MUL', createdAt: now, updatedAt: now });
       }
       case 'issue.get': {
         const item = state.issues.find((entry) => entry.id === payload.id);
@@ -115,13 +132,161 @@ async function mockApi(state) {
       case 'squad.list': return respond(route, state.squads);
       case 'events.pull': {
         const events = (state.outbox ?? []).filter((event) => event.seq > payload.afterSeq);
-        return respond(route, { events, nextSeq: events.at(-1)?.seq ?? payload.afterSeq, reset: false, hasMore: false });
+        return respond(route, { events, nextSeq: events.at(-1)?.seq ?? payload.afterSeq, reset: false, hasMore: false, pollMs: 200, hiddenPollMs: 1000 });
       }
       case 'assignee.list': return respond(route, [{ id: state.agentId, name: 'Builder', type: 'agent' }]);
       case 'run.list': return respond(route, payload.agentId ? state.runs.filter((item) => item.agentId === payload.agentId) : payload.issueId ? state.runs.filter((item) => item.issueId === payload.issueId) : state.runs);
-      case 'run.events': return respond(route, state.events.filter((event) => event.sequence > Number(payload.afterSequence ?? 0)));
-      case 'run.cancel': state.run.status = 'cancelled'; state.run.completedAt = new Date().toISOString(); return respond(route, { run: state.run, unchanged: false });
+      case 'run.get': {
+        const target = [...(state.chatRuns ?? []), ...state.runs].find((item) => item.id === (payload.id ?? payload.runId));
+        return target ? respond(route, target) : reject(route, 404, 'run_not_found', 'Run not found');
+      }
+      case 'run.events': {
+        const source = state.chatEventsByRun?.[payload.runId] ?? state.events.filter((event) => !payload.runId || event.runId === payload.runId);
+        const limit = Math.min(Math.max(1, Number(payload.limit ?? 500)), 500);
+        const events = source.filter((event) => event.sequence > Number(payload.afterSequence ?? 0)).sort((a, b) => a.sequence - b.sequence).slice(0, limit);
+        return respond(route, events);
+      }
+      case 'run.cancel': {
+        const target = [...(state.chatRuns ?? []), ...state.runs].find((item) => item.id === payload.id);
+        if (!target) return reject(route, 404, 'run_not_found', 'Run not found');
+        if (['completed', 'failed', 'cancelled'].includes(target.status)) return respond(route, { run: target, unchanged: true });
+        target.status = 'cancelled';
+        target.completedAt = new Date().toISOString();
+        target.updatedAt = target.completedAt;
+        target.revision = (target.revision ?? 1) + 1;
+        emitOutbox(state, 'run.cancelled', target.id, target.revision);
+        return respond(route, { run: target, unchanged: false });
+      }
+      case 'chat.threads': {
+        const limit = Math.min(50, Math.max(1, Number(payload.limit ?? 20)));
+        const filtered = (state.chatRuns ?? []).filter((run) => run.triggerId && (!payload.agentId || run.agentId === payload.agentId) && (!payload.runtimeId || run.runtimeId === payload.runtimeId));
+        const groups = new Map();
+        for (const run of filtered) groups.set(run.triggerId, [...(groups.get(run.triggerId) ?? []), run]);
+        const threads = [...groups.entries()].map(([conversationId, runs]) => {
+          const ordered = [...runs].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+          const last = ordered.at(-1);
+          return {
+            conversationId,
+            agentId: last.agentId,
+            runtimeId: last.runtimeId,
+            title: ordered[0].prompt.replace(/\s+/g, ' ').trim().slice(0, 40),
+            createdAt: ordered[0].createdAt,
+            updatedAt: ordered.map((run) => run.updatedAt).sort().at(-1),
+            runCount: ordered.length,
+            lastStatus: last.status,
+          };
+        }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.conversationId.localeCompare(a.conversationId)).slice(0, limit);
+        return respond(route, { threads });
+      }
+      case 'chat.history': {
+        const runLimit = Math.min(100, Math.max(1, Number(payload.runLimit ?? 50)));
+        const ordered = (state.chatRuns ?? []).filter((run) => run.triggerId === payload.conversationId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+        const runs = ordered.slice(-runLimit);
+        const eventsByRun = {};
+        for (const run of runs) {
+          const all = [...(state.chatEventsByRun?.[run.id] ?? [])].sort((a, b) => a.sequence - b.sequence);
+          eventsByRun[run.id] = { events: all.slice(-500), omittedEvents: Math.max(0, all.length - 500) };
+        }
+        return respond(route, { conversationId: payload.conversationId, runs, eventsByRun });
+      }
+      case 'chat.send': {
+        const chatRuns = state.chatRuns ?? (state.chatRuns = []);
+        const byRun = state.chatEventsByRun ?? (state.chatEventsByRun = {});
+        const sends = state.chatSendRequests ?? (state.chatSendRequests = []);
+        sends.push({ agentId: payload.agentId, conversationId: payload.conversationId, text: payload.text, requestId: body.requestId, inPlaceAuthorized: payload.inPlaceAuthorized === true, authorized: payload.authorized === true });
+        if (state.chatPermissionReason && !payload.authorized) return respond(route, { status: 'blocked', reason: state.chatPermissionReason });
+        const agent = state.agents.find((item) => item.id === payload.agentId);
+        const now = new Date().toISOString();
+        const runId = crypto.randomUUID();
+        const run = {
+          ...state.run,
+          id: runId, workspaceId: state.workspaceId, issueId: null, agentId: payload.agentId, runtimeId: agent?.runtimeId ?? state.runtimeId,
+          status: 'queued', attempt: 1, retryOf: null, providerSessionId: `chat-${runId.slice(0, 8)}`, failureReason: null,
+          createdAt: now, updatedAt: now, completedAt: null, startedAt: null, triggerType: 'chat', triggerId: payload.conversationId,
+          prompt: String(payload.text ?? ''), output: null, error: null, continuity: 'new', revision: 1,
+        };
+        chatRuns.push(run);
+        byRun[runId] = [];
+        emitOutbox(state, 'run.queued', runId, run.revision);
+        const fullReply = `Mock reply to: ${run.prompt}`;
+        const splitAt = Math.max(1, Math.ceil(fullReply.length / 2));
+        const pushEvent = (event) => {
+          const list = byRun[runId];
+          list.push({ id: crypto.randomUUID(), runId, sequence: list.length + 1, provider: 'claude', providerType: event.type, event, truncated: false, omittedBytes: 0, createdAt: new Date().toISOString() });
+        };
+        const later = (delay, action) => {
+          const timer = setTimeout(() => {
+            if (run.status === 'cancelled') return;
+            action();
+          }, delay);
+          timer.unref?.();
+        };
+        later(50, () => {
+          run.status = 'running';
+          run.startedAt = new Date().toISOString();
+          run.updatedAt = run.startedAt;
+          run.revision += 1;
+          pushEvent({ type: 'message', content: fullReply.slice(0, splitAt), delta: true });
+          emitOutbox(state, 'run.event', runId, run.revision);
+        });
+        later(110, () => {
+          pushEvent({ type: 'message', content: fullReply.slice(splitAt), delta: true });
+          emitOutbox(state, 'run.event', runId, run.revision);
+        });
+        later(170, () => {
+          pushEvent({ type: 'message', content: fullReply, delta: false });
+          run.output = fullReply;
+          emitOutbox(state, 'run.event', runId, run.revision);
+        });
+        later(220, () => {
+          run.status = 'completed';
+          run.completedAt = new Date().toISOString();
+          run.updatedAt = run.completedAt;
+          run.revision += 1;
+          emitOutbox(state, 'run.completed', runId, run.revision);
+        });
+        return respond(route, { status: 'queued', runId, run: { id: runId, status: run.status, createdAt: run.createdAt, updatedAt: run.updatedAt } });
+      }
       case 'agent.list': return respond(route, state.agents);
+      case 'agent.create': {
+        const creates = state.agentCreatePayloads ?? (state.agentCreatePayloads = []);
+        creates.push(payload);
+        const now = new Date().toISOString();
+        const created = {
+          ...state.agents[1],
+          id: crypto.randomUUID(), name: String(payload.name ?? ''), description: payload.description ?? '', instructions: payload.instructions ?? '',
+          runtimeId: payload.runtimeId ?? null, model: payload.model ?? null, reasoningEffort: payload.reasoningEffort ?? null,
+          customArgs: Array.isArray(payload.customArgs) ? payload.customArgs : [], maxConcurrentTasks: payload.maxConcurrentTasks ?? 2,
+          workdirMode: payload.workdirMode ?? 'worktree', workdirPath: payload.workdirPath ?? null, permissionMode: payload.permissionMode ?? 'default',
+          archivedAt: null, workload: 'idle', queuedRuns: 0, activeRuns: 0, createdAt: now, updatedAt: now,
+        };
+        state.agents.push(created);
+        return respond(route, { agent: created, blockedArgs: [] });
+      }
+      case 'agent.update': {
+        const target = state.agents.find((item) => item.id === payload.id);
+        if (!target) return reject(route, 404, 'agent_not_found', 'Agent not found');
+        const { id, ...patch } = payload;
+        Object.assign(target, patch, { updatedAt: new Date().toISOString() });
+        return respond(route, { agent: target, blockedArgs: [] });
+      }
+      case 'agent.archive': {
+        const agent = state.agents.find((item) => item.id === payload.id);
+        if (!agent) return reject(route, 404, 'agent_not_found', 'Agent not found');
+        if (state.agentArchiveFailures > 0) {
+          state.agentArchiveFailures -= 1;
+          return reject(route, 409, 'agent_archive_conflict', 'Archive failed in fixture', { retryable: true });
+        }
+        agent.archivedAt = new Date().toISOString();
+        return respond(route, { agent, cancelledRuns: 0, unchanged: false });
+      }
+      case 'agent.restore': {
+        const agent = state.agents.find((item) => item.id === payload.id);
+        if (!agent) return reject(route, 404, 'agent_not_found', 'Agent not found');
+        agent.archivedAt = null;
+        return respond(route, { agent, unchanged: false });
+      }
       case 'runtime.list': {
         state.runtimeRequests = (state.runtimeRequests ?? 0) + 1;
         const mode = await state.runtimeGate?.promise;
@@ -129,7 +294,7 @@ async function mockApi(state) {
           ? reject(route, 503, 'host_unavailable', 'Fixture runtime query failed', { retryable: true })
           : respond(route, state.runtimes);
       }
-      case 'member.list': return respond(route, [{ id: state.ownerId, workspaceId: state.workspaceId, userId: state.ownerId, role: 'owner', name: 'Local User', local: true }]);
+      case 'member.list': return respond(route, state.members ?? [{ id: state.ownerId, workspaceId: state.workspaceId, userId: state.ownerId, role: 'owner', name: 'Local User', local: true }]);
       default: return respond(route, {});
     }
   };
@@ -186,10 +351,6 @@ async function openPageFor(browser, serverUrl, kind, theme, language, setupFixtu
     await page.getByRole('button', { name: textOf('新建工作区', 'Create Workspace'), exact: true }).click();
     await page.locator('.multica-modal').waitFor();
     await page.getByLabel(textOf('工作区名称', 'Workspace name'), { exact: true }).fill('Release workspace');
-  } else if (kind === 'about') {
-    await page.locator('.multica-top-nav [data-area="issues"]').click();
-    await page.getByRole('button', { name: textOf('关于 Multica', 'About Multica'), exact: true }).click();
-    await page.locator('.multica-modal').waitFor();
   } else if (kind === 'inbox-list') {
     await page.locator('.multica-top-nav [data-area="inbox"]').click();
     await page.locator('.multica-inbox-filters select').first().waitFor();
@@ -232,6 +393,82 @@ async function openPageFor(browser, serverUrl, kind, theme, language, setupFixtu
     }
   }
   return setupFixture ? { page, state } : page;
+}
+
+export async function openMockedContextPage(context, serverUrl, { theme = 'light', language = 'zh-CN', setupFixture } = {}) {
+  const state = fixtureState();
+  for (const item of state.runtimes) item.workspaceId = state.workspaceId;
+  setupFixture?.(state);
+  const page = await context.newPage();
+  const origin = new URL(serverUrl).origin;
+  await page.route('**/*', (route) => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  page.on('pageerror', (error) => {
+    (state.pageErrors ??= []).push(error.message);
+  });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /slot entry crashed|(?:Type|Reference|Syntax)Error:/.test(message.text())) (state.pageErrors ??= []).push(message.text().split('\n')[0]);
+  });
+  await page.route('**/api/multica', await mockApi(state));
+  await page.addInitScript((lang) => { window.localStorage.setItem('multica.locale.v1', lang); }, language);
+  const rootUrl = `${new URL(serverUrl).origin}/`;
+  await page.goto(rootUrl, { waitUntil: 'domcontentloaded' });
+  await dismissPreviewNotice(page);
+  await dismissOnboarding(page);
+  const entryDeadline = Date.now() + 15000;
+  let entryClicked = false;
+  while (Date.now() < entryDeadline) {
+    if (await page.locator('section.multica-plugin').count() > 0) { entryClicked = true; break; }
+    const entry = page.locator('button[aria-label="Multica"]').first();
+    if (await entry.count() > 0) {
+      await entry.evaluate((el) => el.click());
+      entryClicked = true;
+      break;
+    }
+    await page.waitForTimeout(300);
+  }
+  if (!entryClicked) {
+    const debug = await page.evaluate(() => ({ url: location.href, title: document.title, readyState: document.readyState, text: document.body.innerText.slice(0, 900), buttons: Array.from(document.querySelectorAll('button, [role="button"]')).slice(0, 25).map((el) => `${el.getAttribute('aria-label') || ''}|${(el.textContent || '').trim().slice(0, 30)}`), htmlHead: document.body.innerHTML.slice(0, 1200) })).catch((e) => ({ error: String(e) }));
+    await page.screenshot({ path: new URL('../.cache/e2e/visual/coarse-entry-debug.png', import.meta.url).pathname }).catch(() => {});
+    throw new Error(`openMockedContextPage: Multica entry not found within 15s: ${JSON.stringify(debug)}`);
+  }
+  await page.locator('section.multica-plugin').waitFor({ state: 'attached', timeout: 10000 });
+  if (!(await page.locator('section.multica-plugin').isVisible())) {
+    const entry = page.locator('button[aria-label="Multica"]').first();
+    if (await entry.count() > 0) await entry.evaluate((el) => el.click());
+  }
+  await page.locator('section.multica-plugin').waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForTimeout(300);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const rootOk = await page.evaluate(() => {
+      const root = document.querySelector('section.multica-plugin')?.getBoundingClientRect();
+      return !!root && root.width > 0 && root.left >= -1 && root.right <= window.innerWidth + 1 && root.width >= window.innerWidth - 64;
+    });
+    if (rootOk) break;
+    const closeToggle = page.locator('button[aria-label="收起侧边栏"]');
+    const clicked = await closeToggle.evaluateAll((els) => {
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0) { el.click(); return true; }
+      }
+      return false;
+    });
+    if (!clicked) break;
+    await page.waitForTimeout(300);
+  }
+  await openMulticaDismissOnly(page);
+  await page.evaluate(({ dark, lang }) => {
+    document.body.toggleAttribute('data-ds-dark-theme', dark);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.lang = lang;
+  }, { dark: theme === 'dark', lang: language });
+  const langSelect = page.locator('.multica-language-select');
+  if (await langSelect.count()) await langSelect.selectOption(language);
+  return { page, state };
+}
+
+async function openMulticaDismissOnly(page) {
+  await dismissPreviewNotice(page);
+  await dismissOnboarding(page);
 }
 
 async function exerciseHeaderControls(page) {
@@ -363,8 +600,8 @@ function measurePage() {
   } : null;
   const issueFiltersSameRow = filters?.children.length ? Array.from(filters.children).every((child) => Math.abs(child.getBoundingClientRect().top - filters.children[0].getBoundingClientRect().top) <= 1) : null;
   const footerExists = Boolean(rootEl.querySelector('.multica-footer'));
-  const aboutAvailable = [...rootEl.querySelectorAll('.multica-header-actions button')].some((button) => /About Multica|关于 Multica/.test(`${button.textContent ?? ''} ${button.getAttribute('aria-label') ?? ''}`));
-  const inboxFilterSelects = [...document.querySelectorAll('.multica-inbox-filters > select')];
+  const aboutAbsent = ![...rootEl.querySelectorAll('.multica-header-actions button')].some((button) => /About Multica|关于 Multica/.test(`${button.textContent ?? ''} ${button.getAttribute('aria-label') ?? ''}`));
+  const inboxFilterSelects = [...document.querySelectorAll('.multica-inbox-filters > .multica-select-field select')];
   const inboxFiltersSameRow = inboxFilterSelects.length ? inboxFilterSelects.every((select) => Math.abs(select.getBoundingClientRect().top - inboxFilterSelects[0].getBoundingClientRect().top) <= 1) : null;
   const popover = document.querySelector('.multica-multi-popover')?.getBoundingClientRect();
   const popoverInside = popover ? popover.left >= -1 && popover.top >= -1 && popover.right <= window.innerWidth + 1 && popover.bottom <= window.innerHeight + 1 : null;
@@ -385,7 +622,7 @@ function measurePage() {
     rootBounds: { left: Math.round(rootEl.getBoundingClientRect().left), right: Math.round(rootEl.getBoundingClientRect().right) },
     dataLayout: rootEl.dataset.layout,
     footerExists,
-    aboutAvailable,
+    aboutAbsent,
     overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
     header: header ? { top: Math.round(header.top), height: Math.round(header.height) } : null,
     brandExists,
@@ -420,13 +657,19 @@ function measurePage() {
   };
 }
 
-async function startHarness({ usePrebuilt = false } = {}) {
+export async function startHarness({ usePrebuilt = false } = {}) {
   const DSH = process.env.DSH_CLI ?? '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh';
   mkdirSync(outputRoot, { recursive: true });
   const home = mkdtempSync(path.join(outputRoot, 'visual-home-'));
   let managed;
   const stop = async () => {
-    if (managed) { await managed.stop(); await managed.done; managed = null; }
+    if (managed) {
+      const active = managed;
+      managed = null;
+      await active.stop();
+      await Promise.race([active.done, new Promise((resolve) => setTimeout(resolve, 10000))]);
+      if (active.child.exitCode === null && active.child.signalCode === null) active.child.kill('SIGKILL');
+    }
     const resolvedHome = realpathSync(home);
     if (path.dirname(resolvedHome) !== realpathSync(outputRoot) || !path.basename(resolvedHome).startsWith('visual-home-')) {
       throw new Error(`Refusing to remove unexpected visual harness directory: ${resolvedHome}`);
@@ -455,10 +698,10 @@ async function startHarness({ usePrebuilt = false } = {}) {
       }
     }
     const isolatedEnv = { DSH_HOME: home };
-    for (const args of [['--profile', 'multica-dev', '--from-default-profile', 'web', '--dump-config'], ['plugin', '--profile', 'multica-dev', 'add', bundle]]) {
-      const result = spawnSync(DSH, args, { cwd: home, env: { ...process.env, ...isolatedEnv }, encoding: 'utf8', shell: false, maxBuffer: 2 * 1024 * 1024 });
-      if (result.status !== 0) throw new Error(`${args.join(' ')} failed: ${result.error ?? result.stderr}`);
-    }
+    const env = { ...process.env, ...isolatedEnv };
+    const init = spawnSync(DSH, ['--profile', 'multica-dev', '--from-default-profile', 'web', '--dump-config'], { cwd: home, env, encoding: 'utf8', shell: false, maxBuffer: 2 * 1024 * 1024 });
+    if (init.status !== 0) throw new Error(`DSH profile init failed: ${init.error ?? init.stderr}`);
+    installPluginBundle({ dsh: DSH, profile: 'multica-dev', bundle, env, cwd: home, version: manifest.version });
     managed = spawnManagedProcess({ executable: DSH, args: ['--profile', 'multica-dev', '--no-open', '--port', '0'], baseEnv: process.env, env: isolatedEnv, cwd: home });
     managed.child.stderr.setEncoding('utf8');
     let serverErrors = '';
@@ -547,8 +790,8 @@ export async function runVisualCheck({ requireMatrixPass = false, reportName = '
       }
     }
   } finally {
-    await browser?.close();
-    await harness.stop();
+    if (browser) await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 15000))]);
+    await Promise.race([harness.stop(), new Promise((resolve) => setTimeout(resolve, 30000))]);
   }
   const failures = interactionResults.filter((result) => !result.ok).map(({ name, error }) => `interaction/${name}: ${error}`);
   for (const result of results) {
@@ -556,7 +799,7 @@ export async function runVisualCheck({ requireMatrixPass = false, reportName = '
     if (result.overflowX) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: horizontal overflow`);
     if (result.rootBounds && (result.rootBounds.left < -1 || result.rootBounds.right > result.viewport + 1)) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: plugin root outside viewport`);
     if (result.footerExists) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: global footer still exists`);
-    if (!result.aboutAvailable) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: about entry missing`);
+    if (!result.aboutAbsent) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: about entry should be removed from the header`);
     if (result.brandExists) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: header brand still exists`);
     if (!result.workspaceCreateAvailable) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: Workspace create entry missing`);
     if (!result.workspaceControlsReachable) failures.push(`${result.kind}/${result.theme}/${result.language}/${result.width}: Workspace controls outside viewport`);

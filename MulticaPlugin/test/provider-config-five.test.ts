@@ -29,6 +29,10 @@ test('five ProviderIds and default enabledProviders / cordis.patch.yml are align
   assert.match(patch, /defaultWorkspaceName:\s*default(?:\s|$)/);
   assert.match(patch, /enabledProviders:\s*\[claude,\s*codex,\s*antigravity,\s*kimi,\s*dsh\]/);
   assert.match(patch, /dshProfileBundle:\s*''/);
+  assert.match(patch, /allowInPlace:\s*true(?:\s|$)/);
+  assert.equal(DEFAULT_CONFIG.allowInPlace, true);
+  assert.equal((Config({} as unknown as MulticaConfig) as MulticaConfig).allowInPlace, true);
+  assert.equal((Config({ allowInPlace: false } as unknown as MulticaConfig) as MulticaConfig).allowInPlace, false);
 });
 
 test('Config schema and assertValidConfig accept five providers and safe paths, reject unknown/relative/unsafe values', () => {

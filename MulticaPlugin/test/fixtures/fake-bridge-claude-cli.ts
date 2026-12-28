@@ -74,6 +74,23 @@ lines.on('line', (line) => {
     emit({ type: 'control_response', response: { subtype: 'success', request_id: frame.request_id } });
     return;
   }
+  if (frame.type === 'control_request' && frame.request?.subtype === 'list_models') {
+    emit({
+      type: 'control_response',
+      response: {
+        subtype: 'success',
+        request_id: frame.request_id,
+        response: {
+          models: [
+            { value: 'default', resolvedModel: 'synthetic-test-model', displayName: 'Default', disabled: false, supportsEffort: false },
+            { value: 'synthetic-test-model', resolvedModel: 'synthetic-test-model', displayName: 'Synthetic Test', supportsEffort: false },
+          ],
+        },
+      },
+    });
+    process.stdout.end(() => process.exit(0));
+    return;
+  }
   if (frame.type !== 'user') return;
   void (async () => {
     emit({ type: 'system', subtype: 'init', session_id: sessionId, model: 'synthetic-test-model' });

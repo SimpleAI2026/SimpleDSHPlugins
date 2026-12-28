@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react';
-import { PriorityIcon } from '@multica/views/issues/components/priority-icon';
+import { PriorityIndicator } from '@multica/dsh/ui/PriorityIndicator';
+import { Badge } from '@multica/dsh/ui/Badge';
 import { BUILT_IN_STATUS_ORDER } from '@multica/core/issues/config/status';
 import type { AssigneeOption, IssueView } from '@multica/dsh/types';
 import { findAssigneeName } from '@multica/dsh/api/multica-data';
@@ -25,12 +26,12 @@ export function IssueBoardView({ issues, assignees, onOpen, onStatusChange }: {
         const column = issues.filter((issue) => issue.status === status);
         return (
           <section className="multica-board-column" key={status} onDragOver={(event) => event.preventDefault()} onDrop={(event) => drop(event, status)} aria-label={`${locale.statusLabel(status)} ${column.length}`}>
-            <header><StatusGlyph status={status} /><strong>{locale.statusLabel(status)}</strong><span>{column.length}</span></header>
+            <header><StatusGlyph status={status} /><Badge tone={status === 'done' ? 'success' : status === 'cancelled' ? 'danger' : status === 'in_progress' ? 'warning' : 'neutral'}>{locale.statusLabel(status)}</Badge><span>{column.length}</span></header>
             <div className="multica-board-cards">
               {column.map((issue) => (
                 <article className="multica-issue-card" key={issue.id} draggable onDragStart={(event) => event.dataTransfer.setData('application/x-multica-issue', issue.id)}>
                   <button type="button" onClick={() => onOpen(issue)}>
-                    <span className="multica-card-meta"><code>{issue.identifier}</code><span className="multica-priority"><PriorityIcon priority={issue.priority} inheritColor className="multica-priority-icon" />{locale.priorityLabel(issue.priority)}</span></span>
+                    <span className="multica-card-meta"><code>{issue.identifier}</code><PriorityIndicator priority={issue.priority} /></span>
                     <strong>{issue.title}</strong>
                     <span className="multica-card-meta"><span>{findAssigneeName(assignees, issue.assigneeType, issue.assigneeId) ?? (issue.assigneeType ? locale.enumLabel('assigneeType', issue.assigneeType) : locale.t('issues.unassigned'))}</span><span data-status={issue.latestRun?.status}>{issue.latestRun ? locale.runStatusLabel(issue.latestRun.status) : issue.latestRun === null ? locale.t('run.outcome.neverRun') : locale.t('run.outcome.latestUnknown')}</span>{issue.blockedCount > 0 ? <span> · {locale.t('issues.blockedShort', { count: issue.blockedCount })}</span> : null}</span>
                   </button>

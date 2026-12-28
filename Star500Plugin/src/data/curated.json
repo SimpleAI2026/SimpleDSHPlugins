@@ -1,5 +1,5 @@
 {
-  "source": "docs/dsh-star-top500-2026-12-21.csv",
+  "source": "docs/dsh-star-plugins/dsh-star-top500-2026-12-21.csv",
   "rule": "GitHub Stars > 500",
   "updatedAt": "2026-12-21 17:03",
   "count": 204,

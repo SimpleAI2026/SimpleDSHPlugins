@@ -187,7 +187,7 @@ async function openTranscript(harness: Awaited<ReturnType<typeof createHarness>>
   await click(dom.window.document.querySelector('.multica-run-open')!);
   await waitFor(() => Boolean(dom.window.document.querySelector('.multica-transcript')), 'transcript dialog');
   await waitFor(() => dom.window.document.querySelectorAll('.multica-transcript-row').length === 2, 'paired transcript rows');
-  return dom.window.document.querySelector('.multica-transcript')!;
+  return dom.window.document.querySelector('.multica-modal')!;
 }
 
 test('real Client renders transcript details, newest-first order, and safe close/cancel/retry actions', async (t) => {
@@ -207,9 +207,9 @@ test('real Client renders transcript details, newest-first order, and safe close
 
   await click(dom.window.document.querySelector('.multica-run-open')!);
   await waitFor(() => Boolean(dom.window.document.querySelector('.multica-transcript')), 'reopen transcript');
-  const reopened = dom.window.document.querySelector('.multica-transcript')!;
+  const reopened = dom.window.document.querySelector('.multica-modal')!;
   await click(button('Stop', reopened)!);
-  await click(button('Confirm stop', reopened)!);
+  await click(button('Confirm stop')!);
   await waitFor(() => state.cancelCalls.length === 1, 'run.cancel');
   await waitFor(() => Boolean(button('Fresh retry', reopened)), 'cancelled state');
   await click(button('Fresh retry', reopened)!);
@@ -294,7 +294,7 @@ test('TEST-33i Fresh retry is busy-safe and idempotent', async (t) => {
   const { dom, state, waitFor, click, button } = fixture;
   const transcript = await openTranscript(fixture);
   await click(button('Stop', transcript)!);
-  await click(button('Confirm stop', transcript)!);
+  await click(button('Confirm stop')!);
   await waitFor(() => Boolean(button('Fresh retry', transcript)), 'cancelled state');
   state.delayRetry = true;
   await click(button('Fresh retry', transcript)!);

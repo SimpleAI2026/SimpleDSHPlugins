@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-26
+goal: 在遵守视觉减法与三层令牌的前提下统一 Multica 视觉与公共组件库，并让智能体详情与运行时详情可直接发起和管理多轮 Agent 对话

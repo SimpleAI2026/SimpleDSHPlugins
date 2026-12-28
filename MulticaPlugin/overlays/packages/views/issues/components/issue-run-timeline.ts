@@ -16,6 +16,7 @@ export interface RunRecord extends Run {
   reasoningEffort?: string | null;
   effectiveModel?: string | null;
   effectiveReasoningEffort?: string | null;
+  issueIdentifier?: string | null;
 }
 
 export interface TimelineRun {

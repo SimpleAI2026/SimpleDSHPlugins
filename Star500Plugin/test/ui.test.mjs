@@ -115,8 +115,8 @@ test('market tabs are keyboard accessible inside the original panel', async () =
   try {
     assert.deepEqual(registrations.map(({ options }) => options.name), ['main', 'sidebar.panellist']);
     const tabs = [...document.querySelectorAll('[aria-label="市场榜单"] [role="tab"]')];
-    assert.deepEqual(tabs.map((tab) => tab.textContent), ['精选插件', 'Skill 市场', 'MCP 市场']);
-    const [curated, skill, mcp] = tabs;
+    assert.deepEqual(tabs.map((tab) => tab.textContent), ['精选插件', 'Skill 市场', 'MCP 市场', '模型排行']);
+    const [curated, skill, mcp, models] = tabs;
     const panelFor = (tab) => document.getElementById(tab.getAttribute('aria-controls'));
     const assertActive = (current) => {
       for (const tab of tabs) {
@@ -130,16 +130,23 @@ test('market tabs are keyboard accessible inside the original panel', async () =
     assert.equal(panelFor(curated).querySelectorAll('.s500-card').length, 204);
     assert.equal(panelFor(skill).childElementCount, 0, 'inactive Skill view is not initially mounted');
     assert.equal(panelFor(mcp).childElementCount, 0, 'inactive MCP view is not initially mounted');
+    assert.equal(panelFor(models).childElementCount, 0, 'inactive Models view is not initially mounted');
     assert.ok(tabs.every((tab) => panelFor(tab).getAttribute('aria-labelledby') === tab.id));
     const key = (tab, value) => act(async () => {
       tab.focus();
       tab.dispatchEvent(new window.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
     });
     await key(curated, 'ArrowLeft');
+    assertActive(models);
+    assert.equal(document.activeElement, models);
+    assert.ok(panelFor(models).querySelector('.s500-models-root'), 'Models view mounts on first visit');
+    await key(models, 'ArrowLeft');
     assertActive(mcp);
     assert.equal(document.activeElement, mcp);
     assert.equal(panelFor(mcp).querySelectorAll('.s500-card').length, 60);
     await key(mcp, 'ArrowRight');
+    assertActive(models);
+    await key(models, 'ArrowRight');
     assertActive(curated);
     assert.equal(document.activeElement, curated);
     await key(curated, 'ArrowRight');
@@ -148,8 +155,8 @@ test('market tabs are keyboard accessible inside the original panel', async () =
     await key(skill, 'Home');
     assert.equal(document.activeElement, curated);
     await key(curated, 'End');
-    assertActive(mcp);
-    assert.equal(document.activeElement, mcp);
+    assertActive(models);
+    assert.equal(document.activeElement, models);
     assert.equal(document.querySelectorAll('.s500-back').length, 1);
     await act(async () => { document.querySelector('.s500-back').click(); });
     assert.deepEqual(selected, [null]);
@@ -308,7 +315,7 @@ test('Skill repository card, list and details show snapshot fields but never ins
     await act(async () => { marketTab(document, 'Skill 市场').click(); });
     const market = marketPage(document, 'Skill 市场');
     assert.equal(market.querySelector('.s500-subtitle')?.textContent.trim(),
-      'GitHub Stars > 1000 的 Skill 仓库，共 1,581 个，按 Star 排名排列。数据来源：docs/skill-market-2026-12-22.csv，更新时间：2026-12-22 20:59（北京时间）');
+      'GitHub Stars > 1000 的 Skill 仓库，共 1,581 个，按 Star 排名排列。数据来源：docs/skill-market/skill-market-2026-12-22.csv，更新时间：2026-12-22 20:59（北京时间）');
     const card = market.querySelector('.s500-card[data-rank="2"]');
     const description = 'The AI that really does things. Any OS. Any Platform. The lobster way. 🦞 ';
     assert.equal(card.querySelector('.s500-name').textContent, 'openclaw/openclaw');
@@ -686,7 +693,7 @@ test('MCP cards, list and details preserve ranked source metadata and explicit G
     await act(async () => { marketTab(document, 'MCP 市场').click(); });
     const mcp = marketPage(document, 'MCP 市场');
     assert.equal(mcp.querySelector('.s500-subtitle').textContent.trim(),
-      'GitHub Stars > 1000 的 MCP 仓库，共 634 个，按 Star 排名排列。数据来源：docs/mcp-market-2026-12-23.md，更新时间：2026-12-23 11:44（北京时间）');
+      'GitHub Stars > 1000 的 MCP 仓库，共 634 个，按 Star 排名排列。数据来源：docs/mcp-market/mcp-market-2026-12-23.md，更新时间：2026-12-23 11:44（北京时间）');
     const card = () => mcp.querySelector('.s500-card');
     const ranks = () => [...mcp.querySelectorAll('.s500-card')].map((item) => Number(item.dataset.rank));
     assert.deepEqual(ranks(), Array.from({ length: 60 }, (_, i) => i + 1));
@@ -837,7 +844,7 @@ test('panel shows title, update time and 204 cards with rank, name, category, pl
   assert.equal(document.querySelector('.s500-title').textContent, '精选插件');
   assert.equal(
     document.querySelector('.s500-subtitle').textContent,
-    'GitHub Stars > 500 的 DeepSeek Harness 插件，共 204 个，按 Star 排名排列。数据来源：docs/dsh-star-top500-2026-12-21.csv，更新时间：2026-12-21 17:03',
+    'GitHub Stars > 500 的 DeepSeek Harness 插件，共 204 个，按 Star 排名排列。数据来源：docs/dsh-star-plugins/dsh-star-top500-2026-12-21.csv，更新时间：2026-12-21 17:03',
   );
   const cards = [...document.querySelectorAll('.s500-card')];
   assert.equal(cards.length, 204);

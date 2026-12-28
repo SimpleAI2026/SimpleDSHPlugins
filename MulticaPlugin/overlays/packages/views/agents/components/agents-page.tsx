@@ -4,8 +4,11 @@ import { invalidateTeam, useAgents, useRuntimes, type AgentView } from '@multica
 import type { HostCall } from '@multica/dsh/types';
 import { useTeamCopy, type TeamLocale } from '@multica/dsh/app/copy';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
+import { providerDisplayName } from '@multica/dsh/app/provider-label';
 import { Button } from '@multica/dsh/ui/Button';
+import { EmptyState } from '@multica/dsh/ui/EmptyState';
 import { Notice } from '@multica/dsh/ui/Notice';
+import { PageHeader } from '@multica/dsh/ui/PageHeader';
 import { Select } from '@multica/dsh/ui/Select';
 import { AgentDetailPage } from './agent-detail-page';
 import { ManualCreateAgentPage } from '../create/manual-create-agent-page';
@@ -20,6 +23,7 @@ export function AgentsPage({ call, workspaceId, locale }: { call: HostCall; work
   const [filter, setFilter] = useState<'all' | 'active' | 'archived'>('active');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<'detail' | 'create' | 'edit'>('detail');
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [blockedArgs, setBlockedArgs] = useState<string[]>([]);
   const visible = (agents.data ?? []).filter((agent) => {
     if (filter === 'active' && agent.archivedAt) return false;
@@ -33,18 +37,25 @@ export function AgentsPage({ call, workspaceId, locale }: { call: HostCall; work
     setBlockedArgs(blocked);
     setSelectedId(agent.id);
     setMode('detail');
+    setMobileDetailOpen(true);
     await invalidateTeam(queryClient);
   }
 
   return <section className="multica-team-page">
-    <header className="multica-team-page-header"><div><h1>{t.agentsTitle}</h1><p>{t.noAgentsBody}</p></div><div className="multica-detail-actions"><Button onClick={() => { void agents.refetch(); void runtimes.refetch(); }}>{t.refresh}</Button><Button variant="primary" onClick={() => { setBlockedArgs([]); setMode('create'); }}>{t.newAgent}</Button></div></header>
+    <PageHeader title={t.agentsTitle} subtitle={localeRuntime.t('team.agentsSubtitle')} actions={<>
+      <Button onClick={() => { void agents.refetch(); void runtimes.refetch(); }}>{t.refresh}</Button>
+      <Button variant="primary" onClick={() => { setBlockedArgs([]); setMode('create'); setMobileDetailOpen(true); }}>{t.newAgent}</Button>
+    </>} />
     {blockedArgs.length > 0 && <Notice tone="warning">{t.blockedArgs}: {blockedArgs.join(', ')}</Notice>}
-    {agents.isError ? <Notice tone="error" actions={<Button onClick={() => void agents.refetch()}>{t.retry}</Button>}>{t.loadFailed}</Notice> : agents.isPending ? <div className="multica-detail-state" role="status">{t.loading}</div> : <div className="multica-team-split">
-      <aside className="multica-team-sidebar"><div className="multica-team-list-tools"><input aria-label={t.searchAgents} placeholder={t.searchAgents} value={search} onChange={(event) => setSearch(event.target.value)} /><Select density="compact" aria-label={t.availability} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}><option value="all">{t.all}</option><option value="active">{t.active}</option><option value="archived">{t.archived}</option></Select></div>
+    {agents.isError ? <Notice tone="error" actions={<Button onClick={() => void agents.refetch()}>{t.retry}</Button>}>{t.loadFailed}</Notice> : agents.isPending ? <div className="multica-detail-state" role="status">{t.loading}</div> : <div className="multica-team-split" data-detail-open={mobileDetailOpen}>
+      <aside className="multica-team-sidebar"><div className="multica-team-list-tools"><input aria-label={t.searchAgents} placeholder={t.searchAgents} value={search} onChange={(event) => setSearch(event.target.value)} /><Select density="default" aria-label={t.availability} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}><option value="all">{t.all}</option><option value="active">{t.active}</option><option value="archived">{t.archived}</option></Select></div>
         {visible.length ? <div className="multica-team-list">{visible.map((agent) => <button type="button"
- key={agent.id} className="multica-team-list-row" aria-pressed={selected?.id === agent.id} onClick={() => { setSelectedId(agent.id); setMode('detail'); }}><strong>{agent.name}</strong><span>{agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable} · {agent.runtimeId ? runtimeName(agent.runtimeId, runtimes.data ?? []) : '—'}</span><small>{t[agent.workload]} · {localeRuntime.t("team.workloadSummary", { active: agent.activeRuns, queued: agent.queuedRuns })}</small></button>)}</div> : <p className="multica-team-empty">{search ? t.noMatches : t.noAgents}</p>}
+ key={agent.id} className="multica-team-list-row" aria-pressed={selected?.id === agent.id} onClick={() => { setSelectedId(agent.id); setMode('detail'); setMobileDetailOpen(true); }}><strong>{agent.name}</strong><span>{agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable} · {agent.runtimeId ? runtimeName(agent.runtimeId, runtimes.data ?? []) : '—'}</span><small>{t[agent.workload]} · {localeRuntime.t("team.workloadSummary", { active: agent.activeRuns, queued: agent.queuedRuns })}</small></button>)}</div> : <p className="multica-team-empty">{search ? t.noMatches : t.noAgents}</p>}
       </aside>
-      <div className="multica-team-content">{selected ? <AgentDetailPage call={call} workspaceId={workspaceId} locale={locale} agent={selected} runtimes={runtimes.data ?? []} onEdit={() => setMode('edit')} onChanged={(id) => { if (id) setSelectedId(id); }} /> : <div className="multica-detail-state"><h2>{t.noAgents}</h2><p>{t.noAgentsBody}</p></div>}</div>
+      <div className="multica-team-content">
+        <Button variant="quiet" size="sm" className="multica-team-mobile-back" onClick={() => setMobileDetailOpen(false)}>{t.back}</Button>
+        {selected ? <AgentDetailPage call={call} workspaceId={workspaceId} locale={locale} agent={selected} runtimes={runtimes.data ?? []} onEdit={() => setMode('edit')} onChanged={(id) => { if (id) setSelectedId(id); }} /> : <EmptyState title={t.noAgents} description={t.noAgentsBody} />}
+      </div>
     </div>}
     {(mode === 'create' || (mode === 'edit' && selected)) && <ManualCreateAgentPage
       key={mode === 'edit' ? selected?.id ?? 'missing' : 'new'}
@@ -60,5 +71,6 @@ export function AgentsPage({ call, workspaceId, locale }: { call: HostCall; work
 }
 
 function runtimeName(runtimeId: string, runtimes: Array<{ id: string; provider: string }>): string {
-  return runtimes.find((runtime) => runtime.id === runtimeId)?.provider ?? runtimeId.slice(0, 8);
+  const runtime = runtimes.find((item) => item.id === runtimeId);
+  return runtime ? providerDisplayName(runtime.provider) : '—';
 }

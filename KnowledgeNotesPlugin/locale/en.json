@@ -1,0 +1,34 @@
+{
+  "panel": {
+    "title": "Knowledge Notes",
+    "returnToChat": "Back to Chat"
+  },
+  "vault": {
+    "add": "Add Vault",
+    "remove": "Remove",
+    "empty": "No vault registered yet",
+    "unavailable": "Vault unavailable"
+  },
+  "note": {
+    "new": "New Note",
+    "save": "Save",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "dirty": "Unsaved changes",
+    "conflict": "External conflict detected",
+    "rename": "Rename",
+    "delete": "Move to Trash"
+  },
+  "search": {
+    "placeholder": "Search notes…",
+    "quickOpen": "Quick Open (⌘K)"
+  },
+  "overview": {
+    "title": "Vault Overview",
+    "notes": "Notes",
+    "links": "Links",
+    "tags": "Tags",
+    "orphans": "Orphan Notes",
+    "brokenLinks": "Broken Links"
+  }
+}

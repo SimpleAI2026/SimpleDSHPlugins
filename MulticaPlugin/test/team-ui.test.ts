@@ -12,7 +12,7 @@ import type { AgentView, RuntimeView, SquadView } from '../src/client/api/team-d
 const require = createRequire(import.meta.url);
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function createHarness(t: TestContext, language = 'en', options: { failAgents?: boolean } = {}) {
+async function createHarness(t: TestContext, language = 'en', options: { failAgents?: boolean; runs?: unknown[] } = {}) {
   const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
   const globalRecord = globalThis as unknown as Record<string, unknown>;
   const previousGlobals = new Map<string, PropertyDescriptor | undefined>();
@@ -66,7 +66,7 @@ async function createHarness(t: TestContext, language = 'en', options: { failAge
       }
       case 'runtime.list': result = runtimes; break;
       case 'member.list': result = [{ id: 'owner', workspaceId, userId: 'local-owner', role: 'owner', name: 'Local User', local: true }]; break;
-      case 'run.list': result = []; break;
+      case 'run.list': result = options.runs ?? []; break;
       case 'squad.list': result = squads; break;
       case 'squad.create': case 'squad.update': {
         const existing = request.action === 'squad.update' ? squads.find((squad) => squad.id === request.payload.id) : undefined;
@@ -190,7 +190,7 @@ async function createHarness(t: TestContext, language = 'en', options: { failAge
   const button = (text: string) => Array.from(dom.window.document.querySelectorAll('button')).find((item) => item.textContent?.trim() === text);
   const field = (label: string) => {
     const wrapper = Array.from(dom.window.document.querySelectorAll('label')).find((item) => item.textContent?.startsWith(label));
-    return wrapper?.querySelector('input,textarea,select');
+    return wrapper?.querySelector('input,textarea,select') ?? (wrapper?.htmlFor ? dom.window.document.getElementById(wrapper.htmlFor) : null);
   };
   const setValue = async (element: Element, value: string) => {
     const prototype = element.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : element.tagName === 'SELECT' ? dom.window.HTMLSelectElement.prototype : dom.window.HTMLInputElement.prototype;
@@ -259,6 +259,33 @@ test('real Client creates and edits Agents with dirty-close, runtime reset, argu
   assert.equal(dom.window.document.body.textContent?.includes('secret-value'), false);
 });
 
+test('real Client defaults new Agents to the auto workdir strategy and echoes the saved choice', async (t) => {
+  const fixture = await createHarness(t);
+  const { dom, calls, waitFor, click, button, field, setValue } = fixture;
+  const strategy = () => field('Working directory policy') as HTMLSelectElement;
+  await waitFor(() => Boolean(button('New agent')), 'Agents page');
+  await click(button('New agent')!);
+  assert.equal(strategy().value, 'auto');
+  assert.match(dom.window.document.body.textContent ?? '', /every run needs confirmation and nothing is backed up/);
+  await setValue(field('Name')!, 'Auto agent');
+  await click(button('Save')!);
+  await waitFor(() => calls.some((call) => call.action === 'agent.create'), 'agent.create');
+  assert.equal(calls.find((call) => call.action === 'agent.create')?.payload.workdirMode, 'auto');
+  await waitFor(() => Boolean(button('Edit')), 'detail page');
+  assert.match(dom.window.document.body.textContent ?? '', /Auto \(Git worktree, otherwise in place with confirmation\)/);
+
+  await click(button('Edit')!);
+  assert.equal(strategy().value, 'auto');
+  await setValue(strategy(), 'in_place');
+  assert.doesNotMatch(dom.window.document.body.textContent ?? '', /nothing is backed up/);
+  await click(button('Save')!);
+  await waitFor(() => calls.some((call) => call.action === 'agent.update'), 'agent.update');
+  assert.equal(calls.find((call) => call.action === 'agent.update')?.payload.workdirMode, 'in_place');
+  await waitFor(() => Boolean(button('Edit')), 'detail page after update');
+  await click(button('Edit')!);
+  assert.equal(strategy().value, 'in_place');
+});
+
 test('real Client shows three Runtimes, installation help, local-only Members and Agent lifecycle actions', async (t) => {
   const fixture = await createHarness(t);
   const { dom, calls, waitFor, click, button } = fixture;
@@ -282,6 +309,7 @@ test('real Client shows three Runtimes, installation help, local-only Members an
   await waitFor(() => Boolean(button('Duplicate')), 'Agent detail');
   await click(button('Duplicate')!);
   await waitFor(() => calls.some((call) => call.action === 'agent.copy'), 'agent.copy');
+  await waitFor(() => Boolean(button('Archive') && !(button('Archive') as HTMLButtonElement).disabled), 'archive button enabled');
   await click(button('Archive')!);
   await waitFor(() => Boolean(dom.window.document.querySelector('[role="dialog"]')), 'archive confirmation');
   await click(Array.from(dom.window.document.querySelectorAll('[role="dialog"] button')).find((item) => item.textContent?.trim() === 'Archive')!);
@@ -428,6 +456,7 @@ test('TEST-33b archive failure stays visible inside the confirmation Modal', asy
   const dialog = document.querySelector('[role="dialog"]')!;
   await click([...dialog.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Archive')!);
   await waitFor(() => dom.window.document.querySelector('[role="dialog"] [role="alert"]') !== null, 'archive error inside dialog');
+  assert.equal(document.querySelectorAll('[role="dialog"] [role="alert"]').length, 1, 'archive failure is rendered once inside the dialog');
 });
 
 test('TEST-33c an archived leader cannot be submitted', async (t) => {
@@ -489,6 +518,32 @@ test('TEST-33g team list rows retain native button semantics', async (t) => {
   }
 });
 
+test('Team master-detail narrow state preserves selection, single h1 hierarchy and member scroll wrapper', async (t) => {
+  const fixture = await createHarness(t);
+  const { dom, click, button, waitFor } = fixture;
+  await waitFor(() => Boolean(button('New agent')), 'Agents page');
+  assert.equal(dom.window.document.querySelectorAll('h1').length, 1, 'Team page header has one h1');
+  assert.ok(dom.window.document.querySelector('.multica-team-detail h2'));
+  const split = dom.window.document.querySelector('.multica-team-split')!;
+  assert.equal(split.getAttribute('data-detail-open'), 'false');
+  const rows = [...dom.window.document.querySelectorAll<HTMLButtonElement>('.multica-team-list-row')];
+  assert.ok(rows.length >= 1);
+  await click(rows[0]!);
+  assert.equal(split.getAttribute('data-detail-open'), 'true');
+  const back = dom.window.document.querySelector('.multica-team-mobile-back') as HTMLButtonElement;
+  assert.ok(back);
+  await click(back);
+  assert.equal(split.getAttribute('data-detail-open'), 'false');
+  assert.equal(rows[0]!.getAttribute('aria-pressed'), 'true', 'selection survives returning to list');
+
+  await click(button('Members')!);
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-member-scroll .multica-member-list')), 'members scroll wrapper');
+  const css = (await import('node:fs')).readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.multica-member-scroll\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);  const attribution = dom.window.document.querySelector('.multica-member-list .multica-attribution');
+  assert.ok(attribution, 'members page shows the upstream attribution line');
+  assert.match(attribution.textContent ?? '', /Multica · © 2025–2026 Index Labs \(Hong Kong\) Limited/);
+});
+
 test('TEST-33h leader unavailability reason is localized', async (t) => {
   const fixture = await createHarness(t, 'zh-CN');
   const { dom, waitFor, click, button } = fixture;
@@ -497,7 +552,56 @@ test('TEST-33h leader unavailability reason is localized', async (t) => {
   squad.leaderUnavailableReason = 'runtime_unavailable';
   await waitFor(() => Boolean(button('小队')), 'Squad tab');
   await click(button('小队')!);
-  await waitFor(() => dom.window.document.querySelector('.multica-inline-warning') !== null, 'leader unavailable detail');
-  assert.doesNotMatch(dom.window.document.querySelector('.multica-inline-warning')?.textContent ?? '', /runtime_unavailable/);
-  assert.match(dom.window.document.querySelector('.multica-inline-warning')?.textContent ?? '', /运行时不可用/);
+  await waitFor(() => dom.window.document.querySelector('.multica-team-detail .multica-banner-warning') !== null, 'leader unavailable detail');
+  assert.doesNotMatch(dom.window.document.querySelector('.multica-team-detail .multica-banner-warning')?.textContent ?? '', /runtime_unavailable/);
+  assert.match(dom.window.document.querySelector('.multica-team-detail .multica-banner-warning')?.textContent ?? '', /运行时不可用/);
+});
+
+test('team detail prioritizes chat, summarizes runs with readable sources and localizes list identifiers', async (t) => {
+  const now = new Date().toISOString();
+  const longOutput = 'First line of a long agent answer\nSecond line\nThird line\nFourth line';
+  const fixture = await createHarness(t, 'en', { runs: [
+    { id: crypto.randomUUID(), issueId: null, status: 'completed', createdAt: now, output: longOutput, error: null, triggerType: 'chat', issueIdentifier: null },
+    { id: crypto.randomUUID(), issueId: crypto.randomUUID(), status: 'failed', createdAt: now, output: null, error: 'boom', triggerType: 'assigned', issueIdentifier: 'MUL-42' },
+  ] });
+  const { dom, waitFor, click, button } = fixture;
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-chat-panel')), 'agent chat panel');
+  const detail = dom.window.document.querySelector('.multica-team-detail')!;
+  const chat = detail.querySelector('.multica-chat-panel')!;
+  const firstSection = detail.querySelector('.multica-team-section')!;
+  assert.ok(chat.compareDocumentPosition(firstSection) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'chat panel comes before configuration sections');
+  await waitFor(() => detail.querySelectorAll('.multica-run-summary-list li').length >= 2, 'agent run rows');
+  const rows = [...detail.querySelectorAll('.multica-run-summary-list li')];
+  const texts = rows.map((row) => row.textContent ?? '');
+  assert.ok(texts.some((text) => text.includes('Direct chat') && !/[0-9a-f]{8}-[0-9a-f]{4}/i.test(text)), `chat run source is readable: ${texts}`);
+  assert.ok(texts.some((text) => text.includes('MUL-42') && !text.includes('—')), `issue run shows its identifier: ${texts}`);
+  for (const row of rows) assert.ok(row.querySelector('.multica-run-summary-text'), 'run summary uses the clamped text class');
+  const css = (await import('node:fs')).readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.multica-run-summary-text\s*\{[^}]*-webkit-line-clamp:\s*2/);
+  assert.match(css, /\.multica-team-list-tools\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  const agentRow = dom.window.document.querySelector('.multica-team-list-row')!;
+  assert.match(agentRow.textContent ?? '', /Claude Code/, 'agent list shows the provider display name');
+  assert.ok(!/\bclaude\b/.test(agentRow.textContent ?? ''), 'agent list does not expose the internal provider id');
+
+  const leader = fixture.agents[0]!;
+  fixture.squads.push({ id: crypto.randomUUID(), workspaceId: fixture.runtimes[0]!.workspaceId, name: 'Alpha squad', leaderAgentId: leader.id, memberIds: [leader.id],
+    members: [{ id: leader.id, name: leader.name, archivedAt: null, runtimeStatus: 'online', leader: true }], archivedAt: null, leaderAvailable: true, leaderUnavailableReason: null });
+  await click(button('Squads')!);
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-team-detail .multica-run-summary-list')), 'squad members');
+  const squadDetail = dom.window.document.querySelector('.multica-team-detail')!.textContent ?? '';
+  assert.match(squadDetail, /Claude Code · sonnet-test/, 'squad member shows runtime and model');
+  assert.ok(!squadDetail.includes(leader.id), 'squad member list hides the raw agent UUID');
+  assert.match(squadDetail, /The leader uses the default permission mode/, 'default-permission leaders show the delegation limit');
+  fixture.agents[0]!.permissionMode = 'isolated-autonomous';
+  await click(button('Runtimes')!);
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-runtime-chat-section')), 'runtime view');
+  await click(button('Squads')!);
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-team-detail .multica-run-summary-list')), 'squad view again');
+  await waitFor(() => !(dom.window.document.querySelector('.multica-team-detail')!.textContent ?? '').includes('The leader uses the default permission mode'), 'autonomous leader hides the notice');
+
+  await click(button('Runtimes')!);
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-runtime-chat-section')), 'runtime chat section');
+  const runtimeDetail = dom.window.document.querySelector('.multica-team-detail')!;
+  const sections = [...runtimeDetail.querySelectorAll('.multica-team-section')];
+  assert.ok(sections.findIndex((section) => section.classList.contains('multica-runtime-chat-section')) < sections.findIndex((section) => section.textContent?.includes('Structured events')), 'bound agents and chat come before protocol capabilities');
 });

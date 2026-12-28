@@ -30,6 +30,8 @@ export interface RunView extends Run {
   effectiveModel: string | null;
   effectiveReasoningEffort: string | null;
   modelSnapshotSource: 'legacy-unknown' | 'agent';
+  /** Projected from the owning issue by run.list; absent on other queries. */
+  issueIdentifier?: string | null;
 }
 
 export interface RunRow {
@@ -73,6 +75,7 @@ export interface RunRow {
   effective_model: string | null;
   effective_reasoning_effort: string | null;
   model_snapshot_source: 'legacy-unknown' | 'agent';
+  issue_identifier?: string | null;
 }
 
 export function mapRun(row: RunRow): RunView {
@@ -120,6 +123,23 @@ export function mapRun(row: RunRow): RunView {
   };
 }
 
+export interface ChatThreadSummary {
+  conversationId: string;
+  agentId: string;
+  runtimeId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  runCount: number;
+  lastStatus: RunStatus;
+}
+
+function chatTitle(prompt: string): string {
+  const normalized = prompt.trim().replace(/\s+/g, ' ');
+  const characters = Array.from(normalized);
+  return characters.length > 40 ? `${characters.slice(0, 40).join('')}…` : normalized;
+}
+
 export class RunRepository {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
@@ -132,15 +152,55 @@ export class RunRepository {
   }
 
   list(workspaceId: string, options: { issueId?: string; status?: RunStatus; agentId?: string; runtimeId?: string; limit?: number } = {}) {
-    const where = ['workspace_id=?'];
+    const where = ['runs.workspace_id=?'];
     const values: string[] = [workspaceId];
-    if (options.issueId) { where.push('issue_id=?'); values.push(options.issueId); }
-    if (options.status) { where.push('status=?'); values.push(options.status); }
-    if (options.agentId) { where.push('agent_id=?'); values.push(options.agentId); }
-    if (options.runtimeId) { where.push('runtime_id=?'); values.push(options.runtimeId); }
-    const rows = this.db.prepare(`SELECT * FROM runs WHERE ${where.join(' AND ')} ORDER BY created_at DESC,id DESC LIMIT ?`)
+    if (options.issueId) { where.push('runs.issue_id=?'); values.push(options.issueId); }
+    if (options.status) { where.push('runs.status=?'); values.push(options.status); }
+    if (options.agentId) { where.push('runs.agent_id=?'); values.push(options.agentId); }
+    if (options.runtimeId) { where.push('runs.runtime_id=?'); values.push(options.runtimeId); }
+    const rows = this.db.prepare(`SELECT runs.*, issues.identifier AS issue_identifier FROM runs
+      LEFT JOIN issues ON issues.id=runs.issue_id AND issues.workspace_id=runs.workspace_id
+      WHERE ${where.join(' AND ')} ORDER BY runs.created_at DESC,runs.id DESC LIMIT ?`)
       .all(...values, Math.max(1, Math.min(200, options.limit ?? 100))) as unknown as RunRow[];
+    return rows.map((row) => ({ ...mapRun(row), issueIdentifier: row.issue_identifier ?? null }));
+  }
+
+  chatRuns(workspaceId: string, conversationId: string, limit: number): RunView[] {
+    const bounded = Math.max(1, Math.min(100, Math.trunc(limit)));
+    const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND id IN (
+      SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
+      ORDER BY created_at DESC,id DESC LIMIT ?
+    ) ORDER BY created_at ASC,id ASC`).all(workspaceId, workspaceId, conversationId, bounded) as unknown as RunRow[];
     return rows.map(mapRun);
+  }
+
+  chatThreads(workspaceId: string, filter: { agentId?: string; runtimeId?: string; limit?: number } = {}): ChatThreadSummary[] {
+    const where = [`r.workspace_id=?`, `r.trigger_type='chat'`, `r.trigger_id IS NOT NULL`];
+    const values: Array<string | number> = [workspaceId];
+    if (filter.agentId) { where.push('r.agent_id=?'); values.push(filter.agentId); }
+    if (filter.runtimeId) { where.push('r.runtime_id=?'); values.push(filter.runtimeId); }
+    const limit = Math.max(1, Math.min(50, Math.trunc(filter.limit ?? 20)));
+    const groups = this.db.prepare(`SELECT r.trigger_id AS conversation_id, COUNT(*) AS run_count,
+      MIN(r.created_at) AS created_at, MAX(r.updated_at) AS updated_at
+      FROM runs r WHERE ${where.join(' AND ')}
+      GROUP BY r.trigger_id ORDER BY MAX(r.updated_at) DESC, r.trigger_id DESC LIMIT ?`)
+      .all(...values, limit) as Array<{ conversation_id: string; run_count: number; created_at: string; updated_at: string }>;
+    return groups.map((group) => {
+      const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
+        ORDER BY created_at ASC,id ASC`).all(workspaceId, group.conversation_id) as unknown as RunRow[];
+      const runs = rows.map(mapRun);
+      const last = runs.at(-1)!;
+      return {
+        conversationId: group.conversation_id,
+        agentId: last.agentId,
+        runtimeId: last.runtimeId,
+        title: chatTitle(runs[0]!.prompt),
+        createdAt: group.created_at,
+        updatedAt: group.updated_at,
+        runCount: Number(group.run_count),
+        lastStatus: last.status,
+      };
+    });
   }
 
   active(workspaceId?: string): RunView[] {

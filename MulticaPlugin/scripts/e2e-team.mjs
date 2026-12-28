@@ -113,14 +113,18 @@ try {
   const runtime = (await hostCall(page, 'runtime.list', {}, workspaceId))[0];
   await page.getByRole('tab', { name: 'Agents', exact: true }).click();
   await page.getByRole('button', { name: 'New agent', exact: true }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Leader');
-  await page.getByLabel('Instructions', { exact: true }).fill('Lead the synthetic squad.');
-  await page.getByLabel('Runtime', { exact: true }).selectOption(runtime.id);
-  await page.getByLabel('Model', { exact: true }).selectOption('synthetic-test-model');
-  await page.getByLabel('Permission mode', { exact: true }).selectOption('isolated-autonomous');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const createDialog = page.getByRole('dialog').last();
+  await createDialog.getByLabel('Name', { exact: true }).fill('Leader');
+  await createDialog.getByLabel('Instructions', { exact: true }).fill('Lead the synthetic squad.');
+  await createDialog.getByLabel('Runtime', { exact: true }).selectOption(runtime.id);
+  await createDialog.getByRole('button', { name: 'Model', exact: true }).click();
+  await page.locator(`[data-model-id="synthetic-test-model"]`).click();
+  await createDialog.getByLabel('Permission mode', { exact: true }).selectOption('isolated-autonomous');
+  await createDialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await createDialog.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
   const leader = (await hostCall(page, 'agent.list', { includeArchived: true }, workspaceId)).find((agent) => agent.name === 'Leader');
+  if (leader?.model !== 'synthetic-test-model' || leader?.permissionMode !== 'isolated-autonomous' || leader?.runtimeId !== runtime.id) throw new Error(`Created Leader fields mismatch: ${JSON.stringify(leader)}`);
   const member = await hostCall(page, 'agent.create', {
     name: 'Member', instructions: 'Complete delegated synthetic work.', runtimeId: runtime.id, model: 'synthetic-test-model', permissionMode: 'isolated-autonomous',
   }, workspaceId);
@@ -142,8 +146,9 @@ try {
   await page.getByLabel('Project', { exact: true }).selectOption(project.id);
   await page.getByRole('button', { name: 'Create issue', exact: true }).click();
   await page.locator('.multica-issue-detail h1').waitFor();
-  await page.getByLabel('Issue assignee', { exact: true }).selectOption(`squad:${squad.id}`);
+  await page.getByLabel('Assignee', { exact: true }).selectOption(`squad:${squad.id}`);
   const issue = (await hostCall(page, 'issue.list', { limit: 20 }, workspaceId)).items[0];
+  await eventually(async () => (await hostCall(page, 'issue.get', { id: issue.id }, workspaceId)).assigneeId === squad.id, 'squad assignee persisted');
   const running = await eventually(async () => {
     const runs = await hostCall(page, 'run.list', { issueId: issue.id, limit: 20 }, workspaceId);
     return runs.length === 2 && runs.every((run) => run.status === 'running') ? runs : null;

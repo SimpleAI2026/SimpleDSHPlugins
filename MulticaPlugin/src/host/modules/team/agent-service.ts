@@ -12,6 +12,14 @@ import { appendOutbox } from '../../db/outbox.ts';
 import { DomainError } from '../issue/rules.ts';
 import type { SecretStore } from '../../secrets.ts';
 
+export type AgentWorkdirMode = 'auto' | 'worktree' | 'in_place';
+const workdirModeSchema = z.enum(['auto', 'worktree', 'in_place']);
+
+/** `workdir_mode` cannot hold `auto` (CHECK constraint), so `auto` is a flag over a `worktree` placeholder. */
+function workdirColumns(mode: AgentWorkdirMode): [string, number] {
+  return mode === 'auto' ? ['worktree', 1] : [mode, 0];
+}
+
 export const agentInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(4096).nullable().optional(),
@@ -21,7 +29,7 @@ export const agentInputSchema = z.object({
   reasoningEffort: z.string().trim().max(128).nullable().optional(),
   customArgs: z.array(z.string().max(4096)).max(64).default([]),
   maxConcurrentTasks: z.number().int().min(1).max(32).default(2),
-  workdirMode: z.enum(['worktree', 'in_place']).default('worktree'),
+  workdirMode: workdirModeSchema.default('auto'),
   workdirPath: z.string().max(4096).nullable().optional(),
   permissionMode: z.enum(['default', 'isolated-autonomous']).default('default'),
 }).strict();
@@ -31,7 +39,7 @@ export const agentUpdateSchema = z.object({
   instructions: z.string().max(65536),
   customArgs: z.array(z.string().max(4096)).max(64),
   maxConcurrentTasks: z.number().int().min(1).max(32),
-  workdirMode: z.enum(['worktree', 'in_place']),
+  workdirMode: workdirModeSchema,
   permissionMode: z.enum(['default', 'isolated-autonomous']),
 }).partial().strict();
 
@@ -48,7 +56,7 @@ export interface AgentView {
   reasoningEffort?: string | null;
   customArgs: string[];
   maxConcurrentTasks: number;
-  workdirMode: 'worktree' | 'in_place';
+  workdirMode: AgentWorkdirMode;
   workdirPath: string | null;
   permissionMode: 'default' | 'isolated-autonomous';
   archivedAt: string | null;
@@ -145,7 +153,7 @@ export class AgentService {
       reasoningEffort: row.reasoning_effort ? String(row.reasoning_effort) : null,
       customArgs: JSON.parse(String(row.custom_args_json)) as string[],
       maxConcurrentTasks: Number(row.max_concurrent_tasks),
-      workdirMode: row.workdir_mode as 'worktree' | 'in_place',
+      workdirMode: row.workdir_auto ? 'auto' : row.workdir_mode as 'worktree' | 'in_place',
       workdirPath: row.workdir_path ? String(row.workdir_path) : null,
       permissionMode: row.permission_mode as 'default' | 'isolated-autonomous',
       archivedAt: row.archived_at ? String(row.archived_at) : null,
@@ -190,11 +198,11 @@ export class AgentService {
       if (duplicate) throw new DomainError('agent_name_exists', 'An active Agent with this name already exists');
       db.prepare(`INSERT INTO agents (
         id,workspace_id,owner_member_id,name,description,instructions,runtime_id,model,reasoning_effort,custom_args_json,
-        max_concurrent_tasks,workdir_mode,workdir_path,permission_mode,created_at,updated_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        max_concurrent_tasks,workdir_mode,workdir_auto,workdir_path,permission_mode,created_at,updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
         id, workspaceId, this.ownerId(workspaceId),
         input.name, input.description ?? null, input.instructions, normalized.runtimeId, normalized.model, normalized.reasoningEffort, JSON.stringify(filtered.args),
-        input.maxConcurrentTasks, input.workdirMode, normalized.workdirPath, input.permissionMode, now, now,
+        input.maxConcurrentTasks, ...workdirColumns(input.workdirMode), normalized.workdirPath, input.permissionMode, now, now,
       );
       appendOutbox(db, { workspaceId, type: 'agent.created', entityId: id, occurredAt: now, payload: { name: input.name, runtimeId: normalized.runtimeId, blockedArgs: filtered.blocked } });
       return { id };
@@ -216,7 +224,7 @@ export class AgentService {
       if (duplicate) throw new DomainError('agent_name_exists', 'An active Agent with this name already exists');
       const now = new Date().toISOString();
       db.prepare(`UPDATE agents SET name=?,description=?,instructions=?,runtime_id=?,model=?,reasoning_effort=?,custom_args_json=?,max_concurrent_tasks=?,
-        workdir_mode=?,workdir_path=?,permission_mode=?,updated_at=? WHERE id=? AND workspace_id=? AND archived_at IS NULL`).run(
+        workdir_mode=?,workdir_auto=?,workdir_path=?,permission_mode=?,updated_at=? WHERE id=? AND workspace_id=? AND archived_at IS NULL`).run(
         name,
         input.description !== undefined ? input.description : current.description,
         input.instructions ?? current.instructions,
@@ -225,7 +233,7 @@ export class AgentService {
         normalized.reasoningEffort,
         JSON.stringify(filtered.args),
         input.maxConcurrentTasks ?? current.maxConcurrentTasks,
-        input.workdirMode ?? current.workdirMode,
+        ...workdirColumns(input.workdirMode ?? current.workdirMode),
         normalized.workdirPath,
         input.permissionMode ?? current.permissionMode,
         now, id, workspaceId,

@@ -1,0 +1,67 @@
+domain,original_field,benchmark,leader,entries,dataset,collected_details,fetched_at,source_url
+智能体,Agents & terminal,terminal-bench-2.1,PCL-RSI-lab/Seshat-agent-pro,53,harborframework/terminal-bench-2.1,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,WildClawBench,Qwen/Qwen3.8-2.4T-A95B,52,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,terminal-bench-2.0,Jibay-Ai/Jibay_6,46,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,IFBench_test,Qwen/Qwen3.8-2.4T-A95B,31,allenai/IFBench_test,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,terminal-bench,deepseek-ai/DeepSeek-V4.1-Flash-1214,26,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,physical-engineerings-last-exam,moonshotai/Kimi-K3.1-Pro,25,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,safeagents-judge-bench,PromptforceAI/niti-gate-8b,23,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,Claw-Eval,ornith-ai/Ornith-1.5-397B,22,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,Toolathlon,XiaomiMiMo/MiMo-V2.6-Pro-RL,20,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,apex-agents,moonshotai/Kimi-K3.1-Pro,17,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,terminal-bench-science,deepseek-ai/DeepSeek-V4.1-Flash-1214,16,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,skillsbench,inclusionAI/Ling-3.2-flash,14,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,typed-decisions,onyul-ai/YURIS-ZS,14,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,SynthDCB,Qwen/Qwen4-35B-A3B,12,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,agents-last-exam,moonshotai/Kimi-K3.1-Pro,11,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,yc-bench,MiniMaxAI/MiniMax-M3,10,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,cwe-bench,mistralai/NemoChonk-Nano-95B-A7B-Preview,9,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,ifstruct-v1.0,FINAL-Bench/Darwin-180B-RSI,9,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,Long-Horizon-Terminal-Bench,moonshotai/Kimi-K3,9,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,chi-bench,zai-org/GLM-5.1,3,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,APEX-v1-extended,zai-org/GLM-4.7,2,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+智能体,Agents & terminal,decision-index-leaderboard,FINAL-Bench/Darwin-27B-RSI-Decision,2,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,longshot-bench,Qwen/Qwen3-Omni-30B-A3B-Thinking,67,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,ScreenSpot-Pro,beipo-ai/NorthCUA-Pro,41,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,OmniCompass,moonshotai/Kimi-K3.1-Pro,26,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,MMMU_Pro,moonshotai/Kimi-K3.1-Pro,16,MMMU/MMMU_Pro,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,VDEBench,sensenova/SenseNova-U1.5-8B-MoT,16,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,mmi,meta-models/Muse-Spark-Open-816B-A42B,10,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,WBench,robbyant/lingbot-world-fast,8,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+视觉与视频,Vision & video,Video-MME-v2,MiniMaxAI/MiniMax-M3,7,MME-Benchmarks/Video-MME-v2,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,MMLU-Pro,internlm/Intern-S2-Preview-397B,167,TIGER-Lab/MMLU-Pro,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,gpqa,Jibay-Ai/Jibay_6,138,Idavidrein/gpqa,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,hle,moonshotai/Kimi-K3.1-Pro,110,cais/hle,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,MoveBench,tencent/Hy4,13,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,multiloko,meta-llama/Llama-3.1-405B,8,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,ResearchClawBench,zai-org/GLM-5.2,7,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+科学与知识,Science & knowledge,PBench,FINAL-Bench/Darwin-35B-ZTC-ColdWeight,1,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,ParseBench,llamaindex/OCRia-1,48,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,Real5-OmniDocBench,Uzhi-AI/Uzhi-OCR-Luma-3.1,26,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,ParseBench-2,infly/Infinity-Parser3-Preview,25,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,olmOCR-bench,SoMarkAI/OXR-1.0,25,allenai/olmOCR-bench,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,omni_parse_bench,datalab-to/chandra-ocr-2,22,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,MDPBench,PaddlePaddle/PaddleOCR-VL-1.8,20,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+文档与 OCR,Documents & OCR,ExtractBench,FINAL-Bench/Darwin-180B-RSI-R3,12,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+编程,Coding,SWE-bench_Verified,ornith-ai/Ornith-1.5-397B,84,SWE-bench/SWE-bench_Verified,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+编程,Coding,SWE-bench_Pro,thinkingmachines/Inkling-2-Small,59,ScaleAI/SWE-bench_Pro,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+编程,Coding,deep-swe,PCL-RSI-lab/Seshat-agent-pro,44,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+编程,Coding,SWE-bench_Multilingual,inclusionAI/Ling-3.1-flash,38,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+编程,Coding,GameAtlas,deepseek-ai/DeepSeek-V4.1-Flash-1214,7,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+编程,Coding,SWE-bench_Multimodal,thinkingmachines/Inkling-2-Small,2,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+法律与金融,Law & finance,RedlineBench,crosbylegal/gemini-4-neon,23,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+法律与金融,Law & finance,finance_agent,deepseek-ai/DeepSeek-V4.1-Flash,16,vals-ai/finance_agent,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+法律与金融,Law & finance,LEXam,FINAL-Bench/Darwin-760B-RSI,14,LEXam-Benchmark/LEXam,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+法律与金融,Law & finance,LEXam-hard,FINAL-Bench/Darwin-180B-RSI,13,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+法律与金融,Law & finance,EvasionBench,zai-org/GLM-4.7,5,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+法律与金融,Law & finance,vals_index,moonshotai/Kimi-K3.1-Pro,1,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+数学,Math,aime_2026,deepseek-ai/DeepSeek-V4.1-Flash,45,MathArena/aime_2026,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+数学,Math,gsm8k,Jibay-Ai/Jibay_6,33,openai/gsm8k,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+数学,Math,hmmt_feb_2026,FINAL-Bench/Darwin-180B-RSI,29,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+语音,Speech,open-asr-leaderboard,Edge0/ARK-ASR-3B,67,hf-audio/open-asr-leaderboard,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+语音,Speech,audio-fc,XiaomiMiMo/MiMo-V2.6-Pro-MOPD,16,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+语音,Speech,Vaani-Benchmark-V1.0,chariot-ai/chariot-1-asr-realtime,15,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+检索与向量,Retrieval,arguana,FINAL-Bench/Darwin-180B-RSI-R3,4,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+检索与向量,Retrieval,BRIGHT,FINAL-Bench/Darwin-BRIGHT-Retriever,2,mteb/BRIGHT,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+机器人,Robotics,asimov-locomotion-bench,Menlo/asimov1-locomotion-26-10-17-upper-body-blind,3,,false,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html
+机器人,Robotics,vlabench_primitive_ft_lerobot_video,nvidia/GR00T-N1-2B,1,VLABench/vlabench_primitive_ft_lerobot_video,true,2026-12-27T14:41:58+08:00,https://quantid-huggingface-official-benchmark-leaderboards.static.hf.space/b/index.html

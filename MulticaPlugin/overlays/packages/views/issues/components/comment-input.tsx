@@ -45,12 +45,12 @@ export function CommentInput({ assignees, parentId, onCancelReply, onSend, prima
     <form className="multica-comment-composer" onSubmit={submit}>
       {parentId && <div className="multica-reply-context"><span>{locale.t('comment.replyTo')}</span><Button variant="quiet" onClick={onCancelReply}>{locale.t('comment.cancelReply')}</Button></div>}
       <div className="multica-composer-tools">
-        <Select aria-label={locale.t('comment.mentionAria')} value={mention} onChange={(event) => addMention(event.target.value)}><option value="">{locale.t('comment.mentionPlaceholder')}</option>{assignees.filter((item) => item.type !== 'squad').map((item) => <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>{item.name} · {locale.enumLabel('assigneeType', item.type)}</option>)}</Select>
+        <Select density="compact" aria-label={locale.t('comment.mentionAria')} value={mention} onChange={(event) => addMention(event.target.value)}><option value="">{locale.t('comment.mentionPlaceholder')}</option>{assignees.filter((item) => item.type !== 'squad').map((item) => <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>{item.name} · {locale.enumLabel('assigneeType', item.type)}</option>)}</Select>
         <Button aria-pressed={preview} onClick={() => setPreview(!preview)}>{locale.t(preview ? 'comment.editMarkdown' : 'comment.preview')}</Button>
       </div>
       {preview ? <Markdown>{content}</Markdown> : <textarea aria-label={locale.t('comment.placeholderAria')} value={content} onChange={(event) => setContent(event.target.value)} rows={3} placeholder={locale.t('comment.placeholder')} />}
       {error && <Notice tone="error">{error}</Notice>}
-      <div className="multica-form-actions"><Button type="submit" variant={primary && content.trim() ? 'primary' : 'secondary'} busy={busy} disabled={!content.trim()}>{busy ? locale.t('comment.sending') : locale.t(parentId ? 'comment.reply' : 'comment.submit')}</Button></div>
+      <div className="multica-composer-actions"><Button type="submit" variant={primary && content.trim() ? 'primary' : 'secondary'} size="sm" busy={busy} disabled={!content.trim()}>{busy ? locale.t('comment.sending') : locale.t(parentId ? 'comment.reply' : 'comment.submit')}</Button></div>
     </form>
   );
 }

@@ -19,7 +19,7 @@ test('生成命令写入独立 Skill 快照，保留多行原文、原排名和 
     '5,zeta/Last,999,,,0,https://github.com/zeta/Last',
   ].join('\r\n') + '\r\n';
   const repo = await fixture(t, csv);
-  await writeFile(repo.path('../docs/skill-market-2027-01-01.csv'), '不是当前配置的 Skill CSV');
+  await writeFile(repo.path('../docs/skill-market/skill-market-2027-01-01.csv'), '不是当前配置的 Skill CSV');
 
   const result = repo.run();
 

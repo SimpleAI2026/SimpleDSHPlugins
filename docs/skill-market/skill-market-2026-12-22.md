@@ -1,10 +1,10 @@
 # Skill 仓库表：GitHub 仓库 Stars > 1000 的 skill 所在仓库
 
 - 数据日期：2026-12-22（北京时间）
-- 表格：`docs/skill-market-2026-12-22.csv`（UTF-8 带 BOM、CRLF 换行）
+- 表格：`docs/skill-market/skill-market-2026-12-22.csv`（UTF-8 带 BOM、CRLF 换行）
 - 整理方式：**按仓库一行**，共 **1,581 个 GitHub 仓库**，不再按 skill 分行
 - 这 1,581 个仓库就是此前 skill 表（46,127 个 skill，来自 1,581 个仓库）中的全部仓库，没有增减。这些仓库合计包含 **46,127 个 skill**
-- 本轮在原文件名上原地改写了 `docs/skill-market-2026-12-22.csv` 和 `docs/skill-market-2026-12-22.md`。此前按 skill 分行的表格没有另存到 docs 中。没有改动 `Star500Plugin`，没有提交，也没有推送
+- 本轮在原文件名上原地改写了 `docs/skill-market/skill-market-2026-12-22.csv` 和 `docs/skill-market/skill-market-2026-12-22.md`。此前按 skill 分行的表格没有另存到 docs 中。没有改动 `Star500Plugin`，没有提交，也没有推送
 
 ## 筛选条件
 

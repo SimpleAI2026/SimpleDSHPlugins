@@ -63,7 +63,6 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
   const [layoutSize, setLayoutSize] = useState<LayoutSize>('wide');
   const [area, setArea] = useState<MulticaArea>(initialArea);
   const [teamSection, setTeamSection] = useState<TeamSection>(initialTeamSection);
-  const [showAbout, setShowAbout] = useState(false);
   const [showWorkspaceCreate, setShowWorkspaceCreate] = useState(false);
   const [workspaceError, setWorkspaceError] = useState('');
   const [resolvedIntent, setResolvedIntent] = useState<{ issueId?: string; runId?: string; workspaceId: string } | null>(null);
@@ -78,7 +77,7 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
   const locale = localeRuntime.locale;
   const t = {
     inbox: localeRuntime.t('shell.area.inbox'), issues: localeRuntime.t('shell.area.issues'), team: localeRuntime.t('shell.area.team'),
-    returnToChat: localeRuntime.t('shell.action.return'), about: localeRuntime.t('shell.about.action'),
+    returnToChat: localeRuntime.t('shell.action.return'),
     agents: localeRuntime.t('shell.team.agents'), runtimes: localeRuntime.t('shell.team.runtimes'), squads: localeRuntime.t('shell.team.squads'), members: localeRuntime.t('shell.team.members'),
     loading: localeRuntime.t('shell.loading.workspace'), workspaceError: localeRuntime.t('shell.error.workspace'), retry: localeRuntime.t('common.retry'),
   };
@@ -180,7 +179,7 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
     <section ref={rootRef} className="multica-plugin" lang={locale} aria-label="Multica" data-layout={layoutSize}>
       <header className="multica-header">
         <div className="multica-workspace-controls">
-          <Select className="multica-workspace" aria-label={localeRuntime.t('shell.workspace.label')} value={workspaceId ?? ''} onChange={(event) => selectWorkspace(event.target.value)} disabled={!workspaceQuery.data}>
+          <Select className="multica-workspace" fieldClassName="multica-workspace-field" aria-label={localeRuntime.t('shell.workspace.label')} value={workspaceId ?? ''} onChange={(event) => selectWorkspace(event.target.value)} disabled={!workspaceQuery.data}>
             {(workspaceQuery.data?.workspaces ?? []).map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
           </Select>
           <Button variant="icon" aria-label={localeRuntime.t('shell.workspace.create.action')} title={localeRuntime.t('shell.workspace.create.action')} onClick={() => setShowWorkspaceCreate(true)} disabled={!workspaceQuery.data}><UiIcon name="plus" size={14} /></Button>
@@ -198,10 +197,9 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
           {runtimeQuery.isError ? <button type="button" className="multica-status-pill" data-state="error" aria-label={`${localeRuntime.t('shell.status.unavailable')} · ${t.runtimes}`} title={t.runtimes} onClick={() => { setTeamSection('runtimes'); setArea('team'); }}>{localeRuntime.t('shell.status.unavailable')}<UiIcon name="chevron" size={12} /></button>
             : runtimeQuery.isPending ? <span className="multica-status-pill" data-state="loading" role="status">{localeRuntime.t('shell.status.loading')}</span>
             : <span className="multica-status-pill" data-state="ready" title={localeRuntime.t('shell.status.label')} aria-label={`${localeRuntime.t('shell.status.label')}: ${onlineRuntimes}/${runtimes.length}`}><span className="multica-status-dot" data-state={onlineRuntimes > 0 ? 'ok' : 'idle'} />{onlineRuntimes}/{runtimes.length} {t.runtimes}</span>}
-          <Select className="multica-language-select" aria-label={localeRuntime.t('shell.language.label')} value={preference} onChange={(event) => localeRuntime.setPreference(event.target.value as LanguagePreference)}>
+          <Select className="multica-language-select" fieldClassName="multica-language-select-field" aria-label={localeRuntime.t('shell.language.label')} value={preference} onChange={(event) => localeRuntime.setPreference(event.target.value as LanguagePreference)}>
             <option value="followDSH">{localeRuntime.t('shell.language.follow')}</option><option value="zh-CN">中文</option><option value="en">English</option>
           </Select>
-          <Button variant="icon" aria-label={t.about} title={t.about} onClick={() => setShowAbout(true)}><UiIcon name="info" size={14} /></Button>
           <Button className="multica-return-to-chat" onClick={onReturn}>{t.returnToChat}</Button>
         </div>
       </header>
@@ -224,9 +222,6 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
         </main>
       </div>
       {showWorkspaceCreate && <WorkspaceCreateDialog call={call} onSwitch={async (workspace) => { await switchWorkspace(workspace.id); }} onClose={() => setShowWorkspaceCreate(false)} />}
-      {showAbout && <Modal title={localeRuntime.t('shell.about.title')} onClose={() => setShowAbout(false)} size="confirm" closeLabel={localeRuntime.t('common.closeDialog')} footer={<Button onClick={() => setShowAbout(false)}>{localeRuntime.t('common.close')}</Button>}>
-        <div className="multica-about"><p>{localeRuntime.t('shell.about.body')}</p><p>{localeRuntime.t('shell.about.copyright')}</p></div>
-      </Modal>}
     </section>
   );
 }

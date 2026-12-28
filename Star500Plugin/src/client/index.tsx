@@ -4,9 +4,12 @@ import mcpSnapshot from '../data/mcp-repositories.json';
 import mcpTopics from '../data/mcp-topics.json';
 import skillSnapshot from '../data/skill-repositories.json';
 import skillTopics from '../data/skill-topics.json';
+import modelLeaderboardsSnapshot from '../data/model-leaderboards.json';
 import { CuratedMarket } from './CuratedMarket.tsx';
 import { BackIcon } from './MarketViews.tsx';
+import { ModelLeaderboards } from './ModelLeaderboards.tsx';
 import { RepositoryMarket } from './RepositoryMarket.tsx';
+import type { ModelLeaderboardsSnapshot } from './modelLeaderboardsData.ts';
 import type { CuratedPlugin, Purpose } from './filter.ts';
 import { CURATED_CSS } from './styles.ts';
 import type { PluginManagerRemote } from './install.ts';
@@ -20,7 +23,7 @@ interface Context {
 export const PANEL_KEY = 'star500-curated';
 export const PANEL_LABEL = '精选插件';
 const STYLE_ID = 'dsh-star500-plugin-style';
-const MARKETS = [['curated', PANEL_LABEL], ['skill', 'Skill 市场'], ['mcp', 'MCP 市场']] as const;
+const MARKETS = [['curated', PANEL_LABEL], ['skill', 'Skill 市场'], ['mcp', 'MCP 市场'], ['models', '模型排行']] as const;
 type Market = (typeof MARKETS)[number][0];
 const REPOSITORY_MARKETS = {
   skill: { ...skillSnapshot, topics: skillTopics, noun: 'Skill 仓库' },
@@ -137,9 +140,13 @@ export function apply(ctx: Context) {
         {MARKETS.map(([tab]) => (
           <section key={tab} className="s500-market-page" role="tabpanel" id={`${id}-panel-${tab}`}
             aria-labelledby={`${id}-tab-${tab}`} hidden={market !== tab} inert={market !== tab}>
-            {tab === 'curated' ?
-              <CuratedMarket {...data} active={market === tab} beforeHide={beforeHide.get(tab)!} getPluginManager={getPluginManager} /> :
-              visited.has(tab) && <RepositoryMarket {...REPOSITORY_MARKETS[tab]} active={market === tab} beforeHide={beforeHide.get(tab)!} />}
+            {tab === 'curated' ? (
+              <CuratedMarket {...data} active={market === tab} beforeHide={beforeHide.get(tab)!} getPluginManager={getPluginManager} />
+            ) : tab === 'models' ? (
+              visited.has(tab) && <ModelLeaderboards snapshot={modelLeaderboardsSnapshot as unknown as ModelLeaderboardsSnapshot} active={market === tab} beforeHide={beforeHide.get(tab)!} />
+            ) : (
+              visited.has(tab) && <RepositoryMarket {...REPOSITORY_MARKETS[tab]} active={market === tab} beforeHide={beforeHide.get(tab)!} />
+            )}
           </section>
         ))}
       </div>

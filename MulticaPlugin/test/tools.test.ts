@@ -202,3 +202,12 @@ test('multica_run returns after queued acceptance and keeps Run independent from
   assert.equal(retry.run.status, 'queued');
   assert.equal(retry.run.retryOf, dispatched.runId);
 });
+
+test('multica_team accepts the auto workdir strategy without confirm and still confirms fixed in place', async (t) => {
+  const fixture = setup(t);
+  assert.deepEqual(fixture.teamTool.parameters.properties.workdirMode.enum, ['auto', 'worktree', 'in_place']);
+  const blocked = await fixture.teamTool.execute({ action: 'agent.create', name: 'Pinned', workdirMode: 'in_place' }, exec());
+  assert.equal(blocked.ok, false);
+  const created = await fixture.teamTool.execute({ action: 'agent.create', name: 'Automatic', workdirMode: 'auto' }, exec());
+  assert.equal(created.agent.workdirMode, 'auto');
+});

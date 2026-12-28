@@ -61,6 +61,8 @@ test('RuntimeDetailPage DSH install form requires bundle + explicit confirmation
     const calls: Array<{ action: string; payload: Record<string, unknown> }> = [];
     const call = async (action: string, payload: Record<string, unknown>) => {
       calls.push({ action, payload });
+      if (action === 'agent.list') return [];
+      if (action === 'runtime.list') return [runtimeView];
       return { install: { installed: true, status: 'installed', reason: 'ok' }, probe: { status: 'offline' }, runtime: { status: 'offline' } };
     };
     const runtimeView = {
@@ -95,16 +97,16 @@ test('RuntimeDetailPage DSH install form requires bundle + explicit confirmation
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')?.set?.call(input, '/reviewed/local bundle');
       await act(async () => { propsOf(input).onChange?.({ target: input }); });
       assert.equal(submit.disabled, true, 'bundle alone still cannot submit without confirmation checkbox');
-      assert.equal(calls.length, 0, 'nothing sent before user confirms');
+      assert.equal(calls.filter((entry) => entry.action === 'runtime.installProfile').length, 0, 'nothing sent before user confirms');
 
       Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'checked')?.set?.call(checkbox, true);
       await act(async () => { propsOf(checkbox).onChange?.({ target: checkbox }); });
       assert.equal(submit.disabled, false, 'both bundle and confirmation enable submit');
 
       await act(async () => { submit.click(); await delay(30); });
-      assert.equal(calls.length, 1, 'exactly one install request sent on explicit click');
-      assert.equal(calls[0]!.action, 'runtime.installProfile');
-      assert.deepEqual(calls[0]!.payload, { id: runtimeView.id, bundle: '/reviewed/local bundle', confirm: true });
+      const installCalls = calls.filter((entry) => entry.action === 'runtime.installProfile');
+      assert.equal(installCalls.length, 1, 'exactly one install request sent on explicit click');
+      assert.deepEqual(installCalls[0]!.payload, { id: runtimeView.id, bundle: '/reviewed/local bundle', confirm: true });
       assert.ok(document.body.textContent?.includes(lang === 'en' ? 'offline' : 'offline'));
       const regressions: string[] = [];
       if (checkbox.checked) regressions.push('install confirmation survives an offline result');

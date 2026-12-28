@@ -120,7 +120,10 @@ async function createHarness(t: TestContext) {
   };
   const click = async (element: Element) => { await act(async () => { element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); }); };
   const button = (text: string) => Array.from(dom.window.document.querySelectorAll('button')).find((item) => item.textContent?.trim() === text);
-  const field = (label: string) => Array.from(dom.window.document.querySelectorAll('label')).find((item) => item.textContent?.startsWith(label))?.querySelector('input,textarea,select');
+  const field = (label: string) => {
+    const wrapper = Array.from(dom.window.document.querySelectorAll('label')).find((item) => item.textContent?.startsWith(label));
+    return wrapper?.querySelector('input,textarea,select') ?? (wrapper?.htmlFor ? dom.window.document.getElementById(wrapper.htmlFor) : null);
+  };
   const setValue = async (element: Element, value: string) => {
     const prototype = element.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : element.tagName === 'SELECT' ? dom.window.HTMLSelectElement.prototype : dom.window.HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value);
@@ -332,6 +335,22 @@ test('TEST-32f subscription failures are visible without unhandled rejection', a
   await act(async () => { await delay(50); });
   assert.deepEqual(unhandled, []);
   assert.ok(document.querySelector('.multica-issue-detail [role="alert"]'));
+});
+
+test('attachment upload trigger is a keyboard-focusable button with the hidden input preserved', async (t) => {
+  const fixture = await createHarness(t);
+  const { waitFor, createIssue } = fixture;
+  await waitFor(() => Boolean(document.querySelector('.multica-issue-filters')));
+  await createIssue('Keyboard upload', false);
+  await waitFor(() => document.querySelector('.multica-upload input[type="file"]') !== null, 'attachment input');
+  const container = document.querySelector('.multica-upload')!;
+  const input = container.querySelector('input[type="file"]');
+  assert.ok(input, 'hidden file input remains targetable');
+  const trigger = container.querySelector('button');
+  assert.ok(trigger, 'upload trigger is a native button');
+  assert.ok(trigger.tabIndex >= 0, 'upload button is reachable with Tab');
+  trigger.focus();
+  assert.equal(document.activeElement, trigger);
 });
 
 test('TEST-32g attachment input resets after a successful upload', async (t) => {

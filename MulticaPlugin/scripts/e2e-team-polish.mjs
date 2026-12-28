@@ -133,7 +133,7 @@ try {
   await dialog.getByLabel('Reasoning effort', { exact: true }).selectOption('high');
   assert.equal(await page.locator('.multica-team-list-tools').count(), 1, 'Agent Modal must preserve the page behind it');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.locator('.multica-team-detail h1').filter({ hasText: 'Lead builder' }).waitFor();
+  await page.locator('.multica-team-detail h2').filter({ hasText: /^Lead builder$/ }).waitFor();
   let agents = await hostCall(page, 'agent.list', { includeArchived: true });
   const leader = agents.find((agent) => agent.name === 'Lead builder');
   assert.ok(leader, 'Created Agent is missing from Host');
@@ -146,7 +146,7 @@ try {
   assert.equal(await dialog.getByLabel('Reasoning effort', { exact: true }).inputValue(), 'high');
   await dialog.getByLabel('Name', { exact: true }).fill('Lead builder updated');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.locator('.multica-team-detail h1').filter({ hasText: 'Lead builder updated' }).waitFor();
+  await page.locator('.multica-team-detail h2').filter({ hasText: /^Lead builder updated$/ }).waitFor();
   agents = await hostCall(page, 'agent.list', { includeArchived: true });
   assert.equal(agents.find((agent) => agent.id === leader.id)?.reasoningEffort, 'high');
 
@@ -159,7 +159,7 @@ try {
   assert.equal(await dialog.getByLabel('Name', { exact: true }).inputValue(), 'Discarded name');
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelectorAll('.multica-modal').length === 0);
   agents = await hostCall(page, 'agent.list', { includeArchived: true });
   assert.equal(agents.find((agent) => agent.id === leader.id)?.name, 'Lead builder updated');
 
@@ -171,7 +171,8 @@ try {
   dialog = page.getByRole('dialog').last();
   await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.getByLabel(/^Availability/).selectOption('archived');
-  await page.locator('.multica-team-detail h1').filter({ hasText: 'Lead builder updated' }).waitFor();
+  await page.locator('.multica-team-list-row').filter({ hasText: 'Lead builder updated' }).click();
+  await page.locator('.multica-team-detail h2').filter({ hasText: /^Lead builder updated$/ }).waitFor();
   agents = await hostCall(page, 'agent.list', { includeArchived: true });
   assert.ok(agents.find((agent) => agent.id === leader.id)?.archivedAt, 'Confirmed archive was not persisted');
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -202,7 +203,7 @@ try {
   assert.equal(await page.locator('.multica-multi-option[aria-selected="true"]').count(), 3);
   await closeMultiSelect(page);
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.locator('.multica-team-detail h1').filter({ hasText: 'Delivery squad' }).waitFor();
+  await page.locator('.multica-team-detail h2').filter({ hasText: /^Delivery squad$/ }).waitFor();
   let squads = await hostCall(page, 'squad.list');
   let squad = squads.find((item) => item.name === 'Delivery squad');
   assert.ok(squad, 'Created Squad is missing from Host');
@@ -239,7 +240,7 @@ try {
   assert.equal(await dialog.getByRole('button', { name: 'Archive', exact: true }).isDisabled(), false, 'Archive failure must restore the confirmation action');
   failSquadArchive = false;
   await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await dialog.waitFor({ state: 'hidden' });
   const archivedSquads = await hostCall(page, 'squad.list', { includeArchived: true });
   assert.ok(archivedSquads.find((item) => item.id === squad.id)?.archivedAt, 'Squad archive retry must persist');
 

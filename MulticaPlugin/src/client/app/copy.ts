@@ -6,7 +6,7 @@ const TEAM_KEYS = [
   'newAgent', 'refresh', 'retry', 'searchAgents', 'all', 'active', 'archived', 'noAgents', 'noAgentsBody', 'noMatches',
   'availability', 'workload', 'online', 'offline', 'unavailable', 'idle', 'queued', 'working', 'runs', 'edit', 'copy', 'archive', 'restore',
   'confirmArchive', 'back', 'createAgent', 'editAgent', 'identity', 'instructions', 'runtimeModel', 'execution', 'access', 'name', 'description',
-  'runtime', 'model', 'modelPlaceholder', 'customArgs', 'concurrency', 'workdirMode', 'worktree', 'inPlace', 'workdirPath', 'permission',
+  'runtime', 'model', 'modelPlaceholder', 'customArgs', 'concurrency', 'workdirMode', 'worktree', 'inPlace', 'workdirAuto', 'workdirAutoHint', 'workdirPath', 'permission',
   'defaultPermission', 'autonomous', 'configuredEnv', 'processOnly', 'persistent', 'persistValues', 'newEnv', 'removeEnv', 'unsaved', 'cancel',
   'save', 'saving', 'blockedArgs', 'envSaved', 'runtimeSwitch', 'currentWork', 'recentWork', 'noRuns', 'runtimesTitle', 'runtimesBody', 'probe',
   'probing', 'installHelp', 'installBody', 'executable', 'version', 'machine', 'models', 'noModels', 'protocol', 'resume', 'steering', 'interrupt',

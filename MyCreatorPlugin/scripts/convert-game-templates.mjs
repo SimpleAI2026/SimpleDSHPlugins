@@ -84,14 +84,14 @@ export function convertTemplates(csvText) {
     source,
     count: templates.filter((template) => template.difficulty === id).length,
   }));
-  return { version: 1, source: 'docs/儿童卡通经典小游戏提示词样例.csv', difficulties, templates };
+  return { version: 1, source: 'docs/kids-game-prompts/儿童卡通经典小游戏提示词样例.csv', difficulties, templates };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const pluginRoot = dirname(dirname(fileURLToPath(import.meta.url)));
   const input = process.argv[2]
     ? resolve(process.argv[2])
-    : join(dirname(pluginRoot), 'docs', '儿童卡通经典小游戏提示词样例.csv');
+    : join(dirname(pluginRoot), 'docs', 'kids-game-prompts', '儿童卡通经典小游戏提示词样例.csv');
   const output = join(pluginRoot, 'src', 'client', 'features', 'game', 'game-templates.json');
   const data = convertTemplates(await readFile(input, 'utf8'));
   if (data.templates.length !== 1000) throw new Error(`模板数量应为 1000，实际为 ${data.templates.length}`);

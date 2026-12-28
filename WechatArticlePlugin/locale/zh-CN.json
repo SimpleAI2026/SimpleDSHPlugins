@@ -1,0 +1,21 @@
+{
+  "panel": {
+    "title": "公众号排版",
+    "returnToChat": "返回对话"
+  },
+  "toolbar": {
+    "new": "新建",
+    "open": "打开",
+    "save": "保存",
+    "saveAs": "另存为",
+    "copy": "复制到公众号",
+    "export": "导出 HTML",
+    "check": "兼容检查"
+  },
+  "theme": {
+    "label": "主题",
+    "primaryColor": "主色",
+    "fontSize": "字号",
+    "footnote": "外链转脚注"
+  }
+}

@@ -1,0 +1,14 @@
+# KnowledgeNotesPlugin bundle patch
+- insert:
+    - id: knowledge-notes
+      name: dsh-knowledge-notes-plugin
+      config:
+        agentWriteEnabled: true
+        ignoreGlobs:
+          - '.foam/**'
+          - '.obsidian/**'
+          - '.git/**'
+          - 'node_modules/**'
+        maxNoteBytes: 2097152
+        autoSaveDelayMs: 800
+        pollIntervalMs: 1500

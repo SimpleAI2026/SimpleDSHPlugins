@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { WorkdirError, WorkdirService } from '../src/host/agent/workdir.ts';
+import { detectWorkdirMode, WorkdirError, WorkdirService } from '../src/host/agent/workdir.ts';
 import { RunService } from '../src/host/modules/run/service.ts';
 import type { RunView } from '../src/host/modules/run/repository.ts';
 import { createInboxFixture } from './inbox-fixture.ts';
@@ -121,4 +122,43 @@ test('non-Git worktree and unauthorized in-place Runs fail before use, with a re
   assert.ok(fixture.runs.get(fixture.workspace.id, first.id)?.authorizedAt);
   assert.ok(fixture.runs.get(fixture.workspace.id, second.id)?.authorizedAt);
   fixture.workdirs.release(second.id);
+});
+
+test('detectWorkdirMode uses worktree only for committed, tracked Git directories and blocks on Git errors', (t) => {
+  const scratch = (parent: string) => {
+    const directory = mkdtempSync(path.join(parent, 'multica-detect-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    return directory;
+  };
+  // TMP_ROOT lives inside this repository, so "not a repository" needs the system temp directory.
+  const plain = scratch(tmpdir());
+  assert.deepEqual(detectWorkdirMode(plain), { mode: 'in_place' });
+  assert.deepEqual(detectWorkdirMode(plain, { gitExecutable: path.join(plain, 'no-git') }), { mode: 'in_place' }, 'non-Git directories do not need Git');
+
+  const repo = scratch(tmpdir());
+  git(repo, ['init']);
+  assert.deepEqual(detectWorkdirMode(repo), { mode: 'in_place' }, 'no commit yet');
+  mkdirSync(path.join(repo, 'tracked'));
+  writeFileSync(path.join(repo, 'tracked', 'file.txt'), 'base\n');
+  writeFileSync(path.join(repo, 'swapped'), 'file\n');
+  git(repo, ['add', '.']);
+  git(repo, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-m', 'init']);
+  mkdirSync(path.join(repo, 'untracked'));
+  rmSync(path.join(repo, 'swapped'));
+  mkdirSync(path.join(repo, 'swapped'));
+  assert.deepEqual(detectWorkdirMode(repo), { mode: 'worktree' });
+  assert.deepEqual(detectWorkdirMode(path.join(repo, 'tracked')), { mode: 'worktree' });
+  assert.deepEqual(detectWorkdirMode(path.join(repo, 'untracked')), { mode: 'in_place' });
+  assert.deepEqual(detectWorkdirMode(path.join(repo, 'swapped')), { mode: 'in_place' }, 'a tracked file is not a tracked directory');
+
+  for (const missing of [path.join(plain, 'missing'), 'relative/path', path.join(repo, 'tracked', 'file.txt')]) {
+    assert.deepEqual(detectWorkdirMode(missing), { blocked: 'local_directory_required' }, missing);
+  }
+
+  const failed = { blocked: 'workdir_detection_failed' };
+  assert.deepEqual(detectWorkdirMode(repo, { gitExecutable: path.join(plain, 'no-git') }), failed);
+  assert.deepEqual(detectWorkdirMode(path.join(repo, '.git')), failed);
+  const broken = scratch(tmpdir());
+  writeFileSync(path.join(broken, '.git'), 'gitdir: /nonexistent/multica\n');
+  assert.deepEqual(detectWorkdirMode(broken), failed);
 });

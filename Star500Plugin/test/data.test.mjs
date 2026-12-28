@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { buildCurated, csvToRecords, parseCsv, serialize } from '../scripts/generate-data.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const csvPath = resolve(root, '..', 'docs', 'dsh-star-top500-2026-12-14.csv');
+const csvPath = resolve(root, '..', 'docs', 'dsh-star-plugins', 'dsh-star-top500-2026-12-14.csv');
 // 当前内置数据使用 docs 中日期最新的榜单快照。
 const currentCsvName = 'dsh-star-top500-2026-12-21.csv';
-const currentCsvPath = resolve(root, '..', 'docs', currentCsvName);
+const currentCsvPath = resolve(root, '..', 'docs', 'dsh-star-plugins', currentCsvName);
 const purposeCatalog = JSON.parse(await readFile(join(root, 'src/data/purposes.json'), 'utf8'));
 
 // 12-14 快照的固定回归：只取该快照入选条目的用途映射，之后新增条目的映射不影响旧快照回归。
@@ -27,7 +27,7 @@ test('curated data keeps only GitHub Stars > 500 and preserves Stars排名', asy
   const records = csvToRecords(await readFile(csvPath, 'utf8'));
   const catalog = catalogFor(records);
   assert.equal(records.length, 500);
-  const data = buildCurated(records, 'docs/dsh-star-top500-2026-12-14.csv', catalog);
+  const data = buildCurated(records, 'docs/dsh-star-plugins/dsh-star-top500-2026-12-14.csv', catalog);
   assert.equal(data.count, 141);
   assert.equal(data.plugins.length, 141);
   assert.ok(data.plugins.every((p) => p.stars > 500));
@@ -75,13 +75,13 @@ test('install commands cover every curated plugin and prefer npm, then release, 
 
 test('curated data records the update time from the CSV file time', async () => {
   const curated = JSON.parse(await readFile(join(root, 'src/data/curated.json'), 'utf8'));
-  assert.equal(curated.source, 'docs/' + currentCsvName);
+  assert.equal(curated.source, 'docs/dsh-star-plugins/' + currentCsvName);
   assert.equal(curated.updatedAt, '2026-12-21 17:03');
 });
 
 test('bundled src/data/curated.json matches the CSV', async () => {
   const records = csvToRecords(await readFile(currentCsvPath, 'utf8'));
-  const expected = serialize(buildCurated(records, 'docs/' + currentCsvName));
+  const expected = serialize(buildCurated(records, 'docs/dsh-star-plugins/' + currentCsvName));
   const actual = await readFile(join(root, 'src/data/curated.json'), 'utf8');
   assert.equal(actual, expected);
 });
@@ -89,7 +89,7 @@ test('bundled src/data/curated.json matches the CSV', async () => {
 test('purpose catalog covers all curated entries and rejects invalid mappings', async () => {
   const records = csvToRecords(await readFile(currentCsvPath, 'utf8'));
   const catalog = purposeCatalog;
-  const data = buildCurated(records, 'docs/' + currentCsvName, catalog);
+  const data = buildCurated(records, 'docs/dsh-star-plugins/' + currentCsvName, catalog);
   const declared = new Set(data.purposes.map((purpose) => purpose.id));
   assert.equal(data.plugins.length, 204);
   assert.deepEqual(Object.keys(catalog.byPlugin).sort(), data.plugins.map((p) => p.id).sort());

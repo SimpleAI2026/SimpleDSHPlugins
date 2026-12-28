@@ -1,15 +1,40 @@
 # MulticaPlugin
 
-MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.8.0`）是面向 DeepSeek Harness 的 Multica 核心工作台移植：Workspace、Issue（界面术语“任务”）、Inbox（“收件箱”）、Team，以及 Claude Code、Codex、Antigravity（`agy`）、Kimi（ACP）和 DeepSeek Harness（`dsh --profile multica`）五种受管 Runtime。
+MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.11.0`）是面向 DeepSeek Harness 的 Multica 核心工作台移植：Workspace、Issue（界面术语“任务”）、Inbox（“收件箱”）、Team，以及 Claude Code、Codex、Antigravity（`agy`）、Kimi（ACP）和 DeepSeek Harness（`dsh --profile multica`）五种受管 Runtime。
 
 > 当前处于实施结果审查前阶段。功能支持和验收状态以本文 Provider 实测矩阵和 OpenSpec `tasks.md` 勾选状态为准；未执行的真实外部模型 smoke 一律标为 `not-tested`，不以 fake 闭环替代真实 smoke 结论。
+
+## 0.11.0 版本说明（0.x MINOR）
+
+- **工作目录“自动”策略**：智能体新增“自动”并作为默认值。创建 Run 时按实际生效目录判断：有提交且该目录受 Git 跟踪时用独立 worktree；不在仓库内、仓库尚无提交或子目录未被提交时用原目录。目录处于 `.git` 之下但 Git 不可用或报错时返回 `workdir_detection_failed`，不建 Run；目录不存在返回 `local_directory_required`。重试、追加指导沿用原 Run 的方式，同一对话沿用首次准备过的方式（中途 `git init` 后需新开对话）。
+- **默认开启原目录执行（默认安全开关变化）**：`allowInPlace` 默认由 `false` 改为 `true`；配置中显式写了 `false` 的仍然生效。界面发起的原目录执行仍逐次确认，分派、评论触发、小队委派等无人确认的派发仍返回 `in_place_confirmation_required`。
+- **需要注意**：原目录执行直接修改原文件，插件不备份、不生成改动摘要，重要目录请先自行备份。worktree 只包含已提交内容，看不到未提交的改动。模型工具 `multica_run` 的 `inPlaceAuthorized` 参数由调用方模型填写，插件不会为它另外弹窗；不希望模型能发起原目录执行时，设置 `allowInPlace: false`。
+- **数据迁移**：`0006_agent_workdir_auto.sql` 把现有固定为“原目录”的智能体（含已归档）改为“自动”，固定 worktree 的智能体和历史 Run 不变；升级前自动备份数据库。回滚到旧版本时，已迁移的智能体表现为 worktree，不会写原目录。
+- **兼容性**：`multica_team` 的 `workdirMode` 新增枚举值 `auto`；`engines.dsh` 与依赖不变。
+
+## 0.10.0 版本说明（0.x MINOR）
+
+- **圆角分级**：新增 `--multica-radius-sm: 4px`。按钮、输入框、下拉、搜索框、分段控件外框、弹窗、浮层、提示条、独立卡片与对话气泡用 8px；圆角容器内的嵌套项（菜单项、多选项、分段选项、模型/多选标签、看板卡片、Markdown 代码块、对话线程项）用 4px；贴边结构（顶栏、侧栏、分栏、团队/收件箱整行列表项、详情内嵌对话面板、窄屏全屏弹窗）用直角；胶囊与圆形只用于状态标记、计数角标、状态点与加载指示。顶栏运行时状态与“最新运行”不再使用胶囊。
+- **移除顶栏“关于 Multica”按钮与弹窗**。按 `LICENSE` 第 1(b) 条保留归属信息：版权行改为常驻显示在「团队 → 成员」页面底部。
+- **团队页**：智能体详情的对话区移到操作按钮之后、配置属性之前；运行时详情的绑定智能体与对话区移到可用性之后、协议与模型目录之前。运行记录摘要最多两行，来源显示为“直接对话”或任务编号（`run.list` 新增可选只读字段 `issueIdentifier`）。小队成员显示运行时名称与模型，不再显示 UUID；智能体列表显示 Provider 显示名；侧栏搜索与可用性过滤改为上下两行，不再截断占位文字。
+- **小队委派可用化**：小队负责人运行启动时，Host 自动在 Agent 指令后附加小队名称、未归档成员（名称、agentId、说明）、任务编号和委派命令；存储的 `runs.prompt` 不变，被委派成员、单智能体运行与直接对话不附加。插件启动时在 `<stateDir>/bin/` 生成 `dsh-multica-bridge` 启动脚本（Windows 为 `.cmd`），以当前 Node 可执行文件运行包内 `lib/bridge-cli.js`，不依赖 PATH。小队详情在负责人为默认权限模式时提示运行时可能拒绝委派命令；不会自动放宽权限。
+- **全站对齐**：新增 `--multica-page-inset`（宽/中 20px、窄/紧凑 12px）。页标题、标签栏、列表工具、整行文字、详情标题、分区标题、内嵌对话面板内文与输入框按所在容器对齐；同一行按钮、下拉、输入框统一 32px（窄屏 40px）；复选框统一 16px；弹窗标题、正文与页脚共用内边距；修复新建任务关系字段标签夹在搜索框与下拉之间、智能体弹窗模型列低 14px、窄屏弹窗正文缩进 12px、375px 转录弹窗标题被挤成三行、遮罩超出视口 32px 等问题。入库检查：`npm run test:e2e:alignment`（1280/640/375 实测坐标，容差 1px，不调用模型）。
+- **真实 Kimi 验证**：新增 `npm run smoke:kimi:team`，在隔离 `DSH_HOME` 中用真实 DSH Host 与真实 Kimi CLI 运行运行时、智能体、小队用例，模型为 `kimi-code/k3.2-flash`（本机 Kimi CLI 显示名 “K3.2 Flash”）、推理等级 `low`。需要 `MULTICA_RUN_REAL_AGENT_SMOKE=1` 与 `--authorize`；报告见 `docs/multica-kimi-team-test-report.md`。
+- **兼容性**：仍为 0.x MINOR 兼容扩展，无数据库迁移，无配置项新增，`multica_*` 模型工具与 Bridge 协议不变。`engines.dsh` 保持 `>=0.3.0-rc.5 <0.4.0-0`；若本机 DSH 已升级到范围之外，测试 harness 仅在临时隔离 profile 中对该精确版本执行 `allow-version --accept-risk`，不改用户 profile。
+
+## 0.9.0 版本说明（0.x MINOR）
+
+- 新增用户可见能力：团队「智能体详情」内嵌对话与大尺寸对话弹窗、运行时详情按绑定 Agent 直接对话与预填 `runtimeId` 新建 Agent；抽出通用 `Modal`/`ConfirmDialog`/`Popover`、`ChatView`/`ChatComposer`/`AgentChatPanel` 以及表单/布局/列表公共组件并在全站复用；统一间距、布局、边框、下拉箭头与状态徽标/优先级对比度（抽样普通文本 ≥4.5:1）。
+- 下拉选择（`Select`）全站收口：所有单选下拉（含任务详情优先级原裸 `<select>`）统一走共享 `Select` 的原生内核 + 定制 `chevron-down` 安全区，消除 `density="compact"` 特异性失效死声明并清理迁移后遗留的 `> label > select` 等死选择器；桌面 `default` 32px/14px、`compact` 28px/14px，`narrow`/`compact` 布局 40px/16px，粗指针触控 ≥44px；统一禁用（控制容器 0.48 同步变淡文字/边框/箭头）、错误边框与 option 配色（深色焦点环 fallback 对比 ≥3:1）；顶栏 Workspace/语言、Issues/Inbox 过滤（支持换行不横向裁切）、Agents 工具、属性栏「文字 label + 图标 prefix」同构四项、评论提及与新建任务/Agent/Squad 表单间距和左对齐全部对齐同排控件。
+- 兼容性：本次为 0.x MINOR 兼容扩展，**无对外 breaking change**；`multica_*` 模型工具集合与参数、Issue/Run 协议、数据表结构与既有 Workdir/Bridge 行为兼容范围保持不变（Chat 复用既有 `runs` 表，无数据库迁移）。`engines.dsh` 保持 `>=0.3.0-rc.5 <0.4.0-0`。
+- 唯一回滚前置条件：回滚到 `0.9.0` 之前的版本前，须先取消所有 `trigger_type='chat'` 的 `queued`/`dispatched`/`running` Run 并确认进入终态（见下文「团队智能体与运行时详情直接对话」末条）。
 
 ## 已验证的核心功能
 
 当前已在真实 DSH Web + Chrome、真实 Electron Desktop（隔离 `DSH_HOME` 与临时 user-data-dir）以及 Node Host/Supervisor 中验证：
 
 - Bundle 干净安装到全新 `multica-dev` profile（独立临时 `DSH_HOME`）、主面板与 DSH 侧栏入口、返回对话、Host 重启和应用重启恢复。
-- 顶部一级导航（`收件箱 / 任务 / 团队`，英文 `Inbox / Issues / Team`）取代插件内部一级侧栏；顶栏以 Workspace 下拉与新建入口、Runtime 状态、三态语言选择、“关于 Multica”和“返回 DSH 对话”为主，不显示重复的品牌标题或图标。DSH 侧栏保留 Multica 产品入口，版权/归属信息保留在统一的关于 Modal 中。全局 footer 已移除。1280px 单行、窄屏换行、375px 单列布局无页面横向溢出。
+- 顶部一级导航（`收件箱 / 任务 / 团队`，英文 `Inbox / Issues / Team`）取代插件内部一级侧栏；顶栏以 Workspace 下拉与新建入口、Runtime 状态、三态语言选择和“返回 DSH 对话”为主，不显示重复的品牌标题、图标或“关于”入口。DSH 侧栏保留 Multica 产品入口，版权/归属信息常驻显示在「团队 → 成员」页面底部。全局 footer 已移除。1280px 单行、窄屏换行、375px 单列布局无页面横向溢出。
 - MyCreator 风格三层设计令牌（`--dsw-alias-*`（含 fallback）→ `--multica-*` → 组件令牌）与共享 Button、Select、Badge、Notice、EmptyState、Modal、SVG 图标状态；样式集中注入 `src/client/styles.css`，Select 支持 compact 密度和错误关联，Modal 统一 body/footer、busy 关闭门禁、嵌套 Escape 与焦点归还。深浅主题切换即时生效（桌面实测插件背景 `rgb(255,255,255)` ↔ `rgb(21,21,23)`）。
 - 默认 Workspace、本地 owner、独立计数器、切换与偏好隔离；Issue 创建、列表/看板、组合过滤、详情属性、Markdown 描述/评论/回复、父子关系、blocker、附件和确认删除。任务列表的可用面板宽度达到 720px 时展示“标题 / 状态 / 优先级 / 负责人 / 最新运行”五列表格；不足 720px 时展示可换行的紧凑行，仍可改状态、打开任务或最新运行，无需横向滚动。latestRun 由当前页 Issue IDs 的批量 SQL 投影提供，旧 DTO 缺少字段时明确显示状态未知而非“从未运行”。
 - 创建与分派完整消费 `IssueMutationResult.runOutcome`：未分配、queued、coalesced、blocked/unavailable 及 reason 均有可见反馈；连续创建保留上一条 identifier/runId，手动执行使用当前标题与描述，权限确认通过统一 Modal，重复分派直接打开既有 Run。
@@ -30,18 +55,43 @@ MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.8.0`）是面向 D
 - 事件拉取支持取消、代际隔离、无快照回滚和隐藏页降频。网络失败与非 JSON 响应映射为可重试的 Host 不可用错误；已知错误码有本地化恢复提示，未知错误只回退到经脱敏的 Host 消息。Workspace slug 冲突使用 `workspace_slug_conflict` 和冲突 slug 字段。Markdown 外链以 `noopener noreferrer` 打开，远程图片不自动加载。
 - Issue 创建成功但 blocker 关联失败时锁定已创建表单，只重试关联，不重复创建或派发。父任务和 blocker 候选支持服务端查询，长列表可继续加载；详情切换清除回复与 blocker 草稿，写操作失败可见，附件可重复选择同一文件。看板和评论作者复用负责人姓名。
 - Inbox 撤销恢复选中与详情，通知偏好、类型、筛选与正文完整本地化，未读可感知，移除行后键盘焦点连续。Team 编辑会话按对象隔离，危险确认在弹窗内显示失败，归档负责人不可提交，Agent 列表失败有重试且禁止空表单提交；持久化开关尊重现有配置，仅切换开关也会保存环境设置。Runtime 安装每次结束都要求重新确认。转录按真实行高计算虚拟窗口。
-- 样式使用宿主 alias → Multica 语义令牌 → 组件令牌。主操作为纯色，控件圆角统一，胶囊只用于状态与计数；无装饰性渐变、彩色侧边条或 Unicode 图标。次要文字不低于 12px，浮层阴影有纵向偏移，窄布局由容器 `data-layout` 驱动，粗指针图标按钮保持 44px 方形。视觉矩阵仍为 14 个场景 × 2 主题 × 2 语言 × 5 宽度，共 280 组。
+- 样式使用宿主 alias → Multica 语义令牌 → 组件令牌。主操作为纯色，圆角按 8px 控件 / 4px 嵌套项 / 直角贴边结构分级，胶囊只用于状态与计数；无装饰性渐变、彩色侧边条或 Unicode 图标。次要文字不低于 12px，浮层阴影有纵向偏移，窄布局由容器 `data-layout` 驱动，粗指针图标按钮保持 44px 方形。视觉矩阵仍为 14 个场景 × 2 主题 × 2 语言 × 5 宽度，共 280 组。
+
+### 通用 UI / Chat 公共组件与复用位置
+
+- 基础与反馈：`Button`（`sm/md/lg` 尺寸）、`Select`（原生单选 + 定制 chevron，显式 `label htmlFor`、hint/error 关联）、`Badge`（neutral/info/success/warning/danger 浅底状态色）、`Notice`（零垂直外边距）、`EmptyState`、单源 `UiIcon`（含向下 `chevron-down` 与五档优先级图标）。
+- `Select` 单选下拉公共契约（全站所有业务单选下拉唯一出口，不保留绕过共享组件的业务裸 `<select>`）：
+  - 原生内核与 DOM：`Select` 保留原生 `<select>`、原生键盘方向键/首字母检索/读屏语义与自动化 `selectOption()`，**不渲染自制 `role="listbox"` 弹层**；`<select>` 设置 `appearance: none`，右侧放兄弟 `UiIcon name="chevron-down"`（14px、`pointer-events: none`），文字区以 `text-overflow: ellipsis` 省略并预留右侧安全区，不与箭头重叠。外层恒为 `<div class="multica-field multica-select-field multica-select-field-${density}">`（含无 `label` 场景），内层 `<span class="multica-select-control">`（`position: relative`，**不设 `overflow: hidden`**，不裁 `:focus-visible` 焦点环）包裹 `<select>` 与 chevron；`hint`/`error` 渲染为包装内的 `<div class="multica-field-hint">` / `<div class="multica-field-error">`，`aria-describedby`、`aria-invalid` 与 `label htmlFor` 关联都留在 `<select>` 上，不产生嵌套 `<label>`。
+  - Props（全部向后兼容）：`label?: ReactNode`、`hideLabel?: boolean`、`options?: SelectOption[]`、`hint?: ReactNode`、`error?: ReactNode`、`children?: ReactNode`、`density?: 'default' | 'compact'`（默认 `'default'`）、`fieldClassName?: string`（加到外层 `<div>`，供容器宽度或 grid 占位使用）、`prefix?: ReactNode`（渲染在 `.multica-select-prefix[aria-hidden="true"]` 内，作框内左侧装饰图标，仅放图标如 `StatusGlyph` 或 `<PriorityIndicator showLabel={false} />`，避免与框内文字重复表达同一值；传入时给 `<select>` 加 `multica-select-has-prefix` 预留左 padding）。`className` **仍合并到 `<select>` 元素上**（而非外层 `<div>`），以保持 `.multica-workspace`、`.multica-language-select` 等测试与脚本定位兼容；其余原生 `SelectHTMLAttributes`（含 `required`）原样透传到 `<select>`，label 不单独加 `*` 星号（与 `TextField` 一致）。不新增平行 `size` prop，密度单轨使用 `density`。
+  - 高度与字号档位（由 `height` + `padding-block: 0` 精确达成，不靠 `min-height` 压行高）：桌面非粗指针下 `default` 为 **32px**（`--multica-control-h`，padding `0 32px 0 12px`）、`compact` 为 **28px**（`--multica-control-h-sm`，padding `0 28px 0 8px`），两档文字均为 **14px**（`--multica-text-sm`，compact 通过高度与水平内边距区分，不缩成 12px）；带 `prefix` 时左 padding 为 `32px`（compact 为 `28px`）。`narrow`/`compact` 布局下各档统一 **40px** 高、**16px** 文字（`--multica-text-base`，与 compact 文本输入一致以避免聚焦缩放）；`@media (pointer: coarse)` 下所有档位 `height`/`min-height` 均为 `--multica-control-h-touch`（**≥44px**）。
+  - 状态、配色与场景分工：颜色只引用 `--multica-*` 令牌。普通语境为 `--multica-input-border` / `--multica-input-bg`，顶栏 `.multica-header` 内 Workspace 与语言下拉统一为 `--multica-button-border` / `--multica-button-bg`、hover `--multica-button-bg-hover`、字重 400；禁用由 `.multica-select-control:has(> select:disabled)` 统一 `opacity: 0.48`（文字、边框与 chevron 同步变淡，`<select>` 不再叠第二层 opacity）加 `cursor: not-allowed`；`[aria-invalid="true"]` 使用 `--multica-danger` 边框；`.multica-select option` 使用 `--multica-text` / `--multica-input-bg` 并继承 `color-scheme`。场景分工：顶栏、Issues/Inbox 过滤、Agents 可用性、表单、属性栏与 `ModelPicker` 推理档位使用 `default` 档；`compact` 档用于表格行内 `StatusSelect`（配外侧 `StatusGlyph`）与评论 `@` 提及等紧凑内联场景；Issue 详情属性栏的状态与优先级用「文字 `label` + 图标 `prefix`」同构结构。
+- 弹窗与浮层：增强 `Modal`（`size: confirm/default/wide/full`、`bodyLayout: scroll/fixed`、`description`、`headerExtra`、`initialFocusRef`，继续导出 `useModalOwner`/`focusNextModalControl` 并共享唯一 `modalStack`）用于工作区、Team 表单、转录、运行记录和偏好弹窗；`ConfirmDialog`（失败/返回 false 留窗、busy 门禁、默认聚焦取消）用于任务删除、归档、批量归档、停止运行和权限确认；`Popover`（portal、owner、视口夹紧翻转、外点/Escape、menu 键盘）被 `MultiSelect`、`ModelPicker`、Inbox Snooze 和 Chat 最近会话复用。
+- 表单、布局与列表：`FormField`、`TextField`、`TextAreaField`、`SearchInput`、`SegmentedControl`、`PageHeader`、`Section`/`PropertyGrid`、`MasterDetail`/`SelectableList`、`PriorityIndicator` 已迁移到 Workspace 创建、任务列表/详情/看板、Inbox、Team 四分区、Squad 与运行时绑定智能体列表。优先级以图标+文字表达，胶囊只承载状态或计数。
+
+### 团队智能体与运行时详情直接对话
+
+- 智能体详情在属性区下方挂载内嵌 `AgentChatPanel`，可切换「新对话」「最近会话」或打开大尺寸固定正文对话 Modal。内嵌与 Modal 由同一组件实例管理 `conversationId`，未发送草稿存内存 zustand（key 为 `workspaceId:conversationId`），消息由 React Query 管理，因此切换挂载不丢草稿和消息，也不重复挂载两份输入框 DOM。首轮发送前不会在后端产生空会话。
+- 运行时详情列出绑定到该 Runtime 的智能体，默认选中首个未归档智能体；只有已归档智能体时展示归档只读历史并保留新建入口，完全无绑定时展示空态与新建按钮。新建直接挂载既有 `ManualCreateAgentPage`（自身已带 Modal），通过 `defaultRuntimeId` 预填该 Runtime，不创建隐式 Agent。
+- 对话绑定真实 `agentId` 和 `runtimeId`，以 `runs.issue_id=NULL`、`trigger_type='chat'`、`trigger_id=conversationId` 持久化，无需数据库迁移。Host 提供 `chat.send`/`chat.history`/`chat.threads`（仅插件 UI HTTP action，不加入 `multica_*` 模型工具枚举）。会话首轮绑定 Agent/Runtime，换目标复用同一 `conversationId` 会被拒绝。
+- 权限与队列：`in_place`（固定选择或“自动”策略在非 Git 目录选中）要求全局 `allowInPlace`（默认 `true`）且每轮执行前先弹确认（全局 `allowInPlace=false` 时后端返回 `in_place_disabled`，界面直接提示开启 `allowInPlace` 或改用 `worktree`，不弹无效的单次确认框；`allowInPlace=true` 但未确认时返回 `in_place_confirmation_required` 才弹确认框），后端无授权预检不写 Run、不占幂等键；`isolated-autonomous` 在宿主未全局放开时确认一次。网络结果未知的「重试」沿用同一 `requestId`，失败轮「重新发送」以原用户文本排入队尾且不清输入框草稿。离线 Runtime 允许入队并提示排队，queued 轮和 running 轮可分别取消/停止；归档智能体只读历史并可恢复。
+- 执行连续性：同会话 FIFO 串行、同会话最多一个活跃轮；认领时按最新可用 `provider_session_id` 与运行时 `resume` 能力解析续跑，不支持时降级新会话并显示 `fresh-fallback` 提示。历史 `process_cleanup_confirmed=0` 在进程检查确认死亡前阻止下一轮启动。worktree 会话后续轮复用首轮 worktree 并重新校验 `stateDir/worktrees` 边界，保留未提交修改；`diff_summary` 是相对首轮基准的会话累计变更（Chat 面板不将其显示成单轮增量）。无 Issue Run 不写 Issue 评论/活动/状态或失败 Inbox，不启动 Issue Bridge；Chat 不自动重试。
+- 数据刷新与消息展示：Chat hooks 复用 Shell 唯一全局事件源，按 `run.*` outbox 失效 `['runs']` 根查询缓存，不创建 per-run EventSource 或 `events.pull` 轮询器。`chat.history` 每轮默认最多 500 条事件并提供 `omittedEvents`，可在界面「加载完整过程」按需分页补齐。`ChatView`/`ChatComposer` 支持 delta+final 去重、工具 `callId` 配对、思考折叠、Markdown、底部跟随/回到底部及中文输入法组合保护。
+- **回滚前置要求**：回滚到不含本变更的旧版本前，必须先取消所有 `trigger_type='chat'` 的 `queued`/`dispatched`/`running` Run 并确认进入终态（清理未确认时也要确认子进程已退出），否则旧版 `finalize` 会在无 Issue Run 上触发 `issue_not_found`。详见 OpenSpec 变更的 `Migration Plan`。
 
 复现命令：
 - `npm run test:e2e:p8`：自管理隔离 `DSH_HOME`、全新 `multica-dev` profile 安装、五个 fake CLI 的完整 Web 闭环、ToolView 与 Host 重启验收。
 - `npm run test:e2e:host-run`：自管理隔离 `DSH_HOME` 的单 Provider fake CLI Host Run、Inbox triage 和重启持久化验收。
+- `npm run test:e2e:chat`：自管理隔离 `DSH_HOME` 的真实 DSH Host + fake Claude CLI 直接对话闭环，验证 `chat.send`/`chat.history`/`chat.threads`、跨轮 resume、会话 FIFO、queued 取消以及无 Issue 评论/活动/Inbox 污染。
 - `npm run test:e2e:issue-execution`：真实 Host + fake CLI 验证自动 queued/running/completed、latestRun 五列、未分配后分派、手动 coalesced、blocker/终态拒绝和离线恢复；以 release-file 控制完成时机，全程不调用真实外部模型。
 - `npm run test:e2e:team-polish`：使用隔离 DSH_HOME、预置在线 Runtime 和带 low/high 的模型目录，验证 Agent Modal 创建/编辑、推理等级持久化、未保存取消/放弃、归档取消/确认/恢复、三人 Squad 编组与成员/leader 调整，以及 Members 本机指引跳转；通过真实 Host 查询核对数据，不调用外部模型或安装 Runtime。
 - `npm run test:e2e:workspace`：使用隔离 DSH_HOME 验证 fresh `default`、旧内置默认重启升级、UI 创建与切换失败单次创建、仅重试切换、返回 default 和 reload 持久化；通过 Host 与 SQLite 核对 ID/slug、owner、独立计数器和通知偏好，不调用外部模型。
-- `npm run test:e2e:workbench`：在隔离 DSH Web + Chrome 中验证 720px 面板断点、描述草稿、焦点边界、确认弹窗、主操作、字体和 Runtime 状态。完整矩阵调用 `runVisualCheck({ requireMatrixPass: true, reportName: 'workbench-usability' })`，截图在 `.cache/e2e/visual/`，文件名形如 `workbench-usability-issues-light-en-900.png`。
+- `npm run test:e2e:alignment`：隔离 DSH Web + Chrome + 固定 API fixture，在 1280/640/375 三档实测页面与弹窗控件坐标（左右基线、同行等高、并排字段顶缘、复选框尺寸、遮罩边界、窄屏转录标题行数），结果写 `.cache/e2e/alignment/alignment.json`，不调用模型。
+- `MULTICA_RUN_REAL_AGENT_SMOKE=1 npm run smoke:kimi:team -- --authorize`：真实 DSH Host + 真实 Kimi CLI 的团队用例，结果写 `.cache/e2e/kimi-team/result.json`；消耗账户额度。
+- `npm run test:e2e:workbench`：在隔离 DSH Web + Chrome 中运行交互矩阵（`scripts/visual-check.mjs --interactions`），覆盖既有焦点/主操作/Runtime 状态检查、打磨专项（Modal inset、归档失败重试、Inbox 未选中布局、related-link 边框等）以及 `polish-complete-matrix`（20 组深浅主题 × 中英文 × 375/520/640/900/1280px × 每组 8 场景）。报告写入 `.cache/e2e/visual/visual-interactions.json`，失败截图写入同目录；全量 14 场景视觉截图矩阵可另调 `runVisualCheck({ requireMatrixPass: true })`。
 - `npm run test:e2e:desktop`：自管理隔离桌面 Electron 的插件安装与 P8 闭环验收。
 - `npm run test:process-audit`：默认测试进程哨兵审计。
-- `npm run test:e2e`、`test:e2e:issues`、`test:e2e:inbox`、`test:e2e:runs` 是历史脚本，需外部显式提供 `DSH_WEB_URL`，部分旧一级侧栏选择器尚未按 P8 顶部导航重跑基线，本轮未将其作为验收证据。
+- `npm run test:e2e:runs`：运行转录弹窗与 1280/375 布局验收脚本；默认自启隔离 DSH harness（新构建进临时 bundle），也可通过外部显式传入 `DSH_WEB_URL` 指向已运行实例。
+- `npm run test:e2e`、`test:e2e:issues`、`test:e2e:inbox` 是历史脚本，需外部显式提供 `DSH_WEB_URL`，部分旧一级侧栏选择器尚未按 P8 顶部导航重跑基线，本轮未将其作为验收证据。
 
 ### 通知默认行为
 
@@ -55,7 +105,7 @@ Squad 由本机 Agent 组成，创建/编辑使用统一 Modal 与 MultiSelect�
 
 Members 提供本机配置指引：准备受支持 CLI → Runtimes 检测/修复 → Agents 创建绑定 → 任务分派，并展示真实 Runtime 状态与分区跳转。当前版本不支持其他机器注册或连接 Runtime，没有远程地址、token、邀请或在线状态。
 
-权限模式分为默认 CLI 审批和隔离 worktree 自主写入。自主写入需要配置允许并进入 Run 审计；in-place 必须额外允许且每次启动、重试都重新确认。默认 Git worktree 不自动 merge 或 push。
+权限模式分为默认 CLI 审批和隔离 worktree 自主写入。自主写入需要配置允许并进入 Run 审计；in-place 默认允许（`allowInPlace`），每次启动、重试都重新确认。智能体工作目录默认“自动”：Git 目录用 worktree，其他目录用 in-place；worktree 不自动 merge 或 push。
 
 ### Agent Bridge
 
@@ -116,7 +166,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 | `enabledProviders` / `providerPaths` | 五种 CLI（`claude,codex,antigravity,kimi,dsh`）/ `{}` | 只检测指定 CLI；`antigravity` 默认可执行名为 `agy`；路径覆盖必须是不含参数、无前导 `-` 的绝对可执行路径 |
 | `dshProfileBundle` | `''` | 可选的 DeepSeek runtime bundle 默认候选；默认空表示绝不提供安装来源。它不会在扫描或启动时自动触发安装，只作为显式确认安装时的缺省候选 |
 | `globalMaxConcurrentRuns` / `runtimeMaxConcurrentRuns` / `agentMaxConcurrentRuns` | `6` / `3` / `2` | 全局、新 Runtime 和新 Agent 的并发额度 |
-| `allowInPlace` / `isolatedAutonomy` | `false` / `false` | 原目录与隔离自主写入的独立安全开关 |
+| `allowInPlace` / `isolatedAutonomy` | `true` / `false` | 原目录与隔离自主写入的独立安全开关 |
 | `eventPollMs` / `hiddenEventPollMs` | `1000` / `5000` | Host 随事件响应下发给 Client 的活跃/隐藏轮询间隔 |
 | `eventBatchLimit` / `runEventMaxBytes` | `200` / `262144` | 事件批次和单 RunEvent 的硬上限 |
 | `runtimeProbeIntervalMs` | `120000` | Runtime 定期检测间隔；Team 页可手工立即检测 |

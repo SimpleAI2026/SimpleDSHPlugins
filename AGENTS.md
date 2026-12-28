@@ -84,6 +84,8 @@ delta 合入 `openspec/specs/`。
 - `openspec/changes/integrate-motion-anything-plugin/` ← `docs/motion-anything-plugin-feasibility.md` / `MotionAnythingPlugin/` / 留档 `thirdparty/motion-anything`
 - `openspec/changes/integrate-simplephoto-webmcp-plugin/` ← `docs/simplephoto-plugin-feasibility.md` / `SimplePhotoPlugin/` / submodule `thirdparty/simplephoto`
 - `openspec/changes/integrate-mycreator-plugin/` ← `MyCreatorPlugin/` / 留档 `thirdparty/dsh-mote-media`、`dsh-game-studio`、`oh-story-dsh`
+- `openspec/changes/polish-multica-ui-and-agent-chat/` ← `MulticaPlugin/`（界面间距/布局/边框美化、通用 Chat/Modal 与公共组件复用、智能体与运行时详情直接对话）
+- `openspec/changes/polish-multica-select-controls/` ← `MulticaPlugin/`（全部单选下拉原生内核与定制 chevron 收口、密度档位/字号/箭头安全区、各容器与表单对齐）
 
 
 ## 4. 插件开发速查（事实来自 docs，非发明）

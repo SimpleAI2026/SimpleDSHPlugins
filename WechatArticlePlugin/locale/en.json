@@ -1,0 +1,21 @@
+{
+  "panel": {
+    "title": "WeChat Article",
+    "returnToChat": "Back to Chat"
+  },
+  "toolbar": {
+    "new": "New",
+    "open": "Open",
+    "save": "Save",
+    "saveAs": "Save As",
+    "copy": "Copy for WeChat",
+    "export": "Export HTML",
+    "check": "Check"
+  },
+  "theme": {
+    "label": "Theme",
+    "primaryColor": "Primary Color",
+    "fontSize": "Font Size",
+    "footnote": "Link Footnotes"
+  }
+}

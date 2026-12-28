@@ -3,18 +3,21 @@ import { appendOutbox } from '../../db/outbox.ts';
 import type { HostDatabase } from '../../db/transaction.ts';
 import type { RunView } from './repository.ts';
 import type { RunService } from './service.ts';
+import { LocalProcessInspector, type ProcessInspector } from '../../agent/process-inspector.ts';
 
 interface SchedulerOptions {
   globalMaxConcurrentRuns: number;
   onClaim: (run: RunView) => Promise<void>;
   tickIntervalMs?: number;
   onError?: (cause: unknown) => void;
+  processInspector?: ProcessInspector;
 }
 
 export class RunScheduler {
   private readonly runs: RunService;
   private readonly host: HostDatabase;
   private readonly options: SchedulerOptions;
+  private readonly processInspector: ProcessInspector;
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly pending = new Set<Promise<void>>();
   private activeTick: Promise<number> | null = null;
@@ -24,12 +27,35 @@ export class RunScheduler {
     this.runs = runs;
     this.host = host;
     this.options = options;
+    this.processInspector = options.processInspector ?? new LocalProcessInspector();
+  }
+
+  private async settleVerifiedCleanup(workspaceId: string, triggerId: string): Promise<boolean> {
+    const staleIds = this.host.read((db) => (db.prepare(`SELECT id FROM runs
+      WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND process_cleanup_confirmed=0 ORDER BY created_at ASC,id ASC`)
+      .all(workspaceId, triggerId) as Array<{ id: string }>).map((row) => row.id));
+    if (!staleIds.length) return true;
+    for (const id of staleIds) {
+      const run = this.runs.get(workspaceId, id);
+      if (!run) continue;
+      const inspection = await this.processInspector.inspect(run);
+      if (inspection.state !== 'dead') return false;
+    }
+    await this.host.write((db) => {
+      const update = db.prepare(`UPDATE runs SET process_cleanup_confirmed=1
+        WHERE workspace_id=? AND id=? AND process_cleanup_confirmed=0`);
+      for (const id of staleIds) update.run(workspaceId, id);
+    });
+    return true;
   }
 
   private async claimNext(workspaceId?: string): Promise<RunView | null> {
     if (this.runs.repository().active().length >= this.options.globalMaxConcurrentRuns) return null;
     const candidates = this.runs.repository().queued(workspaceId);
     for (const candidate of candidates) {
+      if (candidate.triggerType === 'chat' && candidate.triggerId) {
+        if (!await this.settleVerifiedCleanup(candidate.workspaceId, candidate.triggerId)) continue;
+      }
       const claimed = await this.host.write((db) => {
         const fresh = this.runs.get(candidate.workspaceId, candidate.id);
         if (!fresh || fresh.status !== 'queued') return null;
@@ -53,7 +79,7 @@ export class RunScheduler {
             return null;
           }
         }
-        const runtime = db.prepare(`SELECT status,max_concurrent_tasks FROM runtimes WHERE id=? AND workspace_id=?`).get(fresh.runtimeId, fresh.workspaceId) as { status: string; max_concurrent_tasks: number } | undefined;
+        const runtime = db.prepare(`SELECT status,max_concurrent_tasks,capabilities_json FROM runtimes WHERE id=? AND workspace_id=?`).get(fresh.runtimeId, fresh.workspaceId) as { status: string; max_concurrent_tasks: number; capabilities_json: string } | undefined;
         if (!runtime || runtime.status !== 'online') return null;
         const agent = db.prepare('SELECT max_concurrent_tasks FROM agents WHERE id=? AND workspace_id=? AND archived_at IS NULL').get(fresh.agentId, fresh.workspaceId) as { max_concurrent_tasks: number } | undefined;
         if (!agent) return null;
@@ -66,9 +92,36 @@ export class RunScheduler {
           if (parent && ['queued', 'dispatched', 'running'].includes(parent.status)) return null;
         }
         if (fresh.workdirMode === 'in_place' && currentActive.some((run) => run.workdirMode === 'in_place' && run.workdirPath === fresh.workdirPath)) return null;
+
+        let resolvedSessionId: string | null = null;
+        let resolvedContinuity: 'new' | 'resumed' = 'new';
+        const isChat = fresh.triggerType === 'chat' && Boolean(fresh.triggerId);
+        if (isChat) {
+          const unresolvedCleanup = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
+            AND process_cleanup_confirmed=0 LIMIT 1`).get(fresh.workspaceId, fresh.triggerId!);
+          if (unresolvedCleanup) return null;
+          const activeSibling = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND id<>?
+            AND status IN ('dispatched','running') LIMIT 1`).get(fresh.workspaceId, fresh.triggerId!, fresh.id);
+          if (activeSibling) return null;
+          const earlierQueued = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND id<>?
+            AND status='queued' AND (created_at < ? OR (created_at = ? AND id < ?)) LIMIT 1`)
+            .get(fresh.workspaceId, fresh.triggerId!, fresh.id, fresh.createdAt, fresh.createdAt, fresh.id);
+          if (earlierQueued) return null;
+          const prevSession = db.prepare(`SELECT provider_session_id AS sid FROM runs
+            WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND id<>?
+              AND provider_session_id IS NOT NULL AND provider_session_id<>'' AND status IN ('completed','failed','cancelled')
+            ORDER BY created_at DESC,id DESC LIMIT 1`).get(fresh.workspaceId, fresh.triggerId!, fresh.id) as { sid: string } | undefined;
+          let canResume = false;
+          try { canResume = (JSON.parse(runtime.capabilities_json || '{}') as { resume?: unknown }).resume === true; } catch { canResume = false; }
+          if (prevSession?.sid && canResume) { resolvedSessionId = prevSession.sid; resolvedContinuity = 'resumed'; }
+        }
+
         const lease = randomUUID();
-        const result = db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`)
-          .run(lease, now, fresh.id, fresh.workspaceId);
+        const result = isChat
+          ? db.prepare(`UPDATE runs SET status='dispatched',lease=?,provider_session_id=?,continuity=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`)
+            .run(lease, resolvedSessionId, resolvedContinuity, now, fresh.id, fresh.workspaceId)
+          : db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`)
+            .run(lease, now, fresh.id, fresh.workspaceId);
         if (result.changes !== 1) return null;
         appendOutbox(db, {
           workspaceId: fresh.workspaceId,

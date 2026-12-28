@@ -922,7 +922,7 @@ test('儿童游戏 CSV 完整转换为 1000 条确定性 JSON 模板', async () 
     ['带,逗号', '第一行\r\n第二行'],
   ]);
 
-  const csv = await readFile(new URL('../../docs/儿童卡通经典小游戏提示词样例.csv', import.meta.url), 'utf8');
+  const csv = await readFile(new URL('../../docs/kids-game-prompts/儿童卡通经典小游戏提示词样例.csv', import.meta.url), 'utf8');
   const converted = convertTemplates(csv);
   const disk = JSON.parse(await readFile(new URL('../src/client/features/game/game-templates.json', import.meta.url), 'utf8'));
   assert.deepEqual(disk, converted, 'JSON 必须与 CSV 转换结果完全一致');

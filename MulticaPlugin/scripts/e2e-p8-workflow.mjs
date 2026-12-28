@@ -299,7 +299,7 @@ async function createAgentWithModelPicker(page, combo) {
   }
 
   await form.locator(`select[aria-label="${d['team.permission']}"]`).selectOption('isolated-autonomous');
-  await form.locator('.multica-form-footer button[type="submit"]').click();
+  await form.locator('.multica-modal-footer button[type="submit"]').click();
   await page.waitForFunction((name) => document.body.textContent?.includes(name), agentName, { timeout: 10000 });
   const savedAgents = await hostCall(page, 'agent.list', { includeArchived: false });
   const saved = savedAgents.find((a) => a.name === agentName);
@@ -378,7 +378,7 @@ async function runBusinessLoop(page, combo, repository) {
   await page.waitForTimeout(200);
   if (!(await transcript.innerText()).trim()) throw new Error(`${combo.name}: transcript empty`);
   await page.screenshot({ path: path.join(outDir, `run-transcript-${combo.name}.png`) });
-  await page.locator('.multica-transcript-footer button').last().click();
+  await page.locator('.multica-modal-footer button').last().click();
   await page.locator('.multica-transcript').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('.multica-issue-detail, .multica-main, .multica-body')) el.scrollTop = 0;

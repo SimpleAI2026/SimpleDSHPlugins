@@ -137,3 +137,47 @@ test('ModelDescriptor schema preserves full model IDs and reasoning efforts', ()
   assert.equal(parsed.id, 'deepseek-official/deepseek-chat');
   assert.equal(parsed.efforts[0]?.id, 'high');
 });
+
+test('0006 agent workdir migration turns in-place Agents into auto once and keeps worktree Agents and Runs', (t) => {
+  const root = temp(t);
+  const migrationsDir = path.join(findPackageRoot(), 'migrations');
+  const legacyDir = path.join(root, 'legacy-migrations');
+  mkdirSync(legacyDir, { recursive: true });
+  for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql') && name < '0006')) {
+    writeFileSync(path.join(legacyDir, file), readFileSync(path.join(migrationsDir, file), 'utf8'));
+  }
+  const stateDir = path.join(root, 'state');
+  mkdirSync(stateDir, { recursive: true });
+  const legacy = openDatabase({ stateDir, migrationsDir: legacyDir });
+  const now = new Date().toISOString();
+  const workspaceId = crypto.randomUUID();
+  const memberId = crypto.randomUUID();
+  const runtimeId = crypto.randomUUID();
+  legacy.prepare('INSERT INTO workspaces (id,name,slug,created_at,updated_at) VALUES (?,?,?,?,?)').run(workspaceId, 'Legacy', 'legacy', now, now);
+  legacy.prepare('INSERT INTO members (id,workspace_id,user_id,role,name,created_at) VALUES (?,?,?,?,?,?)').run(memberId, workspaceId, 'local', 'owner', 'Owner', now);
+  legacy.prepare('INSERT INTO runtimes (id,workspace_id,machine_id,machine_name,provider,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').run(runtimeId, workspaceId, 'm', 'Local', 'claude', 'online', now, now);
+  const insertAgent = legacy.prepare(`INSERT INTO agents (id,workspace_id,owner_member_id,name,runtime_id,workdir_mode,permission_mode,archived_at,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  insertAgent.run('in-place', workspaceId, memberId, 'In place', runtimeId, 'in_place', 'default', null, now, now);
+  insertAgent.run('archived', workspaceId, memberId, 'Archived', runtimeId, 'in_place', 'default', now, now, now);
+  insertAgent.run('worktree', workspaceId, memberId, 'Worktree', runtimeId, 'worktree', 'default', null, now, now);
+  legacy.prepare(`INSERT INTO runs (id,workspace_id,agent_id,runtime_id,status,trigger_type,prompt,workdir_mode,workdir_path,permission_mode,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run('old-run', workspaceId, 'in-place', runtimeId, 'completed', 'assigned', 'old', 'in_place', '/tmp', 'default', now, now);
+  legacy.close();
+
+  const read = (db: DatabaseSync) => db.prepare('SELECT id,workdir_mode,workdir_auto FROM agents ORDER BY id').all().map((row) => ({ ...row }));
+  const migrated = openDatabase({ stateDir });
+  try {
+    assert.deepEqual(read(migrated), [
+      { id: 'archived', workdir_mode: 'worktree', workdir_auto: 1 },
+      { id: 'in-place', workdir_mode: 'worktree', workdir_auto: 1 },
+      { id: 'worktree', workdir_mode: 'worktree', workdir_auto: 0 },
+    ]);
+    assert.equal(scalar(migrated, `SELECT workdir_mode FROM runs WHERE id='old-run'`), 'in_place');
+    // The user pins an Agent back to in place; reopening must not migrate it again.
+    migrated.prepare(`UPDATE agents SET workdir_mode='in_place',workdir_auto=0 WHERE id='in-place'`).run();
+  } finally { migrated.close(); }
+  const again = openDatabase({ stateDir });
+  try { assert.deepEqual(read(again)[1], { id: 'in-place', workdir_mode: 'in_place', workdir_auto: 0 }); }
+  finally { again.close(); }
+});

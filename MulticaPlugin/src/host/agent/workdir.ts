@@ -1,9 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { RevisionConflictError, type HostDatabase } from '../db/transaction.ts';
 import { appendOutbox } from '../db/outbox.ts';
 import type { RunView } from '../modules/run/repository.ts';
-import { endManagedStdin, spawnManagedProcess } from './process.ts';
+import { buildChildEnvironment, endManagedStdin, spawnManagedProcess } from './process.ts';
 
 export class WorkdirError extends Error {
   readonly code: string;
@@ -98,6 +99,49 @@ function parseNumstat(value: Buffer): WorkdirSummary {
   return summary;
 }
 
+export type WorkdirDetection =
+  | { mode: 'worktree' | 'in_place' }
+  | { blocked: 'local_directory_required' | 'workdir_detection_failed' };
+
+function hasGitMarker(directory: string): boolean {
+  for (let current = directory; ; current = path.dirname(current)) {
+    if (existsSync(path.join(current, '.git'))) return true;
+    if (path.dirname(current) === current) return false;
+  }
+}
+
+/**
+ * Picks the mode of an `auto` Agent when a Run is created. Synchronous because Run creation happens inside a
+ * SQLite transaction. Unexpected Git errors block the Run so that it never writes in place by accident.
+ */
+export function detectWorkdirMode(directory: string, options: { gitExecutable?: string; timeoutMs?: number } = {}): WorkdirDetection {
+  let resolved: string;
+  try {
+    resolved = canonicalDirectory(directory);
+  } catch {
+    return { blocked: 'local_directory_required' };
+  }
+  if (!hasGitMarker(resolved)) return { mode: 'in_place' };
+
+  const run = (args: string[]) => spawnSync(options.gitExecutable ?? 'git', ['-C', resolved, ...args], {
+    encoding: 'utf8', env: buildChildEnvironment(), shell: false, timeout: options.timeoutMs ?? 5000, windowsHide: true,
+  });
+  const failed: WorkdirDetection = { blocked: 'workdir_detection_failed' };
+
+  // --show-toplevel also rejects directories that are not inside a work tree, such as `.git` itself.
+  const location = run(['rev-parse', '--show-toplevel', '--show-prefix']);
+  if (location.error || location.status !== 0) return failed;
+  const head = run(['rev-parse', '--verify', '-q', 'HEAD']);
+  if (head.error || (head.status !== 0 && head.status !== 1)) return failed;
+  if (head.status === 1) return { mode: 'in_place' };
+
+  const prefix = location.stdout.split('\n')[1] ?? '';
+  if (!prefix) return { mode: 'worktree' };
+  const tracked = run(['rev-parse', '--verify', '-q', `HEAD:${prefix}`]);
+  if (tracked.error || (tracked.status !== 0 && tracked.status !== 1)) return failed;
+  return { mode: tracked.status === 0 ? 'worktree' : 'in_place' };
+}
+
 export class WorkdirService {
   private readonly host: HostDatabase;
   private readonly stateDir: string;
@@ -129,6 +173,32 @@ export class WorkdirService {
   async prepare(run: RunView, confirmation: { inPlace?: boolean } = {}): Promise<PreparedWorkdir> {
     const existing = this.existing(run.workspaceId, run.id);
     if (existing) return existing;
+    if (run.triggerType === 'chat' && !run.issueId && run.triggerId && run.workdirMode === 'worktree') {
+      const first = this.host.db.prepare(`SELECT rw.original_path,rw.actual_path,rw.base_commit,rw.branch
+        FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+        WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=? AND rw.mode='worktree'
+        ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`)
+        .get(run.workspaceId, run.triggerId) as { original_path: string; actual_path: string; base_commit: string | null; branch: string | null } | undefined;
+      if (first) {
+        if (!existsSync(first.actual_path)) {
+          throw new WorkdirError('conversation_workdir_missing', `Conversation worktree no longer exists: ${first.actual_path}`, false);
+        }
+        const actualPath = canonicalDirectory(first.actual_path);
+        const managedRoot = realpathSync(path.join(this.stateDir, 'worktrees'));
+        const relative = path.relative(managedRoot, actualPath);
+        if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+          throw new WorkdirError('unsafe_workdir', `Conversation worktree escapes managed root: ${actualPath}`, false);
+        }
+        return await this.record(run, {
+          originalPath: canonicalDirectory(first.original_path),
+          actualPath,
+          mode: 'worktree',
+          baseCommit: first.base_commit,
+          branch: first.branch,
+          authorized: false,
+        });
+      }
+    }
     const originalPath = canonicalDirectory(run.workdirPath);
     if (run.workdirMode === 'in_place') {
       if (!this.allowInPlace || !confirmation.inPlace) {

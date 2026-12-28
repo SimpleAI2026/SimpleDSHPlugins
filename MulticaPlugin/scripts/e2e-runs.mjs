@@ -4,9 +4,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openMultica } from './e2e-helpers.mjs';
+import { startHarness } from './visual-check.mjs';
 
-const baseUrl = process.env.DSH_WEB_URL;
-if (!baseUrl) throw new Error('DSH_WEB_URL is required');
+let harness = null;
+let baseUrl = process.env.DSH_WEB_URL;
+if (!baseUrl) {
+  harness = await startHarness();
+  baseUrl = harness.serverUrl;
+}
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const output = path.join(root, '.cache/e2e');
 mkdirSync(output, { recursive: true });
@@ -53,6 +58,11 @@ async function mockApi(route) {
   if (action === 'issue.activity' || action === 'attachment.list' || action === 'project.list' || action === 'label.list') return respond(route, []);
   if (action === 'assignee.list') return respond(route, [{ id: agentId, name: 'Builder', type: 'agent' }]);
   if (action === 'inbox.count') return respond(route, { unread: 0 });
+  if (action === 'inbox.list') return respond(route, { items: [], total: 0, nextCursor: null });
+  if (action === 'runtime.list') return respond(route, [{ id: runtimeId, workspaceId, machineId: 'synthetic-machine', machineName: 'Synthetic Mac', provider: 'claude', executablePath: '/fake/claude', cliVersion: '1.0.0', status: 'online', capabilities: { structuredEvents: true, resume: true, steering: true, modelCatalog: true, interrupt: true }, models: [], modelCatalog: { items: [] }, modelError: null, modelCatalogStatus: 'ready', queuedRuns: 0, activeRuns: 1, workload: 'working' }]);
+  if (action === 'squad.list' || action === 'member.list') return respond(route, []);
+  if (action === 'chat.threads') return respond(route, { threads: [] });
+  if (action === 'chat.history') return respond(route, { conversationId: payload.conversationId, runs: [], eventsByRun: {} });
   if (action === 'run.list') return respond(route, [run]);
   if (action === 'run.events') return respond(route, events.filter((event) => event.sequence > Number(payload.afterSequence ?? 0)));
   if (action === 'events.pull') return respond(route, { events: [], nextSeq: 0, reset: false, hasMore: false });
@@ -65,6 +75,10 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
 await page.route('**/api/multica', mockApi);
+await page.addInitScript(() => {
+  window.localStorage.setItem('multica.locale.v1', 'en');
+  window.localStorage.setItem('multica.area.v1', 'issues');
+});
 const cdp = await page.context().newCDPSession(page);
 const screenshots = [];
 const layouts = [];
@@ -80,7 +94,7 @@ try {
     await page.setViewportSize({ width, height: width === 375 ? 720 : 900 });
     const layout = await page.evaluate(() => {
       const modal = document.querySelector('.multica-modal')?.getBoundingClientRect();
-      const footer = document.querySelector('.multica-transcript-footer')?.getBoundingClientRect();
+      const footer = document.querySelector('.multica-modal-footer')?.getBoundingClientRect();
       return {
         viewport: window.innerWidth,
         height: window.innerHeight,
@@ -99,7 +113,7 @@ try {
     await page.screenshot({ path: path.join(output, screenshot) });
     screenshots.push(screenshot);
   }
-  await page.locator('.multica-transcript-footer').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.locator('.multica-modal-footer').getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.multica-transcript').waitFor({ state: 'detached' });
   if (cancelCalls.length !== 0) throw new Error('Closing the transcript cancelled the Run');
   if (errors.length) throw new Error(`Browser errors: ${errors.join('\n')}`);
@@ -111,4 +125,5 @@ try {
   throw cause;
 } finally {
   await browser.close();
+  if (harness) await harness.stop();
 }

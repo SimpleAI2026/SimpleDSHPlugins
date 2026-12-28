@@ -1,10 +1,10 @@
 # Star500Plugin — 精选插件
 
-「精选插件」是一个 DeepSeek Harness（DSH）插件，提供三个独立榜单。默认的「精选插件」收录 **GitHub Stars > 500** 的 DSH 插件（当前 204 个）；只读的「Skill 市场」和「MCP 市场」分别收录 **GitHub Stars > 1,000** 的 1,581 个 Skill 仓库和 634 个 MCP 仓库，各自提供 100 个主题标签筛选。
+「精选插件」是一个 DeepSeek Harness（DSH）插件，提供四个一级页签：默认的「精选插件」收录 **GitHub Stars > 500** 的 DSH 插件（当前 204 个）；只读的「Skill 市场」和「MCP 市场」分别收录 **GitHub Stars > 1,000** 的 1,581 个 Skill 仓库和 634 个 MCP 仓库（各 100 个主题标签）；「模型排行」使用 Apache ECharts 离线展示多来源模型排行与领域分布。
 
 - 包名：`dsh-star500-plugin`
 - 界面名称：精选插件
-- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)、[`polish-star500-market-visuals`](../openspec/changes/polish-star500-market-visuals/proposal.md)
+- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)、[`polish-star500-market-visuals`](../openspec/changes/polish-star500-market-visuals/proposal.md)、[`add-star500-model-leaderboard-charts`](../openspec/changes/add-star500-model-leaderboard-charts/proposal.md)
 
 ## 展示内容
 
@@ -31,7 +31,7 @@
 - 搜索：按插件名称或简介匹配，不区分大小写，可与用途和市场分类叠加；
 - 匹配数旁可分别移除已选用途和分类；没有匹配时可清除搜索与筛选，不重置当前标签页或视图。
 - 「返回对话」按钮；
-- 副标题末尾的「更新时间：2026-12-21 17:03」。CSV 与内置数据都没有记录快照时间，这里取 `docs/dsh-star-top500-2026-12-21.csv` 的文件修改时间 2026-12-21 17:03:06（北京时间），精确到分钟，写入 `src/data/curated.json` 的 `updatedAt`。
+- 副标题末尾的「更新时间：2026-12-21 17:03」。CSV 与内置数据都没有记录快照时间，这里取 `docs/dsh-star-plugins/dsh-star-top500-2026-12-21.csv` 的文件修改时间 2026-12-21 17:03:06（北京时间），精确到分钟，写入 `src/data/curated.json` 的 `updatedAt`。
 
 按需求不做：插件图片/截图、评论、最近收录（也不显示收录日期）。
 
@@ -83,18 +83,27 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 - MCP 市场使用独立的 100 个主题，例如「网页搜索」「OCR 与 PDF」和「游戏开发」。点「更多」可按主题名称或别名查找；「无标签」只匹配没有原始 GitHub 标签的仓库。没有归到任何主题的仓库仍可通过「全部」或关键词找到。
 - 榜单只反映快照时的 GitHub Stars，不代表安全性、兼容性或当前可用性。不提供安装、配置生成、一键接入或已安装状态。
 
+## 浏览「模型排行」
+
+- 在同一面板切换到第四个页签「模型排行」（默认页签仍为「精选插件」）。首次打开时才挂载，支持左右方向键、Home 和 End 在四个页签间切换。
+- 支持按来源（Hugging Face 基准榜、Hugging Face 模型库、LMArena、Artificial Analysis、OpenRouter、GitHub 快照）、领域和具体榜单筛选，并按模型名或组织搜索；搜索保留原榜单排名，且不改写原榜单第一名概览卡片。
+- 使用 Apache ECharts（Apache-2.0 许可证，许可证与 NOTICE 随 `lib/ECHARTS-LICENSE`、`lib/ECHARTS-NOTICE` 打包发布）按需打包离线渲染横向排名条形图、领域分布图、价格与能力散点图、同来源分项热力图和历史快照对比图；运行时不请求外部排行站点或 CDN。
+- 每个图表和明细表均标注来源链接、排名依据、指标单位、来源日期（缺失时标明「来源未提供」）和北京时间抓取时间，不做跨榜或跨来源综合评分。OpenRouter 用量榜标明「用量不代表模型能力」与近似值说明，GitHub 快照标明「第三方汇总」，Hugging Face 基准索引标明「领域分组来自第三方 QuantID」。
+- **Artificial Analysis 分发说明**：`docs/model-leaderboards/model-leaderboards-2026-12-27.csv` 保留本地采集快照供参考；由于 Artificial Analysis 免费 API 条款限制公开再分发，在取得分发授权前，发布构建（`INCLUDE_ARTIFICIAL_ANALYSIS = false`）默认将该来源从打包快照 `src/data/model-leaderboards.json` 中排除，并在界面显示「Artificial Analysis 数据未随此版本分发」及原站链接。
+
 ## 数据更新
 
-三个榜单分别从本地 CSV 或 Markdown 生成，再内置到 Client bundle；打包后的插件不读取仓库中的 `docs/`，浏览时也不会取数、调用模型或查询安装状态。
+四个页签的数据分别从本地 CSV 或 Markdown 生成，再内置到 Client bundle；打包后的插件不读取仓库中的 `docs/`，浏览时也不会取数、调用模型或查询安装状态。
 
-- **精选插件**：从 `../docs/dsh-star-top500-<最新日期>.csv` 生成 [`src/data/curated.json`](src/data/curated.json)，只收录 GitHub Stars > 500 的 DSH 插件。换榜时在[生成脚本](scripts/generate-data.mjs)中记录新快照时间，并核对 [`src/data/purposes.json`](src/data/purposes.json) 的 `purposes` 词表及 `byPlugin` 映射（只为入选条目登记用途，每个 ID 至少一个已声明且不重复的标签）。精选榜单有增减时，同步核对 [安装映射](src/data/install-commands.json)；数据生成命令不改写安装映射。
-- **Skill 市场**：首版来源为 [仓库快照 CSV](../docs/skill-market-2026-12-22.csv)，由其[数据说明](../docs/skill-market-2026-12-22.md#数据读取)记录的读取时间是 **2026-12-22 20:59（北京时间）**。只收录 GitHub Stars > 1,000 的仓库，保留 CSV 原排名、简介及原始标签。更新时把新的七列 CSV 放入 `docs/`，在[生成脚本](scripts/generate-data.mjs)中显式更新 `SKILL_SOURCE` 和 `SKILL_UPDATED_AT`，不按文件日期自动切换，也不从网络补数。源 CSV 与生成的 [`src/data/skill-repositories.json`](src/data/skill-repositories.json) 同批纳入交付，让干净检出能重新生成和校验。
-- **MCP 市场**：首版来自 [2026-12-23 Markdown 仓库榜单](../docs/mcp-market-2026-12-23.md#完整表格)，数据读取于 **2026-12-23 11:44（北京时间）**。更新时保留六列表头，将新版 Markdown 放入 `docs/`，在[生成脚本](scripts/generate-data.mjs)中显式更新 `MCP_SOURCE`、`MCP_UPDATED_AT`，重新生成 [MCP 快照](src/data/mcp-repositories.json)。榜单不是全量：首版仍有 61,394 个 Glama 条目未查到 GitHub 信息，MCP Market 未获取到数据。
+- **精选插件**：从 `../docs/dsh-star-plugins/dsh-star-top500-<最新日期>.csv` 生成 [`src/data/curated.json`](src/data/curated.json)，只收录 GitHub Stars > 500 的 DSH 插件。换榜时在[生成脚本](scripts/generate-data.mjs)中记录新快照时间，并核对 [`src/data/purposes.json`](src/data/purposes.json) 的 `purposes` 词表及 `byPlugin` 映射（只为入选条目登记用途，每个 ID 至少一个已声明且不重复的标签）。精选榜单有增减时，同步核对 [安装映射](src/data/install-commands.json)；数据生成命令不改写安装映射。
+- **Skill 市场**：首版来源为 [仓库快照 CSV](../docs/skill-market/skill-market-2026-12-22.csv)，由其[数据说明](../docs/skill-market/skill-market-2026-12-22.md#数据读取)记录的读取时间是 **2026-12-22 20:59（北京时间）**。只收录 GitHub Stars > 1,000 的仓库，保留 CSV 原排名、简介及原始标签。更新时把新的七列 CSV 放入 `docs/skill-market/`，在[生成脚本](scripts/generate-data.mjs)中显式更新 `SKILL_SOURCE` 和 `SKILL_UPDATED_AT`，不按文件日期自动切换，也不从网络补数。源 CSV 与生成的 [`src/data/skill-repositories.json`](src/data/skill-repositories.json) 同批纳入交付，让干净检出能重新生成和校验。
+- **MCP 市场**：首版来自 [2026-12-23 Markdown 仓库榜单](../docs/mcp-market/mcp-market-2026-12-23.md#完整表格)，数据读取于 **2026-12-23 11:44（北京时间）**。更新时保留六列表头，将新版 Markdown 放入 `docs/mcp-market/`，在[生成脚本](scripts/generate-data.mjs)中显式更新 `MCP_SOURCE`、`MCP_UPDATED_AT`，重新生成 [MCP 快照](src/data/mcp-repositories.json)。榜单不是全量：首版仍有 61,394 个 Glama 条目未查到 GitHub 信息，MCP Market 未获取到数据。
+- **模型排行**：首版来自 [模型排行主 CSV](../docs/model-leaderboards/model-leaderboards-2026-12-27.csv)（完整快照 700 条、72 个榜单；当前发布构建排除 Artificial Analysis 后打包 620 条、65 个榜单）与 [Hugging Face 基准索引 CSV](../docs/model-leaderboards/model-leaderboards-hf-benchmarks-2026-12-27.csv)（66 个基准），说明文档见 [`docs/model-leaderboards/model-leaderboards-2026-12-27.md`](../docs/model-leaderboards/model-leaderboards-2026-12-27.md)。手动更新时，在 `docs/model-leaderboards/` 新增带日期的数据文件，在[生成脚本](scripts/generate-data.mjs)中显式更新 `MODEL_LEADERBOARDS_SOURCE`、`MODEL_HF_BENCHMARKS_SOURCE` 和 `MODEL_SNAPSHOT_DATE`，运行 `npm run data` 与 `npm run verify` 检查差异后随插件版本发布。
 - **主题词表**：[Skill 词表](src/data/skill-topics.json)和 [MCP 词表](src/data/mcp-topics.json)分别维护。用去首尾空白、不区分大小写的完整别名归类；改词表时保留稳定 ID 并核对含义。`data:check` 要求每份词表恰好 100 项，拒绝重名和冲突别名；Skill 每个主题至少匹配 1 个仓库，MCP 每个主题至少匹配 3 个，且不设通用「MCP」主题。
 
 ```sh
-npm run data         # 本地生成三份快照
-npm run data:check   # 重算并比对三份快照，再校验两份主题词表
+npm run data         # 本地生成四份快照
+npm run data:check   # 重算并比对四份快照，再校验两份主题词表
 npm run build
 ```
 
@@ -103,3 +112,16 @@ npm run build
 ```sh
 npm run verify   # data:check + typecheck + check:build + check:bundle + test
 ```
+
+## 模型排行（四源加权综合榜）
+
+「模型排行」页签不再按各开源榜单分块罗列，而是基于 **Artificial Analysis、LMArena、OpenRouter、GitHub 快照** 四家最新数据（2026-12-27 快照）经统一实体对齐（含推理档位区分）、P5–P95 截断归一化与加权计算，输出 6 个仿 Artificial Analysis 风格与配色的综合分栏：
+
+1. **综合智能（Intelligence）**：AA 45% + LMArena 30% + GitHub 快照 15% + OpenRouter 10%
+2. **编码与工程（Coding & Engineering）**：AA 45% + LMArena 30% + OpenRouter 15% + GitHub 快照 10%
+3. **智能体（Agentic）**：AA 45% + LMArena 30% + GitHub 快照 15% + OpenRouter 10%
+4. **成本与性价比（Cost & Value）**：AA 50% + OpenRouter 50%（附智能 vs 成本帕累托散点图）
+5. **速度与延迟（Speed & Latency）**：AA 60% + OpenRouter 40%
+6. **上下文与特性（Context Window & Openness）**：AA 与 OpenRouter 客观规格交叉核验
+
+> **许可提示（`distributionMode: "local-personal-only"`）**：当前本地构建包含通过本机浏览器渲染与截图抓取的 Artificial Analysis 数据（截图留证位于 `docs/model-leaderboards/snapshots/aa-2026-12-27/`），仅限本机个人 DSH 使用，不得公开推送或上架插件市场。如需公开分发，请切换为 3 源公开合规模式（排除 AA 受限数据）或另行取得 Artificial Analysis 书面再分发授权。

@@ -1,6 +1,6 @@
 {
   "name": "dsh-multica-plugin",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "description": "Multica workspace, issues, inbox, teams, and managed coding-agent runs for DeepSeek Harness.",
@@ -53,6 +53,7 @@
     "test:e2e:inbox-polish": "node scripts/e2e-inbox-polish.mjs",
     "test:e2e:runs": "node scripts/e2e-runs.mjs",
     "test:e2e:host-run": "node scripts/e2e-host-run.mjs",
+    "test:e2e:chat": "node scripts/e2e-chat.mjs",
     "test:e2e:issue-execution": "node scripts/e2e-issue-execution.mjs",
     "test:e2e:team": "node scripts/e2e-team.mjs",
     "test:e2e:team-polish": "node scripts/e2e-team-polish.mjs",
@@ -74,7 +75,9 @@
     "smoke:kimi": "node scripts/real-kimi-smoke.mjs",
     "smoke:dsh": "node scripts/real-dsh-smoke.mjs",
     "test:e2e:p8": "node scripts/e2e-p8-workflow.mjs",
-    "test:process-audit": "node scripts/audit-test-processes.mjs"
+    "test:process-audit": "node scripts/audit-test-processes.mjs",
+    "test:e2e:alignment": "node scripts/alignment-check.mjs",
+    "smoke:kimi:team": "node scripts/real-kimi-team-e2e.mjs"
   },
   "dsh": {
     "bundle": {
@@ -91,18 +94,18 @@
     }
   },
   "engines": {
-    "dsh": ">=0.3.0-rc.5 <0.4.0-0",
+    "dsh": ">=0.3.0-rc.5 <0.5.0-0",
     "node": ">=24.22.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.2.1",
-    "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.5 <0.4.0-0",
-    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.5 <0.4.0-0",
-    "@deepseek-ai/dsh-client-ui-layout": ">=0.3.0-rc.5 <0.4.0-0",
-    "@deepseek-ai/dsh-client-ui-tool": ">=0.3.0-rc.5 <0.4.0-0",
-    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.5 <0.4.0-0",
-    "@deepseek-ai/dsh-jobs": ">=0.3.0-rc.5 <0.4.0-0",
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.5 <0.4.0-0",
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-client-ui-tool": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-jobs": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.5 <0.5.0-0",
     "@deepseek-ai/schemastery": "^3.20.0"
   },
   "dependencies": {
@@ -114,15 +117,15 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.1",
-    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-layout": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-tool": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-credentials": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-jobs": "0.3.0-rc.5",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.5",
-    "@deepseek-ai/schemastery": "3.20.0",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-client-connection": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-layout": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-tool": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-jobs": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "3.21.0",
     "@playwright/test": "1.58.2",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.0.0",

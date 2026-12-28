@@ -140,7 +140,7 @@ __export(index_exports, {
   name: () => name2
 });
 module.exports = __toCommonJS(index_exports);
-var import_react33 = require("react");
+var import_react39 = require("react");
 
 // node_modules/@tanstack/react-query/build/modern/IsRestoringProvider.js
 var React = __toESM(require("react"), 1);
@@ -3796,7 +3796,7 @@ function useInfiniteQuery(options, queryClient) {
 }
 
 // src/client/app/MulticaShell.tsx
-var import_react31 = require("react");
+var import_react37 = require("react");
 
 // src/client/api/multica-data.ts
 var import_react = require("react");
@@ -23845,13 +23845,13 @@ function AppShellProvider({ children }) {
 }
 
 // .cache/multica-client/packages/views/issues/surface/issue-surface.tsx
-var import_react16 = require("react");
+var import_react19 = require("react");
 
 // src/client/ui/Button.tsx
 var import_react3 = require("react");
 var import_jsx_runtime4 = require("react/jsx-runtime");
-var Button = (0, import_react3.forwardRef)(function Button2({ variant = "secondary", busy = false, disabled, className = "", children, type = "button", ...props }, ref) {
-  const classes = ["multica-btn", `multica-btn-${variant}`, className].filter(Boolean).join(" ");
+var Button = (0, import_react3.forwardRef)(function Button2({ variant = "secondary", size = "md", busy = false, disabled, className = "", children, type = "button", ...props }, ref) {
+  const classes = ["multica-btn", `multica-btn-${variant}`, `multica-btn-${size}`, className].filter(Boolean).join(" ");
   return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { ref, type, className: classes, disabled: disabled || busy, "aria-busy": busy || void 0, ...props, children: [
     busy ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "multica-btn-spinner", "aria-hidden": "true" }) : null,
     /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "multica-btn-label", children })
@@ -23888,6 +23888,30 @@ function UiIcon({ name: name3, size = 16 }) {
     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("circle", { cx: "10", cy: "10", r: "7" }),
     /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M10 9v5M10 6.2v.2" })
   ] });
+  if (name3 === "chevron-down") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "m5 7.5 5 5 5-5" }) });
+  if (name3 === "send") return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "m3.5 10 13-6-3.2 12-3-4.2-6.8-1.8Z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "m10.3 11.8 6.2-7.8" })
+  ] });
+  if (name3 === "stop") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("rect", { x: "5", y: "5", width: "10", height: "10", rx: "1.5" }) });
+  if (name3 === "thinking") return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("circle", { cx: "10", cy: "10", r: "7" }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M7 10h.2M10 10h.2M13 10h.2" })
+  ] });
+  if (name3 === "tool") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M12.5 4a4 4 0 0 0-5 5l-4 4 2.5 2.5 4-4a4 4 0 0 0 5-5l-2.5 2.5-2.5-2.5L12.5 4Z" }) });
+  if (name3 === "copy") return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("rect", { x: "6.5", y: "6.5", width: "9", height: "10", rx: "1.5" }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H5" })
+  ] });
+  if (name3 === "expand") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M11 4h5v5M16 4l-5 5M9 16H4v-5M4 16l5-5" }) });
+  if (name3 === "priority-urgent") return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("svg", { ...common, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M10 3.5 17 16H3L10 3.5Z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M10 8v3.5M10 14v.2" })
+  ] });
+  if (name3 === "priority-high") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M5 15V10M10 15V5M15 15V3" }) });
+  if (name3 === "priority-medium") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M5 15v-3M10 15V7M15 15V3" }) });
+  if (name3 === "priority-low") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M5 15v-2M10 15v-5M15 15V5" }) });
+  if (name3 === "priority-none") return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "M4 10h12" }) });
   return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { ...common, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "m7 5 5 5-5 5" }) });
 }
 
@@ -23986,10 +24010,7 @@ var zh_CN_default2 = {
   "shell.language.label": "界面语言",
   "shell.language.follow": "跟随 DSH",
   "shell.action.return": "返回 DSH 对话",
-  "shell.about.action": "关于 Multica",
-  "shell.about.title": "关于 Multica",
-  "shell.about.body": "Multica 工作区、任务、收件箱、团队与受管编程智能体。",
-  "shell.about.copyright": "© 2025–2026 Index Labs (Hong Kong) Limited",
+  "shell.about.copyright": "Multica · © 2025–2026 Index Labs (Hong Kong) Limited",
   "shell.area.inbox": "收件箱",
   "shell.area.issues": "任务",
   "shell.area.team": "团队",
@@ -24232,6 +24253,8 @@ var zh_CN_default2 = {
   "team.workdirMode": "工作目录策略",
   "team.worktree": "独立 Git worktree",
   "team.inPlace": "原目录（每次确认）",
+  "team.workdirAuto": "自动（Git 用 worktree，否则原目录需确认）",
+  "team.workdirAutoHint": "已提交的 Git 目录在独立 worktree 中执行，看不到未提交的改动；其他目录直接修改原文件，每次执行需确认，且不做备份。",
   "team.workdirPath": "工作目录绝对路径（可选）",
   "team.permission": "权限模式",
   "team.defaultPermission": "默认（保留 CLI 审批）",
@@ -24290,6 +24313,7 @@ var zh_CN_default2 = {
   "team.reason.runtime_unavailable": "运行时不可用",
   "team.confirmArchiveSquad": "归档后不会再向该小队分派新工作，是否继续？",
   "team.agentsTitle": "智能体",
+  "team.agentsSubtitle": "管理智能体、模型与运行环境，直接发起对话。",
   "team.workloadSummary": "{{active}} 活跃 / {{queued}} 排队",
   "team.envFormatError": "环境变量必须使用 KEY=value 格式：{{entry}}",
   "team.modelsCount_other": "{{count}} 个模型",
@@ -24334,10 +24358,13 @@ var zh_CN_default2 = {
   "run.outcome.reason.status_or_dependencies": "任务状态或阻塞关系阻止执行",
   "run.outcome.reason.permission_confirmation_required": "自主执行需要明确确认权限",
   "run.outcome.reason.in_place_confirmation_required": "原目录执行需要明确确认权限",
+  "run.outcome.reason.in_place_disabled": "原目录执行已被全局配置禁用（allowInPlace=false）。请在 DSH 插件配置中开启 allowInPlace 后重试，或将该智能体的工作目录模式改为 worktree。",
   "run.outcome.reason.local_directory_required": "请先选择工作目录再执行",
+  "run.outcome.reason.workdir_detection_failed": "无法判断工作目录是否为可用的 Git 仓库，未创建执行。请检查 Git 与仓库状态，或在智能体设置中固定工作目录策略。",
   "run.outcome.reason.runtime_unavailable": "运行时不可用，已排队工作仍保留原分派",
   "run.outcome.reason.squad_leader_unavailable": "小队负责人不可用",
   "run.outcome.reason.agent_unavailable": "智能体不可用",
+  "run.outcome.reason.conversation_target_mismatch": "该会话已绑定其他智能体或运行时，请新建对话",
   "run.outcome.reason.squad_member_unavailable": "小队成员不可用",
   "run.outcome.reason.dispatcher_unavailable": "运行调度器不可用",
   "run.outcome.reason.issue_not_found": "找不到该任务",
@@ -24428,6 +24455,7 @@ var zh_CN_default2 = {
   "run.event.usage": "用量",
   "enum.trigger.assigned": "负责人分派",
   "enum.trigger.comment": "评论触发",
+  "enum.trigger.chat": "直接对话",
   "enum.trigger.mention": "提及触发",
   "enum.trigger.manual": "手动触发",
   "enum.trigger.retry": "重试触发",
@@ -24445,6 +24473,7 @@ var zh_CN_default2 = {
   "error.code.agent_not_found": "未找到该智能体。",
   "error.code.runtime_not_found": "未找到该运行时。",
   "error.code.in_place_confirmation_required": "写入原目录需要明确确认。",
+  "error.code.in_place_disabled": "原目录执行已被全局配置禁用（allowInPlace=false），请在插件配置中开启或改用 worktree。",
   "error.code.leader_unavailable": "小队负责人不可用。",
   "error.code.model_not_found": "未找到所选模型。",
   "error.code.permission_required": "此操作需要权限确认。",
@@ -24454,6 +24483,7 @@ var zh_CN_default2 = {
   "error.code.agent_name_exists": "已有同名且未归档的智能体",
   "error.code.reasoning_effort_unavailable": "当前模型不支持所选推理等级，请选择其他等级。",
   "error.code.invalid_workdir": "智能体工作目录必须是绝对路径。",
+  "error.code.conversation_workdir_missing": "该对话的工作目录已不存在，请新建对话后再试。",
   "error.code.runtime_unavailable": "所选运行时不可用，请启动该运行时或选择其他运行时。",
   "error.code.agent_unavailable": "所选智能体不可用，请选择未归档的智能体。",
   "error.code.squad_name_exists": "已有同名且未归档的小队。",
@@ -24483,7 +24513,59 @@ var zh_CN_default2 = {
   "issues.activityKind.issue.status_changed": "状态变更",
   "issues.activityKind.run.queued": "分派运行",
   "issues.activityKind.run.continuity_fallback": "新会话续跑",
-  "issues.activityKind.squad.delegated": "小队委派"
+  "issues.activityKind.squad.delegated": "小队委派",
+  "chat.panelTitle": "对话",
+  "chat.newChat": "新对话",
+  "chat.recentChats": "最近会话",
+  "chat.noRecentChats": "暂无历史对话",
+  "chat.openInDialog": "在弹窗中打开",
+  "chat.openInDialogHint": "对话已在弹窗中打开，关闭弹窗后在此处继续。",
+  "chat.loadOlder": "加载更早消息",
+  "chat.loading": "正在加载对话…",
+  "chat.loadFullTrace": "加载完整过程",
+  "chat.turnsCount": "{count} 轮对话",
+  "chat.emptyTitle": "开始与 {name} 对话",
+  "chat.emptyBody": "直接输入消息即可发起多轮对话，无需创建任务。",
+  "chat.thinking": "思考过程",
+  "chat.toolInput": "调用参数",
+  "chat.toolOutput": "返回结果",
+  "chat.toolRunning": "执行中",
+  "chat.continuityFallback": "上次会话无法续接，本轮已作为新会话继续，上下文可能不完整。",
+  "chat.backToBottom": "回到底部",
+  "chat.runFailed": "运行失败",
+  "chat.errorDetails": "错误详情",
+  "chat.cancelledTurn": "已停止",
+  "chat.queuedHint": "排队中，前面的对话完成后自动执行。",
+  "chat.composerPlaceholder": "输入消息，Enter 发送，Shift+Enter 换行",
+  "chat.send": "发送",
+  "chat.stop": "停止",
+  "chat.cancel": "取消",
+  "chat.retrySend": "重新发送",
+  "chat.sendFailed": "发送失败，点击重试",
+  "chat.retry": "重试",
+  "chat.confirmInPlaceTitle": "确认写入原目录",
+  "chat.confirmInPlaceBody": "该智能体将直接在你的工作目录中执行本次对话请求，修改可能立即影响本地文件。确认继续发送吗？",
+  "chat.confirmAutonomyTitle": "确认自主执行权限",
+  "chat.confirmAutonomyBody": "该智能体使用自主权限模式，可能自动执行工具与命令。仅在信任本次请求时继续。",
+  "chat.confirmSend": "确认并发送",
+  "chat.agentArchivedHint": "该智能体已归档，可查看历史对话；恢复后才能继续发送。",
+  "chat.restoreAgent": "恢复智能体",
+  "chat.restoring": "正在恢复…",
+  "chat.runtimeUnboundHint": "该智能体未绑定运行时，暂时无法对话。请编辑智能体绑定运行时。",
+  "chat.editAgent": "编辑智能体",
+  "chat.runtimeOfflineQueueHint": "当前运行时不在线。发送的消息会排队保留，待运行时上线后自动执行；你也可以取消排队。",
+  "chat.boundAgentsTitle": "绑定智能体与对话",
+  "chat.boundAgentsEmpty": "该运行时下还没有智能体",
+  "chat.startChat": "对话",
+  "chat.viewHistory": "查看历史",
+  "chat.noRuntimeAgentsTitle": "暂无可对话的智能体",
+  "chat.noRuntimeAgentsBody": "为该运行时新建一个智能体后即可直接开始对话，不会自动创建隐式智能体。",
+  "chat.createAgentForRuntime": "新建智能体",
+  "chat.selectChatTarget": "选择对话智能体",
+  "chat.archivedBadge": "已归档",
+  "chat.currentConversation": "当前会话",
+  "chat.conversationAgentPrefix": "对话目标",
+  "team.delegationDefaultPermission": "负责人使用默认权限模式，运行时（如 Kimi）可能拒绝执行委派命令。需要委派时，请把负责人改为“隔离目录自主写入”模式。"
 };
 
 // locale/en.json
@@ -24567,10 +24649,7 @@ var en_default2 = {
   "shell.language.label": "Interface language",
   "shell.language.follow": "Follow DSH",
   "shell.action.return": "Back to DSH chat",
-  "shell.about.action": "About Multica",
-  "shell.about.title": "About Multica",
-  "shell.about.body": "Multica workspace, issues, inbox, teams, and managed coding agents.",
-  "shell.about.copyright": "© 2025–2026 Index Labs (Hong Kong) Limited",
+  "shell.about.copyright": "Multica · © 2025–2026 Index Labs (Hong Kong) Limited",
   "shell.area.inbox": "Inbox",
   "shell.area.issues": "Issues",
   "shell.area.team": "Team",
@@ -24813,6 +24892,8 @@ var en_default2 = {
   "team.workdirMode": "Working directory policy",
   "team.worktree": "Isolated Git worktree",
   "team.inPlace": "In place (confirm every run)",
+  "team.workdirAuto": "Auto (Git worktree, otherwise in place with confirmation)",
+  "team.workdirAutoHint": "Committed Git directories run in an isolated worktree without uncommitted changes. Other directories are modified in place: every run needs confirmation and nothing is backed up.",
   "team.workdirPath": "Absolute working directory (optional)",
   "team.permission": "Permission mode",
   "team.defaultPermission": "Default (keep CLI approvals)",
@@ -24871,6 +24952,7 @@ var en_default2 = {
   "team.reason.runtime_unavailable": "The Runtime is unavailable",
   "team.confirmArchiveSquad": "Archiving stops new assignments to this squad. Continue?",
   "team.agentsTitle": "Agents",
+  "team.agentsSubtitle": "Manage agents, models, and runtimes, and start conversations directly.",
   "team.workloadSummary": "{{active}} active / {{queued}} queued",
   "team.envFormatError": "Environment entry must use KEY=value: {{entry}}",
   "team.modelsCount_other": "{{count}} models",
@@ -24915,10 +24997,13 @@ var en_default2 = {
   "run.outcome.reason.status_or_dependencies": "Task status or blockers prevent execution",
   "run.outcome.reason.permission_confirmation_required": "Autonomous execution requires confirmation",
   "run.outcome.reason.in_place_confirmation_required": "In-place execution requires confirmation",
+  "run.outcome.reason.in_place_disabled": "In-place execution is disabled globally (allowInPlace=false). Enable allowInPlace in the plugin config and retry, or switch this agent's workdir mode to worktree.",
   "run.outcome.reason.local_directory_required": "Choose a working directory before execution",
+  "run.outcome.reason.workdir_detection_failed": "Could not determine whether the working directory is a usable Git repository, so no run was created. Check Git and the repository, or pick a fixed working directory policy for the agent.",
   "run.outcome.reason.runtime_unavailable": "Runtime is unavailable; queued work stays assigned",
   "run.outcome.reason.squad_leader_unavailable": "Squad leader is unavailable",
   "run.outcome.reason.agent_unavailable": "Agent is unavailable",
+  "run.outcome.reason.conversation_target_mismatch": "This conversation belongs to another agent or runtime. Start a new conversation.",
   "run.outcome.reason.squad_member_unavailable": "A squad member is unavailable",
   "run.outcome.reason.dispatcher_unavailable": "Run dispatcher is unavailable",
   "run.outcome.reason.issue_not_found": "Issue was not found",
@@ -25009,6 +25094,7 @@ var en_default2 = {
   "run.event.usage": "Usage",
   "enum.trigger.assigned": "Assigned",
   "enum.trigger.comment": "Comment",
+  "enum.trigger.chat": "Direct chat",
   "enum.trigger.mention": "Mention",
   "enum.trigger.manual": "Manual",
   "enum.trigger.retry": "Retry",
@@ -25026,6 +25112,7 @@ var en_default2 = {
   "error.code.agent_not_found": "The agent was not found.",
   "error.code.runtime_not_found": "The runtime was not found.",
   "error.code.in_place_confirmation_required": "Writing to the original directory requires confirmation.",
+  "error.code.in_place_disabled": "In-place execution is disabled globally (allowInPlace=false). Enable allowInPlace in plugin config or use worktree.",
   "error.code.leader_unavailable": "The squad leader is unavailable.",
   "error.code.model_not_found": "The selected model was not found.",
   "error.code.permission_required": "This operation requires permission confirmation.",
@@ -25035,6 +25122,7 @@ var en_default2 = {
   "error.code.agent_name_exists": "An active Agent with this name already exists",
   "error.code.reasoning_effort_unavailable": "The selected model does not support this reasoning effort. Choose another level.",
   "error.code.invalid_workdir": "The Agent working directory must be an absolute path.",
+  "error.code.conversation_workdir_missing": "This conversation's working directory no longer exists. Start a new conversation to continue.",
   "error.code.runtime_unavailable": "The selected Runtime is unavailable. Start it or choose another Runtime.",
   "error.code.agent_unavailable": "The selected Agent is unavailable. Choose an active Agent.",
   "error.code.squad_name_exists": "An active Squad with this name already exists.",
@@ -25064,7 +25152,59 @@ var en_default2 = {
   "issues.activityKind.issue.status_changed": "Status changed",
   "issues.activityKind.run.queued": "Run queued",
   "issues.activityKind.run.continuity_fallback": "Session fallback",
-  "issues.activityKind.squad.delegated": "Squad delegated"
+  "issues.activityKind.squad.delegated": "Squad delegated",
+  "chat.panelTitle": "Conversation",
+  "chat.newChat": "New chat",
+  "chat.recentChats": "Recent chats",
+  "chat.noRecentChats": "No previous conversations",
+  "chat.openInDialog": "Open in dialog",
+  "chat.openInDialogHint": "The conversation is open in a dialog. Close the dialog to continue here.",
+  "chat.loadOlder": "Load older messages",
+  "chat.loading": "Loading conversation…",
+  "chat.loadFullTrace": "Load full trace",
+  "chat.turnsCount": "{count} turns",
+  "chat.emptyTitle": "Start a conversation with {name}",
+  "chat.emptyBody": "Send a message to start a multi-turn conversation without creating an issue.",
+  "chat.thinking": "Thinking",
+  "chat.toolInput": "Input",
+  "chat.toolOutput": "Result",
+  "chat.toolRunning": "Running",
+  "chat.continuityFallback": "The previous session could not be resumed. This turn continues in a new session with reduced context.",
+  "chat.backToBottom": "Back to bottom",
+  "chat.runFailed": "Run failed",
+  "chat.errorDetails": "Error details",
+  "chat.cancelledTurn": "Stopped",
+  "chat.queuedHint": "Queued. It will run after earlier turns finish.",
+  "chat.composerPlaceholder": "Write a message. Enter to send, Shift+Enter for a new line",
+  "chat.send": "Send",
+  "chat.stop": "Stop",
+  "chat.cancel": "Cancel",
+  "chat.retrySend": "Resend",
+  "chat.sendFailed": "Send failed. Click retry to try again.",
+  "chat.retry": "Retry",
+  "chat.confirmInPlaceTitle": "Confirm in-place directory write",
+  "chat.confirmInPlaceBody": "This agent will run directly in your working directory for this conversation turn. Local files may be modified immediately. Continue?",
+  "chat.confirmAutonomyTitle": "Confirm autonomous execution",
+  "chat.confirmAutonomyBody": "This agent uses autonomous permission mode and may run tools and commands automatically. Continue only if you trust this request.",
+  "chat.confirmSend": "Confirm and send",
+  "chat.agentArchivedHint": "This agent is archived. You can browse its conversation history; restore it to send new messages.",
+  "chat.restoreAgent": "Restore agent",
+  "chat.restoring": "Restoring…",
+  "chat.runtimeUnboundHint": "This agent has no runtime bound and cannot chat yet. Edit the agent to bind a runtime.",
+  "chat.editAgent": "Edit agent",
+  "chat.runtimeOfflineQueueHint": "This runtime is offline. Messages will queue and run when it comes online. You can also cancel queued messages.",
+  "chat.boundAgentsTitle": "Bound agents & chat",
+  "chat.boundAgentsEmpty": "No agents are bound to this runtime yet",
+  "chat.startChat": "Chat",
+  "chat.viewHistory": "View history",
+  "chat.noRuntimeAgentsTitle": "No chat-capable agent yet",
+  "chat.noRuntimeAgentsBody": "Create an agent for this runtime to start chatting. No implicit agent is created automatically.",
+  "chat.createAgentForRuntime": "New agent",
+  "chat.selectChatTarget": "Select chat target",
+  "chat.archivedBadge": "Archived",
+  "chat.currentConversation": "Current conversation",
+  "chat.conversationAgentPrefix": "Chat target",
+  "team.delegationDefaultPermission": "The leader uses the default permission mode, so runtimes such as Kimi may reject delegation commands. To allow delegation, switch the leader to isolated-worktree autonomous mode."
 };
 
 // src/client/app/locale.ts
@@ -25263,18 +25403,22 @@ function Notice({ tone = "info", title, children, actions, onDismiss, dismissLab
 // src/client/ui/Select.tsx
 var import_react5 = require("react");
 var import_jsx_runtime8 = require("react/jsx-runtime");
-function Select({ label, hideLabel = false, options, error: error62, children, className = "", id, density = "default", ...props }) {
+function Select({ label, hideLabel = false, options, hint, error: error62, children, className = "", fieldClassName = "", prefix, id, density = "default", ...props }) {
   const generatedId = (0, import_react5.useId)();
   const controlId = id ?? `multica-select-${generatedId}`;
+  const hintId = `${controlId}-hint`;
   const errorId = `${controlId}-error`;
-  const describedBy = [props["aria-describedby"], error62 ? errorId : void 0].filter(Boolean).join(" ") || void 0;
+  const describedBy = [props["aria-describedby"], hint ? hintId : void 0, error62 ? errorId : void 0].filter(Boolean).join(" ") || void 0;
+  const hasLabel = label !== void 0 && label !== null;
+  const wrapperClass = `multica-field multica-select-field multica-select-field-${density}${hideLabel && hasLabel ? " multica-select-field-hidden" : ""}${fieldClassName ? ` ${fieldClassName}` : ""}`;
+  const selectClass = `multica-select multica-select-${density}${prefix ? " multica-select-has-prefix" : ""}${className ? ` ${className}` : ""}`;
   const select = /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
     "select",
     {
       ...props,
       id: controlId,
-      className: `multica-select multica-select-${density}${className ? ` ${className}` : ""}`,
-      "aria-label": props["aria-label"] ?? (hideLabel ? label : void 0),
+      className: selectClass,
+      "aria-label": props["aria-label"] ?? (hideLabel && typeof label === "string" ? label : void 0),
       "aria-invalid": Boolean(error62) || void 0,
       "aria-describedby": describedBy,
       children: [
@@ -25283,19 +25427,40 @@ function Select({ label, hideLabel = false, options, error: error62, children, c
       ]
     }
   );
-  if (!label) return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(import_jsx_runtime8.Fragment, { children: [
-    select,
-    error62 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { id: errorId, className: "multica-field-error", role: "alert", children: error62 }) : null
-  ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: `multica-select-field multica-select-field-${density}${hideLabel ? " multica-select-field-hidden" : ""}`, htmlFor: controlId, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: hideLabel ? "multica-sr-only" : void 0, children: label }),
-    select,
-    error62 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { id: errorId, className: "multica-field-error", role: "alert", children: error62 }) : null
+  const hintNode = hint ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { id: hintId, className: "multica-field-hint", children: hint }) : null;
+  const errorNode = error62 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { id: errorId, className: "multica-field-error", role: "alert", children: error62 }) : null;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: wrapperClass, children: [
+    hasLabel ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("label", { className: hideLabel ? "multica-sr-only" : "multica-field-label", htmlFor: controlId, children: label }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: `multica-select-control${prefix ? " multica-select-control-has-prefix" : ""}`, children: [
+      prefix ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "multica-select-prefix", "aria-hidden": "true", children: prefix }) : null,
+      select,
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(UiIcon, { name: "chevron-down", size: 14 })
+    ] }),
+    hintNode,
+    errorNode
   ] });
 }
 
 // .cache/multica-client/packages/views/issues/components/list-view.tsx
 var import_react6 = require("react");
+
+// src/client/ui/PriorityIndicator.tsx
+var import_jsx_runtime9 = require("react/jsx-runtime");
+var PRIORITIES = {
+  urgent: "priority-urgent",
+  high: "priority-high",
+  medium: "priority-medium",
+  low: "priority-low",
+  none: "priority-none"
+};
+function PriorityIndicator({ priority, showLabel = true }) {
+  const locale = useMulticaLocale();
+  const known = Object.hasOwn(PRIORITIES, priority) ? priority : "none";
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("span", { className: "multica-priority-indicator", "data-priority": priority, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(UiIcon, { name: PRIORITIES[known], size: 14 }),
+    showLabel ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { children: locale.t(`enum.priority.${known}`) }) : null
+  ] });
+}
 
 // .cache/multica-client/packages/core/issues/config/status.ts
 var STATUS_ORDER = [
@@ -25315,111 +25480,25 @@ var BUILT_IN_STATUS_ORDER = [
   "cancelled"
 ];
 
-// .cache/multica-client/packages/core/issues/config/priority.ts
-var PRIORITY_CONFIG = {
-  urgent: { label: "Urgent", bars: 4, color: "text-priority-urgent", badgeBg: "bg-priority-urgent/10", badgeText: "text-priority-urgent" },
-  high: { label: "High", bars: 3, color: "text-priority-high", badgeBg: "bg-priority-high/10", badgeText: "text-priority-high" },
-  medium: { label: "Medium", bars: 2, color: "text-priority-medium", badgeBg: "bg-priority-medium/10", badgeText: "text-priority-medium" },
-  low: { label: "Low", bars: 1, color: "text-priority-low", badgeBg: "bg-priority-low/10", badgeText: "text-priority-low" },
-  none: { label: "No priority", bars: 0, color: "text-priority-none", badgeBg: "bg-muted", badgeText: "text-priority-none" }
-};
-
-// .cache/multica-client/packages/views/issues/components/priority-icon.tsx
-var import_jsx_runtime9 = require("react/jsx-runtime");
-function PriorityIcon({
-  priority,
-  className = "",
-  inheritColor = false
-}) {
-  const cfg = priority in PRIORITY_CONFIG ? PRIORITY_CONFIG[priority] : null;
-  if (!cfg || priority === "none") {
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-      "svg",
-      {
-        "data-mc": "priority-icon",
-        viewBox: "0 0 16 16",
-        className: `h-3.5 w-3.5 ${inheritColor ? "" : "text-priority-none"} shrink-0 ${className}`,
-        fill: "none",
-        stroke: "currentColor",
-        strokeWidth: "1.5",
-        strokeLinecap: "round",
-        children: /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("line", { x1: "3", y1: "8", x2: "13", y2: "8" })
-      }
-    );
-  }
-  if (priority === "urgent") {
-    return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
-      "svg",
-      {
-        "data-mc": "priority-icon",
-        viewBox: "0 0 16 16",
-        className: `h-3.5 w-3.5 ${inheritColor ? "" : cfg.color} shrink-0 ${className}`,
-        fill: "none",
-        children: [
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("rect", { x: "2", y: "2", width: "12", height: "12", rx: "3", fill: "currentColor" }),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-            "line",
-            {
-              x1: "8",
-              y1: "5",
-              x2: "8",
-              y2: "8.6",
-              stroke: "var(--background, #fff)",
-              strokeWidth: "1.7",
-              strokeLinecap: "round"
-            }
-          ),
-          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("circle", { cx: "8", cy: "11", r: "0.95", fill: "var(--background, #fff)" })
-        ]
-      }
-    );
-  }
-  const filled = Math.min(cfg.bars, 3);
-  const BAR_HEIGHTS = [6, 9, 12];
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-    "svg",
-    {
-      "data-mc": "priority-icon",
-      viewBox: "0 0 16 16",
-      className: `h-3.5 w-3.5 ${inheritColor ? "" : cfg.color} shrink-0 ${className}`,
-      fill: "currentColor",
-      children: BAR_HEIGHTS.map((height, i) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
-        "rect",
-        {
-          x: 2 + i * 4.25,
-          y: 14 - height,
-          width: "3.5",
-          height,
-          rx: "1",
-          opacity: i < filled ? 1 : 0.35
-        },
-        i
-      ))
-    }
-  );
-}
-
-// src/client/ui/Badge.tsx
-var import_jsx_runtime10 = require("react/jsx-runtime");
-function Badge({ tone = "neutral", className = "", children, ...props }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { ...props, className: `multica-badge multica-badge-${tone}${className ? ` ${className}` : ""}`, children });
-}
-
 // .cache/multica-client/packages/views/issues/components/list-view.tsx
-var import_jsx_runtime11 = require("react/jsx-runtime");
+var import_jsx_runtime10 = require("react/jsx-runtime");
 function StatusGlyph({ status }) {
   const progress = status === "done" ? 1 : status === "in_review" ? 0.75 : status === "in_progress" ? 0.5 : 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("svg", { className: "multica-status-glyph", "data-status": status, width: "16", height: "16", viewBox: "0 0 16 16", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("circle", { cx: "8", cy: "8", r: "6.25", fill: progress === 1 ? "currentColor" : "none", stroke: "currentColor", strokeWidth: "1.4" }),
-    progress > 0 && progress < 1 && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("path", { d: "M8 2a6 6 0 0 1 6 6H8Z", fill: "currentColor" }),
-    (status === "blocked" || status === "cancelled") && /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("path", { d: "m5 5 6 6M11 5l-6 6", stroke: "currentColor", strokeWidth: "1.4" })
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("svg", { className: "multica-status-glyph", "data-status": status, width: "16", height: "16", viewBox: "0 0 16 16", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("circle", { cx: "8", cy: "8", r: "6.25", fill: progress === 1 ? "currentColor" : "none", stroke: "currentColor", strokeWidth: "1.4" }),
+    progress > 0 && progress < 1 && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("path", { d: "M8 2a6 6 0 0 1 6 6H8Z", fill: "currentColor" }),
+    (status === "blocked" || status === "cancelled") && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("path", { d: "m5 5 6 6M11 5l-6 6", stroke: "currentColor", strokeWidth: "1.4" })
   ] });
 }
-function StatusSelect({ issue: issue2, onChange }) {
+function StatusSelect({ issue: issue2, onChange, density = "compact", label }) {
   const locale = useMulticaLocale();
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "multica-status-select", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(StatusGlyph, { status: issue2.status }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Select, { density: "compact", "aria-label": locale.t("issues.table.status") + " " + issue2.identifier, value: issue2.status, onChange: (event) => onChange(event.target.value), children: BUILT_IN_STATUS_ORDER.map((status) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("option", { value: status, children: locale.statusLabel(status) }, status)) })
+  const options = BUILT_IN_STATUS_ORDER.map((status) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("option", { value: status, children: locale.statusLabel(status) }, status));
+  if (label !== void 0) {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Select, { label, density, value: issue2.status, onChange: (event) => onChange(event.target.value), prefix: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(StatusGlyph, { status: issue2.status }), children: options });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "multica-status-select", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(StatusGlyph, { status: issue2.status }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(Select, { density, "aria-label": locale.t("issues.table.status") + " " + issue2.identifier, value: issue2.status, onChange: (event) => onChange(event.target.value), children: options })
   ] });
 }
 function IssueListView({ issues, assignees, onOpen, onOpenRun, onStatusChange }) {
@@ -25447,40 +25526,43 @@ function IssueListView({ issues, assignees, onOpen, onOpenRun, onStatusChange })
     const assigneeLabel = issue2.assigneeId ? assignee?.name ?? locale.t("issues.assigneeMissing") : locale.t("issues.unassigned");
     const run = issue2.latestRun;
     return { issue: issue2, cells: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("button", { type: "button", className: "multica-issue-link", title: `${issue2.identifier} ${issue2.title}`, "aria-label": `${issue2.identifier} ${issue2.title}`, onClick: () => onOpen(issue2), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "multica-issue-identifier", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("button", { type: "button", className: "multica-issue-link", title: `${issue2.identifier} ${issue2.title}`, "aria-label": `${issue2.identifier} ${issue2.title}`, onClick: () => onOpen(issue2), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "multica-issue-identifier", children: [
           issue2.identifier,
           issue2.blockedCount > 0 ? ` · ${locale.t("issues.blockedShort", { count: issue2.blockedCount })}` : ""
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "multica-issue-title-text", children: issue2.title })
+        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "multica-issue-title-text", children: issue2.title })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(StatusSelect, { issue: issue2, onChange: (status) => onStatusChange(issue2, status) }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Badge, { tone: issue2.priority === "urgent" || issue2.priority === "high" ? "warning" : "neutral", children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "multica-priority", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(PriorityIcon, { priority: issue2.priority, inheritColor: true, className: "multica-priority-icon" }),
-        locale.priorityLabel(issue2.priority)
-      ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "multica-assignee-cell", title: assigneeLabel, children: assigneeLabel }),
-      run ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "multica-latest-run", "data-status": run.status, title: run.id, onClick: () => onOpenRun(run.id, issue2), children: locale.runStatusLabel(run.status) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "multica-table-muted", children: run === null ? locale.t("run.outcome.neverRun") : locale.t("run.outcome.latestUnknown") })
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(StatusSelect, { issue: issue2, onChange: (status) => onStatusChange(issue2, status) }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(PriorityIndicator, { priority: issue2.priority }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "multica-assignee-cell", title: assigneeLabel, children: assigneeLabel }),
+      run ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("button", { type: "button", className: "multica-latest-run", "data-status": run.status, title: run.id, onClick: () => onOpenRun(run.id, issue2), children: locale.runStatusLabel(run.status) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "multica-table-muted", children: run === null ? locale.t("run.outcome.neverRun") : locale.t("run.outcome.latestUnknown") })
     ] };
   });
   const labels = [locale.t("issues.table.title"), locale.t("issues.table.status"), locale.t("issues.detail.priority"), locale.t("issues.table.assignee"), locale.t("issues.table.latestRun")];
-  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "multica-table-wrap", ref: wrap4, children: compact ? /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("ul", { className: "multica-issue-compact", "aria-label": locale.t("issues.title"), children: rows.map(({ issue: issue2, cells }) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("li", { "data-issue-id": issue2.id, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "multica-table-wrap", ref: wrap4, children: compact ? /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("ul", { className: "multica-issue-compact", "aria-label": locale.t("issues.title"), children: rows.map(({ issue: issue2, cells }) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("li", { "data-issue-id": issue2.id, children: [
     cells[0],
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("dl", { children: [4, 1, 2, 3].map((index3) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("dt", { children: labels[index3] }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("dd", { children: cells[index3] })
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("dl", { children: [4, 1, 2, 3].map((index3) => /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("dt", { children: labels[index3] }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("dd", { children: cells[index3] })
     ] }, index3)) })
-  ] }, issue2.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("table", { className: "multica-issue-table", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("colgroup", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("col", { className: "multica-issue-col-title" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("col", { className: "multica-issue-col-status" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("col", { className: "multica-issue-col-priority" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("col", { className: "multica-issue-col-assignee" }),
-      /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("col", { className: "multica-issue-col-run" })
+  ] }, issue2.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("table", { className: "multica-issue-table", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("colgroup", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("col", { className: "multica-issue-col-title" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("col", { className: "multica-issue-col-status" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("col", { className: "multica-issue-col-priority" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("col", { className: "multica-issue-col-assignee" }),
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("col", { className: "multica-issue-col-run" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("tr", { children: labels.map((label) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("th", { scope: "col", children: label }, label)) }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("tbody", { children: rows.map(({ issue: issue2, cells }) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("tr", { "data-issue-id": issue2.id, children: cells.map((cell, index3) => /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("td", { className: index3 === 0 ? "multica-issue-title-cell" : void 0, children: cell }, index3)) }, issue2.id)) })
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("tr", { children: labels.map((label) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("th", { scope: "col", children: label }, label)) }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("tbody", { children: rows.map(({ issue: issue2, cells }) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("tr", { "data-issue-id": issue2.id, children: cells.map((cell, index3) => /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("td", { className: index3 === 0 ? "multica-issue-title-cell" : void 0, children: cell }, index3)) }, issue2.id)) })
   ] }) });
+}
+
+// src/client/ui/Badge.tsx
+var import_jsx_runtime11 = require("react/jsx-runtime");
+function Badge({ tone = "neutral", className = "", children, ...props }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { ...props, className: `multica-badge multica-badge-${tone}${className ? ` ${className}` : ""}`, children });
 }
 
 // .cache/multica-client/packages/views/issues/components/board-view.tsx
@@ -25498,16 +25580,13 @@ function IssueBoardView({ issues, assignees, onOpen, onStatusChange }) {
     return /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "multica-board-column", onDragOver: (event) => event.preventDefault(), onDrop: (event) => drop(event, status), "aria-label": `${locale.statusLabel(status)} ${column.length}`, children: [
       /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("header", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(StatusGlyph, { status }),
-        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: locale.statusLabel(status) }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Badge, { tone: status === "done" ? "success" : status === "cancelled" ? "danger" : status === "in_progress" ? "warning" : "neutral", children: locale.statusLabel(status) }),
         /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: column.length })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "multica-board-cards", children: column.map((issue2) => /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("article", { className: "multica-issue-card", draggable: true, onDragStart: (event) => event.dataTransfer.setData("application/x-multica-issue", issue2.id), children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("button", { type: "button", onClick: () => onOpen(issue2), children: [
         /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "multica-card-meta", children: [
           /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("code", { children: issue2.identifier }),
-          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "multica-priority", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(PriorityIcon, { priority: issue2.priority, inheritColor: true, className: "multica-priority-icon" }),
-            locale.priorityLabel(issue2.priority)
-          ] })
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(PriorityIndicator, { priority: issue2.priority })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("strong", { children: issue2.title }),
         /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("span", { className: "multica-card-meta", children: [
@@ -25524,7 +25603,7 @@ function IssueBoardView({ issues, assignees, onOpen, onStatusChange }) {
 }
 
 // .cache/multica-client/packages/views/issues/components/issue-detail.tsx
-var import_react14 = require("react");
+var import_react15 = require("react");
 
 // node_modules/devlop/lib/default.js
 function ok() {
@@ -27337,11 +27416,11 @@ function addChildren(props, children) {
     }
   }
 }
-function productionCreate(_, jsx48, jsxs38) {
+function productionCreate(_, jsx57, jsxs46) {
   return create3;
   function create3(_2, type, props, key) {
     const isStaticChildren = Array.isArray(props.children);
-    const fn = isStaticChildren ? jsxs38 : jsx48;
+    const fn = isStaticChildren ? jsxs46 : jsx57;
     return key ? fn(type, props, key) : fn(type, props);
   }
 }
@@ -39193,6 +39272,9 @@ function Markdown2({ children }) {
   }, children }) });
 }
 
+// src/client/ui/ConfirmDialog.tsx
+var import_react9 = require("react");
+
 // src/client/ui/Modal.tsx
 var import_react8 = require("react");
 var import_react_dom = require("react-dom");
@@ -39215,11 +39297,12 @@ function focusNextModalControl(trigger, backwards) {
   const index3 = items.indexOf(trigger);
   (items[(index3 + (backwards ? -1 : 1) + items.length) % items.length] ?? trigger).focus();
 }
-function Modal({ title, onClose, children, footer: footer2, size = "default", closeLabel, busy = false }) {
+function Modal({ title, onClose, children, footer: footer2, size = "default", closeLabel, busy = false, description, headerExtra, bodyLayout = "scroll", initialFocusRef }) {
   const locale = useOptionalMulticaLocale();
   const ref = (0, import_react8.useRef)(null);
   const tokenRef = (0, import_react8.useRef)(Symbol("multica-modal"));
   const titleId = (0, import_react8.useId)();
+  const descId = `${titleId}-desc`;
   const closeRef = (0, import_react8.useRef)(onClose);
   const busyRef = (0, import_react8.useRef)(busy);
   closeRef.current = onClose;
@@ -39228,7 +39311,7 @@ function Modal({ title, onClose, children, footer: footer2, size = "default", cl
     const token = tokenRef.current;
     const previous3 = document.activeElement;
     const dialog = ref.current;
-    const shell = document.querySelector(".multica-plugin[data-layout]");
+    const shell = document.querySelector(".multica-plugin[data-layout]:not(.multica-modal-backdrop)");
     const backdrop = dialog?.parentElement;
     let layoutObserver = null;
     if (shell && backdrop && typeof window.MutationObserver === "function") {
@@ -39240,7 +39323,9 @@ function Modal({ title, onClose, children, footer: footer2, size = "default", cl
     modalStack.push(token);
     const isTop2 = () => modalStack.at(-1) === token;
     const ownedPortals = () => Array.from(document.querySelectorAll("[data-multica-owner]")).filter((element3) => element3.dataset.multicaOwner === titleId);
-    (focusable(dialog?.querySelector(".multica-modal-body"))[0] ?? focusable(dialog)[0] ?? dialog)?.focus();
+    const preferred = initialFocusRef?.current;
+    const preferredUsable = preferred && document.contains(preferred) && !preferred.disabled ? preferred : null;
+    (preferredUsable ?? focusable(dialog?.querySelector(".multica-modal-body"))[0] ?? focusable(dialog)[0] ?? dialog)?.focus();
     const onKeyDown = (event) => {
       if (event.defaultPrevented || !isTop2()) return;
       if (event.key === "Escape") {
@@ -39263,7 +39348,7 @@ function Modal({ title, onClose, children, footer: footer2, size = "default", cl
       if (index3 >= 0) modalStack.splice(index3, 1);
       previous3?.focus();
     };
-  }, [titleId]);
+  }, [titleId, initialFocusRef]);
   const requestClose = () => {
     if (!busyRef.current) closeRef.current();
   };
@@ -39271,29 +39356,84 @@ function Modal({ title, onClose, children, footer: footer2, size = "default", cl
   return (0, import_react_dom.createPortal)(
     /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "multica-plugin multica-modal-backdrop", onMouseDown: (event) => {
       if (event.target === event.currentTarget && isTop()) requestClose();
-    }, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: `multica-modal multica-modal-${size}`, "data-size": size, "data-busy": busy || void 0, role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, "aria-busy": busy || void 0, tabIndex: -1, ref, children: [
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: `multica-modal multica-modal-${size}`, "data-size": size, "data-busy": busy || void 0, role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, "aria-describedby": description ? descId : void 0, "aria-busy": busy || void 0, tabIndex: -1, ref, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(ModalOwner.Provider, { value: titleId, children: [
       /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "multica-modal-header", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h2", { id: titleId, children: title }),
-        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "icon", "aria-label": closeLabel ?? locale?.t("common.closeDialog") ?? "Close dialog", disabled: busy, onClick: requestClose, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(UiIcon, { name: "close" }) })
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "multica-modal-heading", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h2", { id: titleId, className: "multica-modal-title", children: title }),
+          description ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { id: descId, className: "multica-modal-desc", children: description }) : null
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "multica-modal-header-actions", children: [
+          headerExtra,
+          /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Button, { variant: "icon", "aria-label": closeLabel ?? locale?.t("common.closeDialog"), disabled: busy, onClick: requestClose, children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(UiIcon, { name: "close" }) })
+        ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "multica-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(ModalOwner.Provider, { value: titleId, children }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: `multica-modal-body${bodyLayout === "fixed" ? " multica-modal-body-fixed" : ""}`, children }),
       footer2 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "multica-modal-footer", children: footer2 }) : null
-    ] }) }),
+    ] }) }) }),
     document.body
   );
 }
 
-// .cache/multica-client/packages/views/issues/components/comment-input.tsx
-var import_react9 = require("react");
+// src/client/ui/ConfirmDialog.tsx
 var import_jsx_runtime16 = require("react/jsx-runtime");
+function ConfirmDialog({ title, description, children, confirmLabel, cancelLabel, tone = "danger", busy = false, error: error62, onConfirm, onClose }) {
+  const locale = useMulticaLocale();
+  const [pending, setPending] = (0, import_react9.useState)(false);
+  const [localError, setLocalError] = (0, import_react9.useState)(null);
+  const pendingRef = (0, import_react9.useRef)(false);
+  const cancelRef = (0, import_react9.useRef)(null);
+  const effectiveBusy = Boolean(busy || pending);
+  const shownError = localError ?? error62;
+  async function handleConfirm() {
+    if (pendingRef.current || effectiveBusy) return;
+    pendingRef.current = true;
+    setLocalError(null);
+    setPending(true);
+    let shouldClose = false;
+    try {
+      shouldClose = await onConfirm() !== false;
+    } catch (cause) {
+      setLocalError(locale.errorMessage(cause));
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+    if (shouldClose) onClose();
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(
+    Modal,
+    {
+      title,
+      description,
+      onClose,
+      size: "confirm",
+      busy: effectiveBusy,
+      initialFocusRef: cancelRef,
+      footer: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(import_jsx_runtime16.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { variant: "secondary", ref: cancelRef, disabled: effectiveBusy, onClick: () => {
+          if (!effectiveBusy) onClose();
+        }, children: cancelLabel ?? locale.t("common.cancel") }),
+        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { variant: tone === "danger" ? "danger" : "primary", type: "button", busy: effectiveBusy, onClick: () => void handleConfirm(), children: confirmLabel ?? locale.t("common.confirm") })
+      ] }),
+      children: [
+        children,
+        shownError ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "multica-confirm-error", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Notice, { tone: "error", children: shownError }) }) : null
+      ]
+    }
+  );
+}
+
+// .cache/multica-client/packages/views/issues/components/comment-input.tsx
+var import_react10 = require("react");
+var import_jsx_runtime17 = require("react/jsx-runtime");
 function CommentInput({ assignees, parentId, onCancelReply, onSend, primary }) {
   const locale = useMulticaLocale();
-  const [content3, setContent] = (0, import_react9.useState)("");
-  const [mentions, setMentions] = (0, import_react9.useState)([]);
-  const [mention, setMention] = (0, import_react9.useState)("");
-  const [preview, setPreview] = (0, import_react9.useState)(false);
-  const [busy, setBusy] = (0, import_react9.useState)(false);
-  const [error62, setError] = (0, import_react9.useState)("");
+  const [content3, setContent] = (0, import_react10.useState)("");
+  const [mentions, setMentions] = (0, import_react10.useState)([]);
+  const [mention, setMention] = (0, import_react10.useState)("");
+  const [preview, setPreview] = (0, import_react10.useState)(false);
+  const [busy, setBusy] = (0, import_react10.useState)(false);
+  const [error62, setError] = (0, import_react10.useState)("");
   function addMention(value) {
     setMention(value);
     if (!value) return;
@@ -39318,41 +39458,41 @@ function CommentInput({ assignees, parentId, onCancelReply, onSend, primary }) {
       setBusy(false);
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("form", { className: "multica-comment-composer", onSubmit: submit, children: [
-    parentId && /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "multica-reply-context", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("span", { children: locale.t("comment.replyTo") }),
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { variant: "quiet", onClick: onCancelReply, children: locale.t("comment.cancelReply") })
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("form", { className: "multica-comment-composer", onSubmit: submit, children: [
+    parentId && /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "multica-reply-context", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: locale.t("comment.replyTo") }),
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Button, { variant: "quiet", onClick: onCancelReply, children: locale.t("comment.cancelReply") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "multica-composer-tools", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(Select, { "aria-label": locale.t("comment.mentionAria"), value: mention, onChange: (event) => addMention(event.target.value), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("option", { value: "", children: locale.t("comment.mentionPlaceholder") }),
-        assignees.filter((item) => item.type !== "squad").map((item) => /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("option", { value: `${item.type}:${item.id}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "multica-composer-tools", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(Select, { density: "compact", "aria-label": locale.t("comment.mentionAria"), value: mention, onChange: (event) => addMention(event.target.value), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("option", { value: "", children: locale.t("comment.mentionPlaceholder") }),
+        assignees.filter((item) => item.type !== "squad").map((item) => /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("option", { value: `${item.type}:${item.id}`, children: [
           item.name,
           " · ",
           locale.enumLabel("assigneeType", item.type)
         ] }, `${item.type}:${item.id}`))
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { "aria-pressed": preview, onClick: () => setPreview(!preview), children: locale.t(preview ? "comment.editMarkdown" : "comment.preview") })
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Button, { "aria-pressed": preview, onClick: () => setPreview(!preview), children: locale.t(preview ? "comment.editMarkdown" : "comment.preview") })
     ] }),
-    preview ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Markdown2, { children: content3 }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("textarea", { "aria-label": locale.t("comment.placeholderAria"), value: content3, onChange: (event) => setContent(event.target.value), rows: 3, placeholder: locale.t("comment.placeholder") }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Notice, { tone: "error", children: error62 }),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "multica-form-actions", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(Button, { type: "submit", variant: primary && content3.trim() ? "primary" : "secondary", busy, disabled: !content3.trim(), children: busy ? locale.t("comment.sending") : locale.t(parentId ? "comment.reply" : "comment.submit") }) })
+    preview ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Markdown2, { children: content3 }) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("textarea", { "aria-label": locale.t("comment.placeholderAria"), value: content3, onChange: (event) => setContent(event.target.value), rows: 3, placeholder: locale.t("comment.placeholder") }),
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Notice, { tone: "error", children: error62 }),
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "multica-composer-actions", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Button, { type: "submit", variant: primary && content3.trim() ? "primary" : "secondary", size: "sm", busy, disabled: !content3.trim(), children: busy ? locale.t("comment.sending") : locale.t(parentId ? "comment.reply" : "comment.submit") }) })
   ] });
 }
 
 // .cache/multica-client/packages/views/issues/components/comment-card.tsx
-var import_jsx_runtime17 = require("react/jsx-runtime");
+var import_jsx_runtime18 = require("react/jsx-runtime");
 function CommentCard({ entry, onReply, actorName }) {
   const locale = useMulticaLocale();
-  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("article", { className: "multica-comment", id: `comment-${entry.id}`, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("header", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("strong", { children: actorName ?? `${entry.actorType ? locale.enumLabel("assigneeType", entry.actorType) : locale.t("team.members")} ${entry.actorId?.slice(0, 8) ?? ""}` }),
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("time", { children: locale.formatDate(entry.createdAt) })
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("article", { className: "multica-comment", id: `comment-${entry.id}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("header", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("strong", { children: actorName ?? `${entry.actorType ? locale.enumLabel("assigneeType", entry.actorType) : locale.t("team.members")} ${entry.actorId?.slice(0, 8) ?? ""}` }),
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("time", { children: locale.formatDate(entry.createdAt) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Markdown2, { children: entry.text ?? "" }),
-    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("footer", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Button, { variant: "quiet", onClick: () => onReply(entry.id), children: locale.t("comment.reply") }),
-      entry.runId && /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("span", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Markdown2, { children: entry.text ?? "" }),
+    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("footer", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Button, { variant: "quiet", onClick: () => onReply(entry.id), children: locale.t("comment.reply") }),
+      entry.runId && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("span", { children: [
         locale.t("comment.run"),
         " ",
         entry.runId.slice(0, 8)
@@ -39362,28 +39502,28 @@ function CommentCard({ entry, onReply, actorName }) {
 }
 
 // .cache/multica-client/packages/views/issues/components/process-activity-block.tsx
-var import_jsx_runtime18 = require("react/jsx-runtime");
+var import_jsx_runtime19 = require("react/jsx-runtime");
 function ProcessActivityBlock({ entry }) {
   const locale = useMulticaLocale();
   const details = entry.kind === "run" ? entry.output || entry.error : entry.data;
-  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("article", { className: "multica-process-entry", "data-status": entry.status, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("header", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { className: "multica-activity-kind", title: entry.kind, children: locale.has(`issues.activityKind.${entry.kind}`) ? locale.t(`issues.activityKind.${entry.kind}`) : entry.kind }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("time", { children: locale.formatDate(entry.createdAt) }),
-      entry.status && /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Badge, { tone: entry.status === "failed" ? "danger" : "neutral", children: locale.runStatusLabel(entry.status) })
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("article", { className: "multica-process-entry", "data-status": entry.status, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("header", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "multica-activity-kind", title: entry.kind, children: locale.has(`issues.activityKind.${entry.kind}`) ? locale.t(`issues.activityKind.${entry.kind}`) : entry.kind }),
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("time", { children: locale.formatDate(entry.createdAt) }),
+      entry.status && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Badge, { tone: entry.status === "failed" ? "danger" : "neutral", children: locale.runStatusLabel(entry.status) })
     ] }),
-    details && /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("details", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("summary", { children: locale.t("comment.details") }),
-      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("pre", { children: String(details) })
+    details && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("details", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("summary", { children: locale.t("comment.details") }),
+      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("pre", { children: String(details) })
     ] })
   ] });
 }
 
 // .cache/multica-client/packages/views/issues/components/execution-log-section.tsx
-var import_react13 = require("react");
+var import_react14 = require("react");
 
 // src/client/api/run-data.ts
-var import_react10 = require("react");
+var import_react11 = require("react");
 
 // src/shared/runtime-protocol/index.ts
 var providerIdSchema = external_exports.enum(["claude", "codex", "antigravity", "kimi", "dsh"]);
@@ -39464,17 +39604,17 @@ function useRuns(call, workspaceId, issueId) {
   });
 }
 function useRunEvents(call, workspaceId, runId, active) {
-  const [events, setEvents] = (0, import_react10.useState)([]);
-  const [error62, setError] = (0, import_react10.useState)(null);
-  const [pending, setPending] = (0, import_react10.useState)(true);
-  const [resetCount, setResetCount] = (0, import_react10.useState)(0);
-  const [droppedBefore, setDroppedBefore] = (0, import_react10.useState)(0);
-  const cursor = (0, import_react10.useRef)(0);
-  const bySequence = (0, import_react10.useRef)(/* @__PURE__ */ new Map());
-  const inFlight = (0, import_react10.useRef)(null);
-  const controller = (0, import_react10.useRef)(null);
-  const generation = (0, import_react10.useRef)(0);
-  const load = (0, import_react10.useCallback)((reset) => {
+  const [events, setEvents] = (0, import_react11.useState)([]);
+  const [error62, setError] = (0, import_react11.useState)(null);
+  const [pending, setPending] = (0, import_react11.useState)(true);
+  const [resetCount, setResetCount] = (0, import_react11.useState)(0);
+  const [droppedBefore, setDroppedBefore] = (0, import_react11.useState)(0);
+  const cursor = (0, import_react11.useRef)(0);
+  const bySequence = (0, import_react11.useRef)(/* @__PURE__ */ new Map());
+  const inFlight = (0, import_react11.useRef)(null);
+  const controller = (0, import_react11.useRef)(null);
+  const generation = (0, import_react11.useRef)(0);
+  const load = (0, import_react11.useCallback)((reset) => {
     const requestGeneration = generation.current;
     const requestController = controller.current;
     const previous3 = inFlight.current ?? Promise.resolve();
@@ -39525,7 +39665,7 @@ function useRunEvents(call, workspaceId, runId, active) {
     });
     return next;
   }, [call, runId, workspaceId]);
-  (0, import_react10.useEffect)(() => {
+  (0, import_react11.useEffect)(() => {
     if (!active) return;
     const local = new AbortController();
     controller.current = local;
@@ -39571,7 +39711,7 @@ function runOutcomeTone(outcome) {
 }
 
 // .cache/multica-client/packages/views/common/task-transcript/agent-transcript-dialog.tsx
-var import_react11 = require("react");
+var import_react12 = require("react");
 
 // src/client/api/host-client.ts
 var HostClientError = class extends Error {
@@ -39989,7 +40129,7 @@ function readPatchSummary(input2, labels) {
 }
 
 // .cache/multica-client/packages/views/common/task-transcript/agent-transcript-dialog.tsx
-var import_jsx_runtime19 = require("react/jsx-runtime");
+var import_jsx_runtime20 = require("react/jsx-runtime");
 function presenterEvent(entry) {
   const event = entry.event;
   const base = { seq: entry.sequence, created_at: entry.createdAt, type: event.type === "message" ? "text" : event.type === "unknown" ? event.providerType : event.type };
@@ -40018,41 +40158,41 @@ function stepText(step) {
 function StepDetails({ step }) {
   const locale = useMulticaLocale();
   const entries = step.kind === "call" ? [step.call, step.result] : [step.item];
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-transcript-details", children: [
-    entries.map((entry) => entry && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("section", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("h3", { children: eventLabel(entry, locale) }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("pre", { children: redactSecrets(traceEventCopyText(presenterEvent(entry))) }),
-      entry.truncated && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "note", children: locale.t("run.transcript.truncated", { bytes: entry.omittedBytes }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-transcript-details", children: [
+    entries.map((entry) => entry && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h3", { children: eventLabel(entry, locale) }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("pre", { children: redactSecrets(traceEventCopyText(presenterEvent(entry))) }),
+      entry.truncated && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "note", children: locale.t("run.transcript.truncated", { bytes: entry.omittedBytes }) })
     ] }, `${entry.id}-${entry.event.type}`)),
-    step.kind === "call" && step.durationMs !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { children: locale.t("run.transcript.duration", { duration: formatRunDuration(step.durationMs) }) })
+    step.kind === "call" && step.durationMs !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: locale.t("run.transcript.duration", { duration: formatRunDuration(step.durationMs) }) })
   ] });
 }
 function AgentTranscriptDialog({ open: open2, onOpenChange, task, call, workspaceId, agentName, issueIdentifier }) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
   const transcript = useRunEvents(call, workspaceId, task.id, open2);
-  const [query, setQuery] = (0, import_react11.useState)("");
-  const [newestFirst, setNewestFirst] = (0, import_react11.useState)(false);
-  const [selectedSeq, setSelectedSeq] = (0, import_react11.useState)(null);
-  const [following, setFollowing] = (0, import_react11.useState)(true);
-  const [scrollWindow, setScrollWindow] = (0, import_react11.useState)({ top: 0, height: 400 });
-  const [confirmStop, setConfirmStop] = (0, import_react11.useState)(false);
-  const [permissionRetry, setPermissionRetry] = (0, import_react11.useState)(null);
-  const [busy, setBusy] = (0, import_react11.useState)(false);
-  const [actionError, setActionError] = (0, import_react11.useState)(null);
-  const [now, setNow] = (0, import_react11.useState)(() => Date.now());
-  const scrollRef = (0, import_react11.useRef)(null);
-  const rowHeightsRef = (0, import_react11.useRef)(/* @__PURE__ */ new Map());
-  const [rowHeightsVersion, setRowHeightsVersion] = (0, import_react11.useState)(0);
-  const retryRequests = (0, import_react11.useRef)(/* @__PURE__ */ new Map());
-  const close = (0, import_react11.useCallback)(() => onOpenChange(false), [onOpenChange]);
-  const measureRow = (0, import_react11.useCallback)((seq, node3) => {
+  const [query, setQuery] = (0, import_react12.useState)("");
+  const [newestFirst, setNewestFirst] = (0, import_react12.useState)(false);
+  const [selectedSeq, setSelectedSeq] = (0, import_react12.useState)(null);
+  const [following, setFollowing] = (0, import_react12.useState)(true);
+  const [scrollWindow, setScrollWindow] = (0, import_react12.useState)({ top: 0, height: 400 });
+  const [confirmStop, setConfirmStop] = (0, import_react12.useState)(false);
+  const [permissionRetry, setPermissionRetry] = (0, import_react12.useState)(null);
+  const [busy, setBusy] = (0, import_react12.useState)(false);
+  const [actionError, setActionError] = (0, import_react12.useState)(null);
+  const [now, setNow] = (0, import_react12.useState)(() => Date.now());
+  const scrollRef = (0, import_react12.useRef)(null);
+  const rowHeightsRef = (0, import_react12.useRef)(/* @__PURE__ */ new Map());
+  const [rowHeightsVersion, setRowHeightsVersion] = (0, import_react12.useState)(0);
+  const retryRequests = (0, import_react12.useRef)(/* @__PURE__ */ new Map());
+  const close = (0, import_react12.useCallback)(() => onOpenChange(false), [onOpenChange]);
+  const measureRow = (0, import_react12.useCallback)((seq, node3) => {
     const height = node3.getBoundingClientRect().height;
     if (height <= 0 || rowHeightsRef.current.get(seq) === height) return;
     rowHeightsRef.current.set(seq, height);
     setRowHeightsVersion((value) => value + 1);
   }, []);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
     rowHeightsRef.current.clear();
     setSelectedSeq(null);
     setQuery("");
@@ -40061,18 +40201,18 @@ function AgentTranscriptDialog({ open: open2, onOpenChange, task, call, workspac
     setActionError(null);
     setFollowing(true);
   }, [task.id]);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
     if (!open2 || task.status !== "running") return;
     const timer = setInterval(() => setNow(Date.now()), 1e3);
     return () => clearInterval(timer);
   }, [open2, task.status]);
-  const steps = (0, import_react11.useMemo)(() => buildSteps(transcript.events), [transcript.events]);
-  const filtered = (0, import_react11.useMemo)(() => {
+  const steps = (0, import_react12.useMemo)(() => buildSteps(transcript.events), [transcript.events]);
+  const filtered = (0, import_react12.useMemo)(() => {
     const needle = query.trim().toLowerCase();
     const result = needle ? steps.filter((step) => stepText(step).includes(needle)) : steps;
     return newestFirst ? [...result].reverse() : result;
   }, [steps, query, newestFirst]);
-  const rowLayout = (0, import_react11.useMemo)(() => {
+  const rowLayout = (0, import_react12.useMemo)(() => {
     const offsets = [0];
     for (const step of filtered) offsets.push(offsets.at(-1) + (rowHeightsRef.current.get(step.seq) ?? 44));
     return { offsets, totalHeight: offsets.at(-1) };
@@ -40097,7 +40237,7 @@ function AgentTranscriptDialog({ open: open2, onOpenChange, task, call, workspac
   const shortAgent = agentName ?? task.agentId.slice(0, 8);
   const context = issueIdentifier ?? (task.issueId ? task.issueId.slice(0, 8) : locale.t("issues.title"));
   const title = locale.t("run.transcript.title", { agent: shortAgent, issue: context, attempt: task.attempt });
-  (0, import_react11.useLayoutEffect)(() => {
+  (0, import_react12.useLayoutEffect)(() => {
     if (!open2 || !following) return;
     const element3 = scrollRef.current;
     if (!element3) return;
@@ -40119,17 +40259,9 @@ function AgentTranscriptDialog({ open: open2, onOpenChange, task, call, workspac
     await queryClient.invalidateQueries({ queryKey: ["runs", workspaceId, task.issueId] });
   };
   const stop = async () => {
-    setBusy(true);
-    setActionError(null);
-    try {
-      await call("run.cancel", { id: task.id }, { workspaceId });
-      setConfirmStop(false);
-      await Promise.all([refreshRuns(), transcript.refresh()]);
-    } catch (cause) {
-      setActionError(locale.errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
+    await call("run.cancel", { id: task.id }, { workspaceId });
+    setConfirmStop(false);
+    await Promise.all([refreshRuns(), transcript.refresh()]);
   };
   const retry = async (fresh, confirmed = false) => {
     if (busy) return;
@@ -40151,140 +40283,148 @@ function AgentTranscriptDialog({ open: open2, onOpenChange, task, call, workspac
     }
   };
   if (!open2) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Modal, { title, onClose: close, size: "wide", closeLabel: locale.t("run.transcript.closeAria"), children: /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("article", { className: "multica-transcript", "data-run-id": task.id, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("header", { className: "multica-run-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Badge, { tone: task.status === "failed" ? "danger" : task.status === "completed" ? "success" : "warning", children: locale.runStatusLabel(task.status) }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "multica-run-time", children: formatRunDuration(elapsed) }),
-      active && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { variant: "danger", busy, onClick: () => setConfirmStop(true), children: locale.t("common.stop") }),
-      (task.status === "failed" || task.status === "cancelled") && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(import_jsx_runtime19.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { busy, onClick: () => void retry(false), children: locale.t("common.retry") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { busy, disabled: busy, onClick: () => void retry(true), children: locale.t("run.transcript.freshRetry") })
-      ] })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("dl", { className: "multica-run-facts", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dt", { children: locale.t("run.transcript.trigger") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("dd", { children: [
-          locale.enumLabel("trigger", task.triggerType),
-          task.attempt > 1 ? ` · ${locale.t("run.attemptShort", { attempt: task.attempt })}` : ""
-        ] })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dt", { children: locale.t("run.transcript.permission") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dd", { children: locale.enumLabel("permission", task.permissionMode) })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dt", { children: locale.t("run.transcript.worktree") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dd", { children: task.branch ?? task.workdirPath })
-      ] }),
-      task.providerSessionId && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dt", { children: locale.t("run.transcript.session") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("dd", { children: [
-          task.providerSessionId,
-          task.continuity ? ` · ${locale.enumLabel("continuity", task.continuity)}` : ""
-        ] })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dt", { children: locale.t("run.transcript.runId") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("code", { children: task.id }) })
-      ] }),
-      task.error && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-run-error", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dt", { children: locale.t("run.transcript.diagnostics") }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("dd", { children: task.error })
-      ] })
-    ] }),
-    confirmStop && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-inline-confirm", role: "alert", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: locale.t("run.transcript.stopConfirmBody") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { onClick: () => setConfirmStop(false), children: locale.t("common.keepRunning") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { variant: "danger", busy, onClick: () => void stop(), children: locale.t("common.confirmStop") })
-    ] }),
-    permissionRetry && /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-inline-confirm", role: "alert", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: locale.t("run.transcript.inPlaceRetryBody") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { onClick: () => setPermissionRetry(null), children: locale.t("common.cancel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { variant: "danger", busy, onClick: () => void retry(permissionRetry.fresh, true), children: locale.t("run.transcript.inPlaceRetryConfirm") })
-    ] }),
-    actionError && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Notice, { tone: "error", children: actionError }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-transcript-toolbar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("input", { value: query, onChange: (event) => setQuery(event.target.value), placeholder: locale.t("run.transcript.searchPlaceholder"), "aria-label": locale.t("run.transcript.searchAria") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { "aria-pressed": newestFirst, onClick: () => {
-        setNewestFirst((value) => !value);
-        setFollowing(true);
-      }, children: locale.t("run.transcript.newestFirst") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { children: [
-        filtered.length,
-        " / ",
-        steps.length
-      ] })
-    ] }),
-    transcript.droppedBefore > 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "note", children: locale.t("run.transcript.windowNote", { count: transcript.droppedBefore }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-transcript-layout", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-transcript-scroll", ref: scrollRef, onScroll, role: "log", "aria-label": locale.t("run.transcript.logAria"), "aria-live": "off", "data-following": following, children: [
-        transcript.pending && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "status", children: locale.t("run.transcript.loading") }),
-        transcript.error && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { onClick: () => void transcript.refresh(), children: locale.t("run.transcript.retryEvents") }), children: locale.errorMessage(transcript.error) }),
-        !transcript.pending && filtered.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { className: "multica-detail-state", children: locale.t(steps.length === 0 ? "run.transcript.noEvents" : "run.transcript.noMatch") }),
-        firstVisible > 0 && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { "aria-hidden": "true", style: { height: rowLayout.offsets[firstVisible] } }),
-        visibleSteps.map((step) => {
-          const entries = step.kind === "call" ? [step.call, step.result] : [step.item];
-          const first = entries.find(Boolean);
-          const selected = selectedSeq === step.seq;
-          return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "multica-transcript-row", "data-seq": step.seq, ref: (node3) => {
-            if (!node3) return;
-            measureRow(step.seq, node3);
-            if (typeof window.ResizeObserver !== "function") return;
-            const observer = new window.ResizeObserver(() => measureRow(step.seq, node3));
-            observer.observe(node3);
-            return () => observer.disconnect();
-          }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("button", { type: "button", "aria-expanded": selected, onClick: () => setSelectedSeq(selected ? null : step.seq), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "multica-event-label", children: eventLabel(first, locale) }),
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "multica-event-summary", children: redactSecrets(traceEventSummary(presenterEvent(first))) }),
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("time", { children: new Date(step.startedAt ?? task.createdAt).toLocaleTimeString(locale.locale) })
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+      Modal,
+      {
+        title,
+        description: issueIdentifier,
+        onClose: close,
+        size: "full",
+        bodyLayout: "fixed",
+        closeLabel: locale.t("run.transcript.closeAria"),
+        headerExtra: /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-transcript-header-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Badge, { tone: task.status === "failed" ? "danger" : task.status === "completed" ? "success" : "warning", children: locale.runStatusLabel(task.status) }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "multica-run-time", children: formatRunDuration(elapsed) }),
+          active && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { variant: "danger", onClick: () => setConfirmStop(true), children: locale.t("common.stop") }),
+          (task.status === "failed" || task.status === "cancelled") && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { busy, onClick: () => void retry(false), children: locale.t("common.retry") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { busy, disabled: busy, onClick: () => void retry(true), children: locale.t("run.transcript.freshRetry") })
+          ] })
+        ] }),
+        footer: /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "multica-transcript-close-note", children: locale.t("run.transcript.closeNote") }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { variant: "secondary", onClick: close, children: locale.t("common.close") })
+        ] }),
+        children: /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("article", { className: "multica-transcript", "data-run-id": task.id, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("dl", { className: "multica-run-facts", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dt", { children: locale.t("run.transcript.trigger") }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("dd", { children: [
+                locale.enumLabel("trigger", task.triggerType),
+                task.attempt > 1 ? ` · ${locale.t("run.attemptShort", { attempt: task.attempt })}` : ""
+              ] })
             ] }),
-            selected && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(StepDetails, { step })
-          ] }, step.seq);
-        }),
-        lastVisible < filtered.length && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { "aria-hidden": "true", style: { height: rowLayout.totalHeight - rowLayout.offsets[lastVisible] } })
-      ] }),
-      !following && /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { className: "multica-jump-latest", onClick: jumpToLatest, children: locale.t("run.transcript.jumpLatest") })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("footer", { className: "multica-transcript-footer", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: locale.t("run.transcript.closeNote") }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(Button, { onClick: close, children: locale.t("common.close") })
-    ] })
-  ] }) });
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dt", { children: locale.t("run.transcript.permission") }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dd", { children: locale.enumLabel("permission", task.permissionMode) })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dt", { children: locale.t("run.transcript.worktree") }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dd", { children: task.branch ?? task.workdirPath })
+            ] }),
+            task.providerSessionId && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dt", { children: locale.t("run.transcript.session") }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("dd", { children: [
+                task.providerSessionId,
+                task.continuity ? ` · ${locale.enumLabel("continuity", task.continuity)}` : ""
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dt", { children: locale.t("run.transcript.runId") }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("code", { children: task.id }) })
+            ] }),
+            task.error && /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-run-error", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dt", { children: locale.t("run.transcript.diagnostics") }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("dd", { children: task.error })
+            ] })
+          ] }),
+          actionError && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Notice, { tone: "error", children: actionError }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-transcript-toolbar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("input", { value: query, onChange: (event) => setQuery(event.target.value), placeholder: locale.t("run.transcript.searchPlaceholder"), "aria-label": locale.t("run.transcript.searchAria") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { "aria-pressed": newestFirst, onClick: () => {
+              setNewestFirst((value) => !value);
+              setFollowing(true);
+            }, children: locale.t("run.transcript.newestFirst") }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("span", { children: [
+              filtered.length,
+              " / ",
+              steps.length
+            ] })
+          ] }),
+          transcript.droppedBefore > 0 && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "note", children: locale.t("run.transcript.windowNote", { count: transcript.droppedBefore }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-transcript-layout", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-transcript-scroll", ref: scrollRef, onScroll, role: "log", "aria-label": locale.t("run.transcript.logAria"), "aria-live": "off", "data-following": following, children: [
+              transcript.pending && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", children: locale.t("run.transcript.loading") }),
+              transcript.error && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { onClick: () => void transcript.refresh(), children: locale.t("run.transcript.retryEvents") }), children: locale.errorMessage(transcript.error) }),
+              !transcript.pending && filtered.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { className: "multica-detail-state", children: locale.t(steps.length === 0 ? "run.transcript.noEvents" : "run.transcript.noMatch") }),
+              firstVisible > 0 && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { "aria-hidden": "true", style: { height: rowLayout.offsets[firstVisible] } }),
+              visibleSteps.map((step) => {
+                const entries = step.kind === "call" ? [step.call, step.result] : [step.item];
+                const first = entries.find(Boolean);
+                const selected = selectedSeq === step.seq;
+                return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-transcript-row", "data-seq": step.seq, ref: (node3) => {
+                  if (!node3) return;
+                  measureRow(step.seq, node3);
+                  if (typeof window.ResizeObserver !== "function") return;
+                  const observer = new window.ResizeObserver(() => measureRow(step.seq, node3));
+                  observer.observe(node3);
+                  return () => observer.disconnect();
+                }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("button", { type: "button", "aria-expanded": selected, onClick: () => setSelectedSeq(selected ? null : step.seq), children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "multica-event-label", children: eventLabel(first, locale) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "multica-event-summary", children: redactSecrets(traceEventSummary(presenterEvent(first))) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("time", { children: new Date(step.startedAt ?? task.createdAt).toLocaleTimeString(locale.locale) })
+                  ] }),
+                  selected && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(StepDetails, { step })
+                ] }, step.seq);
+              }),
+              lastVisible < filtered.length && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { "aria-hidden": "true", style: { height: rowLayout.totalHeight - rowLayout.offsets[lastVisible] } })
+            ] }),
+            !following && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { className: "multica-jump-latest", onClick: jumpToLatest, children: locale.t("run.transcript.jumpLatest") })
+          ] })
+        ] })
+      }
+    ),
+    confirmStop && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(ConfirmDialog, { title: locale.t("common.confirmStop"), onClose: () => setConfirmStop(false), cancelLabel: locale.t("common.keepRunning"), confirmLabel: locale.t("common.confirmStop"), onConfirm: stop, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: locale.t("run.transcript.stopConfirmBody") }) }),
+    permissionRetry && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(ConfirmDialog, { title: locale.t("run.outcome.confirmPermissionTitle"), tone: "primary", onClose: () => setPermissionRetry(null), confirmLabel: locale.t("run.transcript.inPlaceRetryConfirm"), onConfirm: async () => {
+      await call("run.retry", { id: task.id, fresh: permissionRetry.fresh, inPlaceAuthorized: true }, { workspaceId, requestId: crypto.randomUUID() });
+      setPermissionRetry(null);
+      await refreshRuns();
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: locale.t("run.transcript.inPlaceRetryBody") }) })
+  ] });
 }
 
 // .cache/multica-client/packages/views/issues/components/issue-runs-dialog.tsx
-var import_react12 = require("react");
-var import_jsx_runtime20 = require("react/jsx-runtime");
+var import_react13 = require("react");
+var import_jsx_runtime21 = require("react/jsx-runtime");
 function IssueRunsDialog({ open: open2, onOpenChange, issueId, identifier, issueTitle, call, workspaceId }) {
   const locale = useMulticaLocale();
   const query = useRuns(call, workspaceId, issueId);
-  const [selectedId, setSelectedId] = (0, import_react12.useState)(null);
-  const timeline = (0, import_react12.useMemo)(() => buildRunTimeline(query.data ?? [], Date.now()), [query.data]);
+  const [selectedId, setSelectedId] = (0, import_react13.useState)(null);
+  const timeline = (0, import_react13.useMemo)(() => buildRunTimeline(query.data ?? [], Date.now()), [query.data]);
   const selected = query.data?.find((run) => run.id === selectedId) ?? null;
-  const close = (0, import_react12.useCallback)(() => onOpenChange(false), [onOpenChange]);
-  const closeTranscript = (0, import_react12.useCallback)(() => setSelectedId(null), []);
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
-    open2 && !selected && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Modal, { title: locale.t("run.runsTitle", { id: identifier }), onClose: close, closeLabel: locale.t("common.closeDialog"), children: /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "multica-runs-dialog", children: [
-      issueTitle && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: issueTitle }),
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: locale.t("run.runsSummary", { active: timeline.activeCount, failed: timeline.failedCount, cancelled: timeline.cancelledCount }) }),
-      query.isPending && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", children: locale.t("run.log.loading") }),
-      query.isError && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(Button, { onClick: () => void query.refetch(), children: locale.t("common.retry") }), children: locale.t("run.log.loadFailed") }),
-      !query.isPending && timeline.runs.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: locale.t("run.runsEmpty") }),
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "multica-run-history", children: [...timeline.runs].reverse().map((item) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("button", { type: "button", className: "multica-run-history-row", onClick: () => setSelectedId(item.task.id), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "multica-run-status", "data-status": item.task.status, children: locale.runStatusLabel(item.task.status) }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: locale.t("run.attempt", { trigger: locale.enumLabel("trigger", item.task.triggerType), attempt: item.task.attempt }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: locale.formatDate(item.startMs) }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: formatRunDuration(item.active ? Date.now() - item.startMs : item.durationMs) })
+  const close = (0, import_react13.useCallback)(() => onOpenChange(false), [onOpenChange]);
+  const closeTranscript = (0, import_react13.useCallback)(() => setSelectedId(null), []);
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(import_jsx_runtime21.Fragment, { children: [
+    open2 && !selected && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Modal, { title: locale.t("run.runsTitle", { id: identifier }), description: issueTitle, onClose: close, size: "wide", bodyLayout: "scroll", closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: close, children: locale.t("common.close") }), children: /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "multica-runs-dialog", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { children: locale.t("run.runsSummary", { active: timeline.activeCount, failed: timeline.failedCount, cancelled: timeline.cancelledCount }) }),
+      query.isPending && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { role: "status", children: locale.t("run.log.loading") }),
+      query.isError && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: () => void query.refetch(), children: locale.t("common.retry") }), children: locale.t("run.log.loadFailed") }),
+      !query.isPending && timeline.runs.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { children: locale.t("run.runsEmpty") }),
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "multica-run-history", children: [...timeline.runs].reverse().map((item) => /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("button", { type: "button", className: "multica-run-history-row", onClick: () => setSelectedId(item.task.id), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "multica-run-status", "data-status": item.task.status, children: locale.runStatusLabel(item.task.status) }),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: locale.t("run.attempt", { trigger: locale.enumLabel("trigger", item.task.triggerType), attempt: item.task.attempt }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: locale.formatDate(item.startMs) }),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: formatRunDuration(item.active ? Date.now() - item.startMs : item.durationMs) })
       ] }, item.task.id)) })
     ] }) }),
-    selected && /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(AgentTranscriptDialog, { open: true, onOpenChange: closeTranscript, task: selected, call, workspaceId, issueIdentifier: identifier })
+    selected && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(AgentTranscriptDialog, { open: true, onOpenChange: closeTranscript, task: selected, call, workspaceId, issueIdentifier: identifier })
   ] });
 }
 
 // .cache/multica-client/packages/views/issues/components/execution-log-section.tsx
-var import_jsx_runtime21 = require("react/jsx-runtime");
+var import_jsx_runtime22 = require("react/jsx-runtime");
 var PERMISSION_REASONS = /* @__PURE__ */ new Set(["permission_confirmation_required", "in_place_confirmation_required"]);
 function canExecuteIssue(issue2) {
   return Boolean(issue2.assigneeId && (issue2.assigneeType === "agent" || issue2.assigneeType === "squad") && issue2.status !== "done" && issue2.status !== "cancelled" && issue2.blockedCount === 0);
@@ -40295,43 +40435,38 @@ function ExecutionLogSection({ issue: issue2, outcome, onOutcome, identifier = "
   const query = useRuns(call, workspaceId, issue2.id);
   const runtimes = useRuntimes(call, workspaceId);
   const assignees = useAssignees(call, workspaceId);
-  const [open2, setOpen] = (0, import_react13.useState)(true);
-  const [runsOpen, setRunsOpen] = (0, import_react13.useState)(false);
-  const [selectedId, setSelectedId] = (0, import_react13.useState)(null);
-  const [cancelId, setCancelId] = (0, import_react13.useState)(null);
-  const [error62, setError] = (0, import_react13.useState)(null);
-  const [outcomeState, setOutcomeState] = (0, import_react13.useState)(outcome);
-  const [dispatchBusy, setDispatchBusy] = (0, import_react13.useState)(false);
-  const [permissionReason, setPermissionReason] = (0, import_react13.useState)(null);
-  const runs = (0, import_react13.useMemo)(() => query.data ?? [], [query.data]);
-  const timeline = (0, import_react13.useMemo)(() => buildRunTimeline(runs, Date.now()), [runs]);
+  const [open2, setOpen] = (0, import_react14.useState)(true);
+  const [runsOpen, setRunsOpen] = (0, import_react14.useState)(false);
+  const [selectedId, setSelectedId] = (0, import_react14.useState)(null);
+  const [cancelId, setCancelId] = (0, import_react14.useState)(null);
+  const [error62, setError] = (0, import_react14.useState)(null);
+  const [outcomeState, setOutcomeState] = (0, import_react14.useState)(outcome);
+  const [dispatchBusy, setDispatchBusy] = (0, import_react14.useState)(false);
+  const [permissionReason, setPermissionReason] = (0, import_react14.useState)(null);
+  const runs = (0, import_react14.useMemo)(() => query.data ?? [], [query.data]);
+  const timeline = (0, import_react14.useMemo)(() => buildRunTimeline(runs, Date.now()), [runs]);
   const active = timeline.runs.filter((run) => run.active).toSorted((a, b) => a.startMs - b.startMs);
   const past = timeline.runs.filter((run) => !run.active).reverse();
   const selected = runs.find((run) => run.id === selectedId) ?? null;
   const selectedAgentName = selected ? assignees.data?.find((item) => item.type === "agent" && item.id === selected.agentId)?.name : void 0;
-  const closeTranscript = (0, import_react13.useCallback)(() => setSelectedId(null), []);
-  const changeRuns = (0, import_react13.useCallback)((next) => setRunsOpen(next), []);
+  const closeTranscript = (0, import_react14.useCallback)(() => setSelectedId(null), []);
+  const changeRuns = (0, import_react14.useCallback)((next) => setRunsOpen(next), []);
   const terminal = issue2.status === "done" || issue2.status === "cancelled";
   const canExecute = canExecuteIssue(issue2);
   const outcomeValue = outcomeState?.runOutcome ?? (terminal || issue2.blockedCount > 0 ? { status: "blocked", reason: "status_or_dependencies" } : null);
   const latestRuntime = runs[0] ? runtimes.data?.find((runtime) => runtime.id === runs[0].runtimeId) : null;
-  (0, import_react13.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     setOutcomeState(outcome);
   }, [outcome]);
-  (0, import_react13.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     if (!requestedRunId || !runs.some((run) => run.id === requestedRunId)) return;
     setSelectedId(requestedRunId);
     onRunIntentConsumed?.();
   }, [onRunIntentConsumed, requestedRunId, runs]);
   const cancel = async (run) => {
-    setError(null);
-    try {
-      await call("run.cancel", { id: run.id }, { workspaceId });
-      setCancelId(null);
-      await query.refetch();
-    } catch (cause) {
-      setError(locale.errorMessage(cause));
-    }
+    await call("run.cancel", { id: run.id }, { workspaceId });
+    setCancelId(null);
+    await query.refetch();
   };
   async function dispatch(authorization = {}) {
     if (dispatchBusy || !canExecute || !issue2.assigneeId || !issue2.assigneeType) return void 0;
@@ -40368,58 +40503,54 @@ ${issue2.description ?? ""}`,
   }
   const visible = [...active, ...past.slice(0, Math.max(0, 3 - active.length))];
   const emptyMessage = issue2.assigneeType === "member" ? locale.t("run.outcome.none.member") : !issue2.assigneeId ? locale.t("run.outcome.none.unassigned") : locale.t("run.outcome.none.default");
-  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "multica-detail-section multica-execution-log", "aria-label": locale.t("run.log.title"), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "multica-section-heading", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("button", { type: "button", "aria-expanded": open2, onClick: () => setOpen((value) => !value), children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "multica-detail-section multica-execution-log", "aria-label": locale.t("run.log.title"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-section-heading", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("button", { type: "button", "aria-expanded": open2, onClick: () => setOpen((value) => !value), children: [
         locale.t("run.log.title"),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: runs.length })
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: runs.length })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "multica-execution-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { variant: canExecute ? "primary" : "secondary", busy: dispatchBusy, disabled: !canExecute, onClick: () => void dispatch(), children: locale.t("run.outcome.execute") }),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { variant: "quiet", onClick: () => setRunsOpen(true), children: locale.t("run.log.viewAll") })
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-execution-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: canExecute ? "primary" : "secondary", busy: dispatchBusy, disabled: !canExecute, onClick: () => void dispatch(), children: locale.t("run.outcome.execute") }),
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "quiet", onClick: () => setRunsOpen(true), children: locale.t("run.log.viewAll") })
       ] })
     ] }),
-    open2 && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(import_jsx_runtime21.Fragment, { children: [
-      query.isPending && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { role: "status", children: locale.t("run.log.loading") }),
-      query.isError && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: () => void query.refetch(), children: locale.t("common.retry") }), children: locale.t("run.log.loadFailed") }),
-      error62 && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Notice, { tone: "error", children: error62 }),
-      !query.isPending && !query.isError && runs.length === 0 && !outcomeValue && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Notice, { tone: "info", children: emptyMessage }),
-      outcomeValue && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Notice, { tone: runOutcomeTone(outcomeValue), title: outcomeValue.status === "blocked" ? locale.t("run.outcome.blocked") : void 0, actions: /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(import_jsx_runtime21.Fragment, { children: [
-        outcomeValue.runId && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: () => setSelectedId(outcomeValue.runId), children: locale.t("run.outcome.open") }),
-        outcomeValue.status === "blocked" && PERMISSION_REASONS.has(outcomeValue.reason ?? "") && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: () => setPermissionReason(outcomeValue.reason), children: locale.t("run.outcome.confirmPermissionTitle") })
+    open2 && /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
+      query.isPending && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { role: "status", children: locale.t("run.log.loading") }),
+      query.isError && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => void query.refetch(), children: locale.t("common.retry") }), children: locale.t("run.log.loadFailed") }),
+      error62 && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "error", children: error62 }),
+      !query.isPending && !query.isError && runs.length === 0 && !outcomeValue && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "info", children: emptyMessage }),
+      outcomeValue && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: runOutcomeTone(outcomeValue), title: outcomeValue.status === "blocked" ? locale.t("run.outcome.blocked") : void 0, actions: /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
+        outcomeValue.runId && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => setSelectedId(outcomeValue.runId), children: locale.t("run.outcome.open") }),
+        outcomeValue.status === "blocked" && PERMISSION_REASONS.has(outcomeValue.reason ?? "") && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => setPermissionReason(outcomeValue.reason), children: locale.t("run.outcome.confirmPermissionTitle") })
       ] }), children: runOutcomeMessage(locale, outcomeValue) }),
-      latestRuntime && latestRuntime.status !== "online" && runs[0]?.status === "queued" && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Notice, { tone: "warning", children: locale.t("run.outcome.reason.runtime_unavailable") }),
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "multica-run-list", children: visible.map((item) => /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "multica-run-row", "data-active": item.active, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("button", { type: "button", className: "multica-run-open", onClick: () => setSelectedId(item.task.id), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "multica-run-status", "data-status": item.task.status, children: locale.runStatusLabel(item.task.status) }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: locale.t("run.attempt", { trigger: locale.enumLabel("trigger", item.task.triggerType), attempt: item.task.attempt }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: formatRunDuration(item.active ? Date.now() - item.startMs : item.durationMs) })
+      latestRuntime && latestRuntime.status !== "online" && runs[0]?.status === "queued" && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "warning", children: locale.t("run.outcome.reason.runtime_unavailable") }),
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "multica-run-list", children: visible.map((item) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-run-row", "data-active": item.active, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("button", { type: "button", className: "multica-run-open", onClick: () => setSelectedId(item.task.id), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "multica-run-status", "data-status": item.task.status, children: locale.runStatusLabel(item.task.status) }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: locale.t("run.attempt", { trigger: locale.enumLabel("trigger", item.task.triggerType), attempt: item.task.attempt }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: formatRunDuration(item.active ? Date.now() - item.startMs : item.durationMs) })
         ] }),
-        item.active && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { variant: "danger", onClick: () => setCancelId(item.task.id), children: locale.t("common.stop") })
+        item.active && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "danger", onClick: () => setCancelId(item.task.id), children: locale.t("common.stop") })
       ] }, item.task.id)) }),
-      cancelId && /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "multica-inline-confirm", role: "alert", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: locale.t("run.log.stopQuestion") }),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: () => setCancelId(null), children: locale.t("common.keepRunning") }),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { variant: "danger", onClick: () => void cancel(runs.find((run) => run.id === cancelId)), children: locale.t("common.confirmStop") })
-      ] })
+      cancelId && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ConfirmDialog, { title: locale.t("run.log.stopQuestion"), onClose: () => setCancelId(null), cancelLabel: locale.t("common.keepRunning"), confirmLabel: locale.t("common.confirmStop"), onConfirm: async () => {
+        const run = runs.find((item) => item.id === cancelId);
+        if (!run) return false;
+        await cancel(run);
+      }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { children: locale.t("run.log.stopQuestion") }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(IssueRunsDialog, { open: runsOpen, onOpenChange: changeRuns, issueId: issue2.id, identifier, issueTitle, call, workspaceId }),
-    selected && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(AgentTranscriptDialog, { open: true, onOpenChange: closeTranscript, task: selected, call, workspaceId, agentName: selectedAgentName, issueIdentifier: identifier }),
-    permissionReason && /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Modal, { title: locale.t("run.outcome.confirmPermissionTitle"), onClose: () => setPermissionReason(null), busy: dispatchBusy, size: "confirm", closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(import_jsx_runtime21.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { onClick: () => setPermissionReason(null), disabled: dispatchBusy, children: locale.t("common.cancel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(Button, { variant: "primary", busy: dispatchBusy, onClick: () => {
-        const authorization = permissionReason === "in_place_confirmation_required" ? { inPlaceAuthorized: true } : { authorized: true };
-        void dispatch(authorization).then((result) => {
-          if (result) setPermissionReason(null);
-        });
-      }, children: locale.t("run.outcome.confirmExecute") })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { children: locale.t("run.outcome.confirmPermissionBody") }) }) })
+    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(IssueRunsDialog, { open: runsOpen, onOpenChange: changeRuns, issueId: issue2.id, identifier, issueTitle, call, workspaceId }),
+    selected && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(AgentTranscriptDialog, { open: true, onOpenChange: closeTranscript, task: selected, call, workspaceId, agentName: selectedAgentName, issueIdentifier: identifier }),
+    permissionReason && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ConfirmDialog, { title: locale.t("run.outcome.confirmPermissionTitle"), tone: "primary", onClose: () => setPermissionReason(null), confirmLabel: locale.t("run.outcome.confirmExecute"), onConfirm: async () => {
+      const authorization = permissionReason === "in_place_confirmation_required" ? { inPlaceAuthorized: true } : { authorized: true };
+      const result = await dispatch(authorization);
+      return Boolean(result);
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { children: locale.t("run.outcome.confirmPermissionBody") }) })
   ] });
 }
 
 // .cache/multica-client/packages/views/issues/components/issue-detail.tsx
-var import_jsx_runtime22 = require("react/jsx-runtime");
+var import_jsx_runtime23 = require("react/jsx-runtime");
 function toBase64(bytes) {
   let binary = "";
   for (let index3 = 0; index3 < bytes.length; index3 += 32768) binary += String.fromCharCode(...bytes.subarray(index3, index3 + 32768));
@@ -40433,27 +40564,28 @@ function fromBase64(value) {
 }
 function IssueRelationSelect({ call, workspaceId, label, value, emptyLabel, onChange, disabled = false }) {
   const locale = useMulticaLocale();
-  const [query, setQuery] = (0, import_react14.useState)("");
+  const [query, setQuery] = (0, import_react15.useState)("");
   const candidates2 = useIssues(call, workspaceId, { query: query.trim() || void 0, limit: 50 });
   const selected = useIssue(call, workspaceId, value || null);
   const items = candidates2.data?.items ?? [];
   const options = selected.data && !items.some((item) => item.id === selected.data.id) ? [selected.data, ...items] : items;
-  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-relation-candidate", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("input", { type: "search", "aria-label": locale.t("issues.relation.searchAria", { label }), placeholder: locale.t("issues.relation.searchPlaceholder"), value: query, onChange: (event) => setQuery(event.target.value), disabled }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(Select, { label, "aria-label": label, value, onChange: (event) => onChange(event.target.value), disabled, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value: "", children: emptyLabel }),
-      options.map((item) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("option", { value: item.id, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-relation-candidate", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(Select, { label, "aria-label": label, value, onChange: (event) => onChange(event.target.value), disabled, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: "", children: emptyLabel }),
+      options.map((item) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("option", { value: item.id, children: [
         item.identifier,
         " · ",
         item.title
       ] }, item.id))
     ] }),
-    (candidates2.data?.total ?? 0) > items.length && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("small", { children: locale.t("issues.relation.searchMore") })
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("input", { type: "search", "aria-label": locale.t("issues.relation.searchAria", { label }), placeholder: locale.t("issues.relation.searchPlaceholder"), value: query, onChange: (event) => setQuery(event.target.value), disabled }),
+    (candidates2.data?.total ?? 0) > items.length && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("small", { children: locale.t("issues.relation.searchMore") })
   ] });
 }
 function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClose, onSelectIssue, onCreateSubIssue, onUpdate, targetCommentId, requestedRunId, onRunIntentConsumed, leaveGuard }) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
+  const uploadInputRef = (0, import_react15.useRef)(null);
   const issueQuery = useIssue(call, workspaceId, issueId);
   const activityQuery = useActivity(call, workspaceId, issueId);
   const assigneesQuery = useAssignees(call, workspaceId);
@@ -40461,25 +40593,25 @@ function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClose, onSe
   const attachmentsQuery = useAttachments(call, workspaceId, issueId);
   const subIssuesQuery = useIssues(call, workspaceId, { parentId: issueId, limit: 200 });
   const workspaceQuery = useWorkspaces(call);
-  const [draft, setDraft] = (0, import_react14.useState)(null);
-  const [savingDescription, setSavingDescription] = (0, import_react14.useState)(false);
-  const [descriptionError, setDescriptionError] = (0, import_react14.useState)("");
-  const [leaveDescription, setLeaveDescription] = (0, import_react14.useState)(null);
-  const [replyTo, setReplyTo] = (0, import_react14.useState)(null);
-  const [blockerId, setBlockerId] = (0, import_react14.useState)("");
-  const [error62, setError] = (0, import_react14.useState)("");
-  const [lastOutcome, setLastOutcome] = (0, import_react14.useState)(initialOutcome);
-  const [confirmDelete, setConfirmDelete] = (0, import_react14.useState)(false);
-  const [busy, setBusy] = (0, import_react14.useState)(false);
+  const [draft, setDraft] = (0, import_react15.useState)(null);
+  const [savingDescription, setSavingDescription] = (0, import_react15.useState)(false);
+  const [descriptionError, setDescriptionError] = (0, import_react15.useState)("");
+  const [leaveDescription, setLeaveDescription] = (0, import_react15.useState)(null);
+  const [replyTo, setReplyTo] = (0, import_react15.useState)(null);
+  const [blockerId, setBlockerId] = (0, import_react15.useState)("");
+  const [error62, setError] = (0, import_react15.useState)("");
+  const [lastOutcome, setLastOutcome] = (0, import_react15.useState)(initialOutcome);
+  const [confirmDelete, setConfirmDelete] = (0, import_react15.useState)(false);
+  const [busy, setBusy] = (0, import_react15.useState)(false);
   const issue2 = issueQuery.data;
   const serverDescription = issue2?.description ?? "";
   const currentDraft = draft?.issueId === issueId ? draft : null;
   const description = currentDraft?.value ?? serverDescription;
   const descriptionConflict = Boolean(currentDraft && currentDraft.base !== serverDescription && currentDraft.value !== serverDescription);
-  (0, import_react14.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     setLastOutcome(initialOutcome);
   }, [initialOutcome]);
-  (0, import_react14.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     setDraft((current) => current?.issueId === issueId ? current : null);
     setDescriptionError("");
     setLeaveDescription(null);
@@ -40488,7 +40620,7 @@ function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClose, onSe
     setError("");
     setConfirmDelete(false);
   }, [issueId]);
-  (0, import_react14.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (!targetCommentId || !activityQuery.data) return;
     document.getElementById(`comment-${targetCommentId}`)?.scrollIntoView({ block: "center" });
   }, [activityQuery.data, targetCommentId]);
@@ -40501,12 +40633,12 @@ function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClose, onSe
     setDraft(null);
     setDescriptionError("");
   }
-  const leaveDetail = (0, import_react14.useCallback)((action) => {
+  const leaveDetail = (0, import_react15.useCallback)((action) => {
     if (savingDescription) return;
     if (currentDraft) setLeaveDescription(() => action);
     else action();
   }, [currentDraft, savingDescription]);
-  (0, import_react14.useLayoutEffect)(() => {
+  (0, import_react15.useLayoutEffect)(() => {
     if (!leaveGuard) return;
     leaveGuard.current = leaveDetail;
     return () => {
@@ -40596,168 +40728,203 @@ function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClose, onSe
       setError(locale.errorMessage(cause));
     }
   }
-  if (issueQuery.isPending) return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(EmptyState, { title: locale.t("issues.loading.detail"), loading: true });
-  if (!issue2) return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "multica-detail-state", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(EmptyState, { title: locale.t("issues.detail.notFound"), action: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => leaveDetail(onClose), children: locale.t("issues.detail.backToIssues") }) }) });
+  if (issueQuery.isPending) return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(EmptyState, { title: locale.t("issues.loading.detail"), loading: true });
+  if (!issue2) return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("div", { className: "multica-detail-state", role: "alert", children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(EmptyState, { title: locale.t("issues.detail.notFound"), action: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { onClick: () => leaveDetail(onClose), children: locale.t("issues.detail.backToIssues") }) }) });
   const currentMemberId = workspaceQuery.data?.member?.id;
   const subscribed = Boolean(currentMemberId && issue2.subscriberIds.includes(currentMemberId));
   const subIssues = subIssuesQuery.data?.items ?? [];
   const assigneeValue = issue2.assigneeType && issue2.assigneeId ? `${issue2.assigneeType}:${issue2.assigneeId}` : "";
-  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("article", { className: "multica-issue-detail", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("header", { className: "multica-detail-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "icon", onClick: () => leaveDetail(onClose), "aria-label": locale.t("issues.detail.closeAria"), children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(UiIcon, { name: "back", size: 16 }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("strong", { children: issue2.identifier }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: locale.t("issues.detail.revision", { revision: issue2.revision }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "danger", onClick: () => setConfirmDelete(true), children: locale.t("common.delete") })
+  return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("article", { className: "multica-issue-detail", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("header", { className: "multica-detail-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { variant: "icon", onClick: () => leaveDetail(onClose), "aria-label": locale.t("issues.detail.closeAria"), children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(UiIcon, { name: "back", size: 16 }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("strong", { children: issue2.identifier }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { children: locale.t("issues.detail.revision", { revision: issue2.revision }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { variant: "danger", onClick: () => setConfirmDelete(true), children: locale.t("common.delete") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("h1", { children: issue2.title }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-property-bar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(StatusSelect, { issue: issue2, onChange: (status) => void update({ status }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Select, { label: locale.t("issues.detail.priority"), value: issue2.priority, onChange: (event) => void update({ priority: event.target.value }), children: ISSUE_PRIORITIES.map((value) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value, children: locale.priorityLabel(value) }, value)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(Select, { label: locale.t("issues.detail.assignee"), value: assigneeValue, onChange: (event) => {
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("h1", { children: issue2.title }),
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-property-bar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(StatusSelect, { issue: issue2, onChange: (status) => void update({ status }), density: "default", label: locale.t("issues.table.status") }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Select, { label: locale.t("issues.detail.priority"), value: issue2.priority, onChange: (event) => void update({ priority: event.target.value }), prefix: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(PriorityIndicator, { priority: issue2.priority, showLabel: false }), children: ISSUE_PRIORITIES.map((value) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value, children: locale.priorityLabel(value) }, value)) }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(Select, { label: locale.t("issues.detail.assignee"), value: assigneeValue, onChange: (event) => {
         const [assigneeType, assigneeId] = event.target.value ? event.target.value.split(":") : [null, null];
         void update({ assigneeType, assigneeId });
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value: "", children: locale.t("issues.unassigned") }),
-        (assigneesQuery.data ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("option", { value: `${item.type}:${item.id}`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: "", children: locale.t("issues.unassigned") }),
+        (assigneesQuery.data ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("option", { value: `${item.type}:${item.id}`, children: [
           item.name,
           " · ",
           locale.enumLabel("assigneeType", item.type)
         ] }, `${item.type}:${item.id}`))
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(Select, { label: locale.t("issues.detail.project"), value: issue2.projectId ?? "", onChange: (event) => void update({ projectId: event.target.value || null }), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value: "", children: locale.t("issues.detail.noProject") }),
-        (projectsQuery.data ?? []).map((project) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("option", { value: project.id, children: project.name }, project.id))
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(Select, { label: locale.t("issues.detail.project"), value: issue2.projectId ?? "", onChange: (event) => void update({ projectId: event.target.value || null }), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: "", children: locale.t("issues.detail.noProject") }),
+        (projectsQuery.data ?? []).map((project) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: project.id, children: project.name }, project.id))
       ] })
     ] }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "error", onDismiss: () => setError(""), dismissLabel: locale.t("issues.detail.dismissError"), children: error62 }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "multica-description", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("h2", { children: locale.t("issues.detail.description") }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("textarea", { "aria-label": locale.t("issues.detail.description"), value: description, onChange: (event) => editDescription(event.target.value), readOnly: savingDescription, rows: 5 }),
-      descriptionConflict && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "warning", children: locale.t("issues.detail.descriptionConflict") }),
-      descriptionError && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "error", children: descriptionError }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-description-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { busy: savingDescription, disabled: !currentDraft, onClick: () => void saveDescription(), children: locale.t("issues.detail.saveDescription") }),
-        currentDraft && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "quiet", disabled: savingDescription, onClick: discardDescription, children: locale.t("issues.detail.discardDescription") })
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Notice, { tone: "error", onDismiss: () => setError(""), dismissLabel: locale.t("issues.detail.dismissError"), children: error62 }),
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("section", { className: "multica-description", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("h2", { children: locale.t("issues.detail.description") }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("textarea", { "aria-label": locale.t("issues.detail.description"), value: description, onChange: (event) => editDescription(event.target.value), readOnly: savingDescription, rows: 5 }),
+      descriptionConflict && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Notice, { tone: "warning", children: locale.t("issues.detail.descriptionConflict") }),
+      descriptionError && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Notice, { tone: "error", children: descriptionError }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-description-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { busy: savingDescription, disabled: !currentDraft, onClick: () => void saveDescription(), children: locale.t("issues.detail.saveDescription") }),
+        currentDraft && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { variant: "quiet", disabled: savingDescription, onClick: discardDescription, children: locale.t("issues.detail.discardDescription") })
       ] }),
-      issue2.description ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Markdown2, { children: issue2.description }) : null
+      issue2.description ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Markdown2, { children: issue2.description }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ExecutionLogSection, { call, workspaceId, issue: issue2, outcome: lastOutcome, onOutcome: setLastOutcome, identifier: issue2.identifier, issueTitle: issue2.title, requestedRunId, onRunIntentConsumed }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "multica-detail-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("h2", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ExecutionLogSection, { call, workspaceId, issue: issue2, outcome: lastOutcome, onOutcome: setLastOutcome, identifier: issue2.identifier, issueTitle: issue2.title, requestedRunId, onRunIntentConsumed }),
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("section", { className: "multica-detail-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("h2", { children: [
         locale.t("issues.detail.subIssues"),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("span", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("span", { children: [
           issue2.completedSubIssueCount,
           "/",
           issue2.subIssueCount
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => onCreateSubIssue(issue2.id), children: locale.t("issues.detail.addSubIssue") }),
-      subIssues.map((child) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("button", { type: "button", className: "multica-related-link", onClick: () => onSelectIssue(child.id), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("div", { className: "multica-detail-actions", children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { onClick: () => onCreateSubIssue(issue2.id), children: locale.t("issues.detail.addSubIssue") }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("div", { className: "multica-related-list", children: subIssues.map((child) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("button", { type: "button", className: "multica-related-link", onClick: () => onSelectIssue(child.id), children: [
         child.identifier,
         " · ",
         child.title,
         " · ",
         locale.statusLabel(child.status)
-      ] }, child.id))
+      ] }, child.id)) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "multica-detail-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("h2", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("section", { className: "multica-detail-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("h2", { children: [
         locale.t("issues.detail.blockedBy"),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: issue2.blockedCount })
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { children: issue2.blockedCount })
       ] }),
-      issue2.blockedBy.map((blocker) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-relation-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("button", { type: "button", className: "multica-related-link", onClick: () => onSelectIssue(blocker.id), children: [
+      issue2.blockedBy.map((blocker) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-relation-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("button", { type: "button", className: "multica-related-link", onClick: () => onSelectIssue(blocker.id), children: [
           blocker.identifier,
           " · ",
           blocker.title,
           " · ",
           locale.statusLabel(blocker.status)
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "quiet", "aria-label": locale.t("issues.detail.removeBlockerAria", { id: blocker.identifier }), onClick: () => void write(() => call("issue.relation.remove", { issueId: issue2.id, blockerId: blocker.id }, { workspaceId })), children: locale.t("common.remove") })
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { variant: "quiet", "aria-label": locale.t("issues.detail.removeBlockerAria", { id: blocker.identifier }), onClick: () => void write(() => call("issue.relation.remove", { issueId: issue2.id, blockerId: blocker.id }, { workspaceId })), children: locale.t("common.remove") })
       ] }, blocker.id)),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-add-relation", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(IssueRelationSelect, { call, workspaceId, label: locale.t("issues.detail.addBlocker"), value: blockerId, emptyLabel: locale.t("issues.detail.selectIssue"), onChange: setBlockerId }),
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { disabled: !blockerId, onClick: async () => {
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-add-relation", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(IssueRelationSelect, { call, workspaceId, label: locale.t("issues.detail.addBlocker"), value: blockerId, emptyLabel: locale.t("issues.detail.selectIssue"), onChange: setBlockerId }),
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { disabled: !blockerId, onClick: async () => {
           if (await write(() => call("issue.relation.add", { issueId: issue2.id, blockerId }, { workspaceId }))) setBlockerId("");
         }, children: locale.t("issues.detail.addBlocker") })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "multica-detail-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("h2", { children: locale.t("issues.detail.attachments") }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("label", { className: "multica-btn multica-upload", children: [
-        locale.t("issues.detail.uploadFile"),
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("input", { type: "file", hidden: true, disabled: busy, onChange: (event) => {
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("section", { className: "multica-detail-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("h2", { children: locale.t("issues.detail.attachments") }),
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-upload", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(Button, { variant: "secondary", size: "sm", disabled: busy, onClick: () => uploadInputRef.current?.click(), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(UiIcon, { name: "plus", size: 14 }),
+          locale.t("issues.detail.uploadFile")
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("input", { ref: uploadInputRef, type: "file", hidden: true, disabled: busy, onChange: (event) => {
           const file2 = event.target.files?.[0];
           event.target.value = "";
           void upload(file2);
         } })
       ] }),
-      (attachmentsQuery.data ?? []).map((attachment) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "multica-attachment-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("button", { type: "button", onClick: () => void download(attachment.id), children: attachment.filename }),
-        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: locale.t("issues.detail.bytes", { size: attachment.sizeBytes }) })
+      (attachmentsQuery.data ?? []).map((attachment) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-attachment-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { variant: "quiet", onClick: () => void download(attachment.id), children: attachment.filename }),
+        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { children: locale.t("issues.detail.bytes", { size: attachment.sizeBytes }) })
       ] }, attachment.id))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "multica-subscription-row", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => void write(() => call("issue.subscribe", { issueId: issue2.id, subscribed: !subscribed }, { workspaceId })), children: locale.t(subscribed ? "issues.detail.unsubscribe" : "issues.detail.subscribe") }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "multica-activity", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("h2", { children: locale.t("issues.detail.activity") }),
-      activityQuery.isError && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => void activityQuery.refetch(), children: locale.t("common.retry") }), children: locale.t("issues.detail.activityLoadFailed") }),
-      (activityQuery.data ?? []).map((entry) => entry.kind === "comment" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CommentCard, { entry, onReply: setReplyTo, actorName: findAssigneeName(assigneesQuery.data ?? [], entry.actorType, entry.actorId) }, `${entry.kind}-${entry.id}`) : /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(ProcessActivityBlock, { entry }, `${entry.kind}-${entry.id}`))
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("div", { className: "multica-subscription-row", children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { onClick: () => void write(() => call("issue.subscribe", { issueId: issue2.id, subscribed: !subscribed }, { workspaceId })), children: locale.t(subscribed ? "issues.detail.unsubscribe" : "issues.detail.subscribe") }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("section", { className: "multica-activity", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("h2", { children: locale.t("issues.detail.activity") }),
+      activityQuery.isError && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { onClick: () => void activityQuery.refetch(), children: locale.t("common.retry") }), children: locale.t("issues.detail.activityLoadFailed") }),
+      (activityQuery.data ?? []).map((entry) => entry.kind === "comment" ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(CommentCard, { entry, onReply: setReplyTo, actorName: findAssigneeName(assigneesQuery.data ?? [], entry.actorType, entry.actorId) }, `${entry.kind}-${entry.id}`) : /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ProcessActivityBlock, { entry }, `${entry.kind}-${entry.id}`))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(CommentInput, { primary: !canExecuteIssue(issue2), assignees: assigneesQuery.data ?? [], parentId: replyTo, onCancelReply: () => setReplyTo(null), onSend: sendComment }),
-    leaveDescription && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Modal, { title: locale.t("issues.detail.unsavedDescription"), onClose: () => setLeaveDescription(null), size: "confirm", footer: /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => setLeaveDescription(null), children: locale.t("team.keepEditing") }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "danger", onClick: () => {
-        discardDescription();
-        setLeaveDescription(null);
-        leaveDescription();
-      }, children: locale.t("issues.detail.discardDescription") })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { children: locale.t("issues.detail.unsavedDescriptionBody") }) }) }),
-    confirmDelete && /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Modal, { title: locale.t("issues.detail.deleteTitle", { id: issue2.identifier }), onClose: () => setConfirmDelete(false), busy, size: "confirm", closeLabel: locale.t("issues.detail.closeConfirm"), footer: /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(import_jsx_runtime22.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { onClick: () => setConfirmDelete(false), disabled: busy, children: locale.t("common.cancel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(Button, { variant: "danger", busy, onClick: async () => {
-        setBusy(true);
-        try {
-          await call("issue.delete", { id: issue2.id, confirm: true }, { workspaceId });
-          await queryClient.invalidateQueries({ queryKey: ["issues", workspaceId] });
-          setConfirmDelete(false);
-          onClose();
-        } catch (cause) {
-          setError(locale.errorMessage(cause));
-          setConfirmDelete(false);
-        } finally {
-          setBusy(false);
-        }
-      }, children: locale.t("issues.detail.deleteConfirm") })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { children: locale.t("issues.detail.deleteBody") }) }) })
+    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(CommentInput, { primary: !canExecuteIssue(issue2), assignees: assigneesQuery.data ?? [], parentId: replyTo, onCancelReply: () => setReplyTo(null), onSend: sendComment }),
+    leaveDescription && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ConfirmDialog, { title: locale.t("issues.detail.unsavedDescription"), onClose: () => setLeaveDescription(null), cancelLabel: locale.t("team.keepEditing"), confirmLabel: locale.t("issues.detail.discardDescription"), onConfirm: () => {
+      const action = leaveDescription;
+      discardDescription();
+      action();
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("p", { children: locale.t("issues.detail.unsavedDescriptionBody") }) }),
+    confirmDelete && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(ConfirmDialog, { title: locale.t("issues.detail.deleteTitle", { id: issue2.identifier }), onClose: () => setConfirmDelete(false), confirmLabel: locale.t("issues.detail.deleteConfirm"), onConfirm: async () => {
+      await call("issue.delete", { id: issue2.id, confirm: true }, { workspaceId });
+      await queryClient.invalidateQueries({ queryKey: ["issues", workspaceId] });
+      onClose();
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("p", { children: locale.t("issues.detail.deleteBody") }) })
   ] });
 }
 
 // .cache/multica-client/packages/views/modals/create-issue-dialog.tsx
-var import_react15 = require("react");
-var import_jsx_runtime23 = require("react/jsx-runtime");
+var import_react18 = require("react");
+
+// src/client/ui/TextField.tsx
+var import_react17 = require("react");
+
+// src/client/ui/FormField.tsx
+var import_react16 = require("react");
+var import_jsx_runtime24 = require("react/jsx-runtime");
+function FormField({ label, htmlFor, hint, error: error62, required: required2 = false, className = "", children }) {
+  const hintId = htmlFor ? `${htmlFor}-hint` : void 0;
+  const errorId = htmlFor ? `${htmlFor}-error` : void 0;
+  const body = import_react16.Children.map(children, (child) => {
+    if (!(0, import_react16.isValidElement)(child) || child.type === import_react16.Fragment) return child;
+    const element3 = child;
+    const describedBy = [element3.props["aria-describedby"], hint ? hintId : void 0, error62 ? errorId : void 0].filter(Boolean).join(" ") || void 0;
+    return (0, import_react16.cloneElement)(element3, {
+      "aria-describedby": describedBy,
+      ...error62 ? { "aria-invalid": true } : {}
+    });
+  });
+  return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: `multica-field${className ? ` ${className}` : ""}`, children: [
+    label !== void 0 && label !== null ? htmlFor ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("label", { className: "multica-field-label", htmlFor, children: [
+      label,
+      required2 ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "multica-required", "aria-hidden": "true", children: "*" }) : null
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "multica-field-label", children: [
+      label,
+      required2 ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "multica-required", "aria-hidden": "true", children: "*" }) : null
+    ] }) : null,
+    body,
+    hint ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "multica-field-hint", id: hintId, children: hint }) : null,
+    error62 ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "multica-field-error", id: errorId, role: "alert", children: error62 }) : null
+  ] });
+}
+
+// src/client/ui/TextField.tsx
+var import_jsx_runtime25 = require("react/jsx-runtime");
+function TextField({ label, hint, error: error62, size = "md", fieldClassName = "", className = "", id, ...props }) {
+  const generated = (0, import_react17.useId)();
+  const controlId = id ?? `multica-input-${generated}`;
+  return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(FormField, { label, htmlFor: label ? controlId : void 0, hint, error: error62, className: `multica-field-${size}${fieldClassName ? ` ${fieldClassName}` : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("input", { ...props, id: controlId, className: `${size === "sm" ? "multica-input-sm" : ""}${className ? ` ${className}` : ""}` }) });
+}
+function TextAreaField({ label, hint, error: error62, fieldClassName = "", className = "", id, ...props }) {
+  const generated = (0, import_react17.useId)();
+  const controlId = id ?? `multica-textarea-${generated}`;
+  return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(FormField, { label, htmlFor: label ? controlId : void 0, hint, error: error62, className: fieldClassName, children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("textarea", { ...props, id: controlId, className }) });
+}
+
+// .cache/multica-client/packages/views/modals/create-issue-dialog.tsx
+var import_jsx_runtime26 = require("react/jsx-runtime");
 function CreateIssueDialog({ call, workspaceId, parentIssueId, onCreated, onOpenRun, onClose }) {
   const locale = useMulticaLocale();
-  const formId = (0, import_react15.useId)();
+  const formId = (0, import_react18.useId)();
   const queryClient = useQueryClient();
   const assignees = useAssignees(call, workspaceId);
   const projects = useProjects(call, workspaceId);
   const labels = useLabels(call, workspaceId);
-  const [title, setTitle] = (0, import_react15.useState)("");
-  const [description, setDescription] = (0, import_react15.useState)("");
-  const [status, setStatus] = (0, import_react15.useState)("todo");
-  const [priority, setPriority] = (0, import_react15.useState)("none");
-  const [assignee, setAssignee] = (0, import_react15.useState)("");
-  const [projectId, setProjectId] = (0, import_react15.useState)("");
-  const [parentId, setParentId] = (0, import_react15.useState)(parentIssueId ?? "");
-  const [blockedBy, setBlockedBy] = (0, import_react15.useState)("");
-  const [labelIds, setLabelIds] = (0, import_react15.useState)([]);
-  const [createAnother, setCreateAnother] = (0, import_react15.useState)(false);
-  const [busy, setBusy] = (0, import_react15.useState)(false);
-  const [error62, setError] = (0, import_react15.useState)("");
-  const [lastResult, setLastResult] = (0, import_react15.useState)(null);
-  const [relationRetry, setRelationRetry] = (0, import_react15.useState)(null);
+  const [title, setTitle] = (0, import_react18.useState)("");
+  const [description, setDescription] = (0, import_react18.useState)("");
+  const [status, setStatus] = (0, import_react18.useState)("todo");
+  const [priority, setPriority] = (0, import_react18.useState)("none");
+  const [assignee, setAssignee] = (0, import_react18.useState)("");
+  const [projectId, setProjectId] = (0, import_react18.useState)("");
+  const [parentId, setParentId] = (0, import_react18.useState)(parentIssueId ?? "");
+  const [blockedBy, setBlockedBy] = (0, import_react18.useState)("");
+  const [labelIds, setLabelIds] = (0, import_react18.useState)([]);
+  const [createAnother, setCreateAnother] = (0, import_react18.useState)(false);
+  const [busy, setBusy] = (0, import_react18.useState)(false);
+  const [error62, setError] = (0, import_react18.useState)("");
+  const [lastResult, setLastResult] = (0, import_react18.useState)(null);
+  const [relationRetry, setRelationRetry] = (0, import_react18.useState)(null);
   async function finishCreated(created, keepBlocker = false) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["issues", workspaceId] }),
@@ -40811,58 +40978,52 @@ function CreateIssueDialog({ call, workspaceId, parentIssueId, onCreated, onOpen
       setBusy(false);
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Modal, { title: locale.t("create.title"), onClose, busy, closeLabel: locale.t("create.closeAria"), footer: /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(import_jsx_runtime23.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { onClick: onClose, disabled: busy, children: locale.t("common.cancel") }),
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { type: "submit", form: formId, variant: "primary", busy, disabled: relationRetry ? busy : !title.trim() && !description.trim(), children: relationRetry ? locale.t("common.retry") : busy ? locale.t("create.creating") : locale.t("create.submit") })
-  ] }), children: /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("form", { id: formId, className: "multica-form", onSubmit: submit, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("fieldset", { className: "multica-create-fields", disabled: Boolean(relationRetry), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("label", { children: [
-        locale.t("create.name"),
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("input", { value: title, onChange: (event) => setTitle(event.target.value), placeholder: locale.t("create.titlePlaceholder") })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("label", { children: [
-        locale.t("create.description"),
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("textarea", { value: description, onChange: (event) => setDescription(event.target.value), rows: 5, placeholder: locale.t("create.descriptionPlaceholder") })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-form-grid multica-create-core-fields", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Select, { label: locale.t("create.status"), value: status, onChange: (event) => setStatus(event.target.value), children: ISSUE_STATUSES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: item, children: locale.statusLabel(item) }, item)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Select, { label: locale.t("create.priority"), value: priority, onChange: (event) => setPriority(event.target.value), children: ISSUE_PRIORITIES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: item, children: locale.priorityLabel(item) }, item)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(Select, { label: locale.t("create.assignTo"), value: assignee, onChange: (event) => setAssignee(event.target.value), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: "", children: locale.t("issues.unassigned") }),
-          (assignees.data ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("option", { value: `${item.type}:${item.id}`, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Modal, { title: locale.t("create.title"), onClose, busy, closeLabel: locale.t("create.closeAria"), footer: /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(import_jsx_runtime26.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Button, { onClick: onClose, disabled: busy, children: locale.t("common.cancel") }),
+    /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Button, { type: "submit", form: formId, variant: "primary", busy, disabled: relationRetry ? busy : !title.trim() && !description.trim(), children: relationRetry ? locale.t("common.retry") : busy ? locale.t("create.creating") : locale.t("create.submit") })
+  ] }), children: /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("form", { id: formId, className: "multica-form", onSubmit: submit, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("fieldset", { className: "multica-create-fields", disabled: Boolean(relationRetry), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(TextField, { label: locale.t("create.name"), value: title, onChange: (event) => setTitle(event.target.value), placeholder: locale.t("create.titlePlaceholder") }),
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(TextAreaField, { label: locale.t("create.description"), rows: 5, value: description, onChange: (event) => setDescription(event.target.value), placeholder: locale.t("create.descriptionPlaceholder") }),
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "multica-form-grid multica-create-core-fields", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Select, { label: locale.t("create.status"), value: status, onChange: (event) => setStatus(event.target.value), children: ISSUE_STATUSES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("option", { value: item, children: locale.statusLabel(item) }, item)) }),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Select, { label: locale.t("create.priority"), value: priority, onChange: (event) => setPriority(event.target.value), children: ISSUE_PRIORITIES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("option", { value: item, children: locale.priorityLabel(item) }, item)) }),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(Select, { label: locale.t("create.assignTo"), value: assignee, onChange: (event) => setAssignee(event.target.value), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("option", { value: "", children: locale.t("issues.unassigned") }),
+          (assignees.data ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("option", { value: `${item.type}:${item.id}`, children: [
             item.name,
             " · ",
             locale.enumLabel("assigneeType", item.type)
           ] }, `${item.type}:${item.id}`))
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(Select, { label: locale.t("create.project"), value: projectId, onChange: (event) => setProjectId(event.target.value), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("option", { value: "", children: locale.t("issues.detail.noProject") }),
+          (projects.data ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("option", { value: item.id, children: item.name }, item.id))
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "multica-form-grid", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)(Select, { label: locale.t("create.project"), value: projectId, onChange: (event) => setProjectId(event.target.value), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: "", children: locale.t("issues.detail.noProject") }),
-          (projects.data ?? []).map((item) => /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("option", { value: item.id, children: item.name }, item.id))
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(IssueRelationSelect, { call, workspaceId, label: locale.t("create.parent"), value: parentId, emptyLabel: locale.t("create.noParent"), onChange: setParentId }),
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(IssueRelationSelect, { call, workspaceId, label: locale.t("create.blockedBy"), value: blockedBy, emptyLabel: locale.t("create.noBlocker"), onChange: setBlockedBy })
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "multica-form-grid multica-relation-fields", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(IssueRelationSelect, { call, workspaceId, label: locale.t("create.parent"), value: parentId, emptyLabel: locale.t("create.noParent"), onChange: setParentId }),
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(IssueRelationSelect, { call, workspaceId, label: locale.t("create.blockedBy"), value: blockedBy, emptyLabel: locale.t("create.noBlocker"), onChange: setBlockedBy })
       ] }),
-      (labels.data ?? []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("fieldset", { className: "multica-label-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("legend", { children: locale.t("create.labels") }),
-        (labels.data ?? []).map((label) => /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("label", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("input", { type: "checkbox", checked: labelIds.includes(label.id), onChange: () => setLabelIds((current) => current.includes(label.id) ? current.filter((id) => id !== label.id) : [...current, label.id]) }),
+      (labels.data ?? []).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("fieldset", { className: "multica-label-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("legend", { children: locale.t("create.labels") }),
+        (labels.data ?? []).map((label) => /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("label", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("input", { type: "checkbox", checked: labelIds.includes(label.id), onChange: () => setLabelIds((current) => current.includes(label.id) ? current.filter((id) => id !== label.id) : [...current, label.id]) }),
           label.name
         ] }, label.id))
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("label", { className: "multica-checkbox", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("input", { type: "checkbox", checked: createAnother, onChange: (event) => setCreateAnother(event.target.checked) }),
+      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("label", { className: "multica-checkbox", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("input", { type: "checkbox", checked: createAnother, onChange: (event) => setCreateAnother(event.target.checked) }),
         locale.t("create.createAnother")
       ] })
     ] }),
-    lastResult && (createAnother || relationRetry) && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Notice, { tone: runOutcomeTone(lastResult.runOutcome), title: lastResult.issue.identifier, actions: lastResult.runOutcome?.runId ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Button, { onClick: () => onOpenRun?.(lastResult.runOutcome.runId, lastResult.issue), children: locale.t("run.outcome.open") }) : void 0, children: runOutcomeMessage(locale, lastResult.runOutcome) }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(Notice, { tone: "error", children: error62 })
+    lastResult && (createAnother || relationRetry) && /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Notice, { tone: runOutcomeTone(lastResult.runOutcome), title: lastResult.issue.identifier, actions: lastResult.runOutcome?.runId ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Button, { onClick: () => onOpenRun?.(lastResult.runOutcome.runId, lastResult.issue), children: locale.t("run.outcome.open") }) : void 0, children: runOutcomeMessage(locale, lastResult.runOutcome) }),
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(Notice, { tone: "error", children: error62 })
   ] }) });
 }
 
 // .cache/multica-client/packages/views/issues/surface/issue-surface.tsx
-var import_jsx_runtime24 = require("react/jsx-runtime");
+var import_jsx_runtime27 = require("react/jsx-runtime");
 var DEFAULT_FILTER = { query: "", status: "", priority: "", view: "all" };
 function storedValue(key) {
   try {
@@ -40881,17 +41042,17 @@ function storeValue(key, value) {
 function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = null, onIntentConsumed }) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
-  const [layout, setLayout] = (0, import_react16.useState)(() => storedValue(`multica.issue.layout.${workspaceId}`) === "board" ? "board" : "list");
-  const [filter, setFilter] = (0, import_react16.useState)(DEFAULT_FILTER);
-  const [selectedId, setSelectedId] = (0, import_react16.useState)(() => storedValue(`multica.issue.selected.${workspaceId}`));
-  const [selectedRunId, setSelectedRunId] = (0, import_react16.useState)(null);
-  const guardDetailLeave = (0, import_react16.useRef)(null);
-  const [createParent, setCreateParent] = (0, import_react16.useState)(void 0);
-  const [error62, setError] = (0, import_react16.useState)("");
-  const [lastOutcome, setLastOutcome] = (0, import_react16.useState)(null);
-  const [additionalIssues, setAdditionalIssues] = (0, import_react16.useState)([]);
-  const [nextCursor, setNextCursor] = (0, import_react16.useState)(null);
-  const [loadingMore, setLoadingMore] = (0, import_react16.useState)(false);
+  const [layout, setLayout] = (0, import_react19.useState)(() => storedValue(`multica.issue.layout.${workspaceId}`) === "board" ? "board" : "list");
+  const [filter, setFilter] = (0, import_react19.useState)(DEFAULT_FILTER);
+  const [selectedId, setSelectedId] = (0, import_react19.useState)(() => storedValue(`multica.issue.selected.${workspaceId}`));
+  const [selectedRunId, setSelectedRunId] = (0, import_react19.useState)(null);
+  const guardDetailLeave = (0, import_react19.useRef)(null);
+  const [createParent, setCreateParent] = (0, import_react19.useState)(void 0);
+  const [error62, setError] = (0, import_react19.useState)("");
+  const [lastOutcome, setLastOutcome] = (0, import_react19.useState)(null);
+  const [additionalIssues, setAdditionalIssues] = (0, import_react19.useState)([]);
+  const [nextCursor, setNextCursor] = (0, import_react19.useState)(null);
+  const [loadingMore, setLoadingMore] = (0, import_react19.useState)(false);
   const assigneesQuery = useAssignees(call, workspaceId);
   const issueFilter = {
     query: filter.query || void 0,
@@ -40901,12 +41062,12 @@ function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = n
     limit: 200
   };
   const issuesQuery = useIssues(call, workspaceId, issueFilter);
-  const selectIssue = (0, import_react16.useCallback)((id, runId = null) => {
+  const selectIssue = (0, import_react19.useCallback)((id, runId = null) => {
     setSelectedRunId(runId);
     setSelectedId(id);
     setCreateParent(void 0);
   }, []);
-  const requestIssue = (0, import_react16.useCallback)((id, runId = null) => {
+  const requestIssue = (0, import_react19.useCallback)((id, runId = null) => {
     const open2 = () => selectIssue(id, runId);
     if (id !== selectedId && guardDetailLeave.current) guardDetailLeave.current(open2);
     else open2();
@@ -40916,27 +41077,27 @@ function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = n
     if (guardDetailLeave.current) guardDetailLeave.current(open2);
     else open2();
   }
-  (0, import_react16.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     storeValue(`multica.issue.layout.${workspaceId}`, layout);
   }, [layout, workspaceId]);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     storeValue(`multica.issue.selected.${workspaceId}`, selectedId);
   }, [selectedId, workspaceId]);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     setSelectedId(storedValue(`multica.issue.selected.${workspaceId}`));
     setSelectedRunId(null);
     setFilter(DEFAULT_FILTER);
   }, [workspaceId]);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     if (!intentIssueId) return;
     requestIssue(intentIssueId, intentRunId);
     onIntentConsumed?.();
   }, [intentIssueId, intentRunId, onIntentConsumed, requestIssue]);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     setAdditionalIssues([]);
     setNextCursor(null);
   }, [filter, workspaceId]);
-  (0, import_react16.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     setAdditionalIssues([]);
     setNextCursor(issuesQuery.data?.nextCursor ?? null);
   }, [issuesQuery.data]);
@@ -40974,46 +41135,46 @@ function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = n
     }
   }
   const issues = [...new Map([...issuesQuery.data?.items ?? [], ...additionalIssues].map((issue2) => [issue2.id, issue2])).values()];
-  return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: `multica-issue-surface${selectedId ? " has-detail" : ""}`, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "multica-issue-list-panel", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("header", { className: "multica-issue-toolbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("strong", { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("section", { className: `multica-issue-surface${selectedId ? " has-detail" : ""}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "multica-issue-list-panel", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("header", { className: "multica-issue-toolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("strong", { children: [
           locale.t("issues.title"),
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: issuesQuery.data?.total ?? 0 })
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: issuesQuery.data?.total ?? 0 })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { role: "group", "aria-label": locale.t("issues.layout.aria"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", "aria-pressed": layout === "list", onClick: () => setLayout("list"), children: locale.t("issues.layout.list") }),
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", "aria-pressed": layout === "board", onClick: () => setLayout("board"), children: locale.t("issues.layout.board") })
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { role: "group", "aria-label": locale.t("issues.layout.aria"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", "aria-pressed": layout === "list", onClick: () => setLayout("list"), children: locale.t("issues.layout.list") }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", "aria-pressed": layout === "board", onClick: () => setLayout("board"), children: locale.t("issues.layout.board") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Button, { variant: selectedId ? "secondary" : "primary", onClick: () => requestCreate(null), children: locale.t("issues.create") })
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Button, { variant: selectedId ? "secondary" : "primary", onClick: () => requestCreate(null), children: locale.t("issues.create") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "multica-issue-filters", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("input", { type: "search", "aria-label": locale.t("issues.filter.aria"), placeholder: locale.t("issues.search.placeholder"), value: filter.query, onChange: (event) => setFilter({ ...filter, query: event.target.value }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(Select, { "aria-label": locale.t("issues.filter.status.aria"), value: filter.status, onChange: (event) => setFilter({ ...filter, status: event.target.value }), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: "", children: locale.t("issues.filter.allStatuses") }),
-          ISSUE_STATUSES.map((status) => /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: status, children: locale.statusLabel(status) }, status))
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: "multica-issue-filters", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("input", { type: "search", "aria-label": locale.t("issues.filter.aria"), placeholder: locale.t("issues.search.placeholder"), value: filter.query, onChange: (event) => setFilter({ ...filter, query: event.target.value }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(Select, { "aria-label": locale.t("issues.filter.status.aria"), value: filter.status, onChange: (event) => setFilter({ ...filter, status: event.target.value }), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: "", children: locale.t("issues.filter.allStatuses") }),
+          ISSUE_STATUSES.map((status) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: status, children: locale.statusLabel(status) }, status))
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(Select, { "aria-label": locale.t("issues.filter.priority.aria"), value: filter.priority, onChange: (event) => setFilter({ ...filter, priority: event.target.value }), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: "", children: locale.t("issues.filter.allPriorities") }),
-          ISSUE_PRIORITIES.map((priority) => /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: priority, children: locale.priorityLabel(priority) }, priority))
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(Select, { "aria-label": locale.t("issues.filter.priority.aria"), value: filter.priority, onChange: (event) => setFilter({ ...filter, priority: event.target.value }), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: "", children: locale.t("issues.filter.allPriorities") }),
+          ISSUE_PRIORITIES.map((priority) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: priority, children: locale.priorityLabel(priority) }, priority))
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(Select, { "aria-label": locale.t("issues.filter.view.aria"), value: filter.view, onChange: (event) => setFilter({ ...filter, view: event.target.value }), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: "all", children: locale.t("issues.filter.all") }),
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: "my-work", children: locale.t("issues.filter.myWork") }),
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: "working", children: locale.t("issues.filter.working") }),
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("option", { value: "subscribed", children: locale.t("issues.filter.subscribed") })
+        /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)(Select, { "aria-label": locale.t("issues.filter.view.aria"), value: filter.view, onChange: (event) => setFilter({ ...filter, view: event.target.value }), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: "all", children: locale.t("issues.filter.all") }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: "my-work", children: locale.t("issues.filter.myWork") }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: "working", children: locale.t("issues.filter.working") }),
+          /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("option", { value: "subscribed", children: locale.t("issues.filter.subscribed") })
         ] })
       ] }),
-      error62 && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "error", onDismiss: () => setError(""), dismissLabel: locale.t("issues.detail.dismissError"), children: error62 }),
-      issuesQuery.isPending && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(EmptyState, { title: locale.t("issues.loading"), loading: true }),
-      issuesQuery.isError && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Button, { onClick: () => void issuesQuery.refetch(), children: locale.t("common.retry") }), children: locale.errorMessage(issuesQuery.error) }),
-      !issuesQuery.isPending && !issuesQuery.isError && issues.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(EmptyState, { title: issuesQuery.data?.total === 0 ? locale.t("issues.empty.title") : locale.t("issues.empty.filtered"), description: locale.t("issues.empty.body"), icon: "issues" }),
-      layout === "list" ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(IssueListView, { issues, assignees: assigneesQuery.data ?? [], onOpen: (issue2) => requestIssue(issue2.id), onOpenRun: openRun, onStatusChange: changeStatus }) : /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(IssueBoardView, { issues, assignees: assigneesQuery.data ?? [], onOpen: (issue2) => requestIssue(issue2.id), onStatusChange: changeStatus }),
-      nextCursor !== null && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(Button, { busy: loadingMore, onClick: () => void loadMore(), children: locale.t("issues.loadMore") })
+      error62 && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Notice, { tone: "error", onDismiss: () => setError(""), dismissLabel: locale.t("issues.detail.dismissError"), children: error62 }),
+      issuesQuery.isPending && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(EmptyState, { title: locale.t("issues.loading"), loading: true }),
+      issuesQuery.isError && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Button, { onClick: () => void issuesQuery.refetch(), children: locale.t("common.retry") }), children: locale.errorMessage(issuesQuery.error) }),
+      !issuesQuery.isPending && !issuesQuery.isError && issues.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(EmptyState, { title: issuesQuery.data?.total === 0 ? locale.t("issues.empty.title") : locale.t("issues.empty.filtered"), description: locale.t("issues.empty.body"), icon: "issues" }),
+      layout === "list" ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(IssueListView, { issues, assignees: assigneesQuery.data ?? [], onOpen: (issue2) => requestIssue(issue2.id), onOpenRun: openRun, onStatusChange: changeStatus }) : /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(IssueBoardView, { issues, assignees: assigneesQuery.data ?? [], onOpen: (issue2) => requestIssue(issue2.id), onStatusChange: changeStatus }),
+      nextCursor !== null && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(Button, { busy: loadingMore, onClick: () => void loadMore(), children: locale.t("issues.loadMore") })
     ] }),
-    selectedId && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(IssueDetail, { leaveGuard: guardDetailLeave, call, workspaceId, issueId: selectedId, initialOutcome: lastOutcome?.issue.id === selectedId ? lastOutcome : void 0, onClose: () => selectIssue(null), onSelectIssue: requestIssue, onCreateSubIssue: requestCreate, onUpdate: updateIssue, requestedRunId: selectedRunId, onRunIntentConsumed: () => setSelectedRunId(null) }, selectedId),
-    createParent !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(CreateIssueDialog, { call, workspaceId, parentIssueId: createParent ?? void 0, onCreated: (issue2, outcome) => {
+    selectedId && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(IssueDetail, { leaveGuard: guardDetailLeave, call, workspaceId, issueId: selectedId, initialOutcome: lastOutcome?.issue.id === selectedId ? lastOutcome : void 0, onClose: () => selectIssue(null), onSelectIssue: requestIssue, onCreateSubIssue: requestCreate, onUpdate: updateIssue, requestedRunId: selectedRunId, onRunIntentConsumed: () => setSelectedRunId(null) }, selectedId),
+    createParent !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(CreateIssueDialog, { call, workspaceId, parentIssueId: createParent ?? void 0, onCreated: (issue2, outcome) => {
       setLastOutcome({ issue: issue2, runOutcome: outcome });
       setSelectedRunId(null);
       setSelectedId(issue2.id);
@@ -41022,7 +41183,7 @@ function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = n
 }
 
 // .cache/multica-client/packages/views/inbox/components/inbox-page.tsx
-var import_react20 = require("react");
+var import_react24 = require("react");
 
 // .cache/multica-client/packages/core/inbox/queries.ts
 function inboxInfiniteListOptions(call, workspaceId, filter) {
@@ -41081,15 +41242,15 @@ var createStoreImpl = (createState2) => {
 var createStore = (createState2) => createState2 ? createStoreImpl(createState2) : createStoreImpl;
 
 // node_modules/zustand/esm/react.mjs
-var import_react17 = __toESM(require("react"), 1);
+var import_react20 = __toESM(require("react"), 1);
 var identity = (arg) => arg;
 function useStore(api, selector = identity) {
-  const slice = import_react17.default.useSyncExternalStore(
+  const slice = import_react20.default.useSyncExternalStore(
     api.subscribe,
-    import_react17.default.useCallback(() => selector(api.getState()), [api, selector]),
+    import_react20.default.useCallback(() => selector(api.getState()), [api, selector]),
     () => selector(api.getInitialState())
   );
-  import_react17.default.useDebugValue(slice);
+  import_react20.default.useDebugValue(slice);
   return slice;
 }
 var createImpl = (createState2) => {
@@ -41118,7 +41279,7 @@ var useInboxSelectionStore = create2((set2) => ({
 }));
 
 // .cache/multica-client/packages/views/inbox/components/inbox-tabs.tsx
-var import_jsx_runtime25 = require("react/jsx-runtime");
+var import_jsx_runtime28 = require("react/jsx-runtime");
 var TABS = ["inbox", "snoozed", "archived"];
 function InboxTabs({ current, unread, onChange, panelId }) {
   const locale = useMulticaLocale();
@@ -41130,11 +41291,11 @@ function InboxTabs({ current, unread, onChange, panelId }) {
     onChange(TABS[nextIndex]);
     event.currentTarget.querySelectorAll('[role="tab"]')[nextIndex]?.focus();
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "multica-inbox-tabs", role: "tablist", "aria-label": locale.t("inbox.tabs.aria"), onKeyDown, children: TABS.map((tab2) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { id: `${panelId}-${tab2}`, type: "button", role: "tab", "aria-selected": current === tab2, "aria-controls": panelId, tabIndex: current === tab2 ? 0 : -1, onClick: () => onChange(tab2), children: tab2 === "inbox" ? `${locale.t("inbox.tabs.inbox")} ${unread}` : locale.t(`inbox.tabs.${tab2}`) }, tab2)) });
+  return /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("div", { className: "multica-inbox-tabs", role: "tablist", "aria-label": locale.t("inbox.tabs.aria"), onKeyDown, children: TABS.map((tab2) => /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { id: `${panelId}-${tab2}`, type: "button", role: "tab", "aria-selected": current === tab2, "aria-controls": panelId, tabIndex: current === tab2 ? 0 : -1, onClick: () => onChange(tab2), children: tab2 === "inbox" ? `${locale.t("inbox.tabs.inbox")} ${unread}` : locale.t(`inbox.tabs.${tab2}`) }, tab2)) });
 }
 
 // .cache/multica-client/packages/views/inbox/components/inbox-list-item.tsx
-var import_jsx_runtime26 = require("react/jsx-runtime");
+var import_jsx_runtime29 = require("react/jsx-runtime");
 function InboxListItem({ item, selected, onOpen, onArchive, onRestore }) {
   const locale = useMulticaLocale();
   const id = item.identifier ?? item.id;
@@ -41142,40 +41303,181 @@ function InboxListItem({ item, selected, onOpen, onArchive, onRestore }) {
   const status = typeof item.details?.status === "string" && locale.has(`enum.status.${item.details.status}`) ? locale.statusLabel(item.details.status) : null;
   const property = typeof item.details?.property === "string" && locale.has(`inbox.property.${item.details.property}`) ? locale.t(`inbox.property.${item.details.property}`) : locale.t("inbox.property.unknown");
   const body = item.type === "status_changed" && status ? locale.t("inbox.body.status_changedValue", { status }) : locale.has(`inbox.body.${item.type}`) ? locale.t(`inbox.body.${item.type}`, { property }) : locale.t("inbox.body.unknown");
-  return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("li", { className: "multica-inbox-row", "data-notification-id": item.id, "data-read": item.read, "data-severity": item.severity, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("button", { type: "button", className: "multica-inbox-open", "aria-label": locale.t(item.read ? "inbox.openAria" : "inbox.openUnreadAria", { id }), "aria-current": selected ? "true" : void 0, onClick: onOpen, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { className: "multica-inbox-row-top", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { className: "multica-unread-dot", "aria-hidden": "true" }),
+  return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("li", { className: "multica-inbox-row", "data-notification-id": item.id, "data-read": item.read, "data-severity": item.severity, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("button", { type: "button", className: "multica-inbox-open", "aria-label": locale.t(item.read ? "inbox.openAria" : "inbox.openUnreadAria", { id }), "aria-current": selected ? "true" : void 0, onClick: onOpen, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("span", { className: "multica-inbox-row-top", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { className: "multica-unread-dot", "aria-hidden": "true" }),
         item.identifier,
-        /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("time", { children: locale.formatDate(item.createdAt) })
+        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("time", { children: locale.formatDate(item.createdAt) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("strong", { children: item.title }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { className: "multica-inbox-summary", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("strong", { children: item.title }),
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("span", { className: "multica-inbox-summary", children: [
         body,
         item.updateCount > 1 ? ` · ${locale.t("inbox.updates", { count: item.updateCount })}` : ""
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { className: "multica-inbox-meta", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("span", { className: "multica-inbox-meta", children: [
         item.issueStatus ? locale.statusLabel(item.issueStatus) : typeLabel,
         item.updates > 0 ? ` · ${locale.t("inbox.whileSnoozed", { count: item.updates })}` : ""
       ] })
     ] }),
-    item.archived || item.snoozedUntil ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "multica-row-action", "aria-label": locale.t("inbox.restoreAria", { id }), onClick: onRestore, children: locale.t("inbox.restore") }) : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "multica-row-action", "aria-label": locale.t("inbox.archiveAria", { id }), onClick: onArchive, children: locale.t("inbox.archive") })
+    item.archived || item.snoozedUntil ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", className: "multica-row-action", "aria-label": locale.t("inbox.restoreAria", { id }), onClick: onRestore, children: locale.t("inbox.restore") }) : /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("button", { type: "button", className: "multica-row-action", "aria-label": locale.t("inbox.archiveAria", { id }), onClick: onArchive, children: locale.t("inbox.archive") })
   ] });
 }
 
 // .cache/multica-client/packages/views/inbox/components/inbox-list.tsx
-var import_jsx_runtime27 = require("react/jsx-runtime");
+var import_jsx_runtime30 = require("react/jsx-runtime");
 function InboxList({ items, selectedId, onOpen, onArchive, onRestore }) {
   const locale = useMulticaLocale();
-  return /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("ul", { className: "multica-inbox-list", "aria-label": locale.t("inbox.listAria"), children: items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime27.jsx)(InboxListItem, { item, selected: selectedId === item.id, onOpen: () => onOpen(item), onArchive: () => onArchive(item), onRestore: () => onRestore(item) }, item.id)) });
+  return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "multica-inbox-list", "aria-label": locale.t("inbox.listAria"), children: items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(InboxListItem, { item, selected: selectedId === item.id, onOpen: () => onOpen(item), onArchive: () => onArchive(item), onRestore: () => onRestore(item) }, item.id)) });
 }
 
 // .cache/multica-client/packages/views/inbox/components/inbox-snooze-menu.tsx
-var import_react18 = require("react");
-var import_jsx_runtime28 = require("react/jsx-runtime");
-function InboxSnoozeMenu({ onSelect, onError }) {
+var import_react22 = require("react");
+
+// src/client/ui/Popover.tsx
+var import_react21 = require("react");
+var import_react_dom2 = require("react-dom");
+var import_jsx_runtime31 = require("react/jsx-runtime");
+function computePopoverPosition(input2) {
+  const offset = input2.offset ?? 4;
+  const maxHeight = input2.maxHeight ?? 320;
+  const requestedPlacement = input2.placement ?? "bottom-start";
+  const preferred = input2.matchAnchorWidth ? input2.anchorRect.width : input2.preferredWidth ?? input2.anchorRect.width;
+  const width = Math.max(1, Math.min(preferred, input2.viewportWidth - 16));
+  const measuredHeight = input2.measuredHeight && input2.measuredHeight > 0 ? Math.min(maxHeight, input2.measuredHeight) : maxHeight;
+  const belowAvailable = input2.viewportHeight - input2.anchorRect.bottom - 8 - offset;
+  const aboveAvailable = input2.anchorRect.top - 8 - offset;
+  let above = requestedPlacement === "top-start";
+  if (requestedPlacement !== "top-start" && belowAvailable < measuredHeight && aboveAvailable > belowAvailable) above = true;
+  if (requestedPlacement === "top-start" && aboveAvailable < 80 && belowAvailable > aboveAvailable) above = false;
+  const actualHeight = input2.measuredHeight && input2.measuredHeight > 0 ? Math.min(maxHeight, input2.measuredHeight) : maxHeight;
+  const top = above ? Math.max(8, input2.anchorRect.top - offset - actualHeight) : Math.min(Math.max(8, input2.anchorRect.bottom + offset), Math.max(8, input2.viewportHeight - actualHeight - 8));
+  const rawLeft = requestedPlacement === "bottom-end" ? input2.anchorRect.right - width : input2.anchorRect.left;
+  const left = Math.max(8, Math.min(rawLeft, Math.max(8, input2.viewportWidth - width - 8)));
+  const availableHeight = Math.max(80, above ? aboveAvailable : belowAvailable);
+  return { top, left, width, maxHeight: Math.min(maxHeight, availableHeight), placement: above ? "top-start" : requestedPlacement === "bottom-end" ? "bottom-end" : "bottom-start" };
+}
+var Popover = (0, import_react21.forwardRef)(function Popover2({
+  anchorRef,
+  onClose,
+  children,
+  className = "",
+  role,
+  ariaLabel,
+  labelledBy,
+  matchAnchorWidth = false,
+  preferredWidth,
+  maxHeight = 320,
+  placement = "bottom-start",
+  offset = 4,
+  initialFocusRef,
+  onKeyDown
+}, forwardedRef) {
+  const modalOwner = useModalOwner();
+  const localRef = (0, import_react21.useRef)(null);
+  (0, import_react21.useImperativeHandle)(forwardedRef, () => localRef.current, []);
+  const positionRef = (0, import_react21.useRef)({ top: 8, left: 8, width: 240, maxHeight });
+  const updatePosition = (0, import_react21.useCallback)(() => {
+    const element3 = localRef.current;
+    const rect = anchorRef.current?.getBoundingClientRect();
+    if (!element3 || !rect) return;
+    const measured = element3.getBoundingClientRect();
+    const next = computePopoverPosition({
+      anchorRect: { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, width: rect.width },
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      matchAnchorWidth,
+      preferredWidth,
+      maxHeight,
+      placement,
+      offset,
+      measuredWidth: measured.width,
+      measuredHeight: measured.height
+    });
+    const style = { top: `${next.top}px`, left: `${next.left}px`, width: `${next.width}px`, maxHeight: `${next.maxHeight}px` };
+    const previous3 = positionRef.current;
+    positionRef.current = next;
+    const elementStyle = element3.style;
+    if (previous3.top !== style.top || previous3.left !== style.left || previous3.width !== style.width || previous3.maxHeight !== style.maxHeight || !elementStyle.top) {
+      elementStyle.top = style.top;
+      elementStyle.left = style.left;
+      elementStyle.width = style.width;
+      elementStyle.maxHeight = style.maxHeight;
+    }
+  }, [anchorRef, matchAnchorWidth, preferredWidth, maxHeight, placement, offset]);
+  (0, import_react21.useLayoutEffect)(() => {
+    updatePosition();
+    if (initialFocusRef?.current) initialFocusRef.current.focus();
+    const handleWindowChange = () => updatePosition();
+    window.addEventListener("resize", handleWindowChange);
+    window.addEventListener("scroll", handleWindowChange, true);
+    return () => {
+      window.removeEventListener("resize", handleWindowChange);
+      window.removeEventListener("scroll", handleWindowChange, true);
+    };
+  }, [updatePosition, initialFocusRef, children]);
+  (0, import_react21.useLayoutEffect)(() => {
+    const handleOutside = (event) => {
+      const target = event.target;
+      if (!target || localRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      onClose("outside");
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    return () => document.removeEventListener("pointerdown", handleOutside);
+  }, [anchorRef, onClose]);
+  function handleKeyDown(event) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose("escape");
+      anchorRef.current?.focus();
+      return;
+    }
+    if (role === "menu") {
+      const items = Array.from(localRef.current?.querySelectorAll('[role="menuitem"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled), [role="menuitemradio"]:not(:disabled)') ?? []).filter((item) => item.checkVisibility ? item.checkVisibility() : true);
+      if (event.key === "Tab") {
+        onClose("programmatic");
+        return;
+      }
+      if (items.length && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+        event.preventDefault();
+        const current = items.indexOf(event.target);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : event.key === "ArrowDown" ? (current + 1 + items.length) % items.length : (current - 1 + items.length) % items.length;
+        items[next]?.focus();
+        return;
+      }
+    }
+    onKeyDown?.(event);
+  }
+  const initial = computePopoverPosition({
+    anchorRect: anchorRef.current ? { ...anchorRef.current.getBoundingClientRect().toJSON?.(), ...anchorRef.current.getBoundingClientRect() } : { top: 8, bottom: 40, left: 8, right: 248, width: 240 },
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    matchAnchorWidth,
+    preferredWidth,
+    maxHeight,
+    placement,
+    offset
+  });
+  const inlineStyle = {
+    top: `${initial.top}px`,
+    left: `${initial.left}px`,
+    width: `${initial.width}px`,
+    maxHeight: `${initial.maxHeight}px`
+  };
+  return (0, import_react_dom2.createPortal)(
+    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { ref: localRef, className: `multica-popover${className ? ` ${className}` : ""}`, role, "aria-label": ariaLabel, "aria-labelledby": labelledBy, "data-multica-owner": modalOwner, style: inlineStyle, onKeyDown: handleKeyDown, children }),
+    document.body
+  );
+});
+
+// .cache/multica-client/packages/views/inbox/components/inbox-snooze-menu.tsx
+var import_jsx_runtime32 = require("react/jsx-runtime");
+function InboxSnoozeMenu({ anchorRef, onClose, onSelect, onError }) {
   const locale = useMulticaLocale();
-  const [custom2, setCustom] = (0, import_react18.useState)("");
+  const id = (0, import_react22.useId)();
+  const firstRef = (0, import_react22.useRef)(null);
+  const [custom2, setCustom] = (0, import_react22.useState)("");
   const choices = [
     ["hour1", () => new Date(Date.now() + 36e5)],
     ["hour3", () => new Date(Date.now() + 108e5)],
@@ -41186,29 +41488,28 @@ function InboxSnoozeMenu({ onSelect, onError }) {
       return date5;
     }]
   ];
-  return /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("div", { className: "multica-snooze-menu", role: "menu", "aria-label": locale.t("inbox.snooze.aria"), children: [
-    choices.map(([key, resolve]) => /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("button", { type: "button", role: "menuitem", onClick: () => onSelect(resolve().toISOString()), children: locale.t(`inbox.snooze.${key}`) }, key)),
-    /* @__PURE__ */ (0, import_jsx_runtime28.jsxs)("label", { children: [
-      locale.t("inbox.snooze.custom"),
-      /* @__PURE__ */ (0, import_jsx_runtime28.jsx)("input", { type: "datetime-local", value: custom2, onChange: (event) => setCustom(event.target.value) })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime28.jsx)(Button, { disabled: !custom2, onClick: () => {
-      const date5 = new Date(custom2);
-      if (Number.isNaN(date5.getTime()) || date5.getTime() <= Date.now()) {
-        onError(locale.t("inbox.snooze.futureError"));
-        return;
-      }
-      onSelect(date5.toISOString());
-    }, children: locale.t("inbox.snooze.apply") })
+  return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(Popover, { anchorRef, onClose, role: "menu", ariaLabel: locale.t("inbox.snooze.aria"), className: "multica-snooze-menu", preferredWidth: 280, maxHeight: 320, initialFocusRef: firstRef, children: [
+    choices.map(([key, resolve], index3) => /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("button", { ref: index3 === 0 ? firstRef : void 0, className: "multica-menu-item", type: "button", role: "menuitem", onClick: () => onSelect(resolve().toISOString()), children: locale.t(`inbox.snooze.${key}`) }, key)),
+    /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "multica-snooze-custom", role: "group", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(FormField, { label: locale.t("inbox.snooze.custom"), htmlFor: `${id}-custom`, children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { id: `${id}-custom`, type: "datetime-local", value: custom2, onChange: (event) => setCustom(event.target.value) }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Button, { size: "sm", disabled: !custom2, onClick: () => {
+        const date5 = new Date(custom2);
+        if (Number.isNaN(date5.getTime()) || date5.getTime() <= Date.now()) {
+          onError(locale.t("inbox.snooze.futureError"));
+          return;
+        }
+        onSelect(date5.toISOString());
+      }, children: locale.t("inbox.snooze.apply") })
+    ] })
   ] });
 }
 
 // .cache/multica-client/packages/views/inbox/components/use-leave-inbox-row.ts
-var import_react19 = require("react");
+var import_react23 = require("react");
 function useLeaveInboxRow(call, workspaceId, rows, onSelect) {
   const queryClient = useQueryClient();
-  const [undoState, setUndoState] = (0, import_react19.useState)(null);
-  const [restoringId, setRestoringId] = (0, import_react19.useState)(null);
+  const [undoState, setUndoState] = (0, import_react23.useState)(null);
+  const [restoringId, setRestoringId] = (0, import_react23.useState)(null);
   const nextRow = (item) => {
     const index3 = rows.findIndex((row) => row.id === item.id);
     return rows[index3 + 1] ?? rows[index3 - 1] ?? null;
@@ -41291,16 +41592,16 @@ function useInboxSnooze(call, workspaceId, rows, onSelect, setUndo) {
 }
 
 // .cache/multica-client/packages/views/inbox/components/inbox-page.tsx
-var import_jsx_runtime29 = require("react/jsx-runtime");
+var import_jsx_runtime33 = require("react/jsx-runtime");
 function InboxPreferencesDialog({ call, workspaceId, onClose }) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
   const queryKey = ["inbox", workspaceId, "preferences"];
   const query = useQuery({ queryKey, queryFn: () => call("inbox.preferences.get", {}, { workspaceId }), retry: 1 });
-  const [overrides, setOverrides] = (0, import_react20.useState)({});
-  const [pendingKinds, setPendingKinds] = (0, import_react20.useState)([]);
-  const [saveError, setSaveError] = (0, import_react20.useState)("");
-  const [retrySave, setRetrySave] = (0, import_react20.useState)(null);
+  const [overrides, setOverrides] = (0, import_react24.useState)({});
+  const [pendingKinds, setPendingKinds] = (0, import_react24.useState)([]);
+  const [saveError, setSaveError] = (0, import_react24.useState)("");
+  const [retrySave, setRetrySave] = (0, import_react24.useState)(null);
   async function update(preference, enabled) {
     const { kind } = preference;
     if (pendingKinds.includes(kind)) return;
@@ -41350,16 +41651,16 @@ function InboxPreferencesDialog({ call, workspaceId, onClose }) {
   const busy = pendingKinds.length > 0;
   const error62 = query.isError ? locale.errorMessage(query.error) : saveError;
   const retry = query.isError || retrySave?.refetch ? () => void refresh() : retrySave ? () => void update({ kind: retrySave.kind, enabled: retrySave.enabled }, retrySave.enabled) : void 0;
-  return /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Modal, { title: locale.t("inbox.preferencesTitle"), onClose, busy, closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: onClose, disabled: busy, children: locale.t("common.close") }), children: /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-preferences", children: [
-    query.isPending && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(EmptyState, { title: locale.t("common.loading"), loading: true }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Notice, { tone: "error", actions: retry ? /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: retry, children: locale.t("common.retry") }) : void 0, children: error62 }),
+  return /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Modal, { title: locale.t("inbox.preferencesTitle"), onClose, size: "default", bodyLayout: "scroll", busy, closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: onClose, disabled: busy, children: locale.t("common.close") }), children: /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-preferences", children: [
+    query.isPending && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(EmptyState, { title: locale.t("common.loading"), loading: true }),
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Notice, { tone: "error", actions: retry ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: retry, children: locale.t("common.retry") }) : void 0, children: error62 }),
     (query.data ?? []).map((preference) => {
       const pending = pendingKinds.includes(preference.kind);
       const label = locale.has(`inbox.preference.${preference.kind}`) ? locale.t(`inbox.preference.${preference.kind}`) : locale.has(`inbox.type.${preference.kind}`) ? locale.t(`inbox.type.${preference.kind}`) : preference.kind;
-      return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("label", { className: "multica-preference-row", "aria-busy": pending || void 0, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("input", { type: "checkbox", checked: overrides[preference.kind] ?? preference.enabled, disabled: pending, onChange: (event) => void update(preference, event.target.checked) }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { children: label }),
-        pending && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("small", { children: locale.t("common.saving") })
+      return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("label", { className: "multica-preference-row", "aria-busy": pending || void 0, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { type: "checkbox", checked: overrides[preference.kind] ?? preference.enabled, disabled: pending, onChange: (event) => void update(preference, event.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: label }),
+        pending && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("small", { children: locale.t("common.saving") })
       ] }, preference.kind);
     })
   ] }) });
@@ -41367,15 +41668,16 @@ function InboxPreferencesDialog({ call, workspaceId, onClose }) {
 function InboxPage({ call, workspaceId, onOpenIssue }) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
-  const panelId = (0, import_react20.useId)();
-  const focusRowRef = (0, import_react20.useRef)(false);
-  const [tab2, setTab] = (0, import_react20.useState)("inbox");
-  const [showSnooze, setShowSnooze] = (0, import_react20.useState)(false);
-  const [showPreferences, setShowPreferences] = (0, import_react20.useState)(false);
-  const [showArchiveAll, setShowArchiveAll] = (0, import_react20.useState)(false);
-  const [bulkBusy, setBulkBusy] = (0, import_react20.useState)(false);
-  const [createParent, setCreateParent] = (0, import_react20.useState)(void 0);
-  const [error62, setError] = (0, import_react20.useState)("");
+  const panelId = (0, import_react24.useId)();
+  const focusRowRef = (0, import_react24.useRef)(false);
+  const snoozeTriggerRef = (0, import_react24.useRef)(null);
+  const [tab2, setTab] = (0, import_react24.useState)("inbox");
+  const [showSnooze, setShowSnooze] = (0, import_react24.useState)(false);
+  const [showPreferences, setShowPreferences] = (0, import_react24.useState)(false);
+  const [showArchiveAll, setShowArchiveAll] = (0, import_react24.useState)(false);
+  const [bulkBusy, setBulkBusy] = (0, import_react24.useState)(false);
+  const [createParent, setCreateParent] = (0, import_react24.useState)(void 0);
+  const [error62, setError] = (0, import_react24.useState)("");
   const type = useInboxFilterStore((state) => state.type);
   const status = useInboxFilterStore((state) => state.status);
   const priority = useInboxFilterStore((state) => state.priority);
@@ -41385,7 +41687,7 @@ function InboxPage({ call, workspaceId, onOpenIssue }) {
   const select = useInboxSelectionStore((state) => state.select);
   const listQuery = useInfiniteQuery(inboxInfiniteListOptions(call, workspaceId, { view: tab2, types: type ? [type] : void 0, status: status || void 0, priority: priority || void 0, limit: 50 }));
   const countQuery = useQuery(inboxCountOptions(call, workspaceId));
-  const rows = (0, import_react20.useMemo)(() => {
+  const rows = (0, import_react24.useMemo)(() => {
     const seen = /* @__PURE__ */ new Set();
     return (listQuery.data?.pages ?? []).flatMap((page) => page.items).filter((item) => {
       if (seen.has(item.id)) return false;
@@ -41425,15 +41727,15 @@ function InboxPage({ call, workspaceId, onOpenIssue }) {
   }
   const leave = useLeaveInboxRow(call, workspaceId, rows, openId);
   const snooze = useInboxSnooze(call, workspaceId, rows, openId, leave.setUndoState);
-  (0, import_react20.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     if (!leave.undoState) return;
     const timer = setTimeout(() => leave.setUndoState(null), 1e4);
     return () => clearTimeout(timer);
   }, [leave.undoState, leave.setUndoState]);
-  (0, import_react20.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     if (selectedId && selectedId !== leave.restoringId && !rows.some((item) => item.id === selectedId) && !listQuery.isPending && !listQuery.isFetching) select(workspaceId, null);
   }, [workspaceId, tab2, rows.length, selectedId, listQuery.isPending, listQuery.isFetching, leave.restoringId, select]);
-  (0, import_react20.useEffect)(() => {
+  (0, import_react24.useEffect)(() => {
     if (!focusRowRef.current) return;
     if (!selectedId) {
       focusRowRef.current = false;
@@ -41516,81 +41818,89 @@ function InboxPage({ call, workspaceId, onOpenIssue }) {
     select(workspaceId, null);
     clearFilters();
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("section", { className: `multica-inbox-page${selected ? " has-detail" : ""}`, onKeyDown: keyboard, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-list-panel", role: "tabpanel", id: panelId, "aria-labelledby": `${panelId}-${tab2}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("header", { className: "multica-inbox-toolbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(InboxTabs, { current: tab2, unread, panelId, onChange: (next) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: `multica-inbox-page${selected ? " has-detail" : ""}`, onKeyDown: keyboard, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-list-panel", role: "tabpanel", id: panelId, "aria-labelledby": `${panelId}-${tab2}`, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "multica-inbox-toolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(InboxTabs, { current: tab2, unread, panelId, onChange: (next) => {
           setTab(next);
           select(workspaceId, null);
         } }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => setShowPreferences(true), children: locale.t("inbox.notifications") }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void bulk("read_all"), children: locale.t("inbox.markAllRead") })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => setShowPreferences(true), children: locale.t("inbox.notifications") }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void bulk("read_all"), children: locale.t("inbox.markAllRead") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-filterbar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-filters", role: "group", "aria-label": locale.t("inbox.filtersAria"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(Select, { density: "compact", "aria-label": locale.t("inbox.filter.typeAria"), value: type, onChange: (event) => updateFilter("type", event.target.value), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("option", { value: "", children: locale.t("inbox.filter.allTypes") }),
-            ["new_comment", "mentioned", "issue_assigned", "status_changed", "priority_changed", "blockers_done", "task_failed", "issue_snoozed"].map((kind) => /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("option", { value: kind, children: locale.t(`inbox.type.${kind}`) }, kind))
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-filterbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-filters", role: "group", "aria-label": locale.t("inbox.filtersAria"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Select, { density: "default", "aria-label": locale.t("inbox.filter.typeAria"), value: type, onChange: (event) => updateFilter("type", event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "", children: locale.t("inbox.filter.allTypes") }),
+            ["new_comment", "mentioned", "issue_assigned", "status_changed", "priority_changed", "blockers_done", "task_failed", "issue_snoozed"].map((kind) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: kind, children: locale.t(`inbox.type.${kind}`) }, kind))
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(Select, { density: "compact", "aria-label": locale.t("inbox.filter.statusAria"), value: status, onChange: (event) => updateFilter("status", event.target.value), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("option", { value: "", children: locale.t("issues.filter.allStatuses") }),
-            ISSUE_STATUSES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("option", { value: item, children: locale.statusLabel(item) }, item))
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Select, { density: "default", "aria-label": locale.t("inbox.filter.statusAria"), value: status, onChange: (event) => updateFilter("status", event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "", children: locale.t("issues.filter.allStatuses") }),
+            ISSUE_STATUSES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: item, children: locale.statusLabel(item) }, item))
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(Select, { density: "compact", "aria-label": locale.t("inbox.filter.priorityAria"), value: priority, onChange: (event) => updateFilter("priority", event.target.value), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("option", { value: "", children: locale.t("issues.filter.allPriorities") }),
-            ISSUE_PRIORITIES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("option", { value: item, children: locale.priorityLabel(item) }, item))
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Select, { density: "default", "aria-label": locale.t("inbox.filter.priorityAria"), value: priority, onChange: (event) => updateFilter("priority", event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "", children: locale.t("issues.filter.allPriorities") }),
+            ISSUE_PRIORITIES.map((item) => /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: item, children: locale.priorityLabel(item) }, item))
           ] }),
-          (type || status || priority) && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "quiet", onClick: resetFilters, children: locale.t("common.clearFilters") })
+          (type || status || priority) && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { variant: "quiet", onClick: resetFilters, children: locale.t("common.clearFilters") })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-bulk-actions", role: "group", "aria-label": locale.t("inbox.bulkAria"), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "quiet", onClick: () => void bulk("archive_read"), children: locale.t("inbox.archiveRead") }),
-          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "quiet", onClick: () => void bulk("archive_completed"), children: locale.t("inbox.archiveCompleted") }),
-          /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "quiet", onClick: () => setShowArchiveAll(true), children: locale.t("inbox.archiveAll") })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-bulk-actions", role: "group", "aria-label": locale.t("inbox.bulkAria"), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { variant: "quiet", onClick: () => void bulk("archive_read"), children: locale.t("inbox.archiveRead") }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { variant: "quiet", onClick: () => void bulk("archive_completed"), children: locale.t("inbox.archiveCompleted") }),
+          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { variant: "quiet", onClick: () => setShowArchiveAll(true), children: locale.t("inbox.archiveAll") })
         ] })
       ] }),
-      error62 && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Notice, { tone: "error", onDismiss: () => setError(""), dismissLabel: locale.t("issues.detail.dismissError"), children: error62 }),
-      listQuery.isPending && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(EmptyState, { title: locale.t("inbox.loading"), loading: true }),
-      initialLoadError && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void listQuery.refetch(), children: locale.t("common.retry") }), children: locale.errorMessage(listQuery.error) }),
-      nextPageError && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void listQuery.fetchNextPage(), children: locale.t("common.retry") }), children: locale.errorMessage(listQuery.error) }),
-      !listQuery.isPending && !initialLoadError && rows.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(EmptyState, { title: locale.t(tab2 === "inbox" ? "inbox.empty.inbox" : tab2 === "snoozed" ? "inbox.empty.snoozed" : "inbox.empty.archived"), description: locale.t(tab2 === "inbox" ? "inbox.empty.inboxBody" : "inbox.empty.otherBody"), icon: "inbox" }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(InboxList, { items: rows, selectedId, onOpen: (item) => void openItem(item), onArchive: (item) => void run(() => leave.archive(item)), onRestore: (item) => void run(() => tab2 === "snoozed" ? snooze.unsnooze(item) : leave.restore(item)) }),
-      listQuery.hasNextPage && !nextPageError && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("div", { className: "multica-inbox-load-more", children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { busy: listQuery.isFetchingNextPage, onClick: () => void listQuery.fetchNextPage(), children: listQuery.isFetchingNextPage ? locale.t("inbox.loadingMore") : locale.t("inbox.loadMore") }) })
+      error62 && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Notice, { tone: "error", onDismiss: () => setError(""), dismissLabel: locale.t("issues.detail.dismissError"), children: error62 }),
+      listQuery.isPending && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(EmptyState, { title: locale.t("inbox.loading"), loading: true }),
+      initialLoadError && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void listQuery.refetch(), children: locale.t("common.retry") }), children: locale.errorMessage(listQuery.error) }),
+      nextPageError && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void listQuery.fetchNextPage(), children: locale.t("common.retry") }), children: locale.errorMessage(listQuery.error) }),
+      !listQuery.isPending && !initialLoadError && rows.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(EmptyState, { title: locale.t(tab2 === "inbox" ? "inbox.empty.inbox" : tab2 === "snoozed" ? "inbox.empty.snoozed" : "inbox.empty.archived"), description: locale.t(tab2 === "inbox" ? "inbox.empty.inboxBody" : "inbox.empty.otherBody"), icon: "inbox" }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(InboxList, { items: rows, selectedId, onOpen: (item) => void openItem(item), onArchive: (item) => void run(() => leave.archive(item)), onRestore: (item) => void run(() => tab2 === "snoozed" ? snooze.unsnooze(item) : leave.restore(item)) }),
+      listQuery.hasNextPage && !nextPageError && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "multica-inbox-load-more", children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { busy: listQuery.isFetchingNextPage, onClick: () => void listQuery.fetchNextPage(), children: listQuery.isFetchingNextPage ? locale.t("inbox.loadingMore") : locale.t("inbox.loadMore") }) })
     ] }),
-    selected?.issueId ? /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-detail", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-triage", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => setShowSnooze(!showSnooze), children: locale.t("inbox.snooze") }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void run(() => leave.markDoneArchive(selected)), children: locale.t("inbox.doneArchive") }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void run(() => leave.archive(selected)), children: locale.t("inbox.archive") }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void run(async () => {
+    selected?.issueId ? /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-detail", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-triage", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { ref: snoozeTriggerRef, "aria-haspopup": "menu", "aria-expanded": showSnooze, onClick: () => setShowSnooze(!showSnooze), children: locale.t("inbox.snooze") }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void run(() => leave.markDoneArchive(selected)), children: locale.t("inbox.doneArchive") }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void run(() => leave.archive(selected)), children: locale.t("inbox.archive") }),
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void run(async () => {
           await inboxMutation(call, workspaceId, selected.read ? "inbox.unread" : "inbox.read", { id: selected.id });
           await refresh();
         }), children: locale.t(selected.read ? "inbox.markUnread" : "inbox.markRead") }),
-        /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void run(() => leave.unsubscribeArchive(selected)), children: locale.t("inbox.unsubscribeArchive") })
+        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void run(() => leave.unsubscribeArchive(selected)), children: locale.t("inbox.unsubscribeArchive") })
       ] }),
-      showSnooze && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(InboxSnoozeMenu, { onSelect: (until) => {
+      showSnooze && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(InboxSnoozeMenu, { anchorRef: snoozeTriggerRef, onClose: () => setShowSnooze(false), onSelect: (until) => {
         setShowSnooze(false);
         void run(() => snooze.snooze(selected, until));
       }, onError: setError }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(IssueDetail, { call, workspaceId, issueId: selected.issueId, onClose: () => select(workspaceId, null), onSelectIssue: onOpenIssue, onCreateSubIssue: setCreateParent, onUpdate: updateIssue, targetCommentId: selected.commentId })
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-inbox-detail-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("strong", { children: locale.t("inbox.select") }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: locale.t("inbox.shortcuts") })
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(IssueDetail, { call, workspaceId, issueId: selected.issueId, onClose: () => select(workspaceId, null), onSelectIssue: onOpenIssue, onCreateSubIssue: setCreateParent, onUpdate: updateIssue, targetCommentId: selected.commentId })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-inbox-detail-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("strong", { children: locale.t("inbox.select") }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { children: locale.t("inbox.shortcuts") })
     ] }),
-    leave.undoState && /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)("div", { className: "multica-undo-toast", role: "status", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("span", { children: undoLabel(leave.undoState) }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => void run(() => leave.undo()), children: locale.t("common.undo") })
+    leave.undoState && /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-undo-toast", role: "status", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("span", { children: undoLabel(leave.undoState) }),
+      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void run(() => leave.undo()), children: locale.t("common.undo") })
     ] }),
-    showArchiveAll && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Modal, { title: locale.t("inbox.archiveAllTitle"), onClose: () => setShowArchiveAll(false), busy: bulkBusy, size: "confirm", closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime29.jsxs)(import_jsx_runtime29.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { onClick: () => setShowArchiveAll(false), disabled: bulkBusy, children: locale.t("common.cancel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(Button, { variant: "danger", busy: bulkBusy, onClick: () => void bulk("archive_all"), children: locale.t("inbox.archiveAll") })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime29.jsx)("p", { children: locale.t("inbox.archiveAllBody") }) }) }),
-    showPreferences && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(InboxPreferencesDialog, { call, workspaceId, onClose: () => setShowPreferences(false) }),
-    createParent !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime29.jsx)(CreateIssueDialog, { call, workspaceId, parentIssueId: createParent ?? void 0, onCreated: (issue2) => onOpenIssue(issue2.id), onClose: () => setCreateParent(void 0) })
+    showArchiveAll && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(ConfirmDialog, { title: locale.t("inbox.archiveAllTitle"), onClose: () => setShowArchiveAll(false), confirmLabel: locale.t("inbox.archiveAll"), onConfirm: async () => {
+      setBulkBusy(true);
+      try {
+        const result = await inboxMutation(call, workspaceId, "inbox.bulk", { action: "archive_all", confirm: true });
+        if (result.undoId) leave.setUndoState({ id: result.undoId, itemId: selected?.id ?? "", label: "archive_all", kind: "bulk", actionName: "archive_all", count: result.changed });
+        select(workspaceId, null);
+        setShowArchiveAll(false);
+        await refresh();
+      } finally {
+        setBulkBusy(false);
+      }
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { children: locale.t("inbox.archiveAllBody") }) }),
+    showPreferences && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(InboxPreferencesDialog, { call, workspaceId, onClose: () => setShowPreferences(false) }),
+    createParent !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(CreateIssueDialog, { call, workspaceId, parentIssueId: createParent ?? void 0, onCreated: (issue2) => onOpenIssue(issue2.id), onClose: () => setCreateParent(void 0) })
   ] });
 }
 
 // .cache/multica-client/packages/views/agents/components/agents-page.tsx
-var import_react24 = require("react");
+var import_react30 = require("react");
 
 // src/client/app/copy.ts
 var TEAM_KEYS = [
@@ -41636,6 +41946,8 @@ var TEAM_KEYS = [
   "workdirMode",
   "worktree",
   "inPlace",
+  "workdirAuto",
+  "workdirAutoHint",
   "workdirPath",
   "permission",
   "defaultPermission",
@@ -41720,9 +42032,6 @@ function useTeamCopy() {
   return Object.fromEntries(TEAM_KEYS.map((key) => [key, locale.t(`team.${key}`)]));
 }
 
-// .cache/multica-client/packages/views/agents/components/agent-detail-page.tsx
-var import_react21 = require("react");
-
 // src/client/app/provider-label.ts
 function providerDisplayName(provider) {
   if (provider === "claude") return "Claude Code";
@@ -41733,16 +42042,701 @@ function providerDisplayName(provider) {
   return provider;
 }
 
+// src/client/ui/PageHeader.tsx
+var import_jsx_runtime34 = require("react/jsx-runtime");
+function PageHeader({ title, subtitle, actions, level = 1, bordered = true, onBack, backLabel, className = "" }) {
+  const locale = useMulticaLocale();
+  const Heading = level === 2 ? "h2" : "h1";
+  return /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("header", { className: `multica-page-header${bordered ? " multica-page-header-bordered" : ""}${className ? ` ${className}` : ""}`, children: [
+    onBack ? /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)(Button, { variant: "quiet", size: "sm", className: "multica-page-back", onClick: onBack, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(UiIcon, { name: "back", size: 14 }),
+      backLabel ?? locale.t("common.back")
+    ] }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "multica-page-header-main", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("div", { className: "multica-page-header-titles", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(Heading, { className: "multica-page-title", children: title }),
+        subtitle ? /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("p", { className: "multica-page-subtitle", children: subtitle }) : null
+      ] }),
+      actions ? /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("div", { className: "multica-page-header-actions", children: actions }) : null
+    ] })
+  ] });
+}
+
 // .cache/multica-client/packages/views/agents/components/agent-detail-page.tsx
-var import_jsx_runtime30 = require("react/jsx-runtime");
+var import_react27 = require("react");
+
+// src/client/ui/Section.tsx
+var import_jsx_runtime35 = require("react/jsx-runtime");
+function PropertyGrid({ items, className = "" }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dl", { className: `multica-property-grid${className ? ` ${className}` : ""}`, children: items.map((item, index3) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dt", { children: item.label }),
+    /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { children: item.value })
+  ] }, index3)) });
+}
+
+// src/client/app/AgentChatPanel.tsx
+var import_react26 = require("react");
+
+// src/client/api/chat-data.ts
+function useChatHistory(call, workspaceId, conversationId, runLimit = 20) {
+  return useQuery({
+    queryKey: ["runs", workspaceId, "chat-history", conversationId, runLimit],
+    queryFn: ({ signal }) => call("chat.history", { conversationId, runLimit }, { workspaceId, signal }),
+    enabled: Boolean(workspaceId && conversationId)
+  });
+}
+function useChatThreads(call, workspaceId, filter) {
+  return useQuery({
+    queryKey: ["runs", workspaceId, "chat-threads", filter.agentId ?? null, filter.runtimeId ?? null],
+    queryFn: ({ signal }) => call("chat.threads", {
+      ...filter.agentId ? { agentId: filter.agentId } : {},
+      ...filter.runtimeId ? { runtimeId: filter.runtimeId } : {},
+      limit: 20
+    }, { workspaceId, signal }),
+    enabled: Boolean(workspaceId)
+  });
+}
+
+// src/client/app/chat-model.ts
+function truncate(value, max) {
+  const chars = Array.from(value.trim());
+  return chars.length > max ? `${chars.slice(0, max).join("")}…` : chars.join("");
+}
+function shortPath(value) {
+  const parts = value.split(/[\\/]+/).filter(Boolean);
+  return parts.length > 2 ? parts.slice(-2).join("/") : value;
+}
+function unquoteShell(value) {
+  let text7 = value.trim().replace(/^(?:\/bin\/)?(?:bash|sh|zsh)\s+-lc?\s+/, "").trim();
+  if (text7.length >= 2 && (text7.startsWith('"') && text7.endsWith('"') || text7.startsWith("'") && text7.endsWith("'"))) {
+    text7 = text7.slice(1, -1);
+  }
+  return text7;
+}
+function summarizeToolInput(input2) {
+  const stringValue = (value) => typeof value === "string" && value.trim() ? value.trim() : null;
+  const query = stringValue(input2.query);
+  if (query) return truncate(query, 120);
+  const file2 = stringValue(input2.file_path) ?? stringValue(input2.path);
+  if (file2) return truncate(shortPath(file2), 120);
+  const pattern = stringValue(input2.pattern);
+  if (pattern) return truncate(pattern, 120);
+  const command = stringValue(input2.command) ?? stringValue(input2.cmd);
+  if (command) return truncate(unquoteShell(command), 120);
+  const description = stringValue(input2.description);
+  if (description) return truncate(description, 120);
+  const prompt = stringValue(input2.prompt);
+  if (prompt) return truncate(prompt, 120);
+  const skill = stringValue(input2.skill);
+  if (skill) return truncate(skill, 120);
+  for (const value of Object.values(input2)) {
+    const text7 = stringValue(value);
+    if (text7 && Array.from(text7).length < 120) return text7;
+  }
+  return "";
+}
+function safeJson(value) {
+  try {
+    return JSON.stringify(value, null, 2) ?? "";
+  } catch {
+    return String(value);
+  }
+}
+function buildChatTurn(run, events) {
+  const ordered = [...events].sort((a, b) => a.sequence - b.sequence);
+  const blocks = [];
+  const openCalls = /* @__PURE__ */ new Map();
+  let lastTextBlockIndex = null;
+  let accumulatedDeltaText = "";
+  const errors = [];
+  const resetText = () => {
+    lastTextBlockIndex = null;
+    accumulatedDeltaText = "";
+  };
+  for (const item of ordered) {
+    const ev = item.event;
+    if (ev.type === "message") {
+      if (!ev.content || ev.delta !== true && !ev.content.trim()) continue;
+      if (ev.delta === true) {
+        const block = lastTextBlockIndex !== null ? blocks[lastTextBlockIndex] : void 0;
+        if (block && block.kind === "text" && lastTextBlockIndex === blocks.length - 1) {
+          block.text += ev.content;
+          accumulatedDeltaText += ev.content;
+        } else {
+          blocks.push({ kind: "text", text: ev.content });
+          lastTextBlockIndex = blocks.length - 1;
+          accumulatedDeltaText = ev.content;
+        }
+      } else {
+        const block = lastTextBlockIndex !== null ? blocks[lastTextBlockIndex] : void 0;
+        if (block && block.kind === "text" && lastTextBlockIndex === blocks.length - 1 && (ev.content === accumulatedDeltaText || ev.content.startsWith(accumulatedDeltaText))) {
+          block.text = ev.content;
+        } else {
+          const last = blocks.at(-1);
+          if (!(last?.kind === "text" && last.text === ev.content)) blocks.push({ kind: "text", text: ev.content });
+        }
+        resetText();
+      }
+    } else if (ev.type === "thinking") {
+      resetText();
+      if (!ev.content) continue;
+      const last = blocks.at(-1);
+      if (last?.kind === "thinking") {
+        if (ev.delta === true) last.text += ev.content;
+        else if (ev.content !== last.text) last.text = ev.content.startsWith(last.text) ? ev.content : `${last.text}${ev.content}`;
+      } else {
+        blocks.push({ kind: "thinking", text: ev.content });
+      }
+    } else if (ev.type === "tool_use") {
+      resetText();
+      const summary = summarizeToolInput(ev.input);
+      const inputText = safeJson(ev.input);
+      const existingIndex = openCalls.get(ev.callId);
+      if (existingIndex !== void 0 && blocks[existingIndex]?.kind === "tool") {
+        const existing = blocks[existingIndex];
+        existing.tool = ev.tool;
+        existing.summary = summary;
+        existing.inputText = inputText;
+      } else {
+        blocks.push({ kind: "tool", callId: ev.callId, tool: ev.tool, summary, inputText, complete: false });
+        openCalls.set(ev.callId, blocks.length - 1);
+      }
+    } else if (ev.type === "tool_result") {
+      const existingIndex = openCalls.get(ev.callId);
+      if (existingIndex !== void 0 && blocks[existingIndex]?.kind === "tool") {
+        const existing = blocks[existingIndex];
+        existing.resultText = ev.output;
+        existing.failed = ev.failed === true;
+        existing.complete = true;
+      } else {
+        blocks.push({ kind: "tool", callId: ev.callId, tool: ev.tool || ev.callId, summary: "", inputText: "", resultText: ev.output, failed: ev.failed === true, complete: true });
+      }
+    } else if (ev.type === "error") {
+      if (ev.message && !errors.includes(ev.message)) errors.push(ev.message);
+    }
+  }
+  if (!blocks.some((block) => block.kind === "text" && block.text.trim()) && run.status === "completed" && run.output?.trim()) {
+    blocks.push({ kind: "text", text: run.output });
+  }
+  if (run.status === "failed" && run.error?.trim()) {
+    const covered = errors.some((message) => message === run.error || message.length >= 12 && run.error.includes(message));
+    if (!covered) errors.push(run.error);
+  }
+  const errorText = run.status === "cancelled" ? null : errors.length ? errors.join("\n") : run.status === "failed" ? run.error : null;
+  return {
+    runId: run.id,
+    userText: run.prompt,
+    status: run.status,
+    failureReason: run.failureReason ?? null,
+    blocks,
+    errorText,
+    continuity: run.continuity,
+    createdAt: run.createdAt,
+    completedAt: run.completedAt ?? null,
+    attempt: run.attempt
+  };
+}
+function buildChatTurns(runs, eventsByRun) {
+  return [...runs].sort((a, b) => a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map((run) => buildChatTurn(run, eventsByRun[run.id] ?? []));
+}
+
+// src/client/app/chat-drafts.ts
+function chatDraftKey(workspaceId, conversationId) {
+  return `${workspaceId}:${conversationId}`;
+}
+var useChatDraftStore = create2((set2) => ({
+  drafts: {},
+  setDraft: (workspaceId, conversationId, value) => set2((state) => ({ drafts: { ...state.drafts, [chatDraftKey(workspaceId, conversationId)]: value } })),
+  clearDraft: (workspaceId, conversationId) => set2((state) => {
+    const drafts = { ...state.drafts };
+    delete drafts[chatDraftKey(workspaceId, conversationId)];
+    return { drafts };
+  })
+}));
+
+// src/client/ui/ChatView.tsx
+var import_react25 = require("react");
+var import_jsx_runtime36 = require("react/jsx-runtime");
+var FOLLOW_THRESHOLD = 64;
+function ToolBlockView({ block }) {
+  const locale = useMulticaLocale();
+  return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("details", { className: "multica-chat-tool", "data-tool-status": block.failed ? "failed" : block.complete ? "completed" : "running", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("summary", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(UiIcon, { name: "tool", size: 14 }),
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "multica-chat-tool-name", children: block.tool }),
+      block.summary ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "multica-chat-tool-summary", children: block.summary }) : null,
+      !block.complete ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "multica-chat-tool-state", children: locale.t("chat.toolRunning") }) : null
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-tool-body", children: [
+      block.inputText ? /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("h4", { children: locale.t("chat.toolInput") }),
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("pre", { children: block.inputText })
+      ] }) : null,
+      block.resultText !== void 0 ? /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("h4", { children: locale.t("chat.toolOutput") }),
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("pre", { children: block.resultText })
+      ] }) : null
+    ] })
+  ] });
+}
+function TurnStatusBar({ turn, onCancelRun, onResendTurn, resendDisabled, cancelingRunId }) {
+  const locale = useMulticaLocale();
+  if (turn.status === "queued" || turn.status === "dispatched") {
+    return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-turn-meta", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { children: locale.t("chat.queuedHint") }),
+      onCancelRun ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Button, { variant: "quiet", size: "sm", busy: cancelingRunId === turn.runId, onClick: () => onCancelRun(turn.runId), children: locale.t("chat.cancel") }) : null
+    ] });
+  }
+  if (turn.status === "running") {
+    return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-turn-meta", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "multica-chat-running-dot", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { children: locale.runStatusLabel("running") }),
+      onCancelRun ? /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(Button, { variant: "secondary", size: "sm", busy: cancelingRunId === turn.runId, onClick: () => onCancelRun(turn.runId), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(UiIcon, { name: "stop", size: 14 }),
+        locale.t("chat.stop")
+      ] }) : null
+    ] });
+  }
+  if (turn.status === "failed") {
+    const missingWorkdir = turn.failureReason === "conversation_workdir_missing" || Boolean(turn.errorText?.includes("conversation_workdir_missing"));
+    const message = missingWorkdir ? locale.errorMessage({ code: "conversation_workdir_missing" }) : turn.errorText || locale.t("chat.runFailed");
+    return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-turn-meta multica-chat-failed-meta", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-failure", role: "alert", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("strong", { children: locale.t("chat.runFailed") }),
+        missingWorkdir ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("p", { children: message }) : /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("details", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("summary", { children: locale.t("chat.errorDetails") }),
+          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("pre", { children: message })
+        ] })
+      ] }),
+      onResendTurn ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Button, { variant: "secondary", size: "sm", disabled: resendDisabled, onClick: () => onResendTurn(turn), children: locale.t("chat.retrySend") }) : null
+    ] });
+  }
+  if (turn.status === "cancelled") return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-turn-meta", children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { children: locale.t("chat.cancelledTurn") }) });
+  return null;
+}
+function ChatView({ turns, active = true, emptyState, onCancelRun, onResendTurn, resendDisabled, omittedEventsByRun, onLoadFullTrace, fullTraceLoadingRunId, cancelingRunId }) {
+  const locale = useMulticaLocale();
+  const scrollRef = (0, import_react25.useRef)(null);
+  const stickToBottomRef = (0, import_react25.useRef)(true);
+  const [showJump, setShowJump] = (0, import_react25.useState)(false);
+  (0, import_react25.useLayoutEffect)(() => {
+    const element3 = scrollRef.current;
+    if (active && element3 && stickToBottomRef.current) element3.scrollTop = element3.scrollHeight;
+  }, [turns, active]);
+  function onScroll() {
+    const element3 = scrollRef.current;
+    if (!element3) return;
+    const distance = element3.scrollHeight - element3.scrollTop - element3.clientHeight;
+    const stick = distance <= FOLLOW_THRESHOLD;
+    stickToBottomRef.current = stick;
+    setShowJump(!stick);
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-stream", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-scroll", ref: scrollRef, role: "log", "aria-label": locale.t("chat.panelTitle"), onScroll, children: [
+      turns.length === 0 && (emptyState ?? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Notice, { tone: "info", children: locale.t("chat.emptyBody") })),
+      turns.map((turn) => /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("article", { className: "multica-chat-turn", "data-run-id": turn.runId, "data-status": turn.status, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-user-row", children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-bubble-user", children: turn.userText }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-assistant-col", children: [
+          turn.continuity === "fresh-fallback" ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Notice, { tone: "info", children: locale.t("chat.continuityFallback") }) : null,
+          turn.blocks.map((block, index3) => block.kind === "text" ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-bubble-assistant", children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Markdown2, { children: block.text }) }, index3) : block.kind === "thinking" ? /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("details", { className: "multica-chat-thinking", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("summary", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(UiIcon, { name: "thinking", size: 14 }),
+              locale.t("chat.thinking")
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-thinking-body", children: block.text })
+          ] }, index3) : /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(ToolBlockView, { block }, index3)),
+          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(TurnStatusBar, { turn, onCancelRun, onResendTurn, resendDisabled, cancelingRunId }),
+          (omittedEventsByRun?.[turn.runId] ?? 0) > 0 && onLoadFullTrace ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-load-trace", children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Button, { variant: "quiet", size: "sm", busy: fullTraceLoadingRunId === turn.runId, onClick: () => onLoadFullTrace(turn.runId), children: locale.t("chat.loadFullTrace") }) }) : null
+        ] })
+      ] }, turn.runId))
+    ] }),
+    showJump ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Button, { variant: "secondary", size: "sm", className: "multica-chat-jump-bottom", onClick: () => {
+      const element3 = scrollRef.current;
+      if (!element3) return;
+      element3.scrollTop = element3.scrollHeight;
+      stickToBottomRef.current = true;
+      setShowJump(false);
+    }, children: locale.t("chat.backToBottom") }) : null
+  ] });
+}
+function ChatComposer({ value, onChange, onSend, disabled = false, sending = false, placeholder, footerNote, inputRef }) {
+  const locale = useMulticaLocale();
+  const localRef = (0, import_react25.useRef)(null);
+  const composingRef = (0, import_react25.useRef)(false);
+  const effectiveRef = inputRef ?? localRef;
+  const text7 = placeholder ?? locale.t("chat.composerPlaceholder");
+  return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-composer", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(
+      "textarea",
+      {
+        ref: effectiveRef,
+        rows: 3,
+        value,
+        onChange: (event) => onChange(event.target.value),
+        onCompositionStart: () => {
+          composingRef.current = true;
+        },
+        onCompositionEnd: () => {
+          composingRef.current = false;
+        },
+        onKeyDown: (event) => {
+          if (event.key !== "Enter" || event.shiftKey) return;
+          if (event.nativeEvent.isComposing || event.keyCode === 229 || composingRef.current) return;
+          event.preventDefault();
+          if (!disabled && !sending && value.trim()) onSend();
+        },
+        disabled: disabled || sending,
+        placeholder: text7,
+        "aria-label": text7
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-chat-composer-bar", children: [
+      footerNote ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-chat-composer-note", children: footerNote }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)(Button, { variant: "primary", disabled: disabled || sending || !value.trim(), busy: sending, onClick: () => {
+        if (!disabled && !sending && value.trim()) onSend();
+      }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(UiIcon, { name: "send", size: 14 }),
+        locale.t("chat.send")
+      ] })
+    ] })
+  ] });
+}
+
+// src/client/app/AgentChatPanel.tsx
+var import_jsx_runtime37 = require("react/jsx-runtime");
+function permissionScope(reason) {
+  if (reason === "in_place_confirmation_required") return "in_place";
+  if (reason === "permission_confirmation_required") return "autonomy";
+  return null;
+}
+function attemptHasScope(attempt, scope) {
+  return scope === "in_place" ? attempt.inPlaceAuthorized === true : attempt.authorized === true;
+}
+function AgentChatPanel(props) {
+  return /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(AgentChatSession, { ...props }, `${props.workspaceId}:${props.agent.id}`);
+}
+function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, autoFocusKey }) {
+  const locale = useMulticaLocale();
+  const queryClient = useQueryClient();
+  const [conversationId, setConversationId] = (0, import_react26.useState)(null);
+  const [runLimit, setRunLimit] = (0, import_react26.useState)(20);
+  const [dialogOpen, setDialogOpen] = (0, import_react26.useState)(false);
+  const [recentOpen, setRecentOpen] = (0, import_react26.useState)(false);
+  const [sending, setSending] = (0, import_react26.useState)(false);
+  const [sendError, setSendError] = (0, import_react26.useState)(null);
+  const [actionError, setActionError] = (0, import_react26.useState)(null);
+  const [networkRetry, setNetworkRetry] = (0, import_react26.useState)(null);
+  const [permissionPrompt, setPermissionPrompt] = (0, import_react26.useState)(null);
+  const [extraEventsByRun, setExtraEventsByRun] = (0, import_react26.useState)({});
+  const [fullTraceLoaded, setFullTraceLoaded] = (0, import_react26.useState)({});
+  const [fullTraceLoadingRunId, setFullTraceLoadingRunId] = (0, import_react26.useState)(null);
+  const [cancelingRunId, setCancelingRunId] = (0, import_react26.useState)(null);
+  const [restoring, setRestoring] = (0, import_react26.useState)(false);
+  const initializedRef = (0, import_react26.useRef)(false);
+  const recentTriggerRef = (0, import_react26.useRef)(null);
+  const firstRecentRef = (0, import_react26.useRef)(null);
+  const textareaRef = (0, import_react26.useRef)(null);
+  const lastAutoFocusRef = (0, import_react26.useRef)(autoFocusKey);
+  const threadsQuery = useChatThreads(call, workspaceId, { agentId: agent.id });
+  const historyQuery = useChatHistory(call, workspaceId, conversationId, runLimit);
+  const runtimesQuery = useRuntimes(call, workspaceId);
+  const runtimeObject = runtime ?? runtimesQuery.data?.find((item) => item.id === agent.runtimeId) ?? null;
+  const draft = useChatDraftStore((state) => conversationId ? state.drafts[chatDraftKey(workspaceId, conversationId)] ?? "" : "");
+  const setDraftValue = useChatDraftStore((state) => state.setDraft);
+  const clearDraftValue = useChatDraftStore((state) => state.clearDraft);
+  (0, import_react26.useEffect)(() => {
+    if (initializedRef.current || !threadsQuery.data) return;
+    initializedRef.current = true;
+    setConversationId(threadsQuery.data.threads[0]?.conversationId ?? crypto.randomUUID());
+  }, [threadsQuery.data]);
+  const composerDisabled = Boolean(agent.archivedAt) || !agent.runtimeId;
+  (0, import_react26.useEffect)(() => {
+    if (autoFocusKey !== lastAutoFocusRef.current) {
+      lastAutoFocusRef.current = autoFocusKey;
+      if (!composerDisabled && conversationId) textareaRef.current?.focus();
+    }
+  }, [autoFocusKey, composerDisabled, conversationId]);
+  const mergedEvents = (0, import_react26.useMemo)(() => {
+    const map4 = {};
+    for (const run of historyQuery.data?.runs ?? []) {
+      const bySequence = /* @__PURE__ */ new Map();
+      for (const event of historyQuery.data?.eventsByRun[run.id]?.events ?? []) bySequence.set(event.sequence, event);
+      for (const event of extraEventsByRun[run.id] ?? []) bySequence.set(event.sequence, event);
+      map4[run.id] = [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
+    }
+    return map4;
+  }, [historyQuery.data, extraEventsByRun]);
+  const turns = (0, import_react26.useMemo)(() => buildChatTurns(historyQuery.data?.runs ?? [], mergedEvents), [historyQuery.data, mergedEvents]);
+  const omittedEventsByRun = (0, import_react26.useMemo)(() => {
+    const map4 = {};
+    for (const run of historyQuery.data?.runs ?? []) {
+      map4[run.id] = fullTraceLoaded[run.id] ? 0 : historyQuery.data?.eventsByRun[run.id]?.omittedEvents ?? 0;
+    }
+    return map4;
+  }, [historyQuery.data, fullTraceLoaded]);
+  const threads = threadsQuery.data?.threads ?? [];
+  const currentThread = threads.find((thread) => thread.conversationId === conversationId);
+  const runtimeLabel = runtimeObject ? `${providerDisplayName(runtimeObject.provider)} · ${runtimeObject.machineName}` : agent.runtimeId ?? locale.t("chat.runtimeUnboundHint");
+  function selectConversation(next) {
+    initializedRef.current = true;
+    setConversationId(next);
+    setRunLimit(20);
+    setRecentOpen(false);
+    setSendError(null);
+    setActionError(null);
+    setNetworkRetry(null);
+  }
+  async function sendOnce(attempt) {
+    setSending(true);
+    try {
+      const payload = { agentId: agent.id, conversationId: attempt.conversationId, text: attempt.text };
+      if (attempt.authorized) payload.authorized = true;
+      if (attempt.inPlaceAuthorized) payload.inPlaceAuthorized = true;
+      const outcome = await call("chat.send", payload, { workspaceId, requestId: attempt.requestId });
+      if (outcome.status === "queued") {
+        if (attempt.mode === "composer") clearDraftValue(workspaceId, attempt.conversationId);
+        await queryClient.invalidateQueries({ queryKey: ["runs", workspaceId] });
+      }
+      return outcome;
+    } finally {
+      setSending(false);
+    }
+  }
+  async function startSend(attempt) {
+    if (!attempt.text.trim() || sending || composerDisabled) return;
+    const cleanAttempt = { ...attempt, text: attempt.text.trim() };
+    try {
+      const outcome = await sendOnce(cleanAttempt);
+      if (outcome.status === "queued") {
+        setSendError(null);
+        setNetworkRetry(null);
+        return;
+      }
+      const scope = permissionScope(outcome.reason);
+      if (scope && !attemptHasScope(cleanAttempt, scope)) {
+        setSendError(null);
+        setNetworkRetry(null);
+        setPermissionPrompt({ ...cleanAttempt, scope });
+      } else {
+        setSendError(runOutcomeMessage(locale, outcome));
+        setNetworkRetry(null);
+      }
+    } catch (cause) {
+      setNetworkRetry(cleanAttempt);
+      setSendError(locale.errorMessage(cause));
+    }
+  }
+  function sendFromComposer() {
+    if (!conversationId || !draft.trim() || sending || composerDisabled || permissionPrompt) return;
+    void startSend({ text: draft, conversationId, requestId: crypto.randomUUID(), mode: "composer" });
+  }
+  async function confirmPermissionPrompt() {
+    const prompt = permissionPrompt;
+    if (!prompt) return false;
+    const next = {
+      text: prompt.text,
+      conversationId: prompt.conversationId,
+      requestId: prompt.requestId,
+      mode: prompt.mode,
+      inPlaceAuthorized: prompt.scope === "in_place" ? true : prompt.inPlaceAuthorized,
+      authorized: prompt.scope === "autonomy" ? true : prompt.authorized
+    };
+    try {
+      const outcome = await sendOnce(next);
+      if (outcome.status === "queued") {
+        setNetworkRetry(null);
+        setSendError(null);
+        return true;
+      }
+      const nextScope = permissionScope(outcome.reason);
+      if (nextScope && !attemptHasScope(next, nextScope)) {
+        setPermissionPrompt({ ...next, scope: nextScope });
+        return false;
+      }
+      setSendError(runOutcomeMessage(locale, outcome));
+      setNetworkRetry(null);
+      return true;
+    } catch (cause) {
+      setNetworkRetry(next);
+      throw cause;
+    }
+  }
+  async function cancelRun(runId) {
+    setCancelingRunId(runId);
+    setActionError(null);
+    try {
+      await call("run.cancel", { id: runId }, { workspaceId, requestId: crypto.randomUUID() });
+      await queryClient.invalidateQueries({ queryKey: ["runs", workspaceId] });
+    } catch (cause) {
+      setActionError(locale.errorMessage(cause));
+    } finally {
+      setCancelingRunId(null);
+    }
+  }
+  async function restoreAgent() {
+    setRestoring(true);
+    setActionError(null);
+    try {
+      await call("agent.restore", { id: agent.id }, { workspaceId, requestId: crypto.randomUUID() });
+      await Promise.all([invalidateTeam(queryClient), queryClient.invalidateQueries({ queryKey: ["runs", workspaceId] })]);
+    } catch (cause) {
+      setActionError(locale.errorMessage(cause));
+    } finally {
+      setRestoring(false);
+    }
+  }
+  async function loadFullTrace(runId) {
+    const omitted = historyQuery.data?.eventsByRun[runId]?.omittedEvents ?? 0;
+    if (!omitted) return;
+    setFullTraceLoadingRunId(runId);
+    setActionError(null);
+    try {
+      const existing = [...historyQuery.data?.eventsByRun[runId]?.events ?? [], ...extraEventsByRun[runId] ?? []];
+      let cursor = existing.reduce((max, event) => Math.max(max, event.sequence), 0);
+      const fetched = [];
+      const seen = new Set(existing.map((event) => event.sequence));
+      for (let page = 0; page < 100 && fetched.length < omitted; page += 1) {
+        const batch = await call("run.events", { runId, afterSequence: cursor, limit: 500 }, { workspaceId });
+        if (!batch.length) break;
+        for (const event of batch) {
+          if (seen.has(event.sequence)) continue;
+          seen.add(event.sequence);
+          fetched.push(event);
+        }
+        const nextCursor = batch.reduce((max, event) => Math.max(max, event.sequence), cursor);
+        if (nextCursor <= cursor) break;
+        cursor = nextCursor;
+      }
+      setExtraEventsByRun((current) => ({ ...current, [runId]: [...current[runId] ?? [], ...fetched] }));
+      setFullTraceLoaded((current) => ({ ...current, [runId]: true }));
+    } catch (cause) {
+      setActionError(locale.errorMessage(cause));
+    } finally {
+      setFullTraceLoadingRunId(null);
+    }
+  }
+  const statusStack = /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(import_jsx_runtime37.Fragment, { children: [
+    runtimeObject && agent.runtimeId && runtimeObject.status !== "online" ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Notice, { tone: "warning", children: locale.t("chat.runtimeOfflineQueueHint") }) : null,
+    !agent.runtimeId ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Notice, { tone: "warning", actions: onEditAgent ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { size: "sm", onClick: onEditAgent, children: locale.t("chat.editAgent") }) : void 0, children: locale.t("chat.runtimeUnboundHint") }) : null,
+    agent.archivedAt ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Notice, { tone: "info", actions: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { size: "sm", busy: restoring, onClick: () => void restoreAgent(), children: locale.t("chat.restoreAgent") }), children: locale.t("chat.agentArchivedHint") }) : null,
+    sendError || actionError ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(
+      Notice,
+      {
+        tone: "error",
+        onDismiss: () => {
+          setSendError(null);
+          setActionError(null);
+          setNetworkRetry(null);
+        },
+        dismissLabel: locale.t("common.close"),
+        actions: networkRetry ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { size: "sm", onClick: () => {
+          const attempt = networkRetry;
+          if (attempt) void startSend(attempt);
+        }, children: locale.t("chat.retry") }) : void 0,
+        children: sendError ?? actionError
+      }
+    ) : null
+  ] });
+  function renderSurface(inDialog) {
+    const displayTitle = currentThread?.title ?? (conversationId ? `${locale.t("chat.currentConversation")} · ${conversationId.slice(0, 8)}` : locale.t("chat.loading"));
+    return /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "multica-chat-surface", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "multica-chat-session-toolbar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "multica-chat-conversation-heading", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("strong", { children: displayTitle }),
+          /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("span", { children: [
+            locale.t("chat.conversationAgentPrefix"),
+            ": ",
+            agent.name,
+            " · ",
+            runtimeLabel
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { className: "multica-chat-panel-actions", children: [
+          historyQuery.data && historyQuery.data.runs.length >= runLimit && runLimit < 100 ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "quiet", busy: historyQuery.isFetching, onClick: () => setRunLimit((value) => Math.min(100, value + 20)), children: locale.t("chat.loadOlder") }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "quiet", onClick: () => {
+            selectConversation(crypto.randomUUID());
+          }, children: locale.t("chat.newChat") }),
+          /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { ref: recentTriggerRef, variant: "quiet", "aria-haspopup": "menu", "aria-expanded": recentOpen, onClick: () => setRecentOpen((value) => !value), children: locale.t("chat.recentChats") }),
+          !inDialog ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { variant: "secondary", onClick: () => {
+            setRecentOpen(false);
+            setDialogOpen(true);
+          }, children: locale.t("chat.openInDialog") }) : null
+        ] }),
+        recentOpen ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Popover, { anchorRef: recentTriggerRef, onClose: () => setRecentOpen(false), role: "menu", ariaLabel: locale.t("chat.recentChats"), preferredWidth: 300, maxHeight: 320, initialFocusRef: threads.length ? firstRecentRef : void 0, children: threads.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("p", { className: "multica-chat-empty-menu", children: locale.t("chat.noRecentChats") }) : threads.map((thread, index3) => /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("button", { ref: index3 === 0 ? firstRecentRef : void 0, type: "button", role: "menuitem", className: "multica-menu-item multica-chat-thread-option", onClick: () => selectConversation(thread.conversationId), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("span", { className: "multica-chat-thread-option-title", children: thread.title }),
+          /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("small", { children: [
+            locale.t("chat.turnsCount", { count: thread.runCount }),
+            " · ",
+            locale.formatDate(thread.updatedAt),
+            " · ",
+            locale.runStatusLabel(thread.lastStatus)
+          ] })
+        ] }, thread.conversationId)) }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("div", { className: "multica-chat-status-stack", children: statusStack }),
+      historyQuery.isPending ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("p", { className: "multica-chat-loading", role: "status", children: locale.t("chat.loading") }) : null,
+      historyQuery.isError ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Button, { size: "sm", onClick: () => void historyQuery.refetch(), children: locale.t("chat.retry") }), children: locale.errorMessage(historyQuery.error) }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(
+        ChatView,
+        {
+          turns,
+          emptyState: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(EmptyState, { title: locale.t("chat.emptyTitle", { name: agent.name }), description: locale.t("chat.emptyBody") }),
+          onCancelRun: (runId) => void cancelRun(runId),
+          onResendTurn: (turn) => {
+            if (!conversationId) return;
+            void startSend({ text: turn.userText, conversationId, requestId: crypto.randomUUID(), mode: "resend" });
+          },
+          resendDisabled: sending || composerDisabled,
+          omittedEventsByRun,
+          onLoadFullTrace: (runId) => void loadFullTrace(runId),
+          fullTraceLoadingRunId,
+          cancelingRunId
+        },
+        conversationId ?? "unselected"
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(
+        ChatComposer,
+        {
+          value: draft,
+          onChange: (next) => {
+            if (conversationId) setDraftValue(workspaceId, conversationId, next);
+          },
+          onSend: sendFromComposer,
+          disabled: composerDisabled || !conversationId,
+          sending,
+          inputRef: textareaRef,
+          footerNote: agent.workdirMode === "in_place" && !composerDisabled ? locale.t("chat.confirmInPlaceTitle") : void 0
+        }
+      )
+    ] });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)(import_jsx_runtime37.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("div", { className: "multica-chat-panel", children: dialogOpen ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("div", { className: "multica-chat-inline-placeholder", role: "status", children: locale.t("chat.openInDialogHint") }) : renderSurface(false) }),
+    dialogOpen ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(Modal, { size: "full", bodyLayout: "fixed", title: agent.name, description: runtimeLabel, onClose: () => setDialogOpen(false), children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("div", { className: "multica-chat-dialog-content", children: renderSurface(true) }) }) : null,
+    permissionPrompt ? /* @__PURE__ */ (0, import_jsx_runtime37.jsx)(
+      ConfirmDialog,
+      {
+        title: locale.t(permissionPrompt.scope === "in_place" ? "chat.confirmInPlaceTitle" : "chat.confirmAutonomyTitle"),
+        tone: "primary",
+        onClose: () => setPermissionPrompt(null),
+        confirmLabel: locale.t("chat.confirmSend"),
+        onConfirm: confirmPermissionPrompt,
+        children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("p", { children: locale.t(permissionPrompt.scope === "in_place" ? "chat.confirmInPlaceBody" : "chat.confirmAutonomyBody") })
+      }
+    ) : null
+  ] });
+}
+
+// .cache/multica-client/packages/views/agents/components/agent-detail-page.tsx
+var import_jsx_runtime38 = require("react/jsx-runtime");
 function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, onEdit, onChanged }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
   const queryClient = useQueryClient();
   const runs = useAgentRuns(call, workspaceId, agent.id);
-  const [pending, setPending] = (0, import_react21.useState)(false);
-  const [error62, setError] = (0, import_react21.useState)(null);
-  const [confirmArchive, setConfirmArchive] = (0, import_react21.useState)(false);
+  const [pending, setPending] = (0, import_react27.useState)(false);
+  const [error62, setError] = (0, import_react27.useState)(null);
+  const [confirmArchive, setConfirmArchive] = (0, import_react27.useState)(false);
   const runtime = runtimes.find((item) => item.id === agent.runtimeId) ?? null;
   const activeRuns = runs.data?.filter((run) => ["queued", "dispatched", "running"].includes(run.status)) ?? [];
   const recentRuns = runs.data?.filter((run) => !activeRuns.some((active) => active.id === run.id)).slice(0, 8) ?? [];
@@ -41772,93 +42766,72 @@ function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, onEdit, o
       setPending(false);
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("article", { className: "multica-team-detail", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("header", { className: "multica-agent-detail-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h1", { children: agent.name }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: agent.description || agent.instructions || "—" })
+  return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("article", { className: "multica-team-detail", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("header", { className: "multica-agent-detail-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { children: agent.name }),
+        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: agent.description || agent.instructions || "—" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "multica-agent-badges", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Badge, { tone: agent.runtimeStatus === "online" ? "success" : "neutral", children: agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Badge, { tone: agent.workload === "working" ? "warning" : "neutral", children: t[agent.workload] })
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "multica-agent-badges", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Badge, { tone: agent.runtimeStatus === "online" ? "success" : "neutral", children: agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable }),
+        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Badge, { tone: agent.workload === "working" ? "warning" : "neutral", children: t[agent.workload] })
       ] })
     ] }),
-    agent.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(Notice, { tone: "warning", children: [
+    agent.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(Notice, { tone: "warning", children: [
       t.archived,
       ": ",
       localeRuntime.formatDate(agent.archivedAt)
     ] }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Notice, { tone: "error", children: error62 }),
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { className: "multica-detail-actions", children: [
-      !agent.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { onClick: onEdit, disabled: pending, children: t.edit }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { onClick: () => void duplicate(), disabled: pending, children: t.copy }),
-      agent.archivedAt ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { onClick: () => void action("agent.restore", { id: agent.id }), disabled: pending, children: t.restore }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { variant: "danger", onClick: () => setConfirmArchive(true), disabled: pending, children: t.archive })
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Notice, { tone: "error", children: error62 }),
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "multica-detail-actions", children: [
+      !agent.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { onClick: onEdit, disabled: pending, children: t.edit }),
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { onClick: () => void duplicate(), disabled: pending, children: t.copy }),
+      agent.archivedAt ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { onClick: () => void action("agent.restore", { id: agent.id }), disabled: pending, children: t.restore }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: "danger", onClick: () => setConfirmArchive(true), disabled: pending, children: t.archive })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { children: t.runtimeModel }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("dl", { className: "multica-property-grid", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.runtime }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: runtime ? `${providerDisplayName(runtime.provider)} · ${runtime.machineName}` : "—" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.model }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("code", { children: agent.model ?? "—" }) })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.modelEffort }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("code", { children: agent.reasoningEffort ?? "—" }) })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.concurrency }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: agent.maxConcurrentTasks })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.workdirMode }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: agent.workdirMode === "worktree" ? t.worktree : t.inPlace })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.permission }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: agent.permissionMode === "default" ? t.defaultPermission : t.autonomous })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dt", { children: t.workdirPath }),
-          /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("code", { children: agent.workdirPath ?? "—" }) })
-        ] })
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(AgentChatPanel, { call, workspaceId, agent, runtime, onEditAgent: onEdit }, agent.id),
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { children: t.runtimeModel }),
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(PropertyGrid, { items: [
+        { label: t.runtime, value: runtime ? `${providerDisplayName(runtime.provider)} · ${runtime.machineName}` : "—" },
+        { label: t.model, value: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("code", { children: agent.model ?? "—" }) },
+        { label: t.modelEffort, value: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("code", { children: agent.reasoningEffort ?? "—" }) },
+        { label: t.concurrency, value: agent.maxConcurrentTasks },
+        { label: t.workdirMode, value: { auto: t.workdirAuto, worktree: t.worktree, in_place: t.inPlace }[agent.workdirMode] },
+        { label: t.permission, value: agent.permissionMode === "default" ? t.defaultPermission : t.autonomous },
+        { label: t.workdirPath, value: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("code", { children: agent.workdirPath ?? "—" }) }
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { children: t.access }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: agent.environment.persistent ? t.persistent : t.processOnly }),
-      agent.environment.keys.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "multica-env-list", children: agent.environment.keys.map((key) => /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("code", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { children: t.access }),
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: agent.environment.persistent ? t.persistent : t.processOnly }),
+      agent.environment.keys.length ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("ul", { className: "multica-env-list", children: agent.environment.keys.map((key) => /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("code", { children: [
         key,
         "=••••••••"
-      ] }) }, key)) }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: "—" })
+      ] }) }, key)) }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: "—" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { children: t.currentWork }),
-      activeRuns.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(RunRows, { runs: activeRuns }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: t.noRuns })
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { children: t.currentWork }),
+      activeRuns.length ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(RunRows, { runs: activeRuns }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.noRuns })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("h2", { children: t.recentWork }),
-      recentRuns.length ? /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(RunRows, { runs: recentRuns }) : /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: t.noRuns })
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { children: t.recentWork }),
+      recentRuns.length ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(RunRows, { runs: recentRuns }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.noRuns })
     ] }),
-    confirmArchive && /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Modal, { title: t.confirmArchive, onClose: () => setConfirmArchive(false), busy: pending, size: "confirm", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)(import_jsx_runtime30.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { onClick: () => setConfirmArchive(false), disabled: pending, children: t.cancel }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)(Button, { variant: "danger", busy: pending, onClick: () => {
-        void action("agent.archive", { id: agent.id }).then(() => setConfirmArchive(false));
-      }, children: t.archive })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("p", { children: localeRuntime.t("team.archiveAgentBody", { name: agent.name, count: activeRuns.length }) }) }) })
+    confirmArchive && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(ConfirmDialog, { title: t.confirmArchive, onClose: () => setConfirmArchive(false), confirmLabel: t.archive, onConfirm: async () => {
+      await call("agent.archive", { id: agent.id }, { workspaceId, requestId: crypto.randomUUID() });
+      await invalidateTeam(queryClient);
+      onChanged(agent.id);
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: localeRuntime.t("team.archiveAgentBody", { name: agent.name, count: activeRuns.length }) }) })
   ] });
 }
 function RunRows({ runs }) {
   const localeRuntime = useMulticaLocale();
-  return /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("ul", { className: "multica-run-summary-list", children: runs.map((run) => /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("li", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("span", { className: "multica-status-badge", "data-run-status": run.status, children: localeRuntime.runStatusLabel(run.status) }),
-    /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsx)("strong", { children: run.output || run.error || run.id.slice(0, 8) }),
-      /* @__PURE__ */ (0, import_jsx_runtime30.jsxs)("small", { children: [
-        run.issueId ?? "—",
+  return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("ul", { className: "multica-run-summary-list", children: runs.map((run) => /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("li", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Badge, { tone: run.status === "completed" ? "success" : run.status === "failed" ? "danger" : run.status === "running" ? "warning" : "neutral", children: localeRuntime.runStatusLabel(run.status) }),
+    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("strong", { className: "multica-run-summary-text", children: run.output || run.error || run.id.slice(0, 8) }),
+      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("small", { children: [
+        run.triggerType === "chat" ? localeRuntime.t("enum.trigger.chat") : run.issueIdentifier ?? "—",
         " · ",
         localeRuntime.formatDate(run.createdAt)
       ] })
@@ -41867,74 +42840,39 @@ function RunRows({ runs }) {
 }
 
 // .cache/multica-client/packages/views/agents/create/manual-create-agent-page.tsx
-var import_react23 = require("react");
+var import_react29 = require("react");
 
 // src/client/ui/ModelPicker.tsx
-var import_react22 = require("react");
-var import_react_dom2 = require("react-dom");
-var import_jsx_runtime31 = require("react/jsx-runtime");
-function ModelPicker({ label, effortLabel, models, value, onChange, reasoningEffort = "", onReasoningEffortChange, defaultLabel, catalogStatus, catalogError, onRefresh, refreshing = false }) {
+var import_react28 = require("react");
+var import_jsx_runtime39 = require("react/jsx-runtime");
+function ModelPicker({ label, effortLabel, models, value, onChange, reasoningEffort = "", onReasoningEffortChange, defaultLabel, catalogStatus, catalogError, onRefresh, refreshing = false, effortPlacement = "inline" }) {
   const locale = useMulticaLocale();
-  const id = (0, import_react22.useId)();
+  const id = (0, import_react28.useId)();
   const modalOwner = useModalOwner();
-  const rootRef = (0, import_react22.useRef)(null);
-  const triggerRef = (0, import_react22.useRef)(null);
-  const searchRef = (0, import_react22.useRef)(null);
-  const popoverRef = (0, import_react22.useRef)(null);
-  const [open2, setOpen] = (0, import_react22.useState)(false);
-  const [popoverStyle, setPopoverStyle] = (0, import_react22.useState)({});
-  const [query, setQuery] = (0, import_react22.useState)("");
-  const [activeIndex, setActiveIndex] = (0, import_react22.useState)(0);
+  const triggerRef = (0, import_react28.useRef)(null);
+  const searchRef = (0, import_react28.useRef)(null);
+  const [open2, setOpen] = (0, import_react28.useState)(false);
+  const [query, setQuery] = (0, import_react28.useState)("");
+  const [activeIndex, setActiveIndex] = (0, import_react28.useState)(0);
   const selected = models.find((model) => model.id === value) ?? null;
   const defaultText = defaultLabel ?? locale.t("model.followDefault");
   const efforts = selected?.efforts ?? [];
-  const filtered = (0, import_react22.useMemo)(() => {
+  const filtered = (0, import_react28.useMemo)(() => {
     const needle = query.trim().toLowerCase();
     return models.filter((model) => !needle || model.id.toLowerCase().includes(needle) || model.label.toLowerCase().includes(needle) || (model.provider ?? "").toLowerCase().includes(needle));
   }, [models, query]);
-  const entries = (0, import_react22.useMemo)(() => {
+  const entries = (0, import_react28.useMemo)(() => {
     const result = [];
     if (!query.trim()) result.push({ value: "", label: defaultText, model: null });
     for (const model of filtered) result.push({ value: model.id, label: model.label, model });
     return result;
   }, [filtered, defaultText, query]);
-  (0, import_react22.useEffect)(() => {
-    if (open2) searchRef.current?.focus();
-  }, [open2]);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react28.useEffect)(() => {
     setActiveIndex(0);
   }, [query]);
-  (0, import_react22.useEffect)(() => {
+  (0, import_react28.useEffect)(() => {
     setActiveIndex((current) => Math.min(current, Math.max(0, entries.length - 1)));
   }, [entries.length]);
-  (0, import_react22.useEffect)(() => {
-    if (!open2) return;
-    const update = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const width = Math.min(Math.max(280, rect.width), window.innerWidth - 16);
-      const height = Math.min(320, popoverRef.current?.getBoundingClientRect().height || 320);
-      const top = rect.bottom + 6 + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 6) : rect.bottom + 6;
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-      setPopoverStyle({ position: "fixed", top, left, width, maxHeight: 320, zIndex: "var(--multica-z-popover)" });
-    };
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-    };
-  }, [open2, entries.length]);
-  (0, import_react22.useEffect)(() => {
-    if (!open2) return;
-    const onPointerDown = (event) => {
-      if (rootRef.current?.contains(event.target) || popoverRef.current?.contains(event.target)) return;
-      close();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open2]);
   function openPicker() {
     setQuery("");
     setActiveIndex(0);
@@ -41966,10 +42904,6 @@ function ModelPicker({ label, effortLabel, models, value, onChange, reasoningEff
       event.preventDefault();
       const entry = entries[Math.min(activeIndex, Math.max(0, entries.length - 1))];
       if (entry) choose(entry.value);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
     } else if (event.key === "Tab") {
       if (modalOwner && triggerRef.current) {
         event.preventDefault();
@@ -41979,84 +42913,79 @@ function ModelPicker({ label, effortLabel, models, value, onChange, reasoningEff
     }
   }
   let lastGroup = null;
-  return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "multica-model-field", "data-field-label": label, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "multica-model-label-row", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "multica-model-label", id: `${id}-label`, children: label }),
-      onRefresh ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(Button, { variant: "quiet", busy: refreshing, onClick: onRefresh, children: locale.t("model.refreshCatalog") }) : null
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { className: "multica-model-picker", ref: rootRef, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("button", { ref: triggerRef, type: "button", className: `multica-btn multica-model-trigger${!value ? " multica-model-trigger-default" : ""}`, "aria-label": label, "aria-labelledby": `${id}-label`, "aria-haspopup": "listbox", "aria-expanded": open2, onClick: () => open2 ? close() : openPicker(), onKeyDown: (event) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "multica-model-field", "data-field-label": label, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "multica-model-label-row", children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "multica-model-label", id: `${id}-label`, children: label }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "multica-model-picker", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("button", { ref: triggerRef, type: "button", className: `multica-btn multica-model-trigger${!value ? " multica-model-trigger-default" : ""}`, "aria-label": label, "aria-labelledby": `${id}-label`, "aria-haspopup": "listbox", "aria-expanded": open2, onClick: () => open2 ? close() : openPicker(), onKeyDown: (event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           openPicker();
         }
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { children: selected?.label ?? (value || defaultText) }),
-        value ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("code", { className: "multica-model-trigger-id", children: value }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)(UiIcon, { name: "chevron", size: 13 })
+        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { children: selected?.label ?? (value || defaultText) }),
+        value ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "multica-model-trigger-id", children: value }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(UiIcon, { name: "chevron-down", size: 14 })
       ] }),
-      open2 && (0, import_react_dom2.createPortal)(
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { ref: popoverRef, className: "multica-model-popover", "data-multica-owner": modalOwner, style: popoverStyle, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("input", { ref: searchRef, className: "multica-model-search", role: "searchbox", value: query, placeholder: locale.t("model.searchPlaceholder"), "aria-label": locale.t("model.searchPlaceholder"), "aria-controls": `${id}-listbox`, "aria-activedescendant": entries[activeIndex] ? `${id}-option-${activeIndex}` : void 0, onChange: (event) => setQuery(event.target.value), onKeyDown: onListKeyDown }),
-          /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { id: `${id}-listbox`, className: "multica-model-options", role: "listbox", "aria-labelledby": `${id}-label`, children: [
-            entries.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "multica-team-empty", children: locale.t("model.empty") }),
-            entries.map((entry, index3) => {
-              const group = entry.model?.provider || null;
-              const heading3 = group && group !== lastGroup ? group : null;
-              lastGroup = group;
-              return /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { children: [
-                heading3 && /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("div", { className: "multica-model-group", role: "presentation", children: heading3 }),
-                /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("div", { id: `${id}-option-${index3}`, role: "option", "aria-selected": value === entry.value, "data-active": activeIndex === index3, "data-model-id": entry.value, className: "multica-model-option", onMouseEnter: () => setActiveIndex(index3), onMouseDown: (event) => event.preventDefault(), onClick: () => choose(entry.value), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)("span", { className: "multica-model-option-text", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("strong", { children: entry.label }),
-                    entry.model ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("small", { children: entry.model.id }) : null
-                  ] }),
-                  entry.model?.isDefault ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("span", { className: "multica-badge", children: locale.t("common.default") }) : null
-                ] })
-              ] }, entry.value || "__default__");
-            })
-          ] })
-        ] }),
-        document.body
-      )
+      onRefresh ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Button, { variant: "icon", className: "multica-model-refresh", "aria-label": locale.t("model.refreshCatalog"), title: locale.t("model.refreshCatalog"), busy: refreshing, onClick: onRefresh, children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(UiIcon, { name: "refresh", size: 14 }) }) : null,
+      open2 && /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(Popover, { anchorRef: triggerRef, className: "multica-model-popover", onClose: (reason) => close(reason === "escape"), preferredWidth: 280, maxHeight: 320, offset: 6, initialFocusRef: searchRef, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("input", { ref: searchRef, className: "multica-model-search", role: "searchbox", value: query, placeholder: locale.t("model.searchPlaceholder"), "aria-label": locale.t("model.searchPlaceholder"), "aria-controls": `${id}-listbox`, "aria-activedescendant": entries[activeIndex] ? `${id}-option-${activeIndex}` : void 0, onChange: (event) => setQuery(event.target.value), onKeyDown: onListKeyDown }),
+        /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { id: `${id}-listbox`, className: "multica-model-options", role: "listbox", "aria-labelledby": `${id}-label`, children: [
+          entries.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { className: "multica-team-empty", children: locale.t("model.empty") }),
+          entries.map((entry, index3) => {
+            const group = entry.model?.provider || null;
+            const heading3 = group && group !== lastGroup ? group : null;
+            lastGroup = group;
+            return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { children: [
+              heading3 && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "multica-model-group", role: "presentation", children: heading3 }),
+              /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { id: `${id}-option-${index3}`, role: "option", "aria-selected": value === entry.value, "data-active": activeIndex === index3, "data-model-id": entry.value, className: "multica-model-option", onMouseEnter: () => setActiveIndex(index3), onMouseDown: (event) => event.preventDefault(), onClick: () => choose(entry.value), children: [
+                /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("span", { className: "multica-model-option-text", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("strong", { children: entry.label }),
+                  entry.model ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("small", { children: entry.model.id }) : null
+                ] }),
+                entry.model?.isDefault ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "multica-badge", children: locale.t("common.default") }) : null
+              ] })
+            ] }, entry.value || "__default__");
+          })
+        ] })
+      ] })
     ] }),
-    onReasoningEffortChange && /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(import_jsx_runtime31.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsxs)(Select, { label: effortLabel ?? locale.t("model.effortAria"), "aria-label": effortLabel ?? locale.t("model.effortAria"), value: reasoningEffort, disabled: !value || efforts.length === 0, onChange: (event) => onReasoningEffortChange(event.target.value), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("option", { value: "", children: locale.t("model.followDefault") }),
-        efforts.map((effort) => /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("option", { value: effort.id, children: effort.label }, effort.id))
+    effortPlacement === "inline" && onReasoningEffortChange && /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(import_jsx_runtime39.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)(Select, { label: effortLabel ?? locale.t("model.effortAria"), "aria-label": effortLabel ?? locale.t("model.effortAria"), value: reasoningEffort, disabled: !value || efforts.length === 0, onChange: (event) => onReasoningEffortChange(event.target.value), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("option", { value: "", children: locale.t("model.followDefault") }),
+        efforts.map((effort) => /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("option", { value: effort.id, children: effort.label }, effort.id))
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "multica-model-catalog-note", children: !value ? locale.t("model.effortNoModel") : efforts.length === 0 ? locale.t("model.effortUnsupported") : locale.t("model.effortDefault") })
+      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { className: "multica-model-catalog-note", children: !value ? locale.t("model.effortNoModel") : efforts.length === 0 ? locale.t("model.effortUnsupported") : locale.t("model.effortDefault") })
     ] }),
-    catalogError && catalogStatus !== "ready" ? /* @__PURE__ */ (0, import_jsx_runtime31.jsx)("p", { className: "multica-model-catalog-note", title: catalogError, children: locale.t("model.catalogError") }) : null
+    catalogError && catalogStatus !== "ready" ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { className: "multica-model-catalog-note", title: catalogError, children: locale.t("model.catalogError") }) : null
   ] });
 }
 
 // .cache/multica-client/packages/views/agents/create/manual-create-agent-page.tsx
-var import_jsx_runtime32 = require("react/jsx-runtime");
-function ManualCreateAgentPage({ call, workspaceId, locale, agent, runtimes, onClose, onSaved }) {
+var import_jsx_runtime40 = require("react/jsx-runtime");
+function ManualCreateAgentPage({ call, workspaceId, locale, agent, runtimes, defaultRuntimeId, onClose, onSaved }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
-  const formId = (0, import_react23.useId)();
+  const formId = (0, import_react29.useId)();
   const queryClient = useQueryClient();
-  const [refreshingModels, setRefreshingModels] = (0, import_react23.useState)(false);
-  const [name3, setName] = (0, import_react23.useState)(agent?.name ?? "");
-  const [description, setDescription] = (0, import_react23.useState)(agent?.description ?? "");
-  const [instructions, setInstructions] = (0, import_react23.useState)(agent?.instructions ?? "");
-  const [runtimeId, setRuntimeId] = (0, import_react23.useState)(agent?.runtimeId ?? runtimes[0]?.id ?? "");
-  const [model, setModel] = (0, import_react23.useState)(agent?.model ?? "");
-  const [reasoningEffort, setReasoningEffort] = (0, import_react23.useState)(agent?.reasoningEffort ?? "");
-  const [customArgs, setCustomArgs] = (0, import_react23.useState)(agent?.customArgs.join("\n") ?? "");
-  const [maxConcurrentTasks, setMaxConcurrentTasks] = (0, import_react23.useState)(agent?.maxConcurrentTasks ?? 2);
-  const [workdirMode, setWorkdirMode] = (0, import_react23.useState)(agent?.workdirMode ?? "worktree");
-  const [workdirPath, setWorkdirPath] = (0, import_react23.useState)(agent?.workdirPath ?? "");
-  const [permissionMode, setPermissionMode] = (0, import_react23.useState)(agent?.permissionMode ?? "default");
-  const [newEnvironment, setNewEnvironment] = (0, import_react23.useState)("");
-  const [deleteKeys, setDeleteKeys] = (0, import_react23.useState)([]);
-  const [persist, setPersist] = (0, import_react23.useState)(agent?.environment.persistent ?? true);
-  const [dirty, setDirty] = (0, import_react23.useState)(false);
-  const [saving, setSaving] = (0, import_react23.useState)(false);
-  const [error62, setError] = (0, import_react23.useState)(null);
-  const [confirmClose, setConfirmClose] = (0, import_react23.useState)(false);
+  const [refreshingModels, setRefreshingModels] = (0, import_react29.useState)(false);
+  const [name3, setName] = (0, import_react29.useState)(agent?.name ?? "");
+  const [description, setDescription] = (0, import_react29.useState)(agent?.description ?? "");
+  const [instructions, setInstructions] = (0, import_react29.useState)(agent?.instructions ?? "");
+  const [runtimeId, setRuntimeId] = (0, import_react29.useState)(agent?.runtimeId ?? defaultRuntimeId ?? runtimes[0]?.id ?? "");
+  const [model, setModel] = (0, import_react29.useState)(agent?.model ?? "");
+  const [reasoningEffort, setReasoningEffort] = (0, import_react29.useState)(agent?.reasoningEffort ?? "");
+  const [customArgs, setCustomArgs] = (0, import_react29.useState)(agent?.customArgs.join("\n") ?? "");
+  const [maxConcurrentTasks, setMaxConcurrentTasks] = (0, import_react29.useState)(agent?.maxConcurrentTasks ?? 2);
+  const [workdirMode, setWorkdirMode] = (0, import_react29.useState)(agent?.workdirMode ?? "auto");
+  const [workdirPath, setWorkdirPath] = (0, import_react29.useState)(agent?.workdirPath ?? "");
+  const [permissionMode, setPermissionMode] = (0, import_react29.useState)(agent?.permissionMode ?? "default");
+  const [newEnvironment, setNewEnvironment] = (0, import_react29.useState)("");
+  const [deleteKeys, setDeleteKeys] = (0, import_react29.useState)([]);
+  const [persist, setPersist] = (0, import_react29.useState)(agent?.environment.persistent ?? true);
+  const [dirty, setDirty] = (0, import_react29.useState)(false);
+  const [saving, setSaving] = (0, import_react29.useState)(false);
+  const [error62, setError] = (0, import_react29.useState)(null);
+  const [confirmClose, setConfirmClose] = (0, import_react29.useState)(false);
   const runtime = runtimes.find((item) => item.id === runtimeId) ?? null;
   function change(setter, value) {
     setter(value);
@@ -42114,40 +43043,31 @@ function ManualCreateAgentPage({ call, workspaceId, locale, agent, runtimes, onC
     const nextEfforts = runtime?.modelCatalogItems?.find((item) => item.id === nextModel)?.efforts ?? [];
     if (reasoningEffort && !nextEfforts.some((effort) => effort.id === reasoningEffort)) setReasoningEffort("");
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Modal, { title: agent ? t.editAgent : t.createAgent, onClose: requestClose, busy: saving, size: "wide", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Button, { onClick: requestClose, disabled: saving, children: t.cancel }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Button, { type: "submit", form: formId, variant: "primary", busy: saving, disabled: !name3.trim(), children: saving ? t.saving : t.save })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("form", { id: formId, className: "multica-agent-form", onSubmit: (event) => void submit(event), children: [
-      error62 && /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Notice, { tone: "error", children: error62 }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("section", { className: "multica-team-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { children: t.identity }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "multica-form-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { children: [
-            t.name,
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { "aria-label": t.name, required: true, maxLength: 120, value: name3, onChange: (event) => change(setName, event.target.value) })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { children: [
-            t.description,
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { maxLength: 4096, value: description, onChange: (event) => change(setDescription, event.target.value) })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { className: "multica-form-wide", children: [
-            t.instructions,
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("textarea", { "aria-label": t.instructions, rows: 7, maxLength: 65536, value: instructions, onChange: (event) => change(setInstructions, event.target.value) })
-          ] })
+  return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Modal, { title: agent ? t.editAgent : t.createAgent, onClose: requestClose, busy: saving, size: "wide", bodyLayout: "scroll", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { onClick: requestClose, disabled: saving, children: t.cancel }),
+      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { type: "submit", form: formId, variant: "primary", busy: saving, disabled: !name3.trim(), children: saving ? t.saving : t.save })
+    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("form", { id: formId, className: "multica-agent-form", onSubmit: (event) => void submit(event), children: [
+      error62 && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Notice, { tone: "error", children: error62 }),
+      /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.identity }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "multica-form-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextField, { label: t.name, "aria-label": t.name, required: true, maxLength: 120, value: name3, onChange: (event) => change(setName, event.target.value) }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextField, { label: t.description, maxLength: 4096, value: description, onChange: (event) => change(setDescription, event.target.value) }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextAreaField, { fieldClassName: "multica-form-wide", label: t.instructions, "aria-label": t.instructions, rows: 7, maxLength: 65536, value: instructions, onChange: (event) => change(setInstructions, event.target.value) })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("section", { className: "multica-team-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { children: t.runtimeModel }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "multica-field-help", children: t.runtimeSwitch }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "multica-form-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(Select, { label: t.runtime, value: runtimeId, onChange: (event) => {
+      /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.runtimeModel }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "multica-field-help", children: t.runtimeSwitch }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "multica-form-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(Select, { label: t.runtime, value: runtimeId, onChange: (event) => {
             change(setRuntimeId, event.target.value);
             setModel("");
             setReasoningEffort("");
           }, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("option", { value: "", children: "—" }),
-            runtimes.map((item) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("option", { value: item.id, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "", children: "—" }),
+            runtimes.map((item) => /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("option", { value: item.id, children: [
               providerDisplayName(item.provider),
               " · ",
               item.machineName,
@@ -42155,7 +43075,7 @@ function ManualCreateAgentPage({ call, workspaceId, locale, agent, runtimes, onC
               t[item.status]
             ] }, item.id))
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(
             ModelPicker,
             {
               label: t.model,
@@ -42163,9 +43083,8 @@ function ManualCreateAgentPage({ call, workspaceId, locale, agent, runtimes, onC
               models: runtime?.modelCatalogItems?.length ? runtime.modelCatalogItems : (runtime?.models ?? []).map((id) => ({ id, label: id, isDefault: false, efforts: [] })),
               value: model,
               onChange: changeModel,
-              reasoningEffort: validReasoningEffort,
-              onReasoningEffortChange: (next) => change(setReasoningEffort, next),
               defaultLabel: "—",
+              effortPlacement: "external",
               catalogStatus: runtime?.modelCatalogStatus,
               catalogError: runtime?.modelError,
               refreshing: refreshingModels,
@@ -42182,80 +43101,74 @@ function ManualCreateAgentPage({ call, workspaceId, locale, agent, runtimes, onC
               } : void 0
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { className: "multica-form-wide", children: [
-            t.customArgs,
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("textarea", { rows: 4, value: customArgs, onChange: (event) => change(setCustomArgs, event.target.value) })
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(Select, { label: t.modelEffort, value: validReasoningEffort, disabled: !model || effortOptions.length === 0, onChange: (event) => change(setReasoningEffort, event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "", children: localeRuntime.t("model.followDefault") }),
+            effortOptions.map((effort) => /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: effort.id, children: effort.label }, effort.id))
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "multica-model-catalog-note", children: !model ? localeRuntime.t("model.effortNoModel") : effortOptions.length === 0 ? localeRuntime.t("model.effortUnsupported") : localeRuntime.t("model.effortDefault") }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextAreaField, { fieldClassName: "multica-form-wide", label: t.customArgs, rows: 4, value: customArgs, onChange: (event) => change(setCustomArgs, event.target.value) })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.execution }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "multica-form-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextField, { label: t.concurrency, type: "number", min: 1, max: 32, required: true, value: maxConcurrentTasks, onChange: (event) => change(setMaxConcurrentTasks, Number(event.target.value)) }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(Select, { label: t.workdirMode, value: workdirMode, hint: workdirMode === "auto" ? t.workdirAutoHint : void 0, onChange: (event) => change(setWorkdirMode, event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "auto", children: t.workdirAuto }),
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "worktree", children: t.worktree }),
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "in_place", children: t.inPlace })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextField, { label: t.workdirPath, value: workdirPath, onChange: (event) => change(setWorkdirPath, event.target.value) }),
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(Select, { label: t.permission, value: permissionMode, onChange: (event) => change(setPermissionMode, event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "default", children: t.defaultPermission }),
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: "isolated-autonomous", children: t.autonomous })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("section", { className: "multica-team-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { children: t.execution }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("div", { className: "multica-form-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { children: [
-            t.concurrency,
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { type: "number", min: 1, max: 32, required: true, value: maxConcurrentTasks, onChange: (event) => change(setMaxConcurrentTasks, Number(event.target.value)) })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(Select, { label: t.workdirMode, value: workdirMode, onChange: (event) => change(setWorkdirMode, event.target.value), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("option", { value: "worktree", children: t.worktree }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("option", { value: "in_place", children: t.inPlace })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { children: [
-            t.workdirPath,
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { value: workdirPath, onChange: (event) => change(setWorkdirPath, event.target.value) })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(Select, { label: t.permission, value: permissionMode, onChange: (event) => change(setPermissionMode, event.target.value), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("option", { value: "default", children: t.defaultPermission }),
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("option", { value: "isolated-autonomous", children: t.autonomous })
-          ] })
-        ] })
-      ] }),
-      agent && /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("section", { className: "multica-team-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("h2", { children: t.access }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "multica-field-help", children: t.envSaved }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { className: "multica-field-help", children: agent.environment.persistent ? t.persistent : t.processOnly }),
-        agent.environment.keys.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("ul", { className: "multica-env-list", children: agent.environment.keys.map((key) => /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("li", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("code", { children: [
+      agent && /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.access }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "multica-field-help", children: t.envSaved }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { className: "multica-field-help", children: agent.environment.persistent ? t.persistent : t.processOnly }),
+        agent.environment.keys.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("ul", { className: "multica-env-list", children: agent.environment.keys.map((key) => /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("li", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("code", { children: [
             key,
             "=••••••••"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { type: "checkbox", checked: deleteKeys.includes(key), onChange: (event) => {
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("label", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("input", { type: "checkbox", checked: deleteKeys.includes(key), onChange: (event) => {
               setDirty(true);
               setDeleteKeys((current) => event.target.checked ? [...current, key] : current.filter((item) => item !== key));
             } }),
             t.removeEnv
           ] })
         ] }, key)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { className: "multica-form-wide", children: [
-          t.newEnv,
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("textarea", { rows: 4, value: newEnvironment, onChange: (event) => change(setNewEnvironment, event.target.value), autoComplete: "off" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)("label", { className: "multica-checkbox-label", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("input", { type: "checkbox", checked: persist, onChange: (event) => change(setPersist, event.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(TextAreaField, { fieldClassName: "multica-form-wide", label: t.newEnv, rows: 4, value: newEnvironment, onChange: (event) => change(setNewEnvironment, event.target.value), autoComplete: "off" }),
+        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("label", { className: "multica-checkbox-label", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("input", { type: "checkbox", checked: persist, onChange: (event) => change(setPersist, event.target.checked) }),
           t.persistValues
         ] })
       ] })
     ] }) }),
-    confirmClose && /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Modal, { title: t.unsaved, onClose: () => setConfirmClose(false), size: "confirm", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime32.jsxs)(import_jsx_runtime32.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Button, { onClick: () => setConfirmClose(false), children: t.keepEditing }),
-      /* @__PURE__ */ (0, import_jsx_runtime32.jsx)(Button, { variant: "danger", onClick: onClose, children: t.discardChanges })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime32.jsx)("p", { children: t.unsaved }) }) })
+    confirmClose && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(ConfirmDialog, { title: t.unsaved, onClose: () => setConfirmClose(false), cancelLabel: t.keepEditing, confirmLabel: t.discardChanges, onConfirm: () => {
+      onClose();
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { children: t.unsaved }) })
   ] });
 }
 
 // .cache/multica-client/packages/views/agents/components/agents-page.tsx
-var import_jsx_runtime33 = require("react/jsx-runtime");
+var import_jsx_runtime41 = require("react/jsx-runtime");
 function AgentsPage({ call, workspaceId, locale }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
   const queryClient = useQueryClient();
   const agents = useAgents(call, workspaceId);
   const runtimes = useRuntimes(call, workspaceId);
-  const [search2, setSearch] = (0, import_react24.useState)("");
-  const [filter, setFilter] = (0, import_react24.useState)("active");
-  const [selectedId, setSelectedId] = (0, import_react24.useState)(null);
-  const [mode, setMode] = (0, import_react24.useState)("detail");
-  const [blockedArgs, setBlockedArgs] = (0, import_react24.useState)([]);
+  const [search2, setSearch] = (0, import_react30.useState)("");
+  const [filter, setFilter] = (0, import_react30.useState)("active");
+  const [selectedId, setSelectedId] = (0, import_react30.useState)(null);
+  const [mode, setMode] = (0, import_react30.useState)("detail");
+  const [mobileDetailOpen, setMobileDetailOpen] = (0, import_react30.useState)(false);
+  const [blockedArgs, setBlockedArgs] = (0, import_react30.useState)([]);
   const visible = (agents.data ?? []).filter((agent) => {
     if (filter === "active" && agent.archivedAt) return false;
     if (filter === "archived" && !agent.archivedAt) return false;
@@ -42267,41 +43180,37 @@ function AgentsPage({ call, workspaceId, locale }) {
     setBlockedArgs(blocked);
     setSelectedId(agent.id);
     setMode("detail");
+    setMobileDetailOpen(true);
     await invalidateTeam(queryClient);
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("section", { className: "multica-team-page", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("header", { className: "multica-team-page-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h1", { children: t.agentsTitle }),
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { children: t.noAgentsBody })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-detail-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => {
-          void agents.refetch();
-          void runtimes.refetch();
-        }, children: t.refresh }),
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { variant: "primary", onClick: () => {
-          setBlockedArgs([]);
-          setMode("create");
-        }, children: t.newAgent })
-      ] })
-    ] }),
-    blockedArgs.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Notice, { tone: "warning", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("section", { className: "multica-team-page", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(PageHeader, { title: t.agentsTitle, subtitle: localeRuntime.t("team.agentsSubtitle"), actions: /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(import_jsx_runtime41.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { onClick: () => {
+        void agents.refetch();
+        void runtimes.refetch();
+      }, children: t.refresh }),
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "primary", onClick: () => {
+        setBlockedArgs([]);
+        setMode("create");
+        setMobileDetailOpen(true);
+      }, children: t.newAgent })
+    ] }) }),
+    blockedArgs.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(Notice, { tone: "warning", children: [
       t.blockedArgs,
       ": ",
       blockedArgs.join(", ")
     ] }),
-    agents.isError ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(Button, { onClick: () => void agents.refetch(), children: t.retry }), children: t.loadFailed }) : agents.isPending ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-team-split", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("aside", { className: "multica-team-sidebar", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-team-list-tools", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("input", { "aria-label": t.searchAgents, placeholder: t.searchAgents, value: search2, onChange: (event) => setSearch(event.target.value) }),
-          /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(Select, { density: "compact", "aria-label": t.availability, value: filter, onChange: (event) => setFilter(event.target.value), children: [
-            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "all", children: t.all }),
-            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "active", children: t.active }),
-            /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("option", { value: "archived", children: t.archived })
+    agents.isError ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { onClick: () => void agents.refetch(), children: t.retry }), children: t.loadFailed }) : agents.isPending ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "multica-team-split", "data-detail-open": mobileDetailOpen, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("aside", { className: "multica-team-sidebar", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "multica-team-list-tools", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("input", { "aria-label": t.searchAgents, placeholder: t.searchAgents, value: search2, onChange: (event) => setSearch(event.target.value) }),
+          /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(Select, { density: "default", "aria-label": t.availability, value: filter, onChange: (event) => setFilter(event.target.value), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("option", { value: "all", children: t.all }),
+            /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("option", { value: "active", children: t.active }),
+            /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("option", { value: "archived", children: t.archived })
           ] })
         ] }),
-        visible.length ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "multica-team-list", children: visible.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)(
+        visible.length ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "multica-team-list", children: visible.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
           "button",
           {
             type: "button",
@@ -42310,15 +43219,16 @@ function AgentsPage({ call, workspaceId, locale }) {
             onClick: () => {
               setSelectedId(agent.id);
               setMode("detail");
+              setMobileDetailOpen(true);
             },
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("strong", { children: agent.name }),
-              /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("span", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("strong", { children: agent.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("span", { children: [
                 agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable,
                 " · ",
                 agent.runtimeId ? runtimeName(agent.runtimeId, runtimes.data ?? []) : "—"
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("small", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("small", { children: [
                 t[agent.workload],
                 " · ",
                 localeRuntime.t("team.workloadSummary", { active: agent.activeRuns, queued: agent.queuedRuns })
@@ -42326,16 +43236,16 @@ function AgentsPage({ call, workspaceId, locale }) {
             ]
           },
           agent.id
-        )) }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { className: "multica-team-empty", children: search2 ? t.noMatches : t.noAgents })
+        )) }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "multica-team-empty", children: search2 ? t.noMatches : t.noAgents })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("div", { className: "multica-team-content", children: selected ? /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(AgentDetailPage, { call, workspaceId, locale, agent: selected, runtimes: runtimes.data ?? [], onEdit: () => setMode("edit"), onChanged: (id) => {
-        if (id) setSelectedId(id);
-      } }) : /* @__PURE__ */ (0, import_jsx_runtime33.jsxs)("div", { className: "multica-detail-state", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("h2", { children: t.noAgents }),
-        /* @__PURE__ */ (0, import_jsx_runtime33.jsx)("p", { children: t.noAgentsBody })
-      ] }) })
+      /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "multica-team-content", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "quiet", size: "sm", className: "multica-team-mobile-back", onClick: () => setMobileDetailOpen(false), children: t.back }),
+        selected ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(AgentDetailPage, { call, workspaceId, locale, agent: selected, runtimes: runtimes.data ?? [], onEdit: () => setMode("edit"), onChanged: (id) => {
+          if (id) setSelectedId(id);
+        } }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(EmptyState, { title: t.noAgents, description: t.noAgentsBody })
+      ] })
     ] }),
-    (mode === "create" || mode === "edit" && selected) && /* @__PURE__ */ (0, import_jsx_runtime33.jsx)(
+    (mode === "create" || mode === "edit" && selected) && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(
       ManualCreateAgentPage,
       {
         call,
@@ -42351,18 +43261,19 @@ function AgentsPage({ call, workspaceId, locale }) {
   ] });
 }
 function runtimeName(runtimeId, runtimes) {
-  return runtimes.find((runtime) => runtime.id === runtimeId)?.provider ?? runtimeId.slice(0, 8);
+  const runtime = runtimes.find((item) => item.id === runtimeId);
+  return runtime ? providerDisplayName(runtime.provider) : "—";
 }
 
 // .cache/multica-client/packages/views/runtimes/components/runtimes-page.tsx
-var import_react26 = require("react");
+var import_react32 = require("react");
 
 // .cache/multica-client/packages/views/runtimes/components/runtime-list.tsx
-var import_jsx_runtime34 = require("react/jsx-runtime");
+var import_jsx_runtime42 = require("react/jsx-runtime");
 function RuntimeList({ runtimes, selectedId, locale, onSelect }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
-  return /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("div", { className: "multica-team-list", children: runtimes.map((runtime) => /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("div", { className: "multica-team-list", children: runtimes.map((runtime) => /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)(
     "button",
     {
       type: "button",
@@ -42370,11 +43281,11 @@ function RuntimeList({ runtimes, selectedId, locale, onSelect }) {
       "aria-pressed": selectedId === runtime.id,
       onClick: () => onSelect(runtime.id),
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("span", { className: "multica-runtime-row-title", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)("strong", { children: providerDisplayName(runtime.provider) }),
-          /* @__PURE__ */ (0, import_jsx_runtime34.jsx)(Badge, { tone: runtime.status === "online" ? "success" : runtime.status === "offline" ? "danger" : "neutral", children: t[runtime.status] })
+        /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("span", { className: "multica-runtime-row-title", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime42.jsx)("strong", { children: providerDisplayName(runtime.provider) }),
+          /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(Badge, { tone: runtime.status === "online" ? "success" : runtime.status === "offline" ? "danger" : "neutral", children: t[runtime.status] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime34.jsxs)("small", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime42.jsxs)("small", { children: [
           runtime.machineName,
           " · ",
           localeRuntime.t("team.modelCount", { count: runtime.models.length }),
@@ -42390,23 +43301,48 @@ function RuntimeList({ runtimes, selectedId, locale, onSelect }) {
 }
 
 // .cache/multica-client/packages/views/runtimes/components/runtime-detail-page.tsx
-var import_react25 = require("react");
-var import_jsx_runtime35 = require("react/jsx-runtime");
+var import_react31 = require("react");
+
+// src/client/ui/MasterDetail.tsx
+var import_jsx_runtime43 = require("react/jsx-runtime");
+function SelectableList({ items, selectedId, onSelect, renderItem, itemKey, ariaLabel, className = "" }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("ul", { className: `multica-selectable-list${className ? ` ${className}` : ""}`, "aria-label": ariaLabel, children: items.map((item) => {
+    const selected = item.id === selectedId;
+    return /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("li", { className: "multica-selectable-item", "data-selected": selected ? "true" : void 0, onClick: () => onSelect?.(item.id), children: renderItem(item, selected) }, itemKey ? itemKey(item) : item.id);
+  }) });
+}
+
+// .cache/multica-client/packages/views/runtimes/components/runtime-detail-page.tsx
+var import_jsx_runtime44 = require("react/jsx-runtime");
 function RuntimeDetailPage({ runtime, locale, call, workspaceId }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
   const queryClient = useQueryClient();
-  const [bundle, setBundle] = (0, import_react25.useState)("");
-  const [confirmed, setConfirmed] = (0, import_react25.useState)(false);
-  const [installing2, setInstalling] = (0, import_react25.useState)(false);
-  const [installNotice, setInstallNotice] = (0, import_react25.useState)(null);
-  const generation = (0, import_react25.useRef)(0);
-  (0, import_react25.useEffect)(() => {
+  const [bundle, setBundle] = (0, import_react31.useState)("");
+  const [confirmed, setConfirmed] = (0, import_react31.useState)(false);
+  const [installing2, setInstalling] = (0, import_react31.useState)(false);
+  const [installNotice, setInstallNotice] = (0, import_react31.useState)(null);
+  const generation = (0, import_react31.useRef)(0);
+  const [selectedChatAgentId, setSelectedChatAgentId] = (0, import_react31.useState)(null);
+  const [createOpen, setCreateOpen] = (0, import_react31.useState)(false);
+  const [focusNonce, setFocusNonce] = (0, import_react31.useState)(0);
+  const agentsQuery = useAgents(call, call && workspaceId ? workspaceId : void 0, true);
+  const runtimesQuery = useRuntimes(call, call && workspaceId ? workspaceId : void 0);
+  const boundAgents = (0, import_react31.useMemo)(() => (agentsQuery.data ?? []).filter((item) => item.runtimeId === runtime.id), [agentsQuery.data, runtime.id]);
+  const activeBoundAgents = (0, import_react31.useMemo)(() => boundAgents.filter((item) => !item.archivedAt), [boundAgents]);
+  const archivedBoundAgents = (0, import_react31.useMemo)(() => boundAgents.filter((item) => item.archivedAt), [boundAgents]);
+  const effectiveSelectedId = selectedChatAgentId && boundAgents.some((item) => item.id === selectedChatAgentId) ? selectedChatAgentId : activeBoundAgents[0]?.id ?? archivedBoundAgents[0]?.id ?? null;
+  const selectedAgent = boundAgents.find((item) => item.id === effectiveSelectedId) ?? null;
+  const formRuntimes = runtimesQuery.data?.length ? runtimesQuery.data : [runtime];
+  (0, import_react31.useEffect)(() => {
     generation.current += 1;
     setBundle("");
     setConfirmed(false);
     setInstalling(false);
     setInstallNotice(null);
+    setSelectedChatAgentId(null);
+    setCreateOpen(false);
+    setFocusNonce(0);
   }, [runtime.id]);
   const capabilities = [
     [t.protocol, runtime.capabilities.structuredEvents],
@@ -42437,32 +43373,36 @@ function RuntimeDetailPage({ runtime, locale, call, workspaceId }) {
       }
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("article", { className: "multica-team-detail", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("header", { className: "multica-agent-detail-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h1", { children: providerDisplayName(runtime.provider) }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { children: runtime.machineName })
+  const chooseChatAgent = (agentId, focus = true) => {
+    setSelectedChatAgentId(agentId);
+    if (focus) setFocusNonce((value) => value + 1);
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("article", { className: "multica-team-detail", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("header", { className: "multica-agent-detail-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: providerDisplayName(runtime.provider) }),
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { children: runtime.machineName })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Badge, { tone: runtime.status === "online" ? "success" : runtime.status === "offline" ? "danger" : "neutral", children: t[runtime.status] })
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Badge, { tone: runtime.status === "online" ? "success" : runtime.status === "offline" ? "danger" : "neutral", children: t[runtime.status] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { children: t.availability }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dl", { className: "multica-property-grid", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dt", { children: t.machine }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { children: runtime.machineName })
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: t.availability }),
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("dl", { className: "multica-property-grid", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dt", { children: t.machine }),
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dd", { children: runtime.machineName })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dt", { children: t.version }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { children: runtime.cliVersion ?? "—" })
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dt", { children: t.version }),
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dd", { children: runtime.cliVersion ?? "—" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dt", { children: t.executable }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("code", { children: runtime.executablePath ?? "—" }) })
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dt", { children: t.executable }),
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("code", { children: runtime.executablePath ?? "—" }) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("dt", { children: t.workload }),
-          /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("dd", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("dt", { children: t.workload }),
+          /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("dd", { children: [
             t[runtime.workload],
             " · ",
             localeRuntime.t("team.workloadSummary", { active: runtime.activeRuns, queued: runtime.queuedRuns })
@@ -42470,49 +43410,101 @@ function RuntimeDetailPage({ runtime, locale, call, workspaceId }) {
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { children: t.protocol }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("ul", { className: "multica-capability-list", children: capabilities.map(([label, supported]) => /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: label }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Badge, { tone: supported ? "success" : "neutral", children: supported ? t.supported : t.unsupported })
+    call && workspaceId ? /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "multica-team-section multica-runtime-chat-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-section-heading", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: localeRuntime.t("chat.boundAgentsTitle") }),
+        boundAgents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { variant: "secondary", size: "sm", onClick: () => setCreateOpen(true), children: localeRuntime.t("chat.createAgentForRuntime") }) : null
+      ] }),
+      agentsQuery.isPending ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { role: "status", children: localeRuntime.t("chat.loading") }) : null,
+      agentsQuery.isError ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { size: "sm", onClick: () => void agentsQuery.refetch(), children: localeRuntime.t("chat.retry") }), children: localeRuntime.errorMessage(agentsQuery.error) }) : null,
+      boundAgents.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(
+        SelectableList,
+        {
+          items: boundAgents,
+          selectedId: selectedAgent?.id ?? null,
+          ariaLabel: localeRuntime.t("chat.selectChatTarget"),
+          onSelect: (id) => chooseChatAgent(id),
+          renderItem: (agent) => /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-runtime-agent-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-runtime-agent-summary", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("strong", { children: agent.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("span", { children: [
+                agent.model ?? "—",
+                " · ",
+                agent.workload ? t[agent.workload] : ""
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-runtime-agent-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Badge, { tone: agent.archivedAt ? "neutral" : agent.runtimeStatus === "online" ? "success" : "neutral", children: agent.archivedAt ? localeRuntime.t("chat.archivedBadge") : agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable }),
+              /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { variant: "quiet", size: "sm", onClick: (event) => {
+                event.stopPropagation();
+                chooseChatAgent(agent.id, true);
+              }, children: agent.archivedAt ? localeRuntime.t("chat.viewHistory") : localeRuntime.t("chat.startChat") })
+            ] })
+          ] })
+        }
+      ) : null,
+      boundAgents.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(EmptyState, { title: localeRuntime.t("chat.noRuntimeAgentsTitle"), description: localeRuntime.t("chat.noRuntimeAgentsBody"), action: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { variant: "primary", onClick: () => setCreateOpen(true), children: localeRuntime.t("chat.createAgentForRuntime") }) }) : null,
+      selectedAgent ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(AgentChatPanel, { call, workspaceId, agent: selectedAgent, runtime, autoFocusKey: focusNonce }, `${workspaceId}:${selectedAgent.id}`) : null,
+      createOpen ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(
+        ManualCreateAgentPage,
+        {
+          call,
+          workspaceId,
+          locale,
+          agent: null,
+          runtimes: formRuntimes,
+          defaultRuntimeId: runtime.id,
+          onClose: () => setCreateOpen(false),
+          onSaved: (newAgent) => {
+            setCreateOpen(false);
+            setSelectedChatAgentId(newAgent.id);
+            setFocusNonce((value) => value + 1);
+            void invalidateTeam(queryClient);
+          }
+        }
+      ) : null
+    ] }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: t.protocol }),
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("ul", { className: "multica-capability-list", children: capabilities.map(([label, supported]) => /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { children: label }),
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Badge, { tone: supported ? "success" : "neutral", children: supported ? t.supported : t.unsupported })
       ] }, label)) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { children: t.models }),
-      runtime.models.length ? /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { className: "multica-model-chips", children: runtime.models.map((model) => /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("code", { title: model, children: model }, model)) }) : /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { children: t.noModels }),
-      runtime.modelError && /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("div", { title: runtime.modelError, children: /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Notice, { tone: "warning", children: runtime.provider === "dsh" && runtime.status !== "online" ? runtime.modelError : localeRuntime.t("model.catalogError") }) })
+    /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: t.models }),
+      runtime.models.length ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "multica-model-chips", children: runtime.models.map((model) => /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("code", { title: model, children: model }, model)) }) : /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { children: t.noModels }),
+      runtime.modelError && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { title: runtime.modelError, children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Notice, { tone: "warning", children: runtime.provider === "dsh" && runtime.status !== "online" ? runtime.modelError : localeRuntime.t("model.catalogError") }) })
     ] }),
-    runtime.provider === "dsh" && runtime.status !== "online" && call && workspaceId && /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "multica-team-section multica-dsh-profile-setup", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { children: localeRuntime.t("team.dshProfileTitle") }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { children: localeRuntime.t("team.dshProfileBody") }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "multica-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: localeRuntime.t("team.dshBundleLabel") }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { value: bundle, placeholder: localeRuntime.t("team.dshBundlePlaceholder"), "aria-label": localeRuntime.t("team.dshBundleLabel"), onChange: (event) => setBundle(event.target.value) })
+    runtime.provider === "dsh" && runtime.status !== "online" && call && workspaceId && /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "multica-team-section multica-dsh-profile-setup", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: localeRuntime.t("team.dshProfileTitle") }),
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { children: localeRuntime.t("team.dshProfileBody") }),
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(TextField, { label: localeRuntime.t("team.dshBundleLabel"), value: bundle, placeholder: localeRuntime.t("team.dshBundlePlaceholder"), "aria-label": localeRuntime.t("team.dshBundleLabel"), onChange: (event) => setBundle(event.target.value) }),
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("label", { className: "multica-checkbox-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("input", { type: "checkbox", checked: confirmed, onChange: (event) => setConfirmed(event.target.checked) }),
+        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { children: localeRuntime.t("team.dshConfirmLabel") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("label", { className: "multica-checkbox-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("input", { type: "checkbox", checked: confirmed, onChange: (event) => setConfirmed(event.target.checked) }),
-        /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("span", { children: localeRuntime.t("team.dshConfirmLabel") })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Button, { busy: installing2, disabled: !bundle.trim() || !confirmed, onClick: () => void installProfile(), children: installing2 ? localeRuntime.t("team.dshInstalling") : localeRuntime.t("team.dshInstallButton") }),
-      installNotice && /* @__PURE__ */ (0, import_jsx_runtime35.jsx)(Notice, { tone: installNotice.tone, children: installNotice.text })
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { busy: installing2, disabled: !bundle.trim() || !confirmed, onClick: () => void installProfile(), children: installing2 ? localeRuntime.t("team.dshInstalling") : localeRuntime.t("team.dshInstallButton") }),
+      installNotice && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Notice, { tone: installNotice.tone, children: installNotice.text })
     ] }),
-    runtime.status !== "online" && /* @__PURE__ */ (0, import_jsx_runtime35.jsxs)("section", { className: "multica-install-help", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("h2", { children: t.installHelp }),
-      /* @__PURE__ */ (0, import_jsx_runtime35.jsx)("p", { children: t.installBody })
+    runtime.status !== "online" && /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { className: "multica-install-help", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("h2", { children: t.installHelp }),
+      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { children: t.installBody })
     ] })
   ] });
 }
 
 // .cache/multica-client/packages/views/runtimes/components/runtimes-page.tsx
-var import_jsx_runtime36 = require("react/jsx-runtime");
+var import_jsx_runtime45 = require("react/jsx-runtime");
 function RuntimesPage({ call, workspaceId, locale }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
   const queryClient = useQueryClient();
   const runtimes = useRuntimes(call, workspaceId);
-  const [selectedId, setSelectedId] = (0, import_react26.useState)(null);
-  const [probing, setProbing] = (0, import_react26.useState)(false);
-  const [error62, setError] = (0, import_react26.useState)(null);
+  const [selectedId, setSelectedId] = (0, import_react32.useState)(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = (0, import_react32.useState)(false);
+  const [probing, setProbing] = (0, import_react32.useState)(false);
+  const [error62, setError] = (0, import_react32.useState)(null);
   const selected = runtimes.data?.find((runtime) => runtime.id === selectedId) ?? runtimes.data?.[0] ?? null;
   async function probe() {
     setProbing(true);
@@ -42526,168 +43518,122 @@ function RuntimesPage({ call, workspaceId, locale }) {
       setProbing(false);
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("section", { className: "multica-team-page", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("header", { className: "multica-team-page-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("h1", { children: t.runtimesTitle }),
-        /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("p", { children: t.runtimesBody })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Button, { variant: "primary", busy: probing, onClick: () => void probe(), children: probing ? t.probing : t.probe })
-    ] }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Notice, { tone: "error", children: error62 }),
-    runtimes.isError ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Button, { onClick: () => void runtimes.refetch(), children: t.retry }), children: t.loadFailed }) : runtimes.isPending ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading }) : /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("div", { className: "multica-team-split", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("aside", { className: "multica-team-sidebar", children: runtimes.data?.length ? /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(RuntimeList, { runtimes: runtimes.data, selectedId: selected?.id ?? null, locale, onSelect: setSelectedId }) : /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("p", { className: "multica-team-empty", children: t.emptyRuntimes }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("div", { className: "multica-team-content", children: selected && /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(RuntimeDetailPage, { runtime: selected, locale, call, workspaceId }, selected.id) })
+  return /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("section", { className: "multica-team-page", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(PageHeader, { title: t.runtimesTitle, subtitle: t.runtimesBody, actions: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "primary", busy: probing, onClick: () => void probe(), children: probing ? t.probing : t.probe }) }),
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Notice, { tone: "error", children: error62 }),
+    runtimes.isError ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { onClick: () => void runtimes.refetch(), children: t.retry }), children: t.loadFailed }) : runtimes.isPending ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "multica-team-split", "data-detail-open": mobileDetailOpen, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("aside", { className: "multica-team-sidebar", children: runtimes.data?.length ? /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(RuntimeList, { runtimes: runtimes.data, selectedId: selected?.id ?? null, locale, onSelect: (id) => {
+        setSelectedId(id);
+        setMobileDetailOpen(true);
+      } }) : /* @__PURE__ */ (0, import_jsx_runtime45.jsx)("p", { className: "multica-team-empty", children: t.emptyRuntimes }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime45.jsxs)("div", { className: "multica-team-content", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(Button, { variant: "quiet", size: "sm", className: "multica-team-mobile-back", onClick: () => setMobileDetailOpen(false), children: t.back }),
+        selected && /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(RuntimeDetailPage, { runtime: selected, locale, call, workspaceId }, selected.id)
+      ] })
     ] })
   ] });
 }
 
 // .cache/multica-client/packages/views/members/member-profile-card.tsx
-var import_jsx_runtime37 = require("react/jsx-runtime");
-function MemberProfileCard({ member, locale }) {
+var import_jsx_runtime46 = require("react/jsx-runtime");
+function MemberProfileCard({ member }) {
   const t = useTeamCopy();
-  return /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("article", { className: "multica-member-card", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("div", { className: "multica-member-avatar", "aria-hidden": "true", children: member.name.slice(0, 1).toUpperCase() }),
-    /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("h2", { children: member.name }),
-      /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("p", { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("article", { className: "multica-member-card", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("div", { className: "multica-member-avatar", "aria-hidden": "true", children: member.name.slice(0, 1).toUpperCase() }),
+    /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("h2", { children: member.name }),
+      /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("p", { children: [
         t.owner,
         " · ",
         t.localMode
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("dl", { className: "multica-property-grid", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("dt", { children: t.role }),
-        /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("dd", { children: t.owner })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime37.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("dt", { children: t.memberId }),
-        /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime37.jsx)("code", { children: member.id }) })
-      ] })
-    ] })
+    /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(PropertyGrid, { items: [{ label: t.role, value: t.owner }, { label: t.memberId, value: /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("code", { children: member.id }) }] })
   ] });
 }
 
 // .cache/multica-client/packages/views/members/member-detail-page.tsx
-var import_jsx_runtime38 = require("react/jsx-runtime");
+var import_jsx_runtime47 = require("react/jsx-runtime");
 function MemberDetailPage({ call, workspaceId, locale, onNavigate }) {
   const members2 = useMembers(call, workspaceId);
   const runtimes = useRuntimes(call, workspaceId);
   const t = useTeamCopy();
-  if (members2.isPending || runtimes.isPending) return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading });
-  if (members2.isError || runtimes.isError) return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "multica-detail-state", role: "alert", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.loadFailed }),
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { onClick: () => {
+  const localeRuntime = useMulticaLocale();
+  if (members2.isPending || runtimes.isPending) return /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading });
+  if (members2.isError || runtimes.isError) return /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { className: "multica-detail-state", role: "alert", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("p", { children: t.loadFailed }),
+    /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(Button, { onClick: () => {
       void members2.refetch();
       void runtimes.refetch();
     }, children: t.retry })
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-team-page", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("header", { className: "multica-team-page-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h1", { children: t.membersTitle }),
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.membersBody })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { className: "multica-mode-badge", children: t.localMode })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "multica-member-list", children: [
-      members2.data?.map((member) => /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(MemberProfileCard, { member, locale }, member.id)),
-      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-member-guide", "aria-labelledby": "multica-member-guide-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { id: "multica-member-guide-title", children: t.guideTitle }),
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.guideBody })
+  return /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("section", { className: "multica-team-page", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(PageHeader, { title: t.membersTitle, subtitle: t.membersBody, actions: /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(Badge, { tone: "neutral", children: t.localMode }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("div", { className: "multica-member-scroll", children: /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { className: "multica-member-list", children: [
+      members2.data?.map((member) => /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(MemberProfileCard, { member, locale }, member.id)),
+      /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("section", { className: "multica-member-guide", "aria-labelledby": "multica-member-guide-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("h2", { id: "multica-member-guide-title", children: t.guideTitle }),
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("p", { children: t.guideBody })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("ol", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("li", { children: t.guideCli }),
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("li", { children: t.guideRuntime }),
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("li", { children: t.guideAgent }),
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("li", { children: t.guideDispatch })
+        /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("ol", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("li", { children: t.guideCli }),
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("li", { children: t.guideRuntime }),
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("li", { children: t.guideAgent }),
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("li", { children: t.guideDispatch })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "multica-detail-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { onClick: () => onNavigate("runtimes"), children: t.runtimesTitle }),
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Button, { variant: "primary", onClick: () => onNavigate("agents"), children: t.agentsTitle })
+        /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { className: "multica-detail-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(Button, { onClick: () => onNavigate("runtimes"), children: t.runtimesTitle }),
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(Button, { variant: "primary", onClick: () => onNavigate("agents"), children: t.agentsTitle })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-member-guide", "aria-labelledby": "multica-member-runtimes-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { id: "multica-member-runtimes-title", children: t.guideRuntimeStatus }),
-        (runtimes.data ?? []).length ? /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("ul", { className: "multica-run-summary-list", children: runtimes.data.map((runtime) => /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("li", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Badge, { tone: runtime.status === "online" ? "success" : runtime.status === "offline" ? "danger" : "neutral", children: t[runtime.status] }),
-          /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("strong", { children: providerDisplayName(runtime.provider) }),
-            /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("small", { children: runtime.machineName })
+      /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("section", { className: "multica-member-guide", "aria-labelledby": "multica-member-runtimes-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("h2", { id: "multica-member-runtimes-title", children: t.guideRuntimeStatus }),
+        (runtimes.data ?? []).length ? /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("ul", { className: "multica-run-summary-list", children: runtimes.data.map((runtime) => /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("li", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(Badge, { tone: runtime.status === "online" ? "success" : runtime.status === "offline" ? "danger" : "neutral", children: t[runtime.status] }),
+          /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("strong", { children: providerDisplayName(runtime.provider) }),
+            /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("small", { children: runtime.machineName })
           ] })
-        ] }, runtime.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.emptyRuntimes })
+        ] }, runtime.id)) }) : /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("p", { children: t.emptyRuntimes })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("section", { className: "multica-member-guide multica-member-boundary", "aria-labelledby": "multica-member-boundary-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("h2", { id: "multica-member-boundary-title", children: t.remoteTitle }),
-        /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("p", { children: t.remoteUnsupported })
-      ] })
-    ] })
+      /* @__PURE__ */ (0, import_jsx_runtime47.jsxs)("section", { className: "multica-member-guide multica-member-boundary", "aria-labelledby": "multica-member-boundary-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("h2", { id: "multica-member-boundary-title", children: t.remoteTitle }),
+        /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("p", { children: t.remoteUnsupported })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime47.jsx)("p", { className: "multica-attribution", children: localeRuntime.t("shell.about.copyright") })
+    ] }) })
   ] });
 }
 
 // .cache/multica-client/packages/views/squads/components/squads-page.tsx
-var import_react29 = require("react");
+var import_react35 = require("react");
 
 // .cache/multica-client/packages/views/squads/components/squad-detail-page.tsx
-var import_react28 = require("react");
+var import_react34 = require("react");
 
 // src/client/ui/MultiSelect.tsx
-var import_react27 = require("react");
-var import_react_dom3 = require("react-dom");
-var import_jsx_runtime39 = require("react/jsx-runtime");
+var import_react33 = require("react");
+var import_jsx_runtime48 = require("react/jsx-runtime");
 function MultiSelect({ label, options, value, onChange }) {
   const locale = useMulticaLocale();
-  const id = (0, import_react27.useId)();
+  const id = (0, import_react33.useId)();
   const modalOwner = useModalOwner();
-  const triggerRef = (0, import_react27.useRef)(null);
-  const popoverRef = (0, import_react27.useRef)(null);
-  const searchRef = (0, import_react27.useRef)(null);
-  const [open2, setOpen] = (0, import_react27.useState)(false);
-  const [query, setQuery] = (0, import_react27.useState)("");
-  const [activeIndex, setActiveIndex] = (0, import_react27.useState)(0);
-  const [style, setStyle] = (0, import_react27.useState)({});
-  const entries = (0, import_react27.useMemo)(() => options.filter((option) => {
+  const triggerRef = (0, import_react33.useRef)(null);
+  const popoverRef = (0, import_react33.useRef)(null);
+  const searchRef = (0, import_react33.useRef)(null);
+  const [open2, setOpen] = (0, import_react33.useState)(false);
+  const [query, setQuery] = (0, import_react33.useState)("");
+  const [activeIndex, setActiveIndex] = (0, import_react33.useState)(0);
+  const entries = (0, import_react33.useMemo)(() => options.filter((option) => {
     const needle = query.trim().toLowerCase();
     return !needle || `${option.label} ${option.value} ${option.description ?? ""}`.toLowerCase().includes(needle);
   }), [options, query]);
   const selected = options.filter((option) => value.includes(option.value));
-  (0, import_react27.useEffect)(() => {
-    if (!open2) return;
-    const update = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const width = Math.min(360, window.innerWidth - 16);
-      const height = Math.min(360, popoverRef.current?.getBoundingClientRect().height ?? 320);
-      const top = rect.bottom + 6 + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 6) : rect.bottom + 6;
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-      setStyle({ left: `${left}px`, top: `${top}px`, width: `${width}px`, maxHeight: "360px" });
-    };
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-    };
-  }, [open2]);
-  (0, import_react27.useEffect)(() => {
-    if (open2) searchRef.current?.focus();
-  }, [open2]);
-  (0, import_react27.useEffect)(() => {
+  (0, import_react33.useEffect)(() => {
     const enabled = entries.findIndex((option) => !option.disabled && !option.pinned);
     setActiveIndex(Math.max(0, enabled));
   }, [entries]);
-  (0, import_react27.useEffect)(() => {
-    if (!open2) return;
-    const close2 = (event) => {
-      if (triggerRef.current?.contains(event.target) || popoverRef.current?.contains(event.target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("pointerdown", close2);
-    return () => document.removeEventListener("pointerdown", close2);
-  }, [open2]);
   function toggle(option) {
     if (option.disabled || option.pinned) return;
     onChange(value.includes(option.value) ? value.filter((item) => item !== option.value) : [...value, option.value]);
@@ -42697,13 +43643,10 @@ function MultiSelect({ label, options, value, onChange }) {
     setQuery("");
     if (restoreFocus) triggerRef.current?.focus();
   }
+  function handlePopoverClose(reason) {
+    close(reason === "escape");
+  }
   function onKeyDown(event) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    }
     if (event.key === "Tab") {
       const items = Array.from(popoverRef.current?.querySelectorAll("input, button:not(:disabled)") ?? []);
       const index3 = items.indexOf(event.target);
@@ -42734,57 +43677,58 @@ function MultiSelect({ label, options, value, onChange }) {
     const next = event.key === "Home" ? 0 : event.key === "End" ? enabled.length - 1 : event.key === "ArrowDown" ? Math.min(enabled.length - 1, current + 1) : Math.max(0, current - 1);
     setActiveIndex(enabled[next].index);
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "multica-multi-field", "data-multi-select": true, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "multica-multi-label", id: `${id}-label`, children: label }),
-    /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("button", { ref: triggerRef, type: "button", className: "multica-btn multica-multi-trigger", "aria-label": label, "aria-labelledby": `${id}-label`, "aria-haspopup": "listbox", "aria-expanded": open2, "aria-controls": `${id}-listbox`, onClick: () => setOpen((current) => !current), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { children: locale.t("multi.selectedCount", { count: value.length }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(UiIcon, { name: "chevron", size: 13 })
+  return /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "multica-multi-field", "data-multi-select": true, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "multica-multi-label", id: `${id}-label`, children: label }),
+    /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("button", { ref: triggerRef, type: "button", className: "multica-btn multica-multi-trigger", "aria-label": label, "aria-labelledby": `${id}-label`, "aria-haspopup": "listbox", "aria-expanded": open2, "aria-controls": `${id}-listbox`, onClick: () => setOpen((current) => !current), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { children: locale.t("multi.selectedCount", { count: value.length }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(UiIcon, { name: "chevron-down", size: 14 })
     ] }),
-    selected.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("div", { className: "multica-multi-chips", children: selected.map((option) => /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("span", { className: "multica-multi-chip", children: [
+    selected.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("div", { className: "multica-multi-chips", children: selected.map((option) => /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("span", { className: "multica-multi-chip", children: [
       option.label,
-      !option.pinned && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("button", { type: "button", "aria-label": locale.t("multi.remove", { name: option.label }), onClick: () => toggle(option), children: /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(UiIcon, { name: "close", size: 12 }) })
+      !option.pinned && /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("button", { type: "button", "aria-label": locale.t("multi.remove", { name: option.label }), onClick: () => toggle(option), children: /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(UiIcon, { name: "close", size: 12 }) })
     ] }, option.value)) }),
-    open2 && (0, import_react_dom3.createPortal)(/* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { ref: popoverRef, className: "multica-multi-popover", "data-multica-owner": modalOwner, style, onKeyDown, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("input", { ref: searchRef, className: "multica-multi-search", role: "searchbox", "aria-label": locale.t("multi.search"), "aria-controls": `${id}-listbox`, "aria-activedescendant": entries[activeIndex] ? `${id}-option-${activeIndex}` : void 0, placeholder: locale.t("multi.search"), value: query, onChange: (event) => setQuery(event.target.value) }),
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { className: "multica-multi-bulk", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Button, { variant: "quiet", onClick: () => onChange([.../* @__PURE__ */ new Set([...value, ...entries.filter((option) => !option.disabled && !option.pinned).map((option) => option.value)])]), children: locale.t("multi.selectAll") }),
-        /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(Button, { variant: "quiet", onClick: () => {
+    open2 && /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)(Popover, { ref: popoverRef, anchorRef: triggerRef, className: "multica-multi-popover", onClose: handlePopoverClose, preferredWidth: 360, maxHeight: 360, offset: 6, initialFocusRef: searchRef, onKeyDown, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("input", { ref: searchRef, className: "multica-multi-search", role: "searchbox", "aria-label": locale.t("multi.search"), "aria-controls": `${id}-listbox`, "aria-activedescendant": entries[activeIndex] ? `${id}-option-${activeIndex}` : void 0, placeholder: locale.t("multi.search"), value: query, onChange: (event) => setQuery(event.target.value) }),
+      /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { className: "multica-multi-bulk", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { variant: "quiet", onClick: () => onChange([.../* @__PURE__ */ new Set([...value, ...entries.filter((option) => !option.disabled && !option.pinned).map((option) => option.value)])]), children: locale.t("multi.selectAll") }),
+        /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(Button, { variant: "quiet", onClick: () => {
           const removable = new Set(entries.filter((option) => !option.disabled && !option.pinned).map((option) => option.value));
           onChange(value.filter((item) => !removable.has(item)));
         }, children: locale.t("multi.clear") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { id: `${id}-listbox`, className: "multica-multi-options", role: "listbox", "aria-labelledby": `${id}-label`, "aria-multiselectable": "true", children: [
-        entries.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("p", { className: "multica-team-empty", children: locale.t("multi.empty") }),
-        entries.map((option, index3) => /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("div", { id: `${id}-option-${index3}`, role: "option", "aria-selected": value.includes(option.value), "aria-disabled": option.disabled || option.pinned || void 0, "data-active": activeIndex === index3, "data-value": option.value, className: "multica-multi-option", onMouseEnter: () => setActiveIndex(index3), onMouseDown: (event) => event.preventDefault(), onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { id: `${id}-listbox`, className: "multica-multi-options", role: "listbox", "aria-labelledby": `${id}-label`, "aria-multiselectable": "true", children: [
+        entries.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("p", { className: "multica-team-empty", children: locale.t("multi.empty") }),
+        entries.map((option, index3) => /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("div", { id: `${id}-option-${index3}`, role: "option", "aria-selected": value.includes(option.value), "aria-disabled": option.disabled || option.pinned || void 0, "data-active": activeIndex === index3, "data-value": option.value, className: "multica-multi-option", onMouseEnter: () => setActiveIndex(index3), onMouseDown: (event) => event.preventDefault(), onClick: () => {
           if (!option.disabled && !option.pinned) toggle(option);
         }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("span", { className: "multica-multi-option-check", "aria-hidden": "true", children: value.includes(option.value) ? /* @__PURE__ */ (0, import_jsx_runtime39.jsx)(UiIcon, { name: "check", size: 12 }) : null }),
-          /* @__PURE__ */ (0, import_jsx_runtime39.jsxs)("span", { className: "multica-multi-option-text", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("strong", { children: option.label }),
-            (option.disabledReason || option.description) && /* @__PURE__ */ (0, import_jsx_runtime39.jsx)("small", { children: option.disabledReason ?? option.description })
+          /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("span", { className: "multica-multi-option-check", "aria-hidden": "true", children: value.includes(option.value) ? /* @__PURE__ */ (0, import_jsx_runtime48.jsx)(UiIcon, { name: "check", size: 12 }) : null }),
+          /* @__PURE__ */ (0, import_jsx_runtime48.jsxs)("span", { className: "multica-multi-option-text", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("strong", { children: option.label }),
+            (option.disabledReason || option.description) && /* @__PURE__ */ (0, import_jsx_runtime48.jsx)("small", { children: option.disabledReason ?? option.description })
           ] })
         ] }, option.value))
       ] })
-    ] }), document.body)
+    ] })
   ] });
 }
 
 // .cache/multica-client/packages/views/squads/components/squad-detail-page.tsx
-var import_jsx_runtime40 = require("react/jsx-runtime");
-function SquadDetailPage({ call, workspaceId, locale, squad, agents, editing, onEdit, onClose, onSaved, onArchived }) {
+var import_jsx_runtime49 = require("react/jsx-runtime");
+function SquadDetailPage({ call, workspaceId, locale, squad, agents, runtimes = [], editing, onEdit, onClose, onSaved, onArchived }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
-  const formId = (0, import_react28.useId)();
+  const formId = (0, import_react34.useId)();
   const activeAgents = agents.filter((agent) => !agent.archivedAt);
-  const [name3, setName] = (0, import_react28.useState)(squad?.name ?? "");
-  const [leaderAgentId, setLeaderAgentId] = (0, import_react28.useState)(squad?.leaderAgentId ?? activeAgents[0]?.id ?? "");
-  const [memberIds, setMemberIds] = (0, import_react28.useState)(() => squad?.memberIds.filter((id) => activeAgents.some((agent) => agent.id === id)) ?? (activeAgents[0] ? [activeAgents[0].id] : []));
-  const [saving, setSaving] = (0, import_react28.useState)(false);
-  const [dirty, setDirty] = (0, import_react28.useState)(false);
-  const [error62, setError] = (0, import_react28.useState)(null);
-  const [confirmClose, setConfirmClose] = (0, import_react28.useState)(false);
-  const [confirmArchive, setConfirmArchive] = (0, import_react28.useState)(false);
+  const [name3, setName] = (0, import_react34.useState)(squad?.name ?? "");
+  const [leaderAgentId, setLeaderAgentId] = (0, import_react34.useState)(squad?.leaderAgentId ?? activeAgents[0]?.id ?? "");
+  const [memberIds, setMemberIds] = (0, import_react34.useState)(() => squad?.memberIds.filter((id) => activeAgents.some((agent) => agent.id === id)) ?? (activeAgents[0] ? [activeAgents[0].id] : []));
+  const [saving, setSaving] = (0, import_react34.useState)(false);
+  const [dirty, setDirty] = (0, import_react34.useState)(false);
+  const [error62, setError] = (0, import_react34.useState)(null);
+  const [confirmClose, setConfirmClose] = (0, import_react34.useState)(false);
+  const [confirmArchive, setConfirmArchive] = (0, import_react34.useState)(false);
   const leaderAvailable = activeAgents.some((agent) => agent.id === leaderAgentId);
+  const currentLeader = agents.find((agent) => agent.id === squad?.leaderAgentId);
   function changeName(value) {
     setName(value);
     setDirty(true);
@@ -42819,35 +43763,24 @@ function SquadDetailPage({ call, workspaceId, locale, squad, agents, editing, on
   }
   async function archive() {
     if (!squad) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await call("squad.archive", { id: squad.id }, { workspaceId, requestId: crypto.randomUUID() });
-      setConfirmArchive(false);
-      onArchived();
-    } catch (cause) {
-      setError(localeRuntime.errorMessage(cause));
-    } finally {
-      setSaving(false);
-    }
+    await call("squad.archive", { id: squad.id }, { workspaceId, requestId: crypto.randomUUID() });
+    setConfirmArchive(false);
+    onArchived();
   }
-  if (editing) return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Modal, { title: squad ? t.editSquad : t.createSquad, onClose: requestClose, busy: saving, size: "wide", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { onClick: requestClose, disabled: saving, children: t.cancel }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { type: "submit", form: formId, variant: "primary", busy: saving, disabled: !name3.trim() || !leaderAvailable, children: saving ? t.saving : t.save })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("form", { id: formId, className: "multica-agent-form", onSubmit: (event) => void submit(event), children: [
-      error62 && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Notice, { tone: "error", children: error62 }),
-      !leaderAvailable && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Notice, { tone: "warning", children: t.leaderUnavailable }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.identity }),
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "multica-form-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("label", { children: [
-            t.name,
-            /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("input", { "aria-label": t.name, required: true, maxLength: 120, value: name3, onChange: (event) => changeName(event.target.value) })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(Select, { label: t.leader, required: true, value: leaderAgentId, onChange: (event) => changeLeader(event.target.value), children: [
-            !leaderAvailable && leaderAgentId && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("option", { value: leaderAgentId, disabled: true, children: t.leaderUnavailable }),
-            activeAgents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("option", { value: agent.id, children: [
+  if (editing) return /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Modal, { title: squad ? t.editSquad : t.createSquad, onClose: requestClose, busy: saving, size: "wide", bodyLayout: "scroll", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { onClick: requestClose, disabled: saving, children: t.cancel }),
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { type: "submit", form: formId, variant: "primary", busy: saving, disabled: !name3.trim() || !leaderAvailable, children: saving ? t.saving : t.save })
+    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("form", { id: formId, className: "multica-agent-form", onSubmit: (event) => void submit(event), children: [
+      error62 && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Notice, { tone: "error", children: error62 }),
+      !leaderAvailable && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Notice, { tone: "warning", children: t.leaderUnavailable }),
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("section", { className: "multica-team-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("h2", { children: t.identity }),
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { className: "multica-form-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(TextField, { label: t.name, "aria-label": t.name, required: true, maxLength: 120, value: name3, onChange: (event) => changeName(event.target.value) }),
+          /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(Select, { label: t.leader, required: true, value: leaderAgentId, onChange: (event) => changeLeader(event.target.value), children: [
+            !leaderAvailable && leaderAgentId && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("option", { value: leaderAgentId, disabled: true, children: t.leaderUnavailable }),
+            activeAgents.map((agent) => /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("option", { value: agent.id, children: [
               agent.name,
               " · ",
               agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable
@@ -42855,9 +43788,9 @@ function SquadDetailPage({ call, workspaceId, locale, squad, agents, editing, on
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.members }),
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(MultiSelect, { label: t.members, value: memberIds, onChange: changeMembers, options: agents.map((agent) => ({
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("section", { className: "multica-team-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("h2", { children: t.members }),
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(MultiSelect, { label: t.members, value: memberIds, onChange: changeMembers, options: agents.map((agent) => ({
           value: agent.id,
           label: agent.name,
           description: agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable,
@@ -42867,83 +43800,83 @@ function SquadDetailPage({ call, workspaceId, locale, squad, agents, editing, on
         })) })
       ] })
     ] }) }),
-    confirmClose && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Modal, { title: t.unsaved, onClose: () => setConfirmClose(false), size: "confirm", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { onClick: () => setConfirmClose(false), children: t.keepEditing }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "danger", onClick: onClose, children: t.discardChanges })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "multica-delete-confirm", children: /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { children: t.unsaved }) }) })
+    confirmClose && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(ConfirmDialog, { title: t.unsaved, onClose: () => setConfirmClose(false), cancelLabel: t.keepEditing, confirmLabel: t.discardChanges, onConfirm: () => {
+      onClose();
+    }, children: /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { children: t.unsaved }) })
   ] });
   if (!squad) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("article", { className: "multica-team-detail", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("header", { className: "multica-agent-detail-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h1", { children: squad.name }),
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("p", { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("article", { className: "multica-team-detail", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("header", { className: "multica-agent-detail-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("h2", { children: squad.name }),
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("p", { children: [
           squad.members.find((member) => member.leader)?.name ?? squad.leaderAgentId,
           " · ",
           t.leader
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "multica-status-badge", "data-status": squad.leaderAvailable ? "online" : "offline", children: squad.leaderAvailable ? t.online : t.offline })
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Badge, { tone: squad.leaderAvailable ? "success" : "warning", children: squad.leaderAvailable ? t.online : t.offline })
     ] }),
-    !squad.leaderAvailable && !squad.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("p", { className: "multica-inline-warning", children: [
+    !squad.leaderAvailable && !squad.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(Notice, { tone: "warning", children: [
       t.leaderUnavailable,
       ": ",
       squad.leaderUnavailableReason ? localeRuntime.t(`team.reason.${squad.leaderUnavailableReason}`) : t.unavailable
     ] }),
-    error62 && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Notice, { tone: "error", children: error62 }),
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("div", { className: "multica-detail-actions", children: !squad.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { onClick: onEdit, children: t.edit }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "danger", disabled: saving, onClick: () => setConfirmArchive(true), children: t.archive })
+    !squad.archivedAt && currentLeader?.permissionMode === "default" && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Notice, { tone: "info", children: localeRuntime.t("team.delegationDefaultPermission") }),
+    error62 && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Notice, { tone: "error", children: error62 }),
+    /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("div", { className: "multica-detail-actions", children: !squad.archivedAt && /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)(import_jsx_runtime49.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { onClick: onEdit, children: t.edit }),
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Button, { variant: "danger", disabled: saving, onClick: () => setConfirmArchive(true), children: t.archive })
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("section", { className: "multica-team-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("h2", { children: t.members }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("ul", { className: "multica-run-summary-list", children: squad.members.map((member) => /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("span", { className: "multica-status-badge", "data-status": member.runtimeStatus ?? "unavailable", children: member.runtimeStatus ? t[member.runtimeStatus] : t.unavailable }),
-        /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("strong", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("section", { className: "multica-team-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("h2", { children: t.members }),
+      /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("ul", { className: "multica-run-summary-list", children: squad.members.map((member) => /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(Badge, { tone: member.runtimeStatus === "online" ? "success" : member.runtimeStatus === "offline" ? "danger" : "neutral", children: member.runtimeStatus ? t[member.runtimeStatus] : t.unavailable }),
+        /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime49.jsxs)("strong", { children: [
             member.name,
             member.leader ? ` · ${t.leader}` : ""
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("small", { children: member.archivedAt ? t.archived : member.id })
+          /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("small", { children: memberFacts(member.id, agents, runtimes) ?? (member.archivedAt ? t.archived : "—") })
         ] })
       ] }, member.id)) })
     ] }),
-    confirmArchive && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Modal, { title: t.confirmArchiveSquad, onClose: () => setConfirmArchive(false), busy: saving, size: "confirm", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)(import_jsx_runtime40.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { onClick: () => setConfirmArchive(false), disabled: saving, children: t.cancel }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Button, { variant: "danger", busy: saving, onClick: () => void archive(), children: t.archive })
-    ] }), children: /* @__PURE__ */ (0, import_jsx_runtime40.jsxs)("div", { className: "multica-delete-confirm", children: [
-      error62 && /* @__PURE__ */ (0, import_jsx_runtime40.jsx)(Notice, { tone: "error", children: error62 }),
-      /* @__PURE__ */ (0, import_jsx_runtime40.jsx)("p", { children: localeRuntime.t("team.archiveSquadBody", { name: squad.name }) })
-    ] }) })
+    confirmArchive && /* @__PURE__ */ (0, import_jsx_runtime49.jsx)(ConfirmDialog, { title: t.confirmArchiveSquad, onClose: () => setConfirmArchive(false), confirmLabel: t.archive, onConfirm: archive, children: /* @__PURE__ */ (0, import_jsx_runtime49.jsx)("p", { children: localeRuntime.t("team.archiveSquadBody", { name: squad.name }) }) })
   ] });
+}
+function memberFacts(agentId, agents, runtimes) {
+  const agent = agents.find((item) => item.id === agentId);
+  if (!agent) return null;
+  const runtime = runtimes.find((item) => item.id === agent.runtimeId);
+  const parts = [runtime ? providerDisplayName(runtime.provider) : null, agent.model].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 // .cache/multica-client/packages/views/squads/components/squads-page.tsx
-var import_jsx_runtime41 = require("react/jsx-runtime");
+var import_jsx_runtime50 = require("react/jsx-runtime");
 function SquadsPage({ call, workspaceId, locale }) {
   const t = useTeamCopy();
   const queryClient = useQueryClient();
   const squads = useSquads(call, workspaceId);
-  const agents = useAgents(call, workspaceId);
-  const [selectedId, setSelectedId] = (0, import_react29.useState)(null);
-  const [mode, setMode] = (0, import_react29.useState)("detail");
+  const agents = useAgents(call, workspaceId, true);
+  const runtimes = useRuntimes(call, workspaceId);
+  const [selectedId, setSelectedId] = (0, import_react35.useState)(null);
+  const [mode, setMode] = (0, import_react35.useState)("detail");
+  const [mobileDetailOpen, setMobileDetailOpen] = (0, import_react35.useState)(false);
   const selected = squads.data?.find((squad) => squad.id === selectedId) ?? squads.data?.find((squad) => !squad.archivedAt) ?? squads.data?.[0] ?? null;
   async function changed(squad) {
     if (squad) setSelectedId(squad.id);
     setMode("detail");
     await invalidateTeam(queryClient);
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("section", { className: "multica-team-page", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("header", { className: "multica-team-page-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("h1", { children: t.squadsTitle }),
-        /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { children: t.squadsBody })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { variant: "primary", disabled: agents.isError || agents.isPending, onClick: () => setMode("create"), children: t.newSquad })
-    ] }),
-    agents.isError && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { onClick: () => void agents.refetch(), children: t.retry }), children: t.loadFailed }),
-    squads.isError ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(Button, { onClick: () => void squads.refetch(), children: t.retry }), children: t.loadFailed }) : squads.isPending || agents.isPending ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("div", { className: "multica-team-split", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("aside", { className: "multica-team-sidebar", children: squads.data?.length ? /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "multica-team-list", children: squads.data.map((squad) => /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("section", { className: "multica-team-page", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(PageHeader, { title: t.squadsTitle, subtitle: t.squadsBody, actions: /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { variant: "primary", disabled: agents.isError || agents.isPending, onClick: () => {
+      setMode("create");
+      setMobileDetailOpen(true);
+    }, children: t.newSquad }) }),
+    agents.isError && /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { onClick: () => void agents.refetch(), children: t.retry }), children: t.loadFailed }),
+    squads.isError ? /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { onClick: () => void squads.refetch(), children: t.retry }), children: t.loadFailed }) : squads.isPending || agents.isPending ? /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("div", { className: "multica-detail-state", role: "status", children: t.loading }) : /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "multica-team-split", "data-detail-open": mobileDetailOpen, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("aside", { className: "multica-team-sidebar", children: squads.data?.length ? /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("div", { className: "multica-team-list", children: squads.data.map((squad) => /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)(
         "button",
         {
           type: "button",
@@ -42952,15 +43885,16 @@ function SquadsPage({ call, workspaceId, locale }) {
           onClick: () => {
             setSelectedId(squad.id);
             setMode("detail");
+            setMobileDetailOpen(true);
           },
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("strong", { children: squad.name }),
-            /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("strong", { children: squad.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("span", { children: [
               t.leader,
               ": ",
               squad.members.find((member) => member.leader)?.name ?? "—"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime41.jsxs)("small", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("small", { children: [
               squad.archivedAt ? t.archived : squad.leaderAvailable ? t.online : t.leaderUnavailable,
               " · ",
               fill(t.memberCount, { count: squad.members.length })
@@ -42968,28 +43902,34 @@ function SquadsPage({ call, workspaceId, locale }) {
           ]
         },
         squad.id
-      )) }) : /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("p", { className: "multica-team-empty", children: t.noSquads }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime41.jsx)("div", { className: "multica-team-content", children: (selected || mode === "create") && /* @__PURE__ */ (0, import_jsx_runtime41.jsx)(SquadDetailPage, { call, workspaceId, locale, squad: mode === "create" ? null : selected, agents: agents.data ?? [], editing: mode !== "detail", onEdit: () => setMode("edit"), onClose: () => setMode("detail"), onSaved: (squad) => void changed(squad), onArchived: () => void changed() }, mode === "create" ? "new" : `${selected?.id}:${mode}`) })
+      )) }) : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("p", { className: "multica-team-empty", children: t.noSquads }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "multica-team-content", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(Button, { variant: "quiet", size: "sm", className: "multica-team-mobile-back", onClick: () => {
+          setMobileDetailOpen(false);
+          setMode("detail");
+        }, children: t.back }),
+        selected || mode === "create" ? /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(SquadDetailPage, { call, workspaceId, locale, squad: mode === "create" ? null : selected, agents: agents.data ?? [], runtimes: runtimes.data ?? [], editing: mode !== "detail", onEdit: () => setMode("edit"), onClose: () => setMode("detail"), onSaved: (squad) => void changed(squad), onArchived: () => void changed() }, mode === "create" ? "new" : `${selected?.id}:${mode}`) : /* @__PURE__ */ (0, import_jsx_runtime50.jsx)(EmptyState, { title: t.noSquads, description: t.squadsBody })
+      ] })
     ] })
   ] });
 }
 
 // src/client/ui/AreaIcon.tsx
-var import_jsx_runtime42 = require("react/jsx-runtime");
+var import_jsx_runtime51 = require("react/jsx-runtime");
 function AreaIcon({ area, size = 18 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime42.jsx)(UiIcon, { name: area, size });
+  return /* @__PURE__ */ (0, import_jsx_runtime51.jsx)(UiIcon, { name: area, size });
 }
 
 // src/client/app/WorkspaceCreateDialog.tsx
-var import_react30 = require("react");
-var import_jsx_runtime43 = require("react/jsx-runtime");
+var import_react36 = require("react");
+var import_jsx_runtime52 = require("react/jsx-runtime");
 function WorkspaceCreateDialog({ call, onSwitch, onClose }) {
   const locale = useMulticaLocale();
-  const [name3, setName] = (0, import_react30.useState)("");
-  const [busy, setBusy] = (0, import_react30.useState)(false);
-  const [error62, setError] = (0, import_react30.useState)(null);
-  const [created, setCreated] = (0, import_react30.useState)(null);
-  const [requestId] = (0, import_react30.useState)(() => crypto.randomUUID());
+  const [name3, setName] = (0, import_react36.useState)("");
+  const [busy, setBusy] = (0, import_react36.useState)(false);
+  const [error62, setError] = (0, import_react36.useState)(null);
+  const [created, setCreated] = (0, import_react36.useState)(null);
+  const [requestId] = (0, import_react36.useState)(() => crypto.randomUUID());
   async function submit(event) {
     event.preventDefault();
     const trimmed = name3.trim();
@@ -43016,21 +43956,17 @@ function WorkspaceCreateDialog({ call, onSwitch, onClose }) {
     const slug = error62.cause && typeof error62.cause === "object" && "field" in error62.cause ? String(error62.cause.field ?? "") : "";
     errorMessage = error62.workspace ? locale.t("shell.workspace.create.switchFailed", { name: error62.workspace.name, message: locale.errorMessage(error62.cause) }) : code4 === "workspace_slug_conflict" ? locale.t("shell.workspace.create.slugConflict", { slug }) : locale.errorMessage(error62.cause);
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(Modal, { title: locale.t("shell.workspace.create.title"), onClose, busy, size: "confirm", closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)(import_jsx_runtime43.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(Button, { onClick: onClose, disabled: busy, children: locale.t("common.cancel") }),
-    /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(Button, { variant: "primary", type: "submit", form: "multica-workspace-create", busy, disabled: !name3.trim(), children: locale.t(created ? "shell.workspace.create.retrySwitch" : "common.create") })
-  ] }), children: /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("form", { id: "multica-workspace-create", className: "multica-workspace-create-form", onSubmit: (event) => void submit(event), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime43.jsxs)("label", { className: "multica-select-field", htmlFor: "multica-workspace-create-name", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("span", { children: locale.t("shell.workspace.create.name") }),
-      /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("input", { id: "multica-workspace-create-name", name: "name", value: name3, onChange: (event) => setName(event.target.value), maxLength: 120, required: true, disabled: busy || Boolean(created), autoComplete: "off" })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime43.jsx)("p", { className: "multica-field-help", children: locale.t("shell.workspace.create.hint") }),
-    errorMessage ? /* @__PURE__ */ (0, import_jsx_runtime43.jsx)(Notice, { tone: "error", children: errorMessage }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Modal, { title: locale.t("shell.workspace.create.title"), onClose, busy, size: "confirm", closeLabel: locale.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)(import_jsx_runtime52.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Button, { onClick: onClose, disabled: busy, children: locale.t("common.cancel") }),
+    /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Button, { variant: "primary", type: "submit", form: "multica-workspace-create", busy, disabled: !name3.trim(), children: locale.t(created ? "shell.workspace.create.retrySwitch" : "common.create") })
+  ] }), children: /* @__PURE__ */ (0, import_jsx_runtime52.jsxs)("form", { id: "multica-workspace-create", className: "multica-workspace-create-form", onSubmit: (event) => void submit(event), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(TextField, { label: locale.t("shell.workspace.create.name"), id: "multica-workspace-create-name", name: "name", value: name3, onChange: (event) => setName(event.target.value), maxLength: 120, required: true, disabled: busy || Boolean(created), autoComplete: "off", hint: locale.t("shell.workspace.create.hint") }),
+    errorMessage ? /* @__PURE__ */ (0, import_jsx_runtime52.jsx)(Notice, { tone: "error", children: errorMessage }) : null
   ] }) });
 }
 
 // src/client/app/MulticaShell.tsx
-var import_jsx_runtime44 = require("react/jsx-runtime");
+var import_jsx_runtime53 = require("react/jsx-runtime");
 var AREAS = ["inbox", "issues", "team"];
 var TEAM_SECTIONS = ["agents", "runtimes", "squads", "members"];
 var AREA_STORAGE_KEY = "multica.area.v1";
@@ -43054,16 +43990,15 @@ function layoutForWidth(width) {
   return width < 500 ? "compact" : width < 780 ? "narrow" : width < 1140 ? "medium" : "wide";
 }
 function MulticaShell({ onReturn, call, intent }) {
-  const rootRef = (0, import_react31.useRef)(null);
-  const teamId = (0, import_react31.useId)();
-  const handledIntentRef = (0, import_react31.useRef)(null);
-  const [layoutSize, setLayoutSize] = (0, import_react31.useState)("wide");
-  const [area, setArea] = (0, import_react31.useState)(initialArea);
-  const [teamSection, setTeamSection] = (0, import_react31.useState)(initialTeamSection);
-  const [showAbout, setShowAbout] = (0, import_react31.useState)(false);
-  const [showWorkspaceCreate, setShowWorkspaceCreate] = (0, import_react31.useState)(false);
-  const [workspaceError, setWorkspaceError] = (0, import_react31.useState)("");
-  const [resolvedIntent, setResolvedIntent] = (0, import_react31.useState)(null);
+  const rootRef = (0, import_react37.useRef)(null);
+  const teamId = (0, import_react37.useId)();
+  const handledIntentRef = (0, import_react37.useRef)(null);
+  const [layoutSize, setLayoutSize] = (0, import_react37.useState)("wide");
+  const [area, setArea] = (0, import_react37.useState)(initialArea);
+  const [teamSection, setTeamSection] = (0, import_react37.useState)(initialTeamSection);
+  const [showWorkspaceCreate, setShowWorkspaceCreate] = (0, import_react37.useState)(false);
+  const [workspaceError, setWorkspaceError] = (0, import_react37.useState)("");
+  const [resolvedIntent, setResolvedIntent] = (0, import_react37.useState)(null);
   const localeRuntime = useMulticaLocale();
   const preference = localeRuntime.languagePreference;
   const queryClient = useQueryClient();
@@ -43078,7 +44013,6 @@ function MulticaShell({ onReturn, call, intent }) {
     issues: localeRuntime.t("shell.area.issues"),
     team: localeRuntime.t("shell.area.team"),
     returnToChat: localeRuntime.t("shell.action.return"),
-    about: localeRuntime.t("shell.about.action"),
     agents: localeRuntime.t("shell.team.agents"),
     runtimes: localeRuntime.t("shell.team.runtimes"),
     squads: localeRuntime.t("shell.team.squads"),
@@ -43088,7 +44022,7 @@ function MulticaShell({ onReturn, call, intent }) {
     retry: localeRuntime.t("common.retry")
   };
   useMulticaEvents(call, workspaceId);
-  (0, import_react31.useEffect)(() => {
+  (0, import_react37.useEffect)(() => {
     const element3 = rootRef.current;
     if (!element3) return;
     const update = () => setLayoutSize(layoutForWidth(element3.getBoundingClientRect().width || window.innerWidth));
@@ -43101,23 +44035,23 @@ function MulticaShell({ onReturn, call, intent }) {
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
   }, []);
-  (0, import_react31.useEffect)(() => {
+  (0, import_react37.useEffect)(() => {
     try {
       window.localStorage.setItem(AREA_STORAGE_KEY, area);
     } catch {
     }
   }, [area]);
-  (0, import_react31.useEffect)(() => {
+  (0, import_react37.useEffect)(() => {
     try {
       window.localStorage.setItem(TEAM_STORAGE_KEY, teamSection);
     } catch {
     }
   }, [teamSection]);
-  (0, import_react31.useEffect)(() => {
+  (0, import_react37.useEffect)(() => {
     localeRuntime.setConfigLocale(configuredLocale);
   }, [localeRuntime, configuredLocale]);
-  const consumeResolvedIntent = (0, import_react31.useCallback)(() => setResolvedIntent(null), []);
-  (0, import_react31.useEffect)(() => {
+  const consumeResolvedIntent = (0, import_react37.useCallback)(() => setResolvedIntent(null), []);
+  (0, import_react37.useEffect)(() => {
     if (!intent) {
       handledIntentRef.current = null;
       return;
@@ -43181,78 +44115,73 @@ function MulticaShell({ onReturn, call, intent }) {
   }
   const runtimes = Array.isArray(runtimeQuery.data) ? runtimeQuery.data : [];
   const onlineRuntimes = runtimes.filter((runtime) => runtime.status === "online").length;
-  return /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("section", { ref: rootRef, className: "multica-plugin", lang: locale, "aria-label": "Multica", "data-layout": layoutSize, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("header", { className: "multica-header", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-workspace-controls", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Select, { className: "multica-workspace", "aria-label": localeRuntime.t("shell.workspace.label"), value: workspaceId ?? "", onChange: (event) => selectWorkspace(event.target.value), disabled: !workspaceQuery.data, children: (workspaceQuery.data?.workspaces ?? []).map((workspace) => /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("option", { value: workspace.id, children: workspace.name }, workspace.id)) }),
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { variant: "icon", "aria-label": localeRuntime.t("shell.workspace.create.action"), title: localeRuntime.t("shell.workspace.create.action"), onClick: () => setShowWorkspaceCreate(true), disabled: !workspaceQuery.data, children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(UiIcon, { name: "plus", size: 14 }) })
+  return /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("section", { ref: rootRef, className: "multica-plugin", lang: locale, "aria-label": "Multica", "data-layout": layoutSize, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("header", { className: "multica-header", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "multica-workspace-controls", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Select, { className: "multica-workspace", fieldClassName: "multica-workspace-field", "aria-label": localeRuntime.t("shell.workspace.label"), value: workspaceId ?? "", onChange: (event) => selectWorkspace(event.target.value), disabled: !workspaceQuery.data, children: (workspaceQuery.data?.workspaces ?? []).map((workspace) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("option", { value: workspace.id, children: workspace.name }, workspace.id)) }),
+        /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { variant: "icon", "aria-label": localeRuntime.t("shell.workspace.create.action"), title: localeRuntime.t("shell.workspace.create.action"), onClick: () => setShowWorkspaceCreate(true), disabled: !workspaceQuery.data, children: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(UiIcon, { name: "plus", size: 14 }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("nav", { className: "multica-top-nav", "aria-label": localeRuntime.t("shell.nav.aria"), onKeyDown: onNavKeyDown, children: AREAS.map((item) => /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("button", { type: "button", "data-area": item, className: "multica-top-nav-item", "aria-label": t[item], "aria-pressed": area === item, onClick: () => setArea(item), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(AreaIcon, { area: item, size: 14 }),
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { children: t[item] }),
-        item === "inbox" && (inboxCountQuery.data?.unread ?? 0) > 0 ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { className: "multica-top-nav-count", children: inboxCountQuery.data?.unread }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("nav", { className: "multica-top-nav", "aria-label": localeRuntime.t("shell.nav.aria"), onKeyDown: onNavKeyDown, children: AREAS.map((item) => /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("button", { type: "button", "data-area": item, className: "multica-top-nav-item", "aria-label": t[item], "aria-pressed": area === item, onClick: () => setArea(item), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(AreaIcon, { area: item, size: 14 }),
+        /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { children: t[item] }),
+        item === "inbox" && (inboxCountQuery.data?.unread ?? 0) > 0 ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "multica-top-nav-count", children: inboxCountQuery.data?.unread }) : null
       ] }, item)) }),
-      /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-header-actions", children: [
-        runtimeQuery.isError ? /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("button", { type: "button", className: "multica-status-pill", "data-state": "error", "aria-label": `${localeRuntime.t("shell.status.unavailable")} · ${t.runtimes}`, title: t.runtimes, onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("div", { className: "multica-header-actions", children: [
+        runtimeQuery.isError ? /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("button", { type: "button", className: "multica-status-pill", "data-state": "error", "aria-label": `${localeRuntime.t("shell.status.unavailable")} · ${t.runtimes}`, title: t.runtimes, onClick: () => {
           setTeamSection("runtimes");
           setArea("team");
         }, children: [
           localeRuntime.t("shell.status.unavailable"),
-          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(UiIcon, { name: "chevron", size: 12 })
-        ] }) : runtimeQuery.isPending ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { className: "multica-status-pill", "data-state": "loading", role: "status", children: localeRuntime.t("shell.status.loading") }) : /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("span", { className: "multica-status-pill", "data-state": "ready", title: localeRuntime.t("shell.status.label"), "aria-label": `${localeRuntime.t("shell.status.label")}: ${onlineRuntimes}/${runtimes.length}`, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("span", { className: "multica-status-dot", "data-state": onlineRuntimes > 0 ? "ok" : "idle" }),
+          /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(UiIcon, { name: "chevron", size: 12 })
+        ] }) : runtimeQuery.isPending ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "multica-status-pill", "data-state": "loading", role: "status", children: localeRuntime.t("shell.status.loading") }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("span", { className: "multica-status-pill", "data-state": "ready", title: localeRuntime.t("shell.status.label"), "aria-label": `${localeRuntime.t("shell.status.label")}: ${onlineRuntimes}/${runtimes.length}`, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("span", { className: "multica-status-dot", "data-state": onlineRuntimes > 0 ? "ok" : "idle" }),
           onlineRuntimes,
           "/",
           runtimes.length,
           " ",
           t.runtimes
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)(Select, { className: "multica-language-select", "aria-label": localeRuntime.t("shell.language.label"), value: preference, onChange: (event) => localeRuntime.setPreference(event.target.value), children: [
-          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("option", { value: "followDSH", children: localeRuntime.t("shell.language.follow") }),
-          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("option", { value: "zh-CN", children: "中文" }),
-          /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("option", { value: "en", children: "English" })
+        /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)(Select, { className: "multica-language-select", fieldClassName: "multica-language-select-field", "aria-label": localeRuntime.t("shell.language.label"), value: preference, onChange: (event) => localeRuntime.setPreference(event.target.value), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("option", { value: "followDSH", children: localeRuntime.t("shell.language.follow") }),
+          /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("option", { value: "zh-CN", children: "中文" }),
+          /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("option", { value: "en", children: "English" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { variant: "icon", "aria-label": t.about, title: t.about, onClick: () => setShowAbout(true), children: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(UiIcon, { name: "info", size: 14 }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { className: "multica-return-to-chat", onClick: onReturn, children: t.returnToChat })
+        /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { className: "multica-return-to-chat", onClick: onReturn, children: t.returnToChat })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "multica-body", children: /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("main", { className: "multica-main", children: [
-      area === "team" && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "multica-team-tabs", role: "tablist", "aria-label": t.team, onKeyDown: onTeamKeyDown, children: TEAM_SECTIONS.map((section) => /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("button", { id: `${teamId}-tab-${section}`, "aria-controls": `${teamId}-panel-${section}`, type: "button", role: "tab", tabIndex: teamSection === section ? 0 : -1, "aria-selected": teamSection === section, className: "multica-team-tab", onClick: () => setTeamSection(section), children: t[section] }, section)) }),
-      area === "inbox" && workspaceId && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(InboxPage, { call, workspaceId, onOpenIssue: (issueId) => {
+    /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "multica-body", children: /* @__PURE__ */ (0, import_jsx_runtime53.jsxs)("main", { className: "multica-main", children: [
+      area === "team" && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "multica-team-tabs", role: "tablist", "aria-label": t.team, onKeyDown: onTeamKeyDown, children: TEAM_SECTIONS.map((section) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("button", { id: `${teamId}-tab-${section}`, "aria-controls": `${teamId}-panel-${section}`, type: "button", role: "tab", tabIndex: teamSection === section ? 0 : -1, "aria-selected": teamSection === section, className: "multica-team-tab", onClick: () => setTeamSection(section), children: t[section] }, section)) }),
+      area === "inbox" && workspaceId && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(InboxPage, { call, workspaceId, onOpenIssue: (issueId) => {
         setResolvedIntent({ issueId, workspaceId });
         setArea("issues");
       } }),
-      area === "issues" && workspaceId && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(IssueSurface, { call, workspaceId, intentIssueId: resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.issueId : null, intentRunId: resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.runId : null, onIntentConsumed: consumeResolvedIntent }, workspaceId),
-      area === "issues" && workspaceQuery.isPending && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(EmptyState, { title: t.loading, loading: true }),
-      workspaceError && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Notice, { tone: "error", onDismiss: () => setWorkspaceError(""), dismissLabel: localeRuntime.t("common.close"), children: workspaceError }),
-      workspaceQuery.isError && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { onClick: () => void workspaceQuery.refetch(), children: t.retry }), children: localeRuntime.errorMessage(workspaceQuery.error) || t.workspaceError }),
-      area === "team" && TEAM_SECTIONS.map((section) => /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("div", { className: "multica-team-panel", role: "tabpanel", id: `${teamId}-panel-${section}`, "aria-labelledby": `${teamId}-tab-${section}`, hidden: teamSection !== section, children: teamSection === section && workspaceId && (section === "agents" ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(AgentsPage, { call, workspaceId, locale }) : section === "runtimes" ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(RuntimesPage, { call, workspaceId, locale }) : section === "members" ? /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(MemberDetailPage, { call, workspaceId, locale, onNavigate: setTeamSection }) : /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(SquadsPage, { call, workspaceId, locale })) }, section))
+      area === "issues" && workspaceId && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(IssueSurface, { call, workspaceId, intentIssueId: resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.issueId : null, intentRunId: resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.runId : null, onIntentConsumed: consumeResolvedIntent }, workspaceId),
+      area === "issues" && workspaceQuery.isPending && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(EmptyState, { title: t.loading, loading: true }),
+      workspaceError && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Notice, { tone: "error", onDismiss: () => setWorkspaceError(""), dismissLabel: localeRuntime.t("common.close"), children: workspaceError }),
+      workspaceQuery.isError && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Notice, { tone: "error", actions: /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(Button, { onClick: () => void workspaceQuery.refetch(), children: t.retry }), children: localeRuntime.errorMessage(workspaceQuery.error) || t.workspaceError }),
+      area === "team" && TEAM_SECTIONS.map((section) => /* @__PURE__ */ (0, import_jsx_runtime53.jsx)("div", { className: "multica-team-panel", role: "tabpanel", id: `${teamId}-panel-${section}`, "aria-labelledby": `${teamId}-tab-${section}`, hidden: teamSection !== section, children: teamSection === section && workspaceId && (section === "agents" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(AgentsPage, { call, workspaceId, locale }) : section === "runtimes" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(RuntimesPage, { call, workspaceId, locale }) : section === "members" ? /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(MemberDetailPage, { call, workspaceId, locale, onNavigate: setTeamSection }) : /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(SquadsPage, { call, workspaceId, locale })) }, section))
     ] }) }),
-    showWorkspaceCreate && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(WorkspaceCreateDialog, { call, onSwitch: async (workspace) => {
+    showWorkspaceCreate && /* @__PURE__ */ (0, import_jsx_runtime53.jsx)(WorkspaceCreateDialog, { call, onSwitch: async (workspace) => {
       await switchWorkspace(workspace.id);
-    }, onClose: () => setShowWorkspaceCreate(false) }),
-    showAbout && /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Modal, { title: localeRuntime.t("shell.about.title"), onClose: () => setShowAbout(false), size: "confirm", closeLabel: localeRuntime.t("common.closeDialog"), footer: /* @__PURE__ */ (0, import_jsx_runtime44.jsx)(Button, { onClick: () => setShowAbout(false), children: localeRuntime.t("common.close") }), children: /* @__PURE__ */ (0, import_jsx_runtime44.jsxs)("div", { className: "multica-about", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { children: localeRuntime.t("shell.about.body") }),
-      /* @__PURE__ */ (0, import_jsx_runtime44.jsx)("p", { children: localeRuntime.t("shell.about.copyright") })
-    ] }) })
+    }, onClose: () => setShowWorkspaceCreate(false) })
   ] });
 }
 
 // src/client/ui/PanelIcon.tsx
-var import_jsx_runtime45 = require("react/jsx-runtime");
+var import_jsx_runtime54 = require("react/jsx-runtime");
 function PanelIcon({ size = 18 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime45.jsx)(UiIcon, { name: "issues", size });
+  return /* @__PURE__ */ (0, import_jsx_runtime54.jsx)(UiIcon, { name: "issues", size });
 }
 
 // src/client/ui/MulticaToolView.tsx
-var import_react32 = require("react");
-var import_jsx_runtime46 = require("react/jsx-runtime");
+var import_react38 = require("react");
+var import_jsx_runtime55 = require("react/jsx-runtime");
 function MulticaToolView(props) {
   const { phase, block, toolName, onIntentMetadata } = props;
   const locale = useMulticaLocale();
-  const firstPhase = (0, import_react32.useRef)(phase);
+  const firstPhase = (0, import_react38.useRef)(phase);
   const metadata = phase === "result" ? block?.meta : void 0;
-  (0, import_react32.useEffect)(() => {
+  (0, import_react38.useEffect)(() => {
     if (phase !== "result" || firstPhase.current === "result") return;
     onIntentMetadata(metadata);
   }, [phase, metadata, onIntentMetadata]);
@@ -43261,9 +44190,9 @@ function MulticaToolView(props) {
   const failed = block?.isError === true || metadata && typeof metadata === "object" && metadata.ok === false;
   const stateText = phase !== "result" ? locale.t("toolview.running") : failed ? locale.t(toolName === "multica_open" ? "toolview.clientUnavailable" : "toolview.failed") : locale.t("toolview.done");
   const summary = `${toolName}${actionText} · ${stateText}`;
-  return /* @__PURE__ */ (0, import_jsx_runtime46.jsxs)("div", { className: "multica-tool-view", "data-tool": toolName, "data-status": failed ? "failed" : phase === "result" ? "done" : "running", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime46.jsx)("strong", { children: "Multica" }),
-    /* @__PURE__ */ (0, import_jsx_runtime46.jsx)(Badge, { tone: failed ? "danger" : phase === "result" ? "success" : "neutral", children: summary })
+  return /* @__PURE__ */ (0, import_jsx_runtime55.jsxs)("div", { className: "multica-tool-view", "data-tool": toolName, "data-status": failed ? "failed" : phase === "result" ? "done" : "running", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime55.jsx)("strong", { children: "Multica" }),
+    /* @__PURE__ */ (0, import_jsx_runtime55.jsx)(Badge, { tone: failed ? "danger" : phase === "result" ? "success" : "neutral", children: summary })
   ] });
 }
 
@@ -43359,10 +44288,10 @@ function createUiIntentController({ call, clientId, layoutAvailable, onIntent })
 }
 
 // src/client/styles.css
-var styles_default = '/* Design tokens */\n.multica-plugin,\n.multica-multi-popover,\n.multica-model-popover {\n  --multica-neutral-0: #ffffff;\n  --multica-neutral-200: var(--multica-dark-muted);\n  --multica-neutral-600: #5a6678;\n  --multica-shadow-soft: rgba(15, 23, 42, 0.16);\n  --multica-dark-0: #0b0f17;\n  --multica-dark-50: #141a26;\n  --multica-dark-100: rgba(255, 255, 255, 0.08);\n  --multica-dark-200: rgba(148, 163, 184, 0.18);\n  --multica-dark-text: #eef3fa;\n  --multica-dark-muted: #a3b0c0;\n  --multica-mint-400: #5ef2c0;\n  --multica-green-600: #0b7a5c;\n  --multica-amber-700: #b45309;\n  --multica-red-600: #dc2626;\n  --multica-red-soft: rgba(220, 38, 38, 0.1);\n  --multica-amber-soft: rgba(180, 83, 9, 0.12);\n  --multica-green-soft: rgba(13, 155, 118, 0.1);\n  --multica-active-soft: rgba(13, 155, 118, 0.12);\n  --multica-hover-soft: rgba(15, 23, 42, 0.06);\n  --multica-mask-soft: rgba(15, 23, 42, 0.36);\n  --multica-space-1: 4px;\n  --multica-space-2: 8px;\n  --multica-space-3: 12px;\n  --multica-space-4: 16px;\n  --multica-space-5: 20px;\n  --multica-space-6: 24px;\n  --multica-space-8: 32px;\n  --multica-radius-1: 8px;\n\n  --multica-radius-pill: 999px;\n  --multica-text-xs: 12px;\n  --multica-text-sm: 14px;\n  --multica-text-base: 16px;\n  --multica-text-lg: 20px;\n  --multica-text-xl: 24px;\n  --multica-control-h: 32px;\n  --multica-control-h-lg: 36px;\n  --multica-control-h-touch: 44px;\n  --multica-duration-fast: 120ms;\n  --multica-duration-normal: 150ms;\n  --multica-duration-slow: 200ms;\n  --multica-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);\n  --multica-font: inherit;\n  --multica-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;\n  --multica-bg: var(--dsw-alias-bg-base, var(--multica-neutral-0));\n  --multica-surface: var(--dsw-alias-bg-layer-1, var(--multica-neutral-0));\n  --multica-surface-2: var(--dsw-alias-bg-layer-2, var(--multica-hover-soft));\n  --multica-surface-hover: var(--dsw-alias-interactive-bg-hover, var(--multica-hover-soft));\n  --multica-popover: var(--dsw-alias-bg-layer-2, var(--multica-neutral-0));\n  --multica-border: var(--dsw-alias-border-l1, var(--multica-neutral-200));\n  --multica-control-border: var(--dsw-alias-border-l2, var(--multica-neutral-200));\n  --multica-text: var(--dsw-alias-label-primary, var(--multica-dark-0));\n  --multica-text-muted: var(--dsw-alias-label-secondary, var(--multica-neutral-600));\n  --multica-accent: var(--dsw-alias-interactive-border-focus, var(--multica-green-600));\n  --multica-focus: var(--dsw-alias-interactive-border-focus, var(--multica-green-600));\n  --multica-active: var(--dsw-alias-interactive-bg-active, var(--multica-active-soft));\n  --multica-on-accent: var(--dsw-alias-label-on-accent, var(--multica-neutral-0));\n  --multica-success-text: var(--multica-accent);\n  --multica-warning: var(--dsw-alias-state-warning-primary, var(--multica-amber-700));\n  --multica-danger: var(--dsw-alias-state-error-primary, var(--multica-red-600));\n  --multica-mask: var(--dsw-alias-bg-mask-1, var(--multica-mask-soft));\n  --multica-shadow-pop: 0 4px 16px var(--multica-shadow-soft);\n  --multica-shadow-modal: 0 8px 24px var(--multica-shadow-soft);\n  --multica-shadow-toast: 0 4px 12px var(--multica-shadow-soft);\n  --multica-button-bg: var(--multica-surface);\n  --multica-button-bg-hover: var(--multica-surface-hover);\n  --multica-button-bg-active: var(--multica-active);\n  --multica-button-text: var(--multica-text);\n  --multica-button-border: var(--multica-control-border);\n  --multica-input-bg: var(--multica-surface);\n  --multica-input-border: var(--multica-control-border);\n  --multica-card-bg: var(--multica-surface);\n  --multica-badge-bg: var(--multica-surface-2);\n  --multica-status-backlog: var(--multica-text-muted);\n  --multica-status-todo: var(--multica-text-muted);\n  --multica-status-active: var(--multica-warning);\n  --multica-status-review: var(--multica-success-text);\n  --multica-status-done: var(--multica-success-text);\n  --multica-status-error: var(--multica-danger);\n  --multica-z-sticky: 20;\n  --multica-z-modal: 1200;\n  --multica-z-toast: 1300;\n  --multica-z-popover: 1400;\n}\n\n.multica-plugin {\n  height: 100%;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  color: var(--multica-text);\n  background: var(--multica-bg);\n  font-family: var(--multica-font);\n  font-size: var(--multica-text-sm);\n  line-height: 1.5;\n  color-scheme: light;\n  accent-color: var(--multica-accent);\n  caret-color: var(--multica-accent);\n  scrollbar-color: var(--multica-text-muted) var(--multica-surface);\n}\n\nbody[data-ds-dark-theme] .multica-plugin,\nbody[data-ds-dark-theme] .multica-multi-popover,\nbody[data-ds-dark-theme] .multica-model-popover,\n:root[data-theme="dark"] :is(.multica-plugin, .multica-multi-popover, .multica-model-popover),\n.dark :is(.multica-plugin, .multica-multi-popover, .multica-model-popover) {\n  --multica-bg: var(--dsw-alias-bg-base, var(--multica-dark-0));\n  --multica-surface: var(--dsw-alias-bg-layer-1, var(--multica-dark-50));\n  --multica-surface-2: var(--dsw-alias-bg-layer-2, var(--multica-dark-100));\n  --multica-popover: var(--dsw-alias-bg-layer-2, var(--multica-dark-50));\n  --multica-border: var(--dsw-alias-border-l1, var(--multica-dark-200));\n  --multica-text: var(--dsw-alias-label-primary, var(--multica-dark-text));\n  --multica-text-muted: var(--dsw-alias-label-secondary, var(--multica-dark-muted));\n  --multica-danger: var(--dsw-alias-state-error-primary, #f87171);\n  --multica-warning: var(--dsw-alias-state-warning-primary, #f59e0b);\n  --multica-hover-soft: var(--multica-dark-100);\n  --multica-active-soft: var(--multica-dark-100);\n  --multica-green-soft: var(--multica-dark-100);\n  --multica-control-border: var(--dsw-alias-border-l2, var(--multica-dark-200));\n  --multica-success-text: var(--multica-mint-400);\n  --multica-shadow-soft: rgba(0, 0, 0, 0.24);\n  color-scheme: dark;\n}\n\n/* Components */\n:is(.multica-plugin, .multica-multi-popover, .multica-model-popover) *, :is(.multica-plugin, .multica-multi-popover, .multica-model-popover) *::before, :is(.multica-plugin, .multica-multi-popover, .multica-model-popover) *::after { box-sizing: border-box; }\n.multica-plugin ::selection { color: var(--multica-text); background: var(--multica-active); }\n:is(.multica-plugin, .multica-multi-popover, .multica-model-popover) :is(button, input, textarea, select) { font: inherit; }\n:is(.multica-plugin, .multica-multi-popover, .multica-model-popover) button { cursor: pointer; }\n.multica-plugin button:disabled { cursor: not-allowed; opacity: 0.48; }\n:is(.multica-plugin, .multica-multi-popover, .multica-model-popover) :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--multica-focus); outline-offset: 2px; }\n.multica-plugin input, .multica-plugin textarea, .multica-plugin select, .multica-multi-search, .multica-model-search {\n  max-width: 100%;\n  min-height: var(--multica-control-h);\n  border: 1px solid var(--multica-input-border);\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-1) var(--multica-space-2);\n  color: var(--multica-text);\n  background: var(--multica-input-bg);\n  font-size: var(--multica-text-sm);\n}\n.multica-plugin input::placeholder, .multica-plugin textarea::placeholder { color: var(--multica-text-muted); opacity: 1; }\n.multica-plugin textarea { resize: vertical; }\n\n.multica-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: var(--multica-space-1);\n  min-height: var(--multica-control-h);\n  max-width: 100%;\n  border: 1px solid var(--multica-button-border);\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-1) var(--multica-space-3);\n  background: var(--multica-button-bg);\n  color: var(--multica-button-text);\n  font-size: var(--multica-text-sm);\n  font-weight: 500;\n  line-height: 1.25;\n  white-space: nowrap;\n  transition: background-color var(--multica-duration-fast) var(--multica-ease-out), border-color var(--multica-duration-fast) var(--multica-ease-out), color var(--multica-duration-fast) var(--multica-ease-out), transform var(--multica-duration-fast) var(--multica-ease-out);\n}\n.multica-btn:hover:not(:disabled) { background: var(--multica-button-bg-hover); }\n.multica-btn:active:not(:disabled) { transform: scale(0.98); }\n.multica-btn-primary, .multica-btn-primary:hover:not(:disabled) { border-color: var(--multica-accent); background: var(--multica-accent); color: var(--multica-on-accent); font-weight: 600; }\n.multica-btn-danger { color: var(--multica-danger); border-color: var(--multica-danger); background: var(--multica-red-soft); }\n.multica-btn-quiet { border-color: transparent; background: transparent; }\n.multica-btn-icon { width: var(--multica-control-h); padding: 0; }\n.multica-btn-icon svg { display: block; flex: none; }\n\n.multica-select-field { display: grid; gap: var(--multica-space-1); min-width: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-select { min-width: 0; }\n.multica-select-compact { min-height: 28px; padding-block: var(--multica-space-1); font-size: var(--multica-text-xs); }\n.multica-select-field-compact { gap: var(--multica-space-1); }\n.multica-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n.multica-field-error { color: var(--multica-danger); font-size: var(--multica-text-xs); }\n.multica-multi-field { display: grid; gap: var(--multica-space-2); min-width: 0; }\n.multica-multi-label { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-multi-trigger { justify-content: space-between; width: 100%; }\n.multica-multi-popover { position: fixed; z-index: var(--multica-z-popover); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); }\n.multica-multi-search { flex: none; margin: var(--multica-space-2); }\n.multica-multi-bulk { display: flex; flex: none; gap: var(--multica-space-2); padding: 0 var(--multica-space-2) var(--multica-space-2); border-bottom: 1px solid var(--multica-border); }\n.multica-multi-options { overflow: auto; padding: var(--multica-space-1); }\n.multica-multi-option { display: flex; align-items: center; gap: var(--multica-space-2); min-height: 34px; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); cursor: pointer; }\n.multica-multi-option:hover, .multica-multi-option[data-active="true"] { background: var(--multica-surface-hover); }\n.multica-multi-option[aria-selected="true"] { background: var(--multica-active); }\n.multica-multi-option[aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; }\n.multica-multi-option-check { flex: none; width: 14px; color: var(--multica-success-text); }\n.multica-multi-option-text { display: grid; min-width: 0; }\n.multica-multi-option-text small { color: var(--multica-text-muted); overflow-wrap: anywhere; }\n.multica-multi-chips { display: flex; flex-wrap: wrap; gap: var(--multica-space-1); }\n.multica-multi-chip { display: inline-flex; align-items: center; gap: var(--multica-space-1); max-width: 100%; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-surface-2); font-size: var(--multica-text-xs); }\n.multica-multi-chip button { border: 0; padding: 0 var(--multica-space-1); color: var(--multica-text-muted); background: transparent; }\n\n.multica-badge, .multica-status-badge, .multica-mode-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: var(--multica-space-1);\n  min-height: 22px;\n  border: 1px solid var(--multica-border);\n  border-radius: var(--multica-radius-pill);\n  padding: var(--multica-space-1) var(--multica-space-2);\n  color: var(--multica-text-muted);\n  background: var(--multica-badge-bg);\n  font-size: var(--multica-text-xs);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.multica-status-badge[data-status="online"], .multica-status-badge[data-run-status="completed"], .multica-badge-success { color: var(--multica-success-text); border-color: var(--multica-green-600); background: var(--multica-green-soft); }\n.multica-status-badge[data-status="offline"], .multica-status-badge[data-status="unavailable"], .multica-status-badge[data-run-status="failed"], .multica-badge-danger { color: var(--multica-danger); border-color: var(--multica-danger); background: var(--multica-red-soft); }\n.multica-status-badge[data-workload="working"], .multica-status-badge[data-run-status="running"], .multica-badge-warning { color: var(--multica-warning); }\n\n.multica-banner, .multica-notice, .multica-inline-error, .multica-inline-warning, .multica-form-error {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: var(--multica-space-3);\n  margin: var(--multica-space-2) 0;\n  border: 1px solid var(--multica-border);\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-2) var(--multica-space-3);\n  color: var(--multica-text);\n  background: var(--multica-surface-2);\n  font-size: var(--multica-text-xs);\n  overflow-wrap: anywhere;\n}\n.multica-banner > span, .multica-notice > div, .multica-notice > span { flex: 1; min-width: 0; }\n.multica-banner-error, .multica-inline-error, .multica-form-error { color: var(--multica-danger); border-color: var(--multica-danger); background: var(--multica-red-soft); }\n.multica-banner-warning, .multica-inline-warning { color: var(--multica-text); border-color: var(--multica-warning); background: var(--multica-amber-soft); }\n.multica-banner-success { color: var(--multica-success-text); border-color: var(--multica-green-600); background: var(--multica-green-soft); }\n\n.multica-empty-state, .multica-empty, .multica-detail-state, .multica-team-empty, .multica-inbox-detail-empty {\n  display: grid;\n  place-content: center;\n  justify-items: center;\n  gap: var(--multica-space-2);\n  min-height: 180px;\n  padding: var(--multica-space-6);\n  color: var(--multica-text-muted);\n  text-align: center;\n}\n.multica-empty-state h2, .multica-empty-state h3, .multica-empty h1, .multica-empty h2 { margin: 0; color: var(--multica-text); font-size: var(--multica-text-base); font-weight: 650; text-wrap: balance; }\n.multica-empty-state p, .multica-empty p { max-width: 56ch; margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); line-height: 1.6; }\n.multica-empty-icon, .multica-empty-state-icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--multica-text-muted); }\n\n/* Shell */\n.multica-header {\n  position: relative;\n  z-index: var(--multica-z-sticky);\n  display: flex;\n  flex: none;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: var(--multica-space-2);\n  min-height: 54px;\n  padding: var(--multica-space-2) var(--multica-space-4);\n  border-bottom: 1px solid var(--multica-border);\n  background: var(--multica-surface);\n}\n.multica-workspace-controls { display: flex; flex: none; align-items: center; gap: var(--multica-space-1); min-width: 0; }\n.multica-workspace-controls .multica-btn-icon { flex: none; }\n.multica-workspace { min-height: var(--multica-control-h); max-width: 210px; border-color: var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-surface); color: var(--multica-text); font-weight: 500; }\n.multica-top-nav, .multica-modes { display: flex; align-items: center; gap: var(--multica-space-1); max-width: 100%; overflow-x: auto; padding: 0; border: 0; background: transparent; scrollbar-width: none; }\n.multica-top-nav::-webkit-scrollbar, .multica-modes::-webkit-scrollbar { display: none; }\n.multica-top-nav-item, .multica-mode-pill {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: var(--multica-space-2);\n  min-height: 26px;\n  border: 1px solid transparent;\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-1) var(--multica-space-3);\n  color: var(--multica-text);\n  background: transparent;\n  font-size: var(--multica-text-xs);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.multica-top-nav-item:hover, .multica-mode-pill:hover { background: var(--multica-button-bg-hover); }\n.multica-top-nav-item[aria-pressed="true"], .multica-top-nav-item[aria-current="page"] { background: var(--multica-active); }\n.multica-top-nav-count, .multica-unread-badge { min-width: 18px; padding: 0 var(--multica-space-1); border-radius: var(--multica-radius-pill); color: var(--multica-on-accent); background: var(--multica-accent); font-size: var(--multica-text-xs); text-align: center; font-variant-numeric: tabular-nums; }\n.multica-header-actions { display: flex; align-items: center; gap: var(--multica-space-2); margin-left: auto; }\n.multica-header .multica-language-select { width: auto; min-width: 76px; min-height: var(--multica-control-h); padding: var(--multica-space-1) var(--multica-space-2); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); background: var(--multica-button-bg); color: var(--multica-text); }\n.multica-header .multica-btn-quiet, .multica-header .multica-btn-primary { min-height: var(--multica-control-h); }\n.multica-status-pill { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-height: var(--multica-control-h); padding: 0 var(--multica-space-2); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-pill); color: var(--multica-text-muted); background: var(--multica-surface); font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--multica-text-muted); }\n.multica-status-dot[data-state="ok"] { background: var(--multica-success-text); }\n\n.multica-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }\n.multica-main { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-team-tabs { display: flex; flex: none; align-items: center; gap: var(--multica-space-1); margin: var(--multica-space-3) var(--multica-space-5) 0; padding: 0; overflow-x: auto; border: 0; background: transparent; scrollbar-width: none; }\n.multica-team-tab { flex: none; min-height: 28px; border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-3); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); font-weight: 500; white-space: nowrap; }\n.multica-team-tab:hover { background: var(--multica-button-bg-hover); }\n.multica-team-tab[aria-selected="true"] { background: var(--multica-active); }\n.multica-about { display: grid; gap: var(--multica-space-3); padding: var(--multica-space-4); color: var(--multica-text-muted); }\n.multica-about p { margin: 0; }\n.multica-about p:last-child { color: var(--multica-text); }\n\n.multica-main > .multica-issue-surface, .multica-main > .multica-inbox-page, .multica-team-panel { flex: 1; min-height: 0; }\n.multica-team-panel:not([hidden]) { display: flex; flex-direction: column; }\n.multica-team-panel > .multica-team-page { flex: 1; }\n\n/* Issues */\n.multica-issue-surface { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }\n.multica-issue-surface.has-detail { grid-template-columns: minmax(320px, 0.8fr) minmax(480px, 1.2fr); }\n.multica-issue-list-panel, .multica-inbox-list-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-issue-toolbar, .multica-inbox-toolbar { position: relative; z-index: var(--multica-z-sticky); display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); min-height: 48px; padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-issue-toolbar > strong { font-size: var(--multica-text-base); font-weight: 650; }\n.multica-issue-toolbar > strong span { margin-left: var(--multica-space-1); color: var(--multica-text-muted); font-weight: 400; }\n.multica-issue-toolbar > div { display: flex; gap: var(--multica-space-1); margin-left: auto; padding: 0; border: 0; background: transparent; }\n.multica-issue-toolbar > div button { min-height: 26px; border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); }\n.multica-issue-toolbar button[aria-pressed="true"] { background: var(--multica-active); }\n.multica-issue-toolbar > .multica-btn-primary { margin-left: var(--multica-space-1); }\n.multica-issue-filters { display: grid; flex: none; grid-template-columns: minmax(180px, 1fr) repeat(3, minmax(112px, auto)); gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); overflow-x: auto; border-bottom: 1px solid var(--multica-border); background: var(--multica-bg); }\n.multica-issue-filters > * { min-width: 0; width: 100%; }\n.multica-issue-surface.has-detail .multica-issue-filters { grid-template-columns: minmax(96px, 1fr) repeat(3, minmax(88px, auto)); gap: var(--multica-space-1); padding-inline: var(--multica-space-2); }\n.multica-table-wrap { flex: 1; min-height: 0; overflow: auto; }\n.multica-issue-table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }\n.multica-issue-table th { position: sticky; top: 0; z-index: var(--multica-z-sticky); padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); color: var(--multica-text-muted); background: var(--multica-bg); font-size: var(--multica-text-xs); font-weight: 600; }\n.multica-issue-table td { padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); vertical-align: middle; }\n.multica-issue-table { table-layout: fixed; }\n.multica-issue-col-title { width: auto; }\n.multica-issue-col-status { width: 132px; }\n.multica-issue-col-priority { width: 100px; }\n.multica-issue-col-assignee { width: 136px; }\n.multica-issue-col-run { width: 116px; }\n.multica-issue-table td { white-space: nowrap; }\n.multica-issue-title-cell { min-width: 0; }\n.multica-latest-run { display: inline-flex; align-items: center; min-height: 26px; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-pill); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text-muted); background: var(--multica-badge-bg); font-size: var(--multica-text-xs); }\n.multica-latest-run[data-status="running"], .multica-latest-run[data-status="dispatched"] { color: var(--multica-warning); }\n.multica-latest-run[data-status="completed"] { color: var(--multica-success-text); }\n.multica-latest-run[data-status="failed"] { color: var(--multica-danger); }\n.multica-issue-table tbody tr:hover { background: var(--multica-surface-hover); }\n.multica-issue-link { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-width: 0; max-width: 100%; border: 0; padding: 0; color: var(--multica-text); background: transparent; text-align: left; font-weight: 600; white-space: nowrap; }\n.multica-issue-identifier { flex: none; color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-issue-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.multica-assignee-cell { display: block; min-width: 0; overflow: hidden; color: var(--multica-text-muted); font-size: var(--multica-text-xs); text-overflow: ellipsis; white-space: nowrap; }\n.multica-status-select { display: inline-flex; align-items: center; gap: var(--multica-space-1); min-width: 0; }\n.multica-status-select select { min-height: 28px; max-width: 150px; padding-block: var(--multica-space-1); }\n.multica-status-glyph { flex: none; color: var(--multica-status-todo); }\n.multica-status-glyph[data-status="in_progress"], .multica-status-glyph[data-status="blocked"] { color: var(--multica-status-active); }\n.multica-status-glyph[data-status="in_review"], .multica-status-glyph[data-status="done"] { color: var(--multica-status-done); }\n.multica-status-glyph[data-status="cancelled"] { color: var(--multica-status-error); }\n.multica-priority { display: inline-flex; align-items: center; gap: var(--multica-space-1); color: var(--multica-text-muted); }\n\n.multica-issue-compact { margin: 0; padding: 0; list-style: none; }\n.multica-issue-compact > li { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-3); border-bottom: 1px solid var(--multica-border); }\n.multica-issue-compact > li:hover { background: var(--multica-surface-hover); }\n.multica-issue-compact .multica-issue-link { align-items: baseline; flex-wrap: wrap; justify-self: start; }\n.multica-issue-compact :is(.multica-issue-identifier, .multica-issue-title-text, .multica-assignee-cell) { white-space: normal; overflow-wrap: anywhere; }\n.multica-issue-compact dl { display: flex; flex-wrap: wrap; gap: var(--multica-space-2) var(--multica-space-4); margin: 0; }\n.multica-issue-compact dl > div { display: grid; align-content: start; gap: var(--multica-space-1); min-width: 0; max-width: 100%; }\n.multica-issue-compact dt { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-issue-compact dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }\n.multica-issue-compact .multica-status-select { max-width: 100%; }\n\n.multica-board { display: flex; flex: 1; align-items: flex-start; gap: var(--multica-space-3); min-height: 0; padding: var(--multica-space-3) var(--multica-space-4); overflow-x: auto; }\n.multica-board-column { flex: 0 0 276px; max-height: 100%; overflow: auto; border: 0; border-radius: var(--multica-radius-1); background: var(--multica-surface-2); }\n.multica-board-column > header { display: flex; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); font-weight: 600; }\n.multica-board-column > header span { margin-left: auto; color: var(--multica-text-muted); font-variant-numeric: tabular-nums; }\n.multica-board-cards { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-2); }\n.multica-issue-card { border: 0; border-radius: var(--multica-radius-1); background: transparent; transition: background-color var(--multica-duration-fast) var(--multica-ease-out); }\n.multica-issue-card:hover { background: var(--multica-surface-hover); }\n.multica-issue-card > button { display: grid; gap: var(--multica-space-2); width: 100%; border: 0; border-radius: inherit; padding: var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; cursor: grab; }\n.multica-issue-card strong { overflow-wrap: anywhere; }\n.multica-card-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--multica-space-2); color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n\n.multica-issue-detail { min-width: 0; min-height: 0; overflow: auto; padding: var(--multica-space-4) var(--multica-space-5) var(--multica-space-6); border-left: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-detail-header { display: flex; align-items: center; gap: var(--multica-space-2); margin-bottom: var(--multica-space-3); }\n.multica-detail-header > span { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-detail-header > .multica-btn-danger { margin-left: auto; }\n.multica-issue-detail > h1 { margin: 0 0 var(--multica-space-3); color: var(--multica-text); font-size: var(--multica-text-lg); line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }\n.multica-property-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2) var(--multica-space-3); margin-bottom: var(--multica-space-4); padding-bottom: var(--multica-space-3); border-bottom: 1px solid var(--multica-border); }\n.multica-property-bar > label { display: inline-flex; align-items: center; gap: var(--multica-space-1); color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-description, .multica-detail-section, .multica-activity { padding: var(--multica-space-4) 0; border-top: 1px solid var(--multica-border); }\n.multica-description h2, .multica-detail-section h2, .multica-activity h2 { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); margin: 0 0 var(--multica-space-2); color: var(--multica-text); font-size: var(--multica-text-sm); }\n.multica-description h2 span, .multica-detail-section h2 span { color: var(--multica-text-muted); font-weight: 400; }\n.multica-description textarea { width: 100%; margin-bottom: var(--multica-space-2); }\n.multica-related-link { display: block; width: 100%; border: 0; padding: var(--multica-space-2) 0; color: var(--multica-accent); background: transparent; text-align: left; overflow-wrap: anywhere; }\n.multica-relation-row, .multica-attachment-row { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); min-height: 34px; }\n.multica-relation-row > button:last-child, .multica-attachment-row > button { border: 0; color: var(--multica-accent); background: transparent; }\n.multica-add-relation { display: flex; gap: var(--multica-space-2); margin-top: var(--multica-space-2); }\n.multica-add-relation select { flex: 1; min-width: 0; }\n.multica-relation-candidate { display: grid; flex: 1; gap: var(--multica-space-1); min-width: 0; }\n.multica-relation-candidate > input { width: 100%; }\n.multica-add-relation button, .multica-detail-section > button, .multica-subscription-row button { border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); }\n.multica-subscription-row { margin: var(--multica-space-2) 0; }\n.multica-markdown { max-width: 72ch; color: var(--multica-text); line-height: 1.65; overflow-wrap: anywhere; }\n.multica-markdown pre { max-width: 100%; overflow-x: auto; padding: var(--multica-space-2); border-radius: var(--multica-radius-1); background: var(--multica-surface-2); font-family: var(--multica-mono); }\n.multica-comment, .multica-process-entry { padding: var(--multica-space-3) 0; border-top: 1px solid var(--multica-border); }\n.multica-comment > header, .multica-process-entry > header { display: flex; align-items: center; gap: var(--multica-space-2); margin-bottom: var(--multica-space-2); }\n.multica-comment time, .multica-process-entry time { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-comment footer { display: flex; justify-content: flex-end; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-comment footer button, .multica-composer-tools button, .multica-reply-context button { border: 0; color: var(--multica-accent); background: transparent; }\n.multica-process-entry pre { color: var(--multica-text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-activity-kind { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 500; }\n.multica-comment-composer { margin-top: var(--multica-space-3); padding: var(--multica-space-3) 0; border-top: 1px solid var(--multica-border); background: transparent; }\n.multica-comment-composer textarea { width: 100%; background: var(--multica-input-bg); }\n.multica-composer-tools { display: flex; justify-content: space-between; gap: var(--multica-space-2); margin-bottom: var(--multica-space-2); }\n.multica-reply-context { display: flex; justify-content: space-between; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n\n/* Modal and forms */\n.multica-modal-backdrop { position: fixed; inset: 0; z-index: var(--multica-z-modal); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: var(--multica-space-4); background: var(--multica-mask); }\n.multica-modal { display: flex; flex-direction: column; width: min(680px, 100%); max-height: min(88vh, 880px); overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-modal); }\n.multica-modal-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--multica-space-3); padding: var(--multica-space-3) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); background: var(--multica-popover); }\n.multica-modal-header h2 { min-width: 0; margin: 0; font-size: var(--multica-text-base); overflow-wrap: anywhere; }\n.multica-modal-body { flex: 1; min-height: 0; overflow: auto; }\n.multica-modal-footer, .multica-form-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-top: 1px solid var(--multica-border); background: var(--multica-popover); }\n.multica-form { display: grid; gap: var(--multica-space-4); padding: var(--multica-space-4); }\n.multica-create-fields { display: grid; gap: var(--multica-space-4); min-inline-size: 0; margin: 0; border: 0; padding: 0; }\n.multica-form label { display: grid; gap: var(--multica-space-2); min-width: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-form input, .multica-form textarea, .multica-form select { width: 100%; color: var(--multica-text); font-size: var(--multica-text-sm); }\n.multica-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-3) var(--multica-space-4); align-items: start; }\n.multica-create-core-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.multica-agent-form .multica-form-grid > label { display: flex; flex-direction: column; align-items: stretch; gap: var(--multica-space-2); min-width: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-agent-form .multica-form-grid > label > input, .multica-agent-form .multica-form-grid > label > textarea, .multica-agent-form .multica-form-grid > label > select { width: 100%; min-width: 0; color: var(--multica-text); font-size: var(--multica-text-sm); }\n.multica-form-wide { grid-column: 1 / -1; min-width: 0; }\n.multica-label-field { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); border: 0; padding: 0; }\n.multica-label-field label, .multica-checkbox, .multica-checkbox-label { display: inline-flex; align-items: center; gap: var(--multica-space-2); }\n.multica-label-field input, .multica-checkbox input, .multica-checkbox-label input { width: auto; min-height: 0; }\n.multica-delete-confirm { padding: var(--multica-space-4); }\n.multica-delete-confirm p { margin-top: 0; color: var(--multica-text-muted); }\n.multica-snooze-menu { position: relative; z-index: var(--multica-z-popover); display: grid; gap: var(--multica-space-2); margin: var(--multica-space-2) var(--multica-space-3); padding: var(--multica-space-2); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); }\n.multica-snooze-menu button { min-height: 34px; border: 0; border-radius: var(--multica-radius-1); padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-snooze-menu button:hover { background: var(--multica-button-bg-hover); }\n.multica-snooze-menu label { display: grid; gap: var(--multica-space-1); color: var(--multica-text-muted); }\n.multica-preferences { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-4); }\n.multica-preferences label { display: flex; align-items: center; gap: var(--multica-space-2); }\n.multica-preference-row small { margin-left: auto; color: var(--multica-text-muted); }\n\n/* Inbox */\n.multica-main > .multica-inbox-page { display: grid; }\n.multica-inbox-page { position: relative; min-height: 0; overflow: hidden; }\n.multica-inbox-page.has-detail { grid-template-columns: minmax(300px, 0.78fr) minmax(480px, 1.22fr); }\n.multica-inbox-tabs { display: flex; flex: none; gap: var(--multica-space-1); margin-right: auto; padding: 0; border: 0; background: transparent; }\n.multica-inbox-tabs button { min-height: 26px; border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-inbox-tabs button[aria-selected="true"] { background: var(--multica-active); }\n.multica-inbox-filterbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-filters { display: flex; flex: 1 1 360px; flex-wrap: nowrap; align-items: center; gap: var(--multica-space-2); min-width: 0; padding: var(--multica-space-2) var(--multica-space-3); overflow-x: auto; }\n.multica-inbox-filters select { min-width: 112px; max-width: 180px; flex: 1 1 120px; }\n.multica-inbox-filters button, .multica-inbox-bulk-actions button { border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-inbox-bulk-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); margin-left: auto; padding: 0 var(--multica-space-3) var(--multica-space-2); }\n.multica-inbox-list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }\n.multica-inbox-load-more { display: flex; flex: none; justify-content: center; padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--multica-space-2); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-row:hover, .multica-inbox-row:has([aria-current="true"]) { background: var(--multica-surface-hover); }\n.multica-inbox-open { display: grid; gap: var(--multica-space-1); min-width: 0; border: 0; padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-inbox-row-top { display: flex; align-items: center; gap: var(--multica-space-2); color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-variant-numeric: tabular-nums; }\n.multica-inbox-row-top time { margin-left: auto; }\n.multica-unread-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--multica-success-text); }\n.multica-inbox-row[data-read="true"] .multica-unread-dot { visibility: hidden; }\n.multica-inbox-row[data-severity="action_required"] .multica-unread-dot { background: var(--multica-danger); }\n.multica-inbox-open strong, .multica-inbox-summary, .multica-inbox-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.multica-inbox-summary, .multica-inbox-meta { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-row-action { margin-right: var(--multica-space-2); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text-muted); background: var(--multica-button-bg); font-size: var(--multica-text-xs); }\n.multica-inbox-detail { min-width: 0; min-height: 0; overflow: auto; border-left: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-detail .multica-issue-detail { border-left: 0; overflow: visible; }\n.multica-inbox-triage { position: sticky; top: 0; z-index: var(--multica-z-popover); display: flex; flex-wrap: nowrap; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-3); overflow-x: auto; border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-triage button { min-height: 30px; border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-undo-toast { position: fixed; left: 50%; bottom: 20px; z-index: var(--multica-z-toast); display: flex; align-items: center; gap: var(--multica-space-3); max-width: calc(100vw - 32px); padding: var(--multica-space-2) var(--multica-space-3); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-toast); transform: translateX(-50%); }\n.multica-undo-toast button { border: 0; color: var(--multica-success-text); background: transparent; font-weight: 600; }\n\n/* Runs */\n.multica-section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); }\n.multica-section-heading > button { border: 0; color: var(--multica-accent); background: transparent; font-weight: 600; }\n.multica-execution-actions { display: inline-flex; align-items: center; gap: var(--multica-space-2); }\n\n.multica-run-list, .multica-run-history { border-top: 1px solid var(--multica-border); }\n.multica-run-row { display: flex; align-items: center; gap: var(--multica-space-2); border-bottom: 1px solid var(--multica-border); }\n.multica-run-row:hover, .multica-run-history-row:hover { background: var(--multica-surface-hover); }\n.multica-run-open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--multica-space-2); width: 100%; min-height: 38px; border: 0; padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-run-status { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 600; }\n.multica-run-status[data-status="running"], .multica-run-status[data-status="dispatched"] { color: var(--multica-warning); }\n.multica-run-status[data-status="completed"] { color: var(--multica-success-text); }\n.multica-run-status[data-status="failed"] { color: var(--multica-danger); }\n.multica-run-time { margin-left: auto; font-variant-numeric: tabular-nums; }\n.multica-runs-dialog { min-height: 0; overflow: auto; padding: var(--multica-space-3); }\n.multica-run-history-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto; align-items: center; gap: var(--multica-space-2); width: 100%; min-height: 40px; border: 0; border-bottom: 1px solid var(--multica-border); padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-modal:has(.multica-transcript) { width: min(1120px, 100%); height: min(90vh, 920px); max-height: min(90vh, 920px); }\n.multica-modal-body:has(> .multica-transcript), .multica-modal:has(.multica-transcript) > .multica-transcript { flex: 1; min-height: 0; }\n.multica-transcript { display: flex; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-run-header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); }\n.multica-run-header .multica-run-time { margin-left: auto; }\n.multica-run-facts { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-2) var(--multica-space-5); margin: 0; padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); font-size: var(--multica-text-xs); }\n.multica-run-facts div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--multica-space-2); min-width: 0; }\n.multica-run-facts dt { color: var(--multica-text-muted); }\n.multica-run-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }\n.multica-run-facts .multica-run-error { grid-column: 1 / -1; color: var(--multica-danger); }\n.multica-inline-confirm { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface-2); }\n.multica-inline-confirm span { flex: 1; min-width: 180px; }\n.multica-inline-confirm button { min-height: 30px; border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); }\n.multica-transcript-toolbar { display: flex; flex: none; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); }\n.multica-transcript-toolbar input { min-width: 0; flex: 1; }\n.multica-transcript-toolbar button { min-height: 30px; border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); white-space: nowrap; }\n.multica-transcript-toolbar button[aria-pressed="true"] { background: var(--multica-active); }\n.multica-transcript-toolbar span { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-variant-numeric: tabular-nums; }\n.multica-transcript-layout { position: relative; flex: 1; min-height: 0; }\n.multica-transcript-scroll { height: 100%; overflow: auto; overscroll-behavior: contain; }\n.multica-transcript-row { border-bottom: 1px solid var(--multica-border); }\n.multica-transcript-row > button { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--multica-space-3); width: 100%; min-height: 38px; border: 0; padding: var(--multica-space-2) var(--multica-space-4); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-transcript-row > button:hover, .multica-transcript-row > button[aria-expanded="true"] { background: var(--multica-surface-hover); }\n.multica-event-label { font-weight: 600; }\n.multica-event-summary { min-width: 0; overflow: hidden; color: var(--multica-text-muted); text-overflow: ellipsis; white-space: nowrap; }\n.multica-transcript-row time { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-variant-numeric: tabular-nums; }\n.multica-transcript-details { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); background: var(--multica-surface-2); }\n.multica-transcript-details h3 { margin: 0; font-size: var(--multica-text-xs); }\n.multica-transcript-details pre { max-height: 280px; margin: 0; overflow: auto; color: var(--multica-text); font-family: var(--multica-mono); font-size: var(--multica-text-xs); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-jump-latest { position: absolute; left: 50%; bottom: 12px; border: 1px solid var(--multica-accent); border-radius: var(--multica-radius-1); padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); transform: translateX(-50%); }\n.multica-transcript-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--multica-space-3); padding: var(--multica-space-2) var(--multica-space-4); border-top: 1px solid var(--multica-border); color: var(--multica-text-muted); background: var(--multica-popover); font-size: var(--multica-text-xs); }\n.multica-transcript-footer button { border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); }\n\n/* Team */\n.multica-team-page { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-team-page-header, .multica-agent-detail-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: var(--multica-space-4); padding: var(--multica-space-4) var(--multica-space-5) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-team-page-header h1, .multica-agent-detail-header h1 { margin: 0; font-size: var(--multica-text-lg); line-height: 1.3; }\n.multica-team-page-header p, .multica-agent-detail-header p { max-width: 72ch; margin: var(--multica-space-1) 0 0; color: var(--multica-text-muted); overflow-wrap: anywhere; }\n.multica-team-split { display: grid; flex: 1; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }\n.multica-team-sidebar { min-width: 0; min-height: 0; overflow: auto; border-right: 1px solid var(--multica-border); background: var(--multica-bg); }\n.multica-team-content { min-width: 0; min-height: 0; overflow: auto; background: var(--multica-surface); }\n.multica-team-list-tools { position: sticky; top: 0; z-index: var(--multica-z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--multica-space-2); padding: var(--multica-space-2); border-bottom: 1px solid var(--multica-border); background: var(--multica-bg); }\n.multica-team-list { display: grid; }\n.multica-team-list-row { display: grid; gap: var(--multica-space-1); width: calc(100% - 8px); min-width: 0; margin: var(--multica-space-1); border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-team-list-row:hover { background: var(--multica-surface-hover); }\n.multica-team-list-row[aria-pressed="true"] { background: var(--multica-active); }\n.multica-team-list-row strong, .multica-team-list-row span, .multica-team-list-row small { min-width: 0; overflow-wrap: anywhere; }\n.multica-team-list-row span, .multica-team-list-row small { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-team-detail, .multica-agent-form { min-width: 0; }\n.multica-agent-badges, .multica-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); }\n.multica-detail-actions { flex: none; padding: 0 var(--multica-space-5) var(--multica-space-2); }\n.multica-team-page-header .multica-detail-actions { padding: 0; }\n.multica-detail-actions button:not(.multica-btn), .multica-form-footer button:not(.multica-btn), .multica-team-page-header > button:not(.multica-btn), .multica-member-card button:not(.multica-btn) { min-height: var(--multica-control-h); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); font-size: var(--multica-text-sm); }\n.multica-team-section { display: grid; gap: var(--multica-space-2); margin: 0 var(--multica-space-5); padding: var(--multica-space-4) 0; border-bottom: 1px solid var(--multica-border); }\n.multica-team-section h2, .multica-install-help h2 { margin: 0; font-size: var(--multica-text-sm); }\n.multica-team-section p { margin: 0; color: var(--multica-text-muted); }\n.multica-property-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-3) var(--multica-space-5); margin: 0; }\n.multica-property-grid div { display: grid; min-width: 0; gap: var(--multica-space-1); }\n.multica-property-grid dt { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-property-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }\n.multica-capability-list, .multica-model-list, .multica-env-list, .multica-run-summary-list { display: grid; gap: var(--multica-space-2); margin: 0; padding: 0; list-style: none; }\n.multica-capability-list li { display: flex; justify-content: space-between; gap: var(--multica-space-3); }\n.multica-env-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-2); }\n.multica-run-summary-list li { display: flex; align-items: flex-start; gap: var(--multica-space-2); }\n.multica-run-summary-list li > div { display: grid; min-width: 0; }\n.multica-run-summary-list strong { overflow-wrap: anywhere; }\n.multica-run-summary-list small { color: var(--multica-text-muted); }\n.multica-install-help { margin: var(--multica-space-5); border-top: 1px solid var(--multica-border); padding: var(--multica-space-4) 0; background: transparent; }\n.multica-field-help { font-size: var(--multica-text-xs); }\n.multica-form-footer { position: sticky; bottom: 0; z-index: var(--multica-z-sticky); }\n.multica-agent-form .multica-form-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); margin: 0 var(--multica-space-5); padding: var(--multica-space-3) 0 var(--multica-space-4); border-top: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-member-list { display: grid; gap: var(--multica-space-4); width: 100%; max-width: 1100px; padding: var(--multica-space-5); }\n.multica-member-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--multica-space-4); max-width: none; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-4); background: var(--multica-card-bg); }\n.multica-member-guide { display: grid; gap: var(--multica-space-3); border-top: 1px solid var(--multica-border); padding: var(--multica-space-4) 0; background: transparent; }\n.multica-member-guide h2 { margin: 0; font-size: var(--multica-text-sm); }\n.multica-member-guide p, .multica-member-guide ol { margin: 0; color: var(--multica-text-muted); line-height: 1.65; }\n.multica-member-guide ol { padding-left: var(--multica-space-6); }\n.multica-member-guide .multica-detail-actions { padding: 0; }\n.multica-member-boundary { background: transparent; }\n.multica-member-card h2, .multica-member-card p { margin: 0; }\n.multica-member-card p { color: var(--multica-text-muted); }\n.multica-member-card .multica-property-grid { grid-column: 1 / -1; margin-top: var(--multica-space-2); }\n.multica-member-avatar { display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--multica-radius-1); color: var(--multica-success-text); background: var(--multica-green-soft); font-weight: 650; }\n.multica-squad-member-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-2); }\n.multica-squad-member-options label { display: flex; align-items: center; gap: var(--multica-space-2); min-height: 36px; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-2); }\n.multica-squad-member-options input { width: auto; min-height: 0; }\n\n.multica-runtime-row-title { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); }\n.multica-model-chips { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); }\n.multica-model-chips code { max-width: 100%; padding: var(--multica-space-1) var(--multica-space-2); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-surface-2); font-size: var(--multica-text-xs); overflow: hidden; text-overflow: ellipsis; }\n.multica-table-muted { color: var(--multica-text-muted); }\n.multica-model-field { display: grid; gap: var(--multica-space-2); min-width: 0; }\n.multica-model-label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-model-label-row button { min-height: 26px; padding-block: var(--multica-space-1); font-size: var(--multica-text-xs); }\n.multica-model-label { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-model-field > select { width: 100%; }\n.multica-model-picker { position: relative; display: flex; min-width: 0; }\n.multica-model-option-text { display: grid; gap: var(--multica-space-1); min-width: 0; }\n.multica-model-option-text small { color: var(--multica-text-muted); font-size: var(--multica-text-xs); overflow-wrap: anywhere; }\n\n.multica-model-trigger > svg:last-child { margin-left: auto; flex: none; }\n.multica-model-trigger-id { color: var(--multica-text-muted); font-size: var(--multica-text-xs); overflow: hidden; text-overflow: ellipsis; max-width: 140px; }\n.multica-model-catalog-note { margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n\n.multica-model-picker .multica-model-trigger { flex: 1; width: 100%; max-width: none; }\n.multica-model-trigger span { overflow: hidden; text-overflow: ellipsis; }\n.multica-model-popover { position: fixed; display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); }\n.multica-model-search { margin: var(--multica-space-2); }\n.multica-model-options { overflow: auto; padding: var(--multica-space-1) var(--multica-space-2) var(--multica-space-2); }\n.multica-model-group { padding: var(--multica-space-2) var(--multica-space-2) var(--multica-space-1); color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 600; }\n.multica-model-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--multica-space-2); border: 0; border-radius: var(--multica-radius-1); padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-model-option:hover, .multica-model-option[data-active="true"] { background: var(--multica-surface-hover); }\n.multica-model-option[aria-selected="true"] { background: var(--multica-active); }\n\n.multica-tool-view { display: flex; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-1) 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-tool-view strong { color: var(--multica-text); }\n.multica-tool-view[data-status="failed"] { color: var(--multica-danger); }\n\n/* Responsive and motion */\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-issue-surface.has-detail { grid-template-columns: minmax(300px, 0.85fr) minmax(420px, 1.15fr); }\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-inbox-page.has-detail { grid-template-columns: minmax(270px, 0.8fr) minmax(420px, 1.2fr); }\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-issue-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-team-split { grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); }\n\n.multica-plugin[data-layout="narrow"], .multica-plugin[data-layout="compact"] {\n  --multica-control-h: 40px;\n}\n.multica-plugin[data-layout="narrow"] .multica-header .multica-top-nav, .multica-plugin[data-layout="compact"] .multica-header .multica-top-nav { order: 10; flex-basis: 100%; justify-content: space-between; }\n.multica-plugin[data-layout="narrow"] .multica-header-actions, .multica-plugin[data-layout="compact"] .multica-header-actions { margin-left: auto; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header-actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }\n.multica-plugin[data-layout="narrow"] .multica-issue-surface.has-detail, .multica-plugin[data-layout="compact"] .multica-issue-surface.has-detail,\n.multica-plugin[data-layout="narrow"] .multica-inbox-page.has-detail, .multica-plugin[data-layout="compact"] .multica-inbox-page.has-detail { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin[data-layout="narrow"] .multica-issue-surface.has-detail .multica-issue-list-panel, .multica-plugin[data-layout="compact"] .multica-issue-surface.has-detail .multica-issue-list-panel,\n.multica-plugin[data-layout="narrow"] .multica-inbox-page.has-detail .multica-inbox-list-panel, .multica-plugin[data-layout="compact"] .multica-inbox-page.has-detail .multica-inbox-list-panel { display: none; }\n.multica-plugin[data-layout="narrow"] .multica-issue-detail, .multica-plugin[data-layout="compact"] .multica-issue-detail { border-left: 0; }\n.multica-plugin[data-layout="narrow"] .multica-inbox-detail, .multica-plugin[data-layout="compact"] .multica-inbox-detail { border-left: 0; }\n\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-team-split { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); }\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-property-grid { grid-template-columns: minmax(0, 1fr); }\n\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header { padding: var(--multica-space-2) var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-workspace { max-width: 140px; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) :is(.multica-issue-toolbar, .multica-inbox-toolbar) { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-issue-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-issue-detail { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-tabs { margin-inline: var(--multica-space-3); }\n.multica-plugin[data-layout="narrow"] .multica-team-split, .multica-plugin[data-layout="compact"] .multica-team-split { grid-template-columns: minmax(0, 1fr); overflow: auto; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-sidebar { max-height: 240px; border-right: 0; border-bottom: 1px solid var(--multica-border); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-content { overflow: visible; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) :is(.multica-team-page-header, .multica-agent-detail-header) { padding: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-detail-actions { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-section { margin-inline: var(--multica-space-3); }\n.multica-plugin[data-layout="narrow"] .multica-form-grid, .multica-plugin[data-layout="compact"] .multica-form-grid,\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-squad-member-options { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-form-wide { grid-column: auto; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-member-list { padding: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-history-row { grid-template-columns: auto minmax(0, 1fr); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-history-row > :is(:nth-child(3), :nth-child(4)) { display: none; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-facts { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-row > button { grid-template-columns: minmax(64px, auto) minmax(0, 1fr); padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-row time { display: none; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-toolbar { flex-wrap: wrap; padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-toolbar input { flex-basis: 100%; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-about { padding: var(--multica-space-3); }\n.multica-modal-backdrop[data-layout="compact"]:has(> .multica-modal:not([data-size="confirm"])) { padding: 0; }\n.multica-modal-backdrop[data-layout="compact"] > .multica-modal:not([data-size="confirm"]) { width: 100%; height: 100%; max-height: 100%; border: 0; border-radius: initial; }\n.multica-modal-backdrop[data-layout="compact"] > .multica-modal[data-size="confirm"] { max-height: calc(100vh - var(--multica-space-8)); max-height: calc(100dvh - var(--multica-space-8)); }\n.multica-modal-footer { flex-wrap: wrap; }\n.multica-description-actions { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); }\n\n.multica-plugin[data-layout="compact"] .multica-workspace { max-width: 92px; }\n.multica-plugin[data-layout="compact"] .multica-return-to-chat { padding-inline: var(--multica-space-2); }\n.multica-plugin[data-layout="compact"] .multica-header .multica-language-select { min-width: 70px; padding-inline: var(--multica-space-2); }\n\n.multica-plugin[data-layout="compact"] .multica-header-actions { gap: var(--multica-space-1); }\n.multica-plugin[data-layout="compact"] .multica-header-actions .multica-btn-quiet { padding-inline: var(--multica-space-2); }\n.multica-plugin[data-layout="compact"] .multica-top-nav { justify-content: space-between; }\n.multica-plugin[data-layout="compact"] .multica-top-nav-item { flex: 1; padding-inline: var(--multica-space-2); }\n.multica-plugin[data-layout="compact"] .multica-issue-filters { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin[data-layout="compact"] .multica-property-bar > label { flex-wrap: wrap; }\n.multica-plugin[data-layout="compact"] .multica-add-relation { flex-direction: column; }\n.multica-plugin[data-layout="compact"] .multica-inbox-triage { position: static; }\n.multica-plugin[data-layout="compact"] .multica-inbox-triage button { flex: 1 1 auto; white-space: normal; }\n.multica-plugin[data-layout="compact"] .multica-property-grid { grid-template-columns: minmax(0, 1fr); }\n\nbody:has(.multica-plugin[data-layout="compact"]) .multica-undo-toast { bottom: 10px; border-radius: var(--multica-radius-1); }\n\n@media (pointer: coarse) {\n  .multica-plugin button, .multica-plugin select, .multica-plugin input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--multica-control-h-touch); }\n  .multica-top-nav-item, .multica-team-tab { min-height: var(--multica-control-h-touch); }\n  .multica-btn-icon { width: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); padding: 0; }\n}\n\n.multica-btn-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: multica-spin 800ms linear infinite; }\n.multica-notice-title { display: block; margin-bottom: var(--multica-space-1); color: var(--multica-text); font-size: var(--multica-text-xs); }\n.multica-notice-body { color: inherit; }\n.multica-notice-actions { display: flex; flex: none; align-items: center; gap: var(--multica-space-2); }\n.multica-modal-confirm { width: min(460px, 100%); }\n.multica-modal-wide { width: min(960px, 100%); }\n\n/* Keep smaller text for metadata or densely packed table controls, not common actions. */\n.multica-plugin :is(.multica-top-nav-item, .multica-team-tab, .multica-issue-toolbar > div button, .multica-inbox-tabs button, .multica-inbox-filters button, .multica-inbox-bulk-actions button, .multica-row-action, .multica-inbox-triage button, .multica-detail-actions button, .multica-form-footer button, .multica-team-page-header > button, .multica-member-card button, .multica-model-label-row button, .multica-inbox-filters select, .multica-team-list-tools select) { font-size: var(--multica-text-sm); }\n.multica-plugin[data-layout="compact"] :is(textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"]),\nbody:has(.multica-plugin[data-layout="compact"]) :is(.multica-multi-search, .multica-model-search) { font-size: var(--multica-text-base); }\n.multica-status-pill[data-state="error"] { border-radius: var(--multica-radius-1); color: var(--multica-danger); }\n.multica-status-pill[data-state="error"]:hover { background: var(--multica-surface-hover); }\n\n@keyframes multica-spin { to { transform: rotate(360deg); } }\n\n@media (prefers-reduced-motion: reduce) {\n  .multica-plugin *, .multica-plugin *::before, .multica-plugin *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }\n}\n';
+var styles_default = '/* Design tokens */\n.multica-plugin,\n.multica-popover,\n.multica-multi-popover,\n.multica-model-popover {\n  --multica-neutral-0: #ffffff;\n  --multica-neutral-200: var(--multica-dark-muted);\n  --multica-neutral-600: #5a6678;\n  --multica-shadow-soft: rgba(15, 23, 42, 0.16);\n  --multica-dark-0: #0b0f17;\n  --multica-dark-50: #141a26;\n  --multica-dark-100: rgba(255, 255, 255, 0.08);\n  --multica-dark-200: rgba(148, 163, 184, 0.18);\n  --multica-dark-text: #eef3fa;\n  --multica-dark-muted: #a3b0c0;\n  --multica-mint-400: #5ef2c0;\n  --multica-green-600: #0b7a5c;\n  --multica-amber-700: #b45309;\n  --multica-red-600: #dc2626;\n  --multica-red-soft: rgba(220, 38, 38, 0.1);\n  --multica-amber-soft: rgba(180, 83, 9, 0.12);\n  --multica-green-soft: rgba(13, 155, 118, 0.1);\n  --multica-active-soft: rgba(13, 155, 118, 0.12);\n  --multica-hover-soft: rgba(15, 23, 42, 0.06);\n  --multica-mask-soft: rgba(15, 23, 42, 0.36);\n  --multica-space-1: 4px;\n  --multica-space-2: 8px;\n  --multica-space-3: 12px;\n  --multica-space-4: 16px;\n  --multica-space-5: 20px;\n  --multica-space-6: 24px;\n  --multica-space-8: 32px;\n  --multica-space-10: 40px;\n  --multica-space-12: 48px;\n  --multica-radius-sm: 4px;\n  --multica-page-inset: var(--multica-space-5);\n  --multica-list-inset: var(--multica-space-4);\n  --multica-radius-1: 8px;\n\n  --multica-radius-pill: 999px;\n  --multica-text-xs: 12px;\n  --multica-text-sm: 14px;\n  --multica-text-base: 16px;\n  --multica-text-lg: 20px;\n  --multica-text-xl: 24px;\n  --multica-control-h-sm: 28px;\n  --multica-control-h: 32px;\n  --multica-control-h-lg: 36px;\n  --multica-control-h-touch: 44px;\n  --multica-duration-fast: 120ms;\n  --multica-duration-normal: 150ms;\n  --multica-duration-slow: 200ms;\n  --multica-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);\n  --multica-font: inherit;\n  --multica-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;\n  --multica-bg: var(--dsw-alias-bg-base, var(--multica-neutral-0));\n  --multica-surface: var(--dsw-alias-bg-layer-1, var(--multica-neutral-0));\n  --multica-surface-2: var(--dsw-alias-bg-layer-2, var(--multica-hover-soft));\n  --multica-surface-hover: var(--dsw-alias-interactive-bg-hover, var(--multica-hover-soft));\n  --multica-popover: var(--dsw-alias-bg-layer-2, var(--multica-neutral-0));\n  --multica-border: var(--dsw-alias-border-l1, var(--multica-neutral-200));\n  --multica-control-border: var(--dsw-alias-border-l2, var(--multica-neutral-200));\n  --multica-text: var(--dsw-alias-label-primary, var(--multica-dark-0));\n  --multica-text-muted: var(--dsw-alias-label-secondary, var(--multica-neutral-600));\n  --multica-accent: var(--dsw-alias-interactive-border-focus, var(--multica-green-600));\n  --multica-focus: var(--dsw-alias-interactive-border-focus, var(--multica-green-600));\n  --multica-accent-text: #096b52;\n  --multica-warning-text: #92400e;\n  --multica-danger-text: #b91c1c;\n  --multica-active: var(--dsw-alias-interactive-bg-active, var(--multica-active-soft));\n  --multica-on-accent: var(--dsw-alias-label-on-accent, var(--multica-neutral-0));\n  --multica-success-text: var(--multica-accent-text);\n  --multica-warning: var(--dsw-alias-state-warning-primary, var(--multica-amber-700));\n  --multica-danger: var(--dsw-alias-state-error-primary, var(--multica-red-600));\n  --multica-mask: var(--dsw-alias-bg-mask-1, var(--multica-mask-soft));\n  --multica-shadow-pop: 0 4px 16px var(--multica-shadow-soft);\n  --multica-shadow-modal: 0 8px 24px var(--multica-shadow-soft);\n  --multica-modal-inset-x: var(--multica-space-4);\n  --multica-shadow-toast: 0 4px 12px var(--multica-shadow-soft);\n  --multica-button-bg: var(--multica-surface);\n  --multica-button-bg-hover: var(--multica-surface-hover);\n  --multica-button-bg-active: var(--multica-active);\n  --multica-button-text: var(--multica-text);\n  --multica-button-border: var(--multica-control-border);\n  --multica-input-bg: var(--multica-surface);\n  --multica-input-border: var(--multica-control-border);\n  --multica-card-bg: var(--multica-surface);\n  --multica-badge-bg: var(--multica-surface-2);\n  --multica-status-backlog: var(--multica-text-muted);\n  --multica-status-todo: var(--multica-text-muted);\n  --multica-status-active: var(--multica-warning);\n  --multica-status-review: var(--multica-success-text);\n  --multica-status-done: var(--multica-success-text);\n  --multica-status-error: var(--multica-danger);\n  --multica-z-sticky: 20;\n  --multica-z-modal: 1200;\n  --multica-z-toast: 1300;\n  --multica-z-popover: 1400;\n}\n\n.multica-plugin {\n  height: 100%;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n  color: var(--multica-text);\n  background: var(--multica-bg);\n  font-family: var(--multica-font);\n  font-size: var(--multica-text-sm);\n  line-height: 1.5;\n  color-scheme: light;\n  accent-color: var(--multica-accent);\n  caret-color: var(--multica-accent);\n  scrollbar-color: var(--multica-text-muted) var(--multica-surface);\n}\n\nbody[data-ds-dark-theme] .multica-plugin,\nbody[data-ds-dark-theme] .multica-popover,\nbody[data-ds-dark-theme] .multica-multi-popover,\nbody[data-ds-dark-theme] .multica-model-popover,\n:root[data-theme="dark"] :is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover),\n.dark :is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) {\n  --multica-bg: var(--dsw-alias-bg-base, var(--multica-dark-0));\n  --multica-surface: var(--dsw-alias-bg-layer-1, var(--multica-dark-50));\n  --multica-surface-2: var(--dsw-alias-bg-layer-2, var(--multica-dark-100));\n  --multica-popover: var(--dsw-alias-bg-layer-2, var(--multica-dark-50));\n  --multica-border: var(--dsw-alias-border-l1, var(--multica-dark-200));\n  --multica-text: var(--dsw-alias-label-primary, var(--multica-dark-text));\n  --multica-text-muted: var(--dsw-alias-label-secondary, var(--multica-dark-muted));\n  --multica-danger: var(--dsw-alias-state-error-primary, #f87171);\n  --multica-warning: var(--dsw-alias-state-warning-primary, #f59e0b);\n  --multica-hover-soft: var(--multica-dark-100);\n  --multica-active-soft: var(--multica-dark-100);\n  --multica-red-soft: rgba(248, 113, 113, 0.14);\n  --multica-amber-soft: rgba(251, 191, 36, 0.14);\n  --multica-green-soft: rgba(94, 242, 192, 0.12);\n  --multica-control-border: var(--dsw-alias-border-l2, var(--multica-dark-200));\n  --multica-focus: var(--dsw-alias-interactive-border-focus, var(--multica-mint-400));\n  --multica-success-text: var(--multica-mint-400);\n  --multica-accent-text: var(--multica-mint-400);\n  --multica-warning-text: #fbbf24;\n  --multica-danger-text: #fca5a5;\n  --multica-shadow-soft: rgba(0, 0, 0, 0.24);\n  color-scheme: dark;\n}\n\n/* Components */\n:is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) *, :is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) *::before, :is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) *::after { box-sizing: border-box; }\n.multica-plugin ::selection { color: var(--multica-text); background: var(--multica-active); }\n:is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) :is(button, input, textarea, select) { font: inherit; }\n:is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) button { cursor: pointer; }\n.multica-plugin button:disabled { cursor: not-allowed; opacity: 0.48; }\n:is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) :is(button, input, textarea, select):focus-visible { outline: 2px solid var(--multica-focus); outline-offset: 2px; }\n.multica-plugin input:not([type="checkbox"]):not([type="radio"]), .multica-plugin textarea, .multica-multi-search, .multica-model-search {\n  max-width: 100%;\n  min-height: var(--multica-control-h);\n  border: 1px solid var(--multica-input-border);\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-1) var(--multica-space-2);\n  color: var(--multica-text);\n  background: var(--multica-input-bg);\n  font-size: var(--multica-text-sm);\n}\n.multica-plugin input::placeholder, .multica-plugin textarea::placeholder { color: var(--multica-text-muted); opacity: 1; }\n.multica-plugin textarea { resize: vertical; }\n.multica-plugin input[type="checkbox"], .multica-plugin input[type="radio"] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--multica-accent); }\n\n.multica-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: var(--multica-space-1);\n  height: var(--multica-control-h);\n  min-height: var(--multica-control-h);\n  max-width: 100%;\n  border: 1px solid var(--multica-button-border);\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-1) var(--multica-space-3);\n  background: var(--multica-button-bg);\n  color: var(--multica-button-text);\n  font-size: var(--multica-text-sm);\n  font-weight: 500;\n  line-height: 1.25;\n  white-space: nowrap;\n  transition: background-color var(--multica-duration-fast) var(--multica-ease-out), border-color var(--multica-duration-fast) var(--multica-ease-out), color var(--multica-duration-fast) var(--multica-ease-out), transform var(--multica-duration-fast) var(--multica-ease-out);\n}\n.multica-btn-sm { height: var(--multica-control-h-sm); min-height: var(--multica-control-h-sm); padding: var(--multica-space-1) var(--multica-space-2); font-size: var(--multica-text-xs); }\n.multica-btn-md { height: var(--multica-control-h); min-height: var(--multica-control-h); font-size: var(--multica-text-sm); }\n.multica-btn-lg { height: var(--multica-control-h-lg); min-height: var(--multica-control-h-lg); font-size: var(--multica-text-sm); }\n.multica-btn:hover:not(:disabled) { background: var(--multica-button-bg-hover); }\n.multica-btn:active:not(:disabled) { transform: scale(0.98); }\n.multica-btn-primary, .multica-btn-primary:hover:not(:disabled) { border-color: var(--multica-accent); background: var(--multica-accent); color: var(--multica-on-accent); font-weight: 600; }\n.multica-btn-danger { color: var(--multica-danger-text); border-color: var(--multica-danger); background: var(--multica-red-soft); }\n.multica-btn-quiet { border-color: transparent; background: transparent; }\n.multica-btn-icon { width: var(--multica-control-h); padding: 0; }\n.multica-btn-icon svg { display: block; flex: none; }\n\n.multica-select-field { display: flex; flex-direction: column; gap: var(--multica-space-1); min-width: 0; }\n.multica-select-field-compact { gap: var(--multica-space-1); }\n.multica-select-control { position: relative; display: block; width: 100%; min-width: 0; }\n.multica-select-control > .multica-select {\n  box-sizing: border-box;\n  width: 100%;\n  min-width: 0;\n  max-width: 100%;\n  height: var(--multica-control-h);\n  min-height: 0;\n  margin: 0;\n  border: 1px solid var(--multica-input-border);\n  border-radius: var(--multica-radius-1);\n  padding: 0 32px 0 12px;\n  -webkit-appearance: none;\n  appearance: none;\n  color: var(--multica-text);\n  background-color: var(--multica-input-bg);\n  font-weight: 400;\n  font-size: var(--multica-text-sm);\n  line-height: 1.25;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  cursor: pointer;\n  transition: background-color var(--multica-duration-fast) var(--multica-ease-out), border-color var(--multica-duration-fast) var(--multica-ease-out);\n}\n.multica-select-control > .multica-select-compact {\n  height: var(--multica-control-h-sm);\n  padding: 0 28px 0 8px;\n}\n.multica-select-control-has-prefix > .multica-select {\n  padding-left: 32px;\n}\n.multica-select-control-has-prefix > .multica-select-compact {\n  padding-left: 28px;\n}\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-select-control > .multica-select {\n  height: var(--multica-control-h);\n  font-size: var(--multica-text-base);\n}\n.multica-select-prefix {\n  position: absolute;\n  left: 10px;\n  top: 50%;\n  transform: translateY(-50%);\n  display: inline-flex;\n  align-items: center;\n  pointer-events: none;\n  color: var(--multica-text-muted);\n}\n.multica-select-field-compact .multica-select-prefix { left: var(--multica-space-2); }\n.multica-select-control > svg {\n  position: absolute;\n  right: var(--multica-space-2);\n  top: 50%;\n  transform: translateY(-50%);\n  width: 14px;\n  height: 14px;\n  color: var(--multica-text-muted);\n  pointer-events: none;\n}\n.multica-select:hover:not(:disabled) { background-color: var(--multica-surface-hover); }\n.multica-select-control:has(> select:disabled) { opacity: 0.48; }\n.multica-select:disabled { cursor: not-allowed; }\n.multica-select[aria-invalid="true"] { border-color: var(--multica-danger); }\n.multica-select option { color: var(--multica-text); background-color: var(--multica-input-bg); }\n.multica-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }\n.multica-select-field .multica-field-label { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-field-hint { margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-field-error { color: var(--multica-danger-text); font-size: var(--multica-text-xs); }\n.multica-popover { position: fixed; z-index: var(--multica-z-popover); overflow: auto; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); }\n.multica-popover :is(input, textarea, select) { max-width: 100%; min-height: var(--multica-control-h); border: 1px solid var(--multica-input-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-input-bg); font-size: var(--multica-text-sm); }\n.multica-menu-item { display: flex; width: 100%; align-items: center; gap: var(--multica-space-2); min-height: var(--multica-control-h); border: 0; border-radius: 0; padding: 0 var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-menu-item:hover, .multica-menu-item:focus-visible { background: var(--multica-surface-hover); }\n.multica-multi-field { display: grid; gap: var(--multica-space-2); min-width: 0; }\n.multica-multi-label { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-multi-trigger { justify-content: space-between; width: 100%; }\n.multica-multi-popover { position: fixed; z-index: var(--multica-z-popover); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); }\n.multica-multi-search { flex: none; margin: var(--multica-space-2); }\n.multica-multi-bulk { display: flex; flex: none; gap: var(--multica-space-2); padding: 0 var(--multica-space-2) var(--multica-space-2); border-bottom: 1px solid var(--multica-border); }\n.multica-multi-options { overflow: auto; padding: var(--multica-space-1); }\n.multica-multi-option { display: flex; align-items: center; gap: var(--multica-space-2); min-height: 34px; border-radius: var(--multica-radius-sm); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); cursor: pointer; }\n.multica-multi-option:hover, .multica-multi-option[data-active="true"] { background: var(--multica-surface-hover); }\n.multica-multi-option[aria-selected="true"] { background: var(--multica-active); }\n.multica-multi-option[aria-disabled="true"] { cursor: not-allowed; opacity: 0.55; }\n.multica-multi-option-check { flex: none; width: 14px; color: var(--multica-success-text); }\n.multica-multi-option-text { display: grid; min-width: 0; }\n.multica-multi-option-text small { color: var(--multica-text-muted); overflow-wrap: anywhere; }\n.multica-multi-chips { display: flex; flex-wrap: wrap; gap: var(--multica-space-1); }\n.multica-multi-chip { display: inline-flex; align-items: center; gap: var(--multica-space-1); max-width: 100%; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-sm); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-surface-2); font-size: var(--multica-text-xs); }\n.multica-multi-chip button { border: 0; padding: 0 var(--multica-space-1); color: var(--multica-text-muted); background: transparent; }\n\n.multica-badge, .multica-status-badge {\n  display: inline-flex;\n  align-items: center;\n  gap: var(--multica-space-1);\n  min-height: 22px;\n  border: 1px solid var(--multica-border);\n  border-radius: var(--multica-radius-pill);\n  padding: var(--multica-space-1) var(--multica-space-2);\n  color: var(--multica-text-muted);\n  background: var(--multica-badge-bg);\n  font-size: var(--multica-text-xs);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.multica-status-badge[data-status="online"], .multica-status-badge[data-run-status="completed"], .multica-badge-success { color: var(--multica-success-text); border-color: var(--multica-green-600); background: var(--multica-green-soft); }\n.multica-status-badge[data-status="offline"], .multica-status-badge[data-status="unavailable"], .multica-status-badge[data-run-status="failed"], .multica-badge-danger { color: var(--multica-danger-text); border-color: var(--multica-danger); background: var(--multica-red-soft); }\n.multica-status-badge[data-workload="working"], .multica-status-badge[data-run-status="running"], .multica-badge-warning { color: var(--multica-warning-text); }\n\n.multica-banner, .multica-notice, .multica-inline-error, .multica-inline-warning, .multica-form-error {\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: var(--multica-space-3);\n  margin: 0;\n  border: 1px solid var(--multica-border);\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-2) var(--multica-space-3);\n  color: var(--multica-text);\n  background: var(--multica-surface-2);\n  font-size: var(--multica-text-sm);\n  overflow-wrap: anywhere;\n}\n.multica-banner > span, .multica-notice > div, .multica-notice > span { flex: 1; min-width: 0; }\n.multica-banner-error, .multica-inline-error, .multica-form-error { color: var(--multica-text); border-color: var(--multica-border); background: var(--multica-red-soft); }\n.multica-banner-warning, .multica-inline-warning { color: var(--multica-text); border-color: var(--multica-border); background: var(--multica-amber-soft); }\n.multica-banner-success { color: var(--multica-text); border-color: var(--multica-border); background: var(--multica-green-soft); }\n\n.multica-empty-state, .multica-empty, .multica-detail-state, .multica-team-empty, .multica-inbox-detail-empty {\n  display: grid;\n  place-content: center;\n  justify-items: center;\n  gap: var(--multica-space-2);\n  min-height: 180px;\n  padding: var(--multica-space-6);\n  color: var(--multica-text-muted);\n  text-align: center;\n}\n.multica-empty-state h2, .multica-empty-state h3, .multica-empty h1, .multica-empty h2 { margin: 0; color: var(--multica-text); font-size: var(--multica-text-base); font-weight: 650; text-wrap: balance; }\n.multica-empty-state p, .multica-empty p { max-width: 56ch; margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); line-height: 1.6; }\n.multica-empty-icon, .multica-empty-state-icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--multica-text-muted); }\n\n/* Shell */\n.multica-header {\n  position: relative;\n  z-index: var(--multica-z-sticky);\n  display: flex;\n  flex: none;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: var(--multica-space-2);\n  min-height: 54px;\n  padding: var(--multica-space-2) var(--multica-space-4);\n  border-bottom: 1px solid var(--multica-border);\n  background: var(--multica-surface);\n}\n.multica-workspace-controls { display: flex; flex: none; align-items: center; gap: var(--multica-space-1); min-width: 0; }\n.multica-workspace-controls .multica-btn-icon { flex: none; }\n.multica-workspace { width: 100%; min-width: 0; max-width: 100%; }\n.multica-header .multica-workspace-field { flex: 0 1 200px; width: 200px; min-width: 0; max-width: 100%; }\n.multica-header .multica-language-select-field { flex: 0 0 auto; width: auto; min-width: 108px; max-width: 100%; }\n.multica-workspace-controls { max-width: 100%; }\n.multica-header .multica-select { border-color: var(--multica-button-border); background-color: var(--multica-button-bg); color: var(--multica-text); font-weight: 400; }\n.multica-header .multica-select:hover:not(:disabled) { background-color: var(--multica-button-bg-hover); }\n.multica-top-nav { display: flex; align-items: center; gap: var(--multica-space-1); max-width: 100%; overflow-x: auto; padding: 0; border: 0; background: transparent; scrollbar-width: none; }\n.multica-top-nav::-webkit-scrollbar { display: none; }\n.multica-top-nav-item {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: var(--multica-space-2);\n  height: var(--multica-control-h);\n  min-height: var(--multica-control-h);\n  border: 1px solid transparent;\n  border-radius: var(--multica-radius-1);\n  padding: var(--multica-space-1) var(--multica-space-3);\n  color: var(--multica-text);\n  background: transparent;\n  font-size: var(--multica-text-xs);\n  font-weight: 500;\n  white-space: nowrap;\n}\n.multica-top-nav-item:hover { background: var(--multica-button-bg-hover); }\n.multica-top-nav-item[aria-pressed="true"], .multica-top-nav-item[aria-current="page"] { background: var(--multica-active); }\n.multica-top-nav-count, .multica-unread-badge { min-width: 18px; padding: 0 var(--multica-space-1); border-radius: var(--multica-radius-pill); color: var(--multica-on-accent); background: var(--multica-accent); font-size: var(--multica-text-xs); text-align: center; font-variant-numeric: tabular-nums; }\n.multica-header-actions { display: flex; align-items: center; gap: var(--multica-space-2); margin-left: auto; }\n.multica-header .multica-language-select { width: 100%; max-width: 100%; }\n.multica-header .multica-btn-quiet, .multica-header .multica-btn-primary { min-height: var(--multica-control-h); }\n.multica-status-pill { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-height: var(--multica-control-h); padding: 0 var(--multica-space-2); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text-muted); background: var(--multica-surface); font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--multica-text-muted); }\n.multica-status-dot[data-state="ok"] { background: var(--multica-success-text); }\n\n.multica-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }\n.multica-main { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-team-tabs { display: flex; flex: none; align-items: center; gap: var(--multica-space-1); margin: var(--multica-space-3) var(--multica-page-inset) 0; padding: 0; overflow-x: auto; border: 0; background: transparent; scrollbar-width: none; }\n.multica-team-tab { flex: none; height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-3); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); font-weight: 500; white-space: nowrap; }\n.multica-team-tab:hover { background: var(--multica-button-bg-hover); }\n.multica-team-tab[aria-selected="true"] { background: var(--multica-active); }\n\n.multica-main > .multica-issue-surface, .multica-main > .multica-inbox-page, .multica-team-panel { flex: 1; min-height: 0; }\n.multica-team-panel:not([hidden]) { display: flex; flex-direction: column; }\n.multica-team-panel > .multica-team-page { flex: 1; }\n\n/* Issues */\n.multica-issue-surface { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }\n.multica-issue-surface.has-detail { grid-template-columns: minmax(320px, 0.8fr) minmax(480px, 1.2fr); }\n.multica-issue-list-panel, .multica-inbox-list-panel { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-issue-toolbar, .multica-inbox-toolbar { position: relative; z-index: var(--multica-z-sticky); display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); min-height: 48px; padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-issue-toolbar > strong { font-size: var(--multica-text-base); font-weight: 650; }\n.multica-issue-toolbar > strong span { margin-left: var(--multica-space-1); color: var(--multica-text-muted); font-weight: 400; }\n.multica-issue-toolbar > div { display: flex; gap: var(--multica-space-1); margin-left: auto; padding: 0; border: 0; background: transparent; }\n.multica-issue-toolbar > div button { height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); }\n.multica-issue-toolbar button[aria-pressed="true"] { background: var(--multica-active); }\n.multica-issue-toolbar > .multica-btn-primary { margin-left: var(--multica-space-1); }\n.multica-issue-filters { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); background: var(--multica-bg); }\n.multica-issue-filters > input[type="search"] { flex: 1 1 180px; min-width: 140px; width: auto; }\n.multica-issue-filters > .multica-select-field { flex: 1 1 136px; min-width: 120px; max-width: 200px; }\n.multica-issue-surface.has-detail .multica-issue-filters { padding-inline: var(--multica-space-3); gap: var(--multica-space-1); }\n.multica-table-wrap { flex: 1; min-height: 0; overflow: auto; }\n.multica-issue-table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }\n.multica-issue-table th { position: sticky; top: 0; z-index: var(--multica-z-sticky); padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); color: var(--multica-text-muted); background: var(--multica-bg); font-size: var(--multica-text-xs); font-weight: 600; }\n.multica-issue-table td { padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); vertical-align: middle; }\n.multica-issue-table { table-layout: fixed; }\n.multica-issue-col-title { width: auto; }\n.multica-issue-col-status { width: 132px; }\n.multica-issue-col-priority { width: 100px; }\n.multica-issue-col-assignee { width: 136px; }\n.multica-issue-col-run { width: 116px; }\n.multica-issue-table td { white-space: nowrap; }\n.multica-issue-title-cell { min-width: 0; }\n.multica-latest-run { display: inline-flex; align-items: center; min-height: var(--multica-control-h-sm); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text-muted); background: var(--multica-badge-bg); font-size: var(--multica-text-xs); }\n.multica-latest-run[data-status="running"], .multica-latest-run[data-status="dispatched"] { color: var(--multica-warning-text); }\n.multica-latest-run[data-status="completed"] { color: var(--multica-success-text); }\n.multica-latest-run[data-status="failed"] { color: var(--multica-danger-text); }\n.multica-issue-table tbody tr:hover { background: var(--multica-surface-hover); }\n.multica-issue-link { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-width: 0; max-width: 100%; border: 0; padding: 0; color: var(--multica-text); background: transparent; text-align: left; font-weight: 600; white-space: nowrap; }\n.multica-issue-identifier { flex: none; color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-issue-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.multica-assignee-cell { display: block; min-width: 0; overflow: hidden; color: var(--multica-text-muted); font-size: var(--multica-text-xs); text-overflow: ellipsis; white-space: nowrap; }\n.multica-status-select { display: inline-flex; align-items: center; gap: var(--multica-space-1); width: 100%; max-width: 100%; min-width: 0; }\n.multica-status-select .multica-select-field { flex: 0 1 auto; width: 120px; min-width: 0; max-width: 150px; }\n.multica-status-select .multica-select-control { width: 100%; }\n.multica-status-select .multica-select { max-width: 150px; }\n.multica-status-glyph { flex: none; color: var(--multica-status-todo); }\n.multica-status-glyph[data-status="in_progress"], .multica-status-glyph[data-status="blocked"] { color: var(--multica-status-active); }\n.multica-status-glyph[data-status="in_review"], .multica-status-glyph[data-status="done"] { color: var(--multica-status-done); }\n.multica-status-glyph[data-status="cancelled"] { color: var(--multica-status-error); }\n.multica-priority { display: inline-flex; align-items: center; gap: var(--multica-space-1); color: var(--multica-text-muted); }\n\n.multica-issue-compact { margin: 0; padding: 0; list-style: none; }\n.multica-issue-compact > li { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-3); border-bottom: 1px solid var(--multica-border); }\n.multica-issue-compact > li:hover { background: var(--multica-surface-hover); }\n.multica-issue-compact .multica-issue-link { align-items: baseline; flex-wrap: wrap; justify-self: start; }\n.multica-issue-compact :is(.multica-issue-identifier, .multica-issue-title-text, .multica-assignee-cell) { white-space: normal; overflow-wrap: anywhere; }\n.multica-issue-compact dl { display: flex; flex-wrap: wrap; gap: var(--multica-space-2) var(--multica-space-4); margin: 0; }\n.multica-issue-compact dl > div { display: grid; align-content: start; gap: var(--multica-space-1); min-width: 0; max-width: 100%; }\n.multica-issue-compact dt { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-issue-compact dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }\n.multica-issue-compact .multica-status-select { max-width: 100%; }\n\n.multica-board { display: flex; flex: 1; align-items: flex-start; gap: var(--multica-space-3); min-height: 0; padding: var(--multica-space-3) var(--multica-space-4); overflow-x: auto; }\n.multica-board-column { flex: 0 0 276px; max-height: 100%; overflow: auto; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-surface-2); }\n.multica-board-column > header { display: flex; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); font-weight: 600; }\n.multica-board-column > header span { margin-left: auto; color: var(--multica-text-muted); font-variant-numeric: tabular-nums; }\n.multica-board-cards { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-2); }\n.multica-issue-card { border: 1px solid var(--multica-border); border-radius: var(--multica-radius-sm); background: var(--multica-surface); transition: background-color var(--multica-duration-fast) var(--multica-ease-out); }\n.multica-issue-card:hover { background: var(--multica-surface-hover); }\n.multica-issue-card > button { display: grid; gap: var(--multica-space-2); width: 100%; border: 0; border-radius: inherit; padding: var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; cursor: grab; }\n.multica-issue-card strong { overflow-wrap: anywhere; }\n.multica-card-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--multica-space-2); color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n\n.multica-issue-detail { min-width: 0; min-height: 0; overflow: auto; padding: var(--multica-space-4) var(--multica-space-5) var(--multica-space-6); border-left: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-detail-header { display: flex; align-items: center; gap: var(--multica-space-2); margin-bottom: var(--multica-space-3); }\n.multica-detail-header > span { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-detail-header > .multica-btn-danger { margin-left: auto; }\n.multica-issue-detail > h1 { margin: 0 0 var(--multica-space-3); color: var(--multica-text); font-size: var(--multica-text-lg); line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }\n.multica-property-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items: start; gap: var(--multica-space-2) var(--multica-space-3); margin-bottom: 0; padding-bottom: var(--multica-space-3); border-bottom: 0; }\n.multica-description, .multica-detail-section, .multica-activity { padding: var(--multica-space-4) 0; border-top: 1px solid var(--multica-border); }\n.multica-description h2, .multica-detail-section h2, .multica-activity h2 { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); margin: 0 0 var(--multica-space-2); color: var(--multica-text); font-size: var(--multica-text-sm); }\n.multica-description h2 span, .multica-detail-section h2 span { color: var(--multica-text-muted); font-weight: 400; }\n.multica-description textarea { width: 100%; margin-bottom: var(--multica-space-2); }\n.multica-related-list { display: flex; flex-direction: column; gap: var(--multica-space-1); }\n.multica-related-link { display: block; width: 100%; border: 0; border-radius: var(--multica-radius-sm); padding: var(--multica-space-2); color: var(--multica-accent-text); background: transparent; text-align: left; overflow-wrap: anywhere; }\n.multica-related-link:hover { background: var(--multica-surface-hover); }\n.multica-relation-row, .multica-attachment-row { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); min-height: 34px; }\n.multica-relation-row > button:last-child, .multica-attachment-row > button { border: 0; color: var(--multica-accent-text); background: transparent; }\n.multica-add-relation { display: flex; align-items: flex-end; gap: var(--multica-space-2); margin-top: var(--multica-space-2); }\n.multica-relation-candidate { display: grid; flex: 1; gap: var(--multica-space-1); min-width: 0; }\n.multica-relation-candidate > input { width: 100%; padding-inline-start: 12px; }\n.multica-relation-candidate > .multica-select-field { width: 100%; min-width: 0; }\n.multica-add-relation button, .multica-subscription-row button { border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); }\n.multica-add-relation > button { height: var(--multica-control-h); min-height: var(--multica-control-h); font-size: var(--multica-text-sm); }\n.multica-subscription-row { margin: var(--multica-space-2) 0; }\n.multica-markdown { max-width: 72ch; color: var(--multica-text); line-height: 1.65; overflow-wrap: anywhere; }\n.multica-markdown pre { max-width: 100%; overflow-x: auto; padding: var(--multica-space-2); border-radius: var(--multica-radius-sm); background: var(--multica-surface-2); font-family: var(--multica-mono); }\n.multica-comment, .multica-process-entry { padding: var(--multica-space-3) 0; border-top: 1px solid var(--multica-border); }\n.multica-comment > header, .multica-process-entry > header { display: flex; align-items: center; gap: var(--multica-space-2); margin-bottom: var(--multica-space-2); }\n.multica-comment time, .multica-process-entry time { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-comment footer { display: flex; justify-content: flex-end; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-comment footer button, .multica-composer-tools button, .multica-reply-context button { border: 0; color: var(--multica-accent-text); background: transparent; }\n.multica-process-entry pre { color: var(--multica-text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-activity-kind { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 500; }\n.multica-comment-composer { margin-top: var(--multica-space-3); padding: var(--multica-space-3) 0; border-top: 1px solid var(--multica-border); background: transparent; }\n.multica-comment-composer textarea { width: 100%; background: var(--multica-input-bg); }\n.multica-composer-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-2); margin-bottom: var(--multica-space-2); }\n.multica-composer-tools > .multica-select-field { flex: 0 1 160px; width: 160px; max-width: 100%; min-width: 0; }\n.multica-composer-tools > button { height: var(--multica-control-h-sm); min-height: var(--multica-control-h-sm); font-size: var(--multica-text-sm); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-composer-tools > button { height: var(--multica-control-h); min-height: var(--multica-control-h); font-size: var(--multica-text-base); }\n.multica-reply-context { display: flex; justify-content: space-between; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n\n/* Modal and forms */\n.multica-modal-backdrop { box-sizing: border-box; position: fixed; inset: 0; z-index: var(--multica-z-modal); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: var(--multica-space-4); background: var(--multica-mask); }\n.multica-modal { display: flex; flex-direction: column; width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-modal); }\n.multica-modal-confirm { width: min(460px, calc(100vw - 32px)); }\n.multica-modal-default { width: min(680px, calc(100vw - 32px)); }\n.multica-modal-wide { width: min(960px, calc(100vw - 32px)); }\n.multica-modal-full { width: min(1120px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); }\n.multica-modal-header { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: var(--multica-space-3); padding: var(--multica-space-4) var(--multica-modal-inset-x); border-bottom: 1px solid var(--multica-border); background: var(--multica-popover); }\n.multica-modal-heading { min-width: 0; flex: 1; }\n.multica-modal-header h2, .multica-modal-title { min-width: 0; margin: 0; font-size: var(--multica-text-lg); overflow-wrap: anywhere; }\n.multica-modal-desc { margin-top: var(--multica-space-1); color: var(--multica-text-muted); font-size: var(--multica-text-sm); }\n.multica-modal-header-actions { display: flex; flex-shrink: 0; align-items: center; gap: var(--multica-space-2); }\n.multica-modal-body { flex: 1 1 auto; min-height: 0; padding: var(--multica-space-4) var(--multica-modal-inset-x); overflow-y: auto; }\n.multica-modal-body > * + * { margin-top: var(--multica-space-4); }\n.multica-modal-body.multica-modal-body-fixed { display: flex; flex-direction: column; overflow: hidden; padding: 0; }\n.multica-modal-body.multica-modal-body-fixed > * { margin-top: 0; }\n.multica-modal-footer { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); padding: var(--multica-space-3) var(--multica-modal-inset-x); border-top: 1px solid var(--multica-border); background: var(--multica-popover); }\n.multica-form-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-top: 1px solid var(--multica-border); background: var(--multica-popover); }\n.multica-form, .multica-agent-form { display: grid; gap: var(--multica-space-4); padding: var(--multica-space-4); }\n.multica-modal-body > .multica-form, .multica-modal-body > .multica-agent-form, .multica-modal-body form.multica-workspace-create-form { padding: 0; }\n.multica-workspace-create-form { display: grid; gap: var(--multica-space-3); margin: 0; }\n.multica-modal-body .multica-team-section { margin: 0; padding: 0; border-bottom: 0; }\n.multica-create-fields { display: grid; gap: var(--multica-space-4); min-inline-size: 0; margin: 0; border: 0; padding: 0; }\n.multica-form .multica-checkbox, .multica-form .multica-checkbox-label, .multica-form .multica-label-field > label { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-width: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-form input, .multica-form textarea, .multica-form select { width: 100%; color: var(--multica-text); font-size: var(--multica-text-sm); }\n.multica-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-3) var(--multica-space-4); align-items: start; }\n.multica-create-core-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }\n.multica-agent-form .multica-form-grid > .multica-field { display: flex; flex-direction: column; align-items: stretch; gap: var(--multica-space-1); min-width: 0; }\n.multica-agent-form .multica-form-grid > .multica-field :is(input, textarea) { width: 100%; min-width: 0; color: var(--multica-text); }\n.multica-form .multica-form-grid input:not([type="checkbox"]):not([type="radio"]), .multica-agent-form .multica-form-grid input:not([type="checkbox"]):not([type="radio"]) { padding-inline-start: 12px; }\n.multica-form .multica-form-grid .multica-select-control:not(.multica-select-control-has-prefix) > .multica-select-default, .multica-agent-form .multica-form-grid .multica-select-control:not(.multica-select-control-has-prefix) > .multica-select-default { padding-inline-start: 12px; }\n.multica-form-wide { grid-column: 1 / -1; min-width: 0; }\n.multica-label-field { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); border: 0; padding: 0; }\n.multica-label-field label, .multica-checkbox, .multica-checkbox-label { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-height: 24px; }\n.multica-label-field input, .multica-checkbox input, .multica-checkbox-label input { width: auto; min-height: 0; }\n.multica-confirm-error, .multica-confirm-error .multica-notice { margin: 0; }\n.multica-snooze-menu { display: grid; gap: var(--multica-space-1); padding: var(--multica-space-1); }\n.multica-snooze-custom { display: grid; gap: var(--multica-space-2); border-top: 1px solid var(--multica-border); margin-top: var(--multica-space-1); padding: var(--multica-space-2); }\n.multica-snooze-custom .multica-btn { justify-self: end; }\n.multica-preferences { display: grid; gap: var(--multica-space-2); padding: 0; }\n.multica-preferences label { display: flex; align-items: center; gap: var(--multica-space-2); }\n.multica-preference-row small { margin-left: auto; color: var(--multica-text-muted); }\n\n/* Inbox */\n.multica-main > .multica-inbox-page { display: grid; }\n.multica-inbox-page { position: relative; grid-template-columns: minmax(280px, 0.78fr) minmax(360px, 1.22fr); min-height: 0; overflow: hidden; }\n.multica-inbox-page.has-detail { grid-template-columns: minmax(300px, 0.78fr) minmax(480px, 1.22fr); }\n.multica-inbox-tabs { display: flex; flex: none; gap: var(--multica-space-1); margin-right: auto; padding: 0; border: 0; background: transparent; }\n.multica-inbox-tabs button { height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-inbox-tabs button[aria-selected="true"] { background: var(--multica-active); }\n.multica-inbox-filterbar { display: flex; flex: none; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-toolbar { padding-inline: var(--multica-space-3); }\n.multica-inbox-filters { display: flex; flex: 1 1 360px; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); min-width: 0; max-width: 100%; padding: var(--multica-space-2) var(--multica-space-3); }\n.multica-inbox-filters > .multica-select-field { flex: 1 1 140px; min-width: 124px; max-width: 200px; }\n.multica-inbox-filters button, .multica-inbox-bulk-actions button { border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-inbox-filters button { height: var(--multica-control-h); min-height: var(--multica-control-h); font-size: var(--multica-text-sm); padding-inline: var(--multica-space-3); }\n.multica-inbox-bulk-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); margin-left: auto; padding: var(--multica-space-2) var(--multica-space-3); }\n.multica-inbox-list { flex: 1; min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }\n.multica-inbox-load-more { display: flex; flex: none; justify-content: center; padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--multica-space-2); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-row:hover, .multica-inbox-row:has([aria-current="true"]) { background: var(--multica-surface-hover); }\n.multica-inbox-open { display: grid; gap: var(--multica-space-1); min-width: 0; border: 0; padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-inbox-row-top { display: flex; align-items: center; gap: var(--multica-space-2); color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-variant-numeric: tabular-nums; }\n.multica-inbox-row-top time { margin-left: auto; }\n.multica-unread-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--multica-success-text); }\n.multica-inbox-row[data-read="true"] .multica-unread-dot { visibility: hidden; }\n.multica-inbox-row[data-severity="action_required"] .multica-unread-dot { background: var(--multica-danger); }\n.multica-inbox-open strong, .multica-inbox-summary, .multica-inbox-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.multica-inbox-summary, .multica-inbox-meta { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-row-action { margin-right: var(--multica-space-2); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text-muted); background: var(--multica-button-bg); font-size: var(--multica-text-xs); }\n.multica-inbox-detail, .multica-inbox-detail-empty { min-width: 0; min-height: 0; overflow: auto; border-left: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-detail-empty { margin: 0; }\n.multica-inbox-detail .multica-issue-detail { border-left: 0; overflow: visible; }\n.multica-inbox-triage { position: sticky; top: 0; z-index: var(--multica-z-popover); display: flex; flex-wrap: wrap; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-inbox-triage button { height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-undo-toast { position: fixed; left: 50%; bottom: 20px; z-index: var(--multica-z-toast); display: flex; align-items: center; gap: var(--multica-space-3); max-width: calc(100vw - 32px); padding: var(--multica-space-2) var(--multica-space-3); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-toast); transform: translateX(-50%); }\n.multica-undo-toast button { border: 0; color: var(--multica-success-text); background: transparent; font-weight: 600; }\n\n/* Runs */\n.multica-section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); }\n.multica-section-heading > button { display: inline-flex; align-items: center; gap: var(--multica-space-1); min-height: var(--multica-control-h); border: 0; padding: 0; color: var(--multica-accent-text); background: transparent; font-weight: 600; }\n.multica-execution-actions { display: inline-flex; align-items: center; gap: var(--multica-space-2); }\n\n.multica-run-list, .multica-run-history { border-top: 1px solid var(--multica-border); }\n.multica-run-row { display: flex; align-items: center; gap: var(--multica-space-2); border-bottom: 1px solid var(--multica-border); }\n.multica-run-row:hover, .multica-run-history-row:hover { background: var(--multica-surface-hover); }\n.multica-run-open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--multica-space-2); width: 100%; min-height: 38px; border: 0; padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-run-status { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 600; }\n.multica-run-status[data-status="running"], .multica-run-status[data-status="dispatched"] { color: var(--multica-warning-text); }\n.multica-run-status[data-status="completed"] { color: var(--multica-success-text); }\n.multica-run-status[data-status="failed"] { color: var(--multica-danger-text); }\n.multica-run-time { margin-left: auto; font-variant-numeric: tabular-nums; }\n.multica-runs-dialog { min-height: 0; margin: 0; }\n.multica-transcript-header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); }\n.multica-transcript-close-note { margin-right: auto; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-run-history-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto auto; align-items: center; gap: var(--multica-space-2); width: 100%; min-height: 40px; border: 0; border-bottom: 1px solid var(--multica-border); padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-modal-body.multica-modal-body-fixed > .multica-transcript { flex: 1 1 auto; min-height: 0; }\n.multica-transcript { display: flex; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-run-header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); }\n.multica-run-header .multica-run-time { margin-left: auto; }\n.multica-run-facts { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-2) var(--multica-space-5); margin: 0; padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 0; font-size: var(--multica-text-xs); }\n.multica-run-facts div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--multica-space-2); min-width: 0; }\n.multica-run-facts dt { color: var(--multica-text-muted); }\n.multica-run-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }\n.multica-run-facts .multica-run-error { grid-column: 1 / -1; color: var(--multica-danger-text); }\n.multica-inline-confirm { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface-2); }\n.multica-inline-confirm span { flex: 1; min-width: 180px; }\n.multica-inline-confirm button { height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); }\n.multica-transcript-toolbar { display: flex; flex: none; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-bottom: 1px solid var(--multica-border); }\n.multica-transcript-toolbar input { min-width: 0; flex: 1; }\n.multica-transcript-toolbar button { height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); white-space: nowrap; }\n.multica-transcript-toolbar button[aria-pressed="true"] { background: var(--multica-active); }\n.multica-transcript-toolbar span { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-variant-numeric: tabular-nums; }\n.multica-transcript-layout { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }\n.multica-transcript-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }\n.multica-transcript-row { border-bottom: 1px solid var(--multica-border); }\n.multica-transcript-row > button { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--multica-space-3); width: 100%; min-height: 38px; border: 0; padding: var(--multica-space-2) var(--multica-space-4); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-transcript-row > button:hover, .multica-transcript-row > button[aria-expanded="true"] { background: var(--multica-surface-hover); }\n.multica-event-label { font-weight: 600; }\n.multica-event-summary { min-width: 0; overflow: hidden; color: var(--multica-text-muted); text-overflow: ellipsis; white-space: nowrap; }\n.multica-transcript-row time { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-variant-numeric: tabular-nums; }\n.multica-transcript-details { display: grid; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); background: var(--multica-surface-2); }\n.multica-transcript-details h3 { margin: 0; font-size: var(--multica-text-xs); }\n.multica-transcript-details pre { max-height: 280px; margin: 0; overflow: auto; color: var(--multica-text); font-family: var(--multica-mono); font-size: var(--multica-text-xs); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-jump-latest { position: absolute; left: 50%; bottom: 12px; border: 1px solid var(--multica-accent); border-radius: var(--multica-radius-1); padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); transform: translateX(-50%); }\n.multica-transcript-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--multica-space-3); padding: var(--multica-space-2) var(--multica-space-4); border-top: 1px solid var(--multica-border); color: var(--multica-text-muted); background: var(--multica-popover); font-size: var(--multica-text-xs); }\n.multica-transcript-footer button { height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid var(--multica-button-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-2); color: var(--multica-text); background: var(--multica-button-bg); }\n\n/* Team */\n.multica-team-page { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }\n.multica-agent-detail-header { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: var(--multica-space-4); padding: var(--multica-space-3) var(--multica-page-inset); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-agent-detail-header h2 { margin: 0; font-size: var(--multica-text-lg); line-height: 1.3; }\n.multica-agent-detail-header p { max-width: 72ch; margin: var(--multica-space-1) 0 0; color: var(--multica-text-muted); overflow-wrap: anywhere; }\n.multica-team-mobile-back { display: none; }\n.multica-member-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }\n.multica-team-split { display: grid; flex: 1; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); min-width: 0; min-height: 0; overflow: hidden; }\n.multica-team-sidebar { min-width: 0; min-height: 0; overflow: auto; border-right: 1px solid var(--multica-border); background: var(--multica-bg); }\n.multica-team-content { min-width: 0; min-height: 0; overflow: auto; background: var(--multica-surface); }\n.multica-team-list-tools { position: sticky; top: 0; z-index: var(--multica-z-sticky); display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-3) var(--multica-space-3); border-bottom: 1px solid var(--multica-border); background: var(--multica-bg); }\n.multica-team-list-tools > input { width: 100%; min-width: 0; }\n.multica-team-list-tools > .multica-select-field { width: 100%; min-width: 0; }\n.multica-team-list { display: grid; gap: var(--multica-space-1); }\n.multica-team-list-row { display: grid; gap: var(--multica-space-1); width: 100%; min-width: 0; margin: 0; border: 0; border-radius: 0; padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-team-list-row:hover { background: var(--multica-surface-hover); }\n.multica-team-list-row[aria-pressed="true"] { background: var(--multica-active); font-weight: 600; }\n.multica-team-list-row strong, .multica-team-list-row span, .multica-team-list-row small { min-width: 0; overflow-wrap: anywhere; }\n.multica-team-list-row span, .multica-team-list-row small { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-team-detail, .multica-agent-form { min-width: 0; }\n.multica-agent-badges, .multica-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); }\n.multica-detail-actions { flex: none; padding: var(--multica-space-3) var(--multica-page-inset) var(--multica-space-2); }\n.multica-team-section { display: grid; gap: var(--multica-space-2); margin: 0 var(--multica-page-inset); padding: var(--multica-space-4) 0; border-bottom: 1px solid var(--multica-border); }\n.multica-team-section h2, .multica-install-help h2 { margin: 0; font-size: var(--multica-text-sm); }\n.multica-team-section p { margin: 0; color: var(--multica-text-muted); }\n.multica-property-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-3) var(--multica-space-5); margin: 0; }\n.multica-property-grid div { display: grid; min-width: 0; gap: var(--multica-space-1); }\n.multica-property-grid dt { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-property-grid dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }\n.multica-capability-list, .multica-model-list, .multica-env-list, .multica-run-summary-list { display: grid; gap: var(--multica-space-2); margin: 0; padding: 0; list-style: none; }\n.multica-capability-list li { display: flex; justify-content: space-between; gap: var(--multica-space-3); }\n.multica-env-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-2); }\n.multica-env-list li label { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-height: 24px; }\n.multica-preference-row { min-height: var(--multica-control-h); }\n.multica-run-summary-list li { display: flex; align-items: flex-start; gap: var(--multica-space-2); }\n.multica-run-summary-list li > div { display: grid; min-width: 0; }\n.multica-run-summary-list strong { overflow-wrap: anywhere; }\n.multica-run-summary-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }\n.multica-run-summary-list small { color: var(--multica-text-muted); }\n.multica-install-help { margin: var(--multica-space-5) var(--multica-page-inset); border-top: 1px solid var(--multica-border); padding: var(--multica-space-4) 0; background: transparent; }\n.multica-field-help { font-size: var(--multica-text-xs); }\n.multica-member-list { display: grid; align-content: start; gap: var(--multica-space-4); width: 100%; max-width: 1100px; margin: 0; padding: var(--multica-space-5) var(--multica-page-inset); }\n.multica-member-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--multica-space-4); max-width: none; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-4); background: var(--multica-card-bg); }\n.multica-member-guide { display: grid; gap: var(--multica-space-3); border-top: 1px solid var(--multica-border); padding: var(--multica-space-4) 0; background: transparent; }\n.multica-member-guide h2 { margin: 0; font-size: var(--multica-text-sm); }\n.multica-member-guide p, .multica-member-guide ol { margin: 0; color: var(--multica-text-muted); line-height: 1.65; }\n.multica-member-guide ol { padding-left: var(--multica-space-6); }\n.multica-member-guide .multica-detail-actions { padding: 0; }\n.multica-member-boundary { background: transparent; }\n.multica-attribution { margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-member-card h2, .multica-member-card p { margin: 0; }\n.multica-member-card p { color: var(--multica-text-muted); }\n.multica-member-card .multica-property-grid { grid-column: 1 / -1; margin-top: var(--multica-space-2); }\n.multica-member-avatar { display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--multica-radius-1); color: var(--multica-success-text); background: var(--multica-green-soft); font-weight: 650; }\n.multica-squad-member-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-2); }\n.multica-squad-member-options label { display: flex; align-items: center; gap: var(--multica-space-2); min-height: 36px; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-sm); padding: var(--multica-space-2); }\n.multica-squad-member-options input { width: auto; min-height: 0; }\n\n.multica-runtime-row-title { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); }\n.multica-team-section.multica-runtime-chat-section { margin-inline: 0; padding-inline: 0; }\n.multica-runtime-chat-section > :not(.multica-chat-panel) { margin-inline: var(--multica-page-inset); }\n.multica-runtime-chat-section > .multica-selectable-list { max-height: 240px; overflow-y: auto; }\n.multica-runtime-agent-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-2); border-radius: 0; padding: var(--multica-space-2); background: var(--multica-surface); }\n.multica-selectable-item[data-selected="true"] .multica-runtime-agent-row { background: var(--multica-active); }\n.multica-runtime-agent-summary { display: flex; flex: 1; flex-direction: column; min-width: 140px; gap: var(--multica-space-1); }\n.multica-runtime-agent-summary span { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-runtime-agent-actions { display: flex; align-items: center; gap: var(--multica-space-2); }\n.multica-model-chips { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); }\n.multica-model-chips code { max-width: 100%; padding: var(--multica-space-1) var(--multica-space-2); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-sm); color: var(--multica-text); background: var(--multica-surface-2); font-size: var(--multica-text-xs); overflow: hidden; text-overflow: ellipsis; }\n.multica-table-muted { color: var(--multica-text-muted); }\n.multica-model-field { display: grid; gap: var(--multica-space-1); min-width: 0; }\n.multica-model-label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--multica-space-2); min-height: 18px; color: var(--multica-text-muted); font-size: var(--multica-text-xs); line-height: 18px; }\n.multica-model-label-row button { min-height: var(--multica-control-h-sm); padding-block: var(--multica-space-1); font-size: var(--multica-text-xs); }\n.multica-model-label { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-model-field > .multica-select-field { width: 100%; min-width: 0; }\n.multica-model-picker { position: relative; display: flex; align-items: center; gap: var(--multica-space-1); min-width: 0; }\n.multica-model-option-text { display: grid; gap: var(--multica-space-1); min-width: 0; }\n.multica-model-option-text small { color: var(--multica-text-muted); font-size: var(--multica-text-xs); overflow-wrap: anywhere; }\n\n.multica-model-trigger > svg:last-child { margin-left: auto; flex: none; }\n.multica-model-trigger-id { color: var(--multica-text-muted); font-size: var(--multica-text-xs); overflow: hidden; text-overflow: ellipsis; max-width: 140px; }\n.multica-model-catalog-note { margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n\n.multica-model-picker .multica-model-trigger { flex: 1; width: 100%; max-width: none; }\n.multica-model-refresh { flex: none; }\n.multica-model-trigger span { overflow: hidden; text-overflow: ellipsis; }\n.multica-model-popover { position: fixed; display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); background: var(--multica-popover); box-shadow: var(--multica-shadow-pop); }\n.multica-model-search { margin: var(--multica-space-2); }\n.multica-model-options { overflow: auto; padding: var(--multica-space-1) var(--multica-space-2) var(--multica-space-2); }\n.multica-model-group { padding: var(--multica-space-2) var(--multica-space-2) var(--multica-space-1); color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 600; }\n.multica-model-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--multica-space-2); border: 0; border-radius: var(--multica-radius-sm); padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-model-option:hover, .multica-model-option[data-active="true"] { background: var(--multica-surface-hover); }\n.multica-model-option[aria-selected="true"] { background: var(--multica-active); }\n\n.multica-tool-view { display: flex; align-items: center; gap: var(--multica-space-2); padding: var(--multica-space-1) 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-tool-view strong { color: var(--multica-text); }\n.multica-tool-view[data-status="failed"] { color: var(--multica-danger-text); }\n\n.multica-field { display: flex; flex-direction: column; gap: var(--multica-space-1); min-width: 0; margin: 0; color: var(--multica-text); }\n.multica-field-label { display: inline-flex; align-items: center; gap: var(--multica-space-1); margin: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-required { color: var(--multica-danger-text); }\n.multica-input-sm { min-height: var(--multica-control-h-sm); font-size: var(--multica-text-xs); }\n.multica-search-input { display: flex; align-items: center; gap: var(--multica-space-1); min-height: var(--multica-control-h); min-width: 0; border: 1px solid var(--multica-input-border); border-radius: var(--multica-radius-1); padding: 0 var(--multica-space-2); color: var(--multica-text-muted); background: var(--multica-input-bg); }\n.multica-search-input:focus-within { border-color: var(--multica-focus); }\n.multica-search-input input, .multica-search-input input:focus-visible { flex: 1 1 auto; min-width: 0; min-height: 0; border: 0; outline: 0; padding: var(--multica-space-1) 0; color: var(--multica-text); background: transparent; font-size: var(--multica-text-sm); }\n.multica-segmented { display: inline-flex; align-items: center; gap: var(--multica-space-1); max-width: 100%; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); padding: var(--multica-space-1); background: var(--multica-surface-2); }\n.multica-segmented-item { min-height: var(--multica-control-h-sm); border: 0; border-radius: var(--multica-radius-sm); padding: 0 var(--multica-space-2); color: var(--multica-text-muted); background: transparent; font-size: var(--multica-text-xs); }\n.multica-segmented-item[aria-pressed="true"] { color: var(--multica-text); background: var(--multica-surface); font-weight: 600; box-shadow: var(--multica-shadow-soft); }\n.multica-page-header { display: flex; flex-direction: column; gap: var(--multica-space-1); margin: 0; padding: var(--multica-space-3) var(--multica-page-inset); background: var(--multica-surface); }\n.multica-page-header-bordered { border-bottom: 1px solid var(--multica-border); }\n.multica-page-header-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-3); min-width: 0; }\n.multica-page-header-titles { min-width: 0; }\n.multica-page-title { margin: 0; color: var(--multica-text); font-size: var(--multica-text-xl); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }\nh2.multica-page-title { font-size: var(--multica-text-lg); }\n.multica-page-subtitle { margin: var(--multica-space-1) 0 0; color: var(--multica-text-muted); font-size: var(--multica-text-sm); overflow-wrap: anywhere; }\n.multica-team-page > .multica-notice { margin: var(--multica-space-2) var(--multica-page-inset) 0; }\n.multica-team-detail > .multica-notice { margin: var(--multica-space-3) var(--multica-page-inset) 0; }\n.multica-page-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); }\n.multica-section { display: flex; flex-direction: column; gap: var(--multica-space-2); min-width: 0; margin: 0; }\n.multica-section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--multica-space-3); }\n.multica-section-title { margin: 0; color: var(--multica-text); font-size: var(--multica-text-sm); font-weight: 600; }\n.multica-section-description { margin: var(--multica-space-1) 0 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-section-actions { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); }\n.multica-section-body { display: flex; flex-direction: column; gap: var(--multica-space-2); min-width: 0; margin: 0; }\n.multica-selectable-list { display: flex; flex-direction: column; gap: var(--multica-space-1); margin: 0; padding: 0; list-style: none; }\n.multica-selectable-item { min-width: 0; border: 0; margin: 0; }\n.multica-master-detail { display: grid; grid-template-columns: var(--multica-md-list-w, 280px) minmax(0, 1fr); flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }\n.multica-master-detail-list, .multica-master-detail-detail { min-width: 0; min-height: 0; overflow-y: auto; }\n.multica-master-detail-back { display: none; margin-bottom: var(--multica-space-2); }\n.multica-plugin[data-layout="narrow"] .multica-master-detail, .multica-plugin[data-layout="compact"] .multica-master-detail { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin[data-layout="narrow"] .multica-master-detail[data-detail-open="true"] .multica-master-detail-list, .multica-plugin[data-layout="compact"] .multica-master-detail[data-detail-open="true"] .multica-master-detail-list { display: none; }\n.multica-plugin[data-layout="narrow"] .multica-master-detail[data-detail-open="false"] .multica-master-detail-detail, .multica-plugin[data-layout="compact"] .multica-master-detail[data-detail-open="false"] .multica-master-detail-detail { display: none; }\n.multica-plugin[data-layout="narrow"] .multica-master-detail[data-detail-open="true"] .multica-master-detail-back, .multica-plugin[data-layout="compact"] .multica-master-detail[data-detail-open="true"] .multica-master-detail-back { display: flex; }\n.multica-priority-indicator { display: inline-flex; align-items: center; gap: var(--multica-space-1); border: 0; padding: 0; color: var(--multica-text-muted); background: none; font-size: var(--multica-text-xs); white-space: nowrap; }\n.multica-priority-indicator[data-priority="urgent"] { color: var(--multica-danger-text); }\n.multica-badge-info { border-color: var(--multica-border); color: var(--multica-accent-text); background: var(--multica-active); }\n.multica-badge-warning { border-color: var(--multica-border); color: var(--multica-warning-text); background: var(--multica-amber-soft); }\n.multica-badge-success { border-color: var(--multica-border); color: var(--multica-success-text); background: var(--multica-green-soft); }\n.multica-badge-danger { border-color: var(--multica-border); color: var(--multica-danger-text); background: var(--multica-red-soft); }\n\n.multica-chat-panel { position: relative; display: flex; flex-direction: column; height: clamp(360px, 52vh, 560px); min-width: 0; min-height: 0; overflow: hidden; border: 0; border-block: 1px solid var(--multica-border); border-radius: 0; background: var(--multica-surface); }\n.multica-chat-panel-header { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-page-inset); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-chat-panel-title { min-width: 0; font-size: var(--multica-text-sm); font-weight: 600; overflow-wrap: anywhere; }\n.multica-chat-panel-subtitle { color: var(--multica-text-muted); font-size: var(--multica-text-xs); font-weight: 400; }\n.multica-chat-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--multica-space-1); }\n.multica-chat-dialog-content, .multica-chat-surface { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }\n.multica-chat-inline-placeholder { display: grid; flex: 1; place-items: center; padding: var(--multica-space-4); color: var(--multica-text-muted); font-size: var(--multica-text-sm); text-align: center; }\n.multica-chat-session-toolbar { position: relative; display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-page-inset); border-bottom: 1px solid var(--multica-border); background: var(--multica-surface); }\n.multica-chat-conversation-heading { display: flex; flex: 1 1 200px; flex-direction: column; min-width: 0; gap: var(--multica-space-1); font-size: var(--multica-text-xs); }\n.multica-chat-conversation-heading strong { font-size: var(--multica-text-sm); overflow-wrap: anywhere; }\n.multica-chat-conversation-heading span { color: var(--multica-text-muted); overflow-wrap: anywhere; }\n.multica-chat-status-stack:empty { display: none; }\n.multica-chat-status-stack { flex-shrink: 0; }\n.multica-chat-loading { flex: 1; margin: 0; padding: var(--multica-space-4); color: var(--multica-text-muted); font-size: var(--multica-text-sm); text-align: center; }\n.multica-chat-thread-option { flex-direction: column; align-items: flex-start; min-height: var(--multica-control-h); white-space: normal; }\n.multica-chat-thread-option-title { font-size: var(--multica-text-sm); overflow-wrap: anywhere; }\n.multica-chat-empty-menu { margin: 0; padding: var(--multica-space-3); color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-chat-status-stack { display: flex; flex-direction: column; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-3) 0; }\n.multica-chat-status-stack .multica-notice { margin: 0; }\n.multica-chat-stream { position: relative; display: flex; flex: 1 1 auto; min-height: 0; overflow: hidden; }\n.multica-chat-scroll { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--multica-space-4) var(--multica-page-inset); }\n.multica-chat-turn { display: flex; flex-direction: column; gap: var(--multica-space-2); margin-bottom: var(--multica-space-4); }\n.multica-chat-turn:last-child { margin-bottom: 0; }\n.multica-chat-user-row { display: flex; justify-content: flex-end; }\n.multica-chat-bubble-user { max-width: min(85%, 68ch); border-radius: var(--multica-radius-1); padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: var(--multica-active); font-size: var(--multica-text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-chat-assistant-col { display: flex; flex-direction: column; align-items: flex-start; gap: var(--multica-space-2); min-width: 0; }\n.multica-chat-bubble-assistant { max-width: min(92%, 76ch); border-radius: var(--multica-radius-1); padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: var(--multica-surface-2); font-size: var(--multica-text-sm); }\n.multica-chat-thinking, .multica-chat-tool { max-width: min(92%, 76ch); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-surface); font-size: var(--multica-text-xs); }\n.multica-chat-thinking summary, .multica-chat-tool summary { display: flex; align-items: center; gap: var(--multica-space-2); min-height: var(--multica-control-h-sm); padding: var(--multica-space-1) var(--multica-space-2); cursor: pointer; }\n.multica-chat-thinking-body { padding: 0 var(--multica-space-2) var(--multica-space-2); color: var(--multica-text-muted); white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-chat-tool-name { flex-shrink: 0; font-weight: 600; }\n.multica-chat-tool-summary { min-width: 0; overflow: hidden; color: var(--multica-text-muted); text-overflow: ellipsis; white-space: nowrap; }\n.multica-chat-tool-state { color: var(--multica-warning-text); font-size: var(--multica-text-xs); }\n.multica-chat-tool-body { display: grid; gap: var(--multica-space-2); padding: 0 var(--multica-space-2) var(--multica-space-2); }\n.multica-chat-tool-body h4 { margin: 0 0 var(--multica-space-1); color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-chat-tool-body pre, .multica-chat-failure pre { max-height: 240px; margin: 0; overflow: auto; color: var(--multica-text); font-family: var(--multica-mono); font-size: var(--multica-text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }\n.multica-chat-turn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--multica-space-2); width: 100%; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-chat-running-dot { width: var(--multica-space-2); height: var(--multica-space-2); border-radius: var(--multica-radius-pill); background: var(--multica-accent); animation: multica-chat-pulse 1.2s ease-in-out infinite; }\n.multica-chat-failure { display: flex; flex: 1; flex-direction: column; gap: var(--multica-space-1); min-width: 0; border-radius: var(--multica-radius-1); padding: var(--multica-space-2); color: var(--multica-text); background: var(--multica-red-soft); font-size: var(--multica-text-xs); }\n.multica-chat-failure p { margin: 0; }\n.multica-chat-load-trace { align-self: flex-start; }\n.multica-chat-jump-bottom { position: absolute; bottom: var(--multica-space-3); left: 50%; z-index: var(--multica-z-sticky); transform: translateX(-50%); box-shadow: var(--multica-shadow-pop); }\n.multica-chat-composer { display: flex; flex-direction: column; flex-shrink: 0; margin: var(--multica-space-2) var(--multica-page-inset); border: 1px solid var(--multica-input-border); border-radius: var(--multica-radius-1); background: var(--multica-input-bg); }\n.multica-chat-composer:focus-within { border-color: var(--multica-focus); }\n.multica-chat-composer textarea, .multica-chat-composer textarea:focus-visible { width: 100%; min-height: 64px; max-height: 180px; border: 0; outline: 0; padding: var(--multica-space-2) var(--multica-space-3); color: var(--multica-text); background: transparent; font-size: var(--multica-text-sm); resize: vertical; }\n.multica-chat-composer-bar { display: flex; align-items: center; gap: var(--multica-space-2); padding: 0 var(--multica-space-2) var(--multica-space-2); }\n.multica-chat-composer-note { flex: 1; min-width: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n.multica-chat-composer-bar > .multica-btn:last-child { margin-left: auto; }\n.multica-chat-composer .multica-btn-label { display: inline-flex; align-items: center; gap: var(--multica-space-1); }\n.multica-chat-thread-list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; padding: var(--multica-space-1); }\n.multica-chat-thread-item { display: grid; gap: var(--multica-space-1); width: 100%; min-height: var(--multica-control-h); border: 0; border-radius: var(--multica-radius-sm); padding: var(--multica-space-2); color: var(--multica-text); background: transparent; text-align: left; }\n.multica-chat-thread-item:hover { background: var(--multica-surface-hover); }\n.multica-chat-thread-item small { color: var(--multica-text-muted); font-size: var(--multica-text-xs); }\n@keyframes multica-chat-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }\n@media (prefers-reduced-motion: reduce) { .multica-chat-running-dot { animation: none; } }\n\n/* Responsive and motion */\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-issue-surface.has-detail { grid-template-columns: minmax(300px, 0.85fr) minmax(420px, 1.15fr); }\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-inbox-page.has-detail { grid-template-columns: minmax(270px, 0.8fr) minmax(420px, 1.2fr); }\n\n.multica-plugin[data-layout="narrow"], .multica-plugin[data-layout="compact"] {\n  --multica-control-h: 40px;\n  --multica-page-inset: var(--multica-space-3);\n  --multica-list-inset: var(--multica-space-3);\n}\n.multica-plugin[data-layout="narrow"] .multica-header .multica-top-nav, .multica-plugin[data-layout="compact"] .multica-header .multica-top-nav { order: 10; flex-basis: 100%; justify-content: space-between; }\n.multica-plugin[data-layout="narrow"] .multica-header-actions, .multica-plugin[data-layout="compact"] .multica-header-actions { margin-left: auto; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header-actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }\n.multica-plugin[data-layout="narrow"] .multica-issue-surface.has-detail, .multica-plugin[data-layout="compact"] .multica-issue-surface.has-detail,\n.multica-plugin[data-layout="narrow"] .multica-inbox-page, .multica-plugin[data-layout="compact"] .multica-inbox-page { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin[data-layout="narrow"] .multica-inbox-page:not(.has-detail) .multica-inbox-detail-empty, .multica-plugin[data-layout="compact"] .multica-inbox-page:not(.has-detail) .multica-inbox-detail-empty { display: none; }\n.multica-plugin[data-layout="narrow"] .multica-issue-surface.has-detail .multica-issue-list-panel, .multica-plugin[data-layout="compact"] .multica-issue-surface.has-detail .multica-issue-list-panel,\n.multica-plugin[data-layout="narrow"] .multica-inbox-page.has-detail .multica-inbox-list-panel, .multica-plugin[data-layout="compact"] .multica-inbox-page.has-detail .multica-inbox-list-panel { display: none; }\n.multica-plugin[data-layout="narrow"] .multica-issue-detail, .multica-plugin[data-layout="compact"] .multica-issue-detail { border-left: 0; }\n.multica-plugin[data-layout="narrow"] .multica-inbox-detail, .multica-plugin[data-layout="compact"] .multica-inbox-detail { border-left: 0; }\n\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-team-split { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); }\n.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-property-grid { grid-template-columns: minmax(0, 1fr); }\n\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header { padding: var(--multica-space-2) var(--multica-space-3); }\n.multica-plugin[data-layout="narrow"] .multica-header .multica-workspace-field { width: 150px; flex-basis: 150px; }\n.multica-plugin[data-layout="compact"] .multica-header .multica-workspace-field { width: 116px; flex-basis: 116px; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header .multica-language-select-field { min-width: 116px; max-width: 100%; }\n\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) :is(.multica-issue-toolbar, .multica-inbox-toolbar) { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-issue-filters { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-issue-detail { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-tabs { margin-inline: var(--multica-space-3); }\n.multica-plugin[data-layout="narrow"] .multica-team-split, .multica-plugin[data-layout="compact"] .multica-team-split { grid-template-columns: minmax(0, 1fr); overflow: hidden; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="false"] .multica-team-sidebar { display: block; max-height: none; border-right: 0; border-bottom: 0; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="false"] .multica-team-content { display: none; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="true"] .multica-team-sidebar { display: none; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="true"] .multica-team-content { display: block; overflow: auto; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-mobile-back { display: inline-flex; margin: var(--multica-space-2) var(--multica-space-3) 0; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-agent-detail-header { padding: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-detail-actions { padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-section { margin-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-modal-body .multica-team-section { margin-inline: 0; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-modal-body .multica-team-section.multica-runtime-chat-section { margin-inline: 0; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-detail .multica-team-section.multica-runtime-chat-section { margin-inline: 0; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-page-header-actions { width: 100%; justify-content: flex-end; }\n.multica-plugin[data-layout="narrow"] .multica-form-grid, .multica-plugin[data-layout="compact"] .multica-form-grid,\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-squad-member-options { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-form-wide { grid-column: auto; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-member-list { padding: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-history-row { grid-template-columns: auto minmax(0, 1fr); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-history-row > :is(:nth-child(3), :nth-child(4)) { display: none; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-facts { grid-template-columns: minmax(0, 1fr); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-row > button { grid-template-columns: minmax(64px, auto) minmax(0, 1fr); padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-row time { display: none; }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-toolbar { flex-wrap: wrap; padding-inline: var(--multica-space-3); }\n.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-toolbar input { flex-basis: 100%; }\n.multica-modal-backdrop[data-layout="compact"]:has(> .multica-modal:not([data-size="confirm"])) { padding: 0; }\n.multica-modal-backdrop[data-layout="compact"] > .multica-modal:not([data-size="confirm"]) { width: 100%; height: 100%; max-height: 100%; border: 0; border-radius: 0; }\n.multica-modal-backdrop[data-layout="compact"] > .multica-modal[data-size="confirm"] { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - var(--multica-space-8)); max-height: calc(100dvh - 32px); }\n.multica-modal-footer { flex-wrap: wrap; }\n.multica-description-actions, .multica-composer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); margin: 0; border-top: 0; padding: var(--multica-space-2) 0 0; background: transparent; }\n.multica-upload { display: inline-flex; align-items: center; margin: var(--multica-space-1) 0; }\n\n\n.multica-plugin[data-layout="compact"] .multica-return-to-chat { padding-inline: var(--multica-space-2); }\n\n\n.multica-plugin[data-layout="compact"] .multica-header-actions { gap: var(--multica-space-1); }\n.multica-plugin[data-layout="compact"] .multica-header-actions .multica-btn-quiet { padding-inline: var(--multica-space-2); }\n.multica-plugin[data-layout="compact"] .multica-top-nav { justify-content: space-between; }\n.multica-plugin[data-layout="compact"] .multica-top-nav-item { flex: 1; padding-inline: var(--multica-space-2); }\n.multica-plugin[data-layout="compact"] .multica-add-relation { flex-direction: column; align-items: stretch; }\n.multica-plugin[data-layout="compact"] .multica-inbox-triage { position: static; }\n.multica-plugin[data-layout="compact"] .multica-inbox-triage button { flex: 0 0 auto; white-space: nowrap; }\n\nbody:has(.multica-plugin[data-layout="compact"]) .multica-undo-toast { bottom: 10px; border-radius: var(--multica-radius-1); }\n\n@media (pointer: coarse) {\n    .multica-plugin button, .multica-plugin input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--multica-control-h-touch); }\n  .multica-top-nav-item, .multica-team-tab { min-height: var(--multica-control-h-touch); }\n  .multica-btn-icon { width: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); padding: 0; }\n  .multica-plugin .multica-select-control > .multica-select, .multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-select-control > .multica-select { height: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); }\n  .multica-plugin .multica-composer-tools > button, .multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-composer-tools > button { height: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); }\n}\n\n.multica-btn-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: multica-spin 800ms linear infinite; }\n.multica-notice-title { display: block; margin-bottom: var(--multica-space-1); color: var(--multica-text); font-size: var(--multica-text-xs); }\n.multica-notice-body { color: inherit; }\n.multica-notice-actions { display: flex; flex: none; align-items: center; gap: var(--multica-space-2); }\n\n\n.multica-plugin[data-layout="compact"] :is(textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"]),\nbody:has(.multica-plugin[data-layout="compact"]) :is(.multica-multi-search, .multica-model-search) { font-size: var(--multica-text-base); }\n.multica-status-pill[data-state="error"] { border-radius: var(--multica-radius-1); color: var(--multica-danger-text); }\n.multica-status-pill[data-state="error"]:hover { background: var(--multica-surface-hover); }\n\n@keyframes multica-spin { to { transform: rotate(360deg); } }\n\n@media (prefers-reduced-motion: reduce) {\n  .multica-plugin *, .multica-plugin *::before, .multica-plugin *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }\n}\n\n/* Modal-embedded chat uses the modal inset so composer and title share edges */\n.multica-modal-body .multica-chat-panel { flex: 1 1 auto; height: auto; border: 0; border-radius: 0; }\n.multica-modal-body .multica-chat-panel-header,\n.multica-modal-body .multica-chat-session-toolbar,\n.multica-modal-body .multica-chat-scroll { padding-inline: var(--multica-modal-inset-x); }\n.multica-modal-body .multica-chat-composer { margin-inline: var(--multica-modal-inset-x); }\n\n/* Compact modal headers keep the title readable and move actions to their own row */\n.multica-modal-backdrop[data-layout="compact"] .multica-modal-header { flex-wrap: wrap; align-items: center; row-gap: var(--multica-space-2); }\n.multica-modal-backdrop[data-layout="compact"] .multica-modal-header-actions,\n.multica-modal-backdrop[data-layout="compact"] .multica-transcript-header-actions { display: contents; }\n.multica-modal-backdrop[data-layout="compact"] .multica-modal-heading { flex: 1 1 calc(100% - 56px); min-width: 0; }\n.multica-modal-backdrop[data-layout="compact"] .multica-modal-header-actions > :not(.multica-btn-icon),\n.multica-modal-backdrop[data-layout="compact"] .multica-transcript-header-actions > * { order: 3; }\n.multica-modal-backdrop[data-layout="compact"] .multica-modal-header-actions > .multica-btn-icon { order: 2; margin-left: auto; }\n';
 
 // src/client/index.tsx
-var import_jsx_runtime47 = require("react/jsx-runtime");
+var import_jsx_runtime56 = require("react/jsx-runtime");
 var PANEL_KEY = "multica";
 var name2 = "multica-client";
 var inject = ["slots", "locale"];
@@ -43414,10 +44343,10 @@ function apply(ctx) {
       navigate(intent);
     }
   });
-  const ToolView = (props) => /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(LocaleProvider, { runtime: localeRuntime, children: /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(MulticaToolView, { ...props, onIntentMetadata: intents.handleMetadata }) });
+  const ToolView = (props) => /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(LocaleProvider, { runtime: localeRuntime, children: /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(MulticaToolView, { ...props, onIntentMetadata: intents.handleMetadata }) });
   const Workbench = () => {
-    const [intent, setIntent] = (0, import_react33.useState)(null);
-    (0, import_react33.useEffect)(() => {
+    const [intent, setIntent] = (0, import_react39.useState)(null);
+    (0, import_react39.useEffect)(() => {
       navigate = setIntent;
       return () => {
         navigate = (next) => {
@@ -43425,11 +44354,11 @@ function apply(ctx) {
         };
       };
     }, []);
-    (0, import_react33.useEffect)(() => {
+    (0, import_react39.useEffect)(() => {
       const next = pendingIntents.shift();
       if (next) setIntent(next);
     }, [intent]);
-    return /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(LocaleProvider, { runtime: localeRuntime, children: /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(AppShellProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime47.jsx)(MulticaShell, { call: hostClient.call, onReturn: returnToChat, intent }) }) }) });
+    return /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(LocaleProvider, { runtime: localeRuntime, children: /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(QueryClientProvider, { client: queryClient, children: /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(AppShellProvider, { children: /* @__PURE__ */ (0, import_jsx_runtime56.jsx)(MulticaShell, { call: hostClient.call, onReturn: returnToChat, intent }) }) }) });
   };
   ctx.effect(() => installStyle(), "multica: styles");
   ctx.effect(() => () => {

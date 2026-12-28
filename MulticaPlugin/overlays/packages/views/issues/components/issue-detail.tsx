@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ISSUE_PRIORITIES } from '@multica/shared/domain';
 import type { HostCall, IssueMutationResult, IssueView } from '@multica/dsh/types';
@@ -6,7 +6,8 @@ import { findAssigneeName, useActivity, useAssignees, useAttachments, useIssue, 
 import { Button } from '@multica/dsh/ui/Button';
 import { EmptyState } from '@multica/dsh/ui/EmptyState';
 import { Markdown } from '@multica/dsh/ui/Markdown';
-import { Modal } from '@multica/dsh/ui/Modal';
+import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
+import { PriorityIndicator } from '@multica/dsh/ui/PriorityIndicator';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { UiIcon } from '@multica/dsh/ui/Icons';
 import { Select } from '@multica/dsh/ui/Select';
@@ -47,11 +48,11 @@ export function IssueRelationSelect({ call, workspaceId, label, value, emptyLabe
   const items = candidates.data?.items ?? [];
   const options = selected.data && !items.some((item) => item.id === selected.data.id) ? [selected.data, ...items] : items;
   return <div className="multica-relation-candidate">
-    <input type="search" aria-label={locale.t('issues.relation.searchAria', { label })} placeholder={locale.t('issues.relation.searchPlaceholder')} value={query} onChange={(event) => setQuery(event.target.value)} disabled={disabled} />
     <Select label={label} aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}>
       <option value="">{emptyLabel}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.identifier} · {item.title}</option>)}
     </Select>
+    <input type="search" aria-label={locale.t('issues.relation.searchAria', { label })} placeholder={locale.t('issues.relation.searchPlaceholder')} value={query} onChange={(event) => setQuery(event.target.value)} disabled={disabled} />
     {(candidates.data?.total ?? 0) > items.length && <small>{locale.t('issues.relation.searchMore')}</small>}
   </div>;
 }
@@ -72,6 +73,7 @@ export function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClos
 }) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const issueQuery = useIssue(call, workspaceId, issueId);
   const activityQuery = useActivity(call, workspaceId, issueId);
   const assigneesQuery = useAssignees(call, workspaceId);
@@ -220,8 +222,8 @@ export function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClos
       </header>
       <h1>{issue.title}</h1>
       <div className="multica-property-bar">
-        <StatusSelect issue={issue} onChange={(status) => void update({ status })} />
-        <Select label={locale.t("issues.detail.priority")} value={issue.priority} onChange={(event) => void update({ priority: event.target.value })}>{ISSUE_PRIORITIES.map((value) => <option key={value} value={value}>{locale.priorityLabel(value)}</option>)}</Select>
+        <StatusSelect issue={issue} onChange={(status) => void update({ status })} density="default" label={locale.t("issues.table.status")} />
+        <Select label={locale.t("issues.detail.priority")} value={issue.priority} onChange={(event) => void update({ priority: event.target.value })} prefix={<PriorityIndicator priority={issue.priority} showLabel={false} />}>{ISSUE_PRIORITIES.map((value) => <option key={value} value={value}>{locale.priorityLabel(value)}</option>)}</Select>
         <Select label={locale.t("issues.detail.assignee")} value={assigneeValue} onChange={(event) => { const [assigneeType, assigneeId] = event.target.value ? event.target.value.split(':') : [null, null]; void update({ assigneeType, assigneeId }); }}><option value="">{locale.t("issues.unassigned")}</option>{(assigneesQuery.data ?? []).map((item) => <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>{item.name} · {locale.enumLabel("assigneeType", item.type)}</option>)}</Select>
         <Select label={locale.t("issues.detail.project")} value={issue.projectId ?? ''} onChange={(event) => void update({ projectId: event.target.value || null })}><option value="">{locale.t("issues.detail.noProject")}</option>{(projectsQuery.data ?? []).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</Select>
       </div>
@@ -238,14 +240,14 @@ export function IssueDetail({ call, workspaceId, issueId, initialOutcome, onClos
         {issue.description ? <Markdown>{issue.description}</Markdown> : null}
       </section>
       <ExecutionLogSection call={call} workspaceId={workspaceId} issue={issue} outcome={lastOutcome} onOutcome={setLastOutcome} identifier={issue.identifier} issueTitle={issue.title} requestedRunId={requestedRunId} onRunIntentConsumed={onRunIntentConsumed} />
-      <section className="multica-detail-section"><h2>{locale.t("issues.detail.subIssues")} <span>{issue.completedSubIssueCount}/{issue.subIssueCount}</span></h2><Button onClick={() => onCreateSubIssue(issue.id)}>{locale.t("issues.detail.addSubIssue")}</Button>{subIssues.map((child) => <button type="button" className="multica-related-link" key={child.id} onClick={() => onSelectIssue(child.id)}>{child.identifier} · {child.title} · {locale.statusLabel(child.status)}</button>)}</section>
+      <section className="multica-detail-section"><h2>{locale.t("issues.detail.subIssues")} <span>{issue.completedSubIssueCount}/{issue.subIssueCount}</span></h2><div className="multica-detail-actions"><Button onClick={() => onCreateSubIssue(issue.id)}>{locale.t("issues.detail.addSubIssue")}</Button></div><div className="multica-related-list">{subIssues.map((child) => <button type="button" className="multica-related-link" key={child.id} onClick={() => onSelectIssue(child.id)}>{child.identifier} · {child.title} · {locale.statusLabel(child.status)}</button>)}</div></section>
       <section className="multica-detail-section"><h2>{locale.t("issues.detail.blockedBy")} <span>{issue.blockedCount}</span></h2>{issue.blockedBy.map((blocker) => <div className="multica-relation-row" key={blocker.id}><button type="button" className="multica-related-link" onClick={() => onSelectIssue(blocker.id)}>{blocker.identifier} · {blocker.title} · {locale.statusLabel(blocker.status)}</button><Button variant="quiet" aria-label={locale.t("issues.detail.removeBlockerAria", { id: blocker.identifier })} onClick={() => void write(() => call('issue.relation.remove', { issueId: issue.id, blockerId: blocker.id }, { workspaceId }))}>{locale.t("common.remove")}</Button></div>)}<div className="multica-add-relation"><IssueRelationSelect call={call} workspaceId={workspaceId} label={locale.t("issues.detail.addBlocker")} value={blockerId} emptyLabel={locale.t("issues.detail.selectIssue")} onChange={setBlockerId} /><Button disabled={!blockerId} onClick={async () => { if (await write(() => call('issue.relation.add', { issueId: issue.id, blockerId }, { workspaceId }))) setBlockerId(''); }}>{locale.t("issues.detail.addBlocker")}</Button></div></section>
-      <section className="multica-detail-section"><h2>{locale.t("issues.detail.attachments")}</h2><label className="multica-btn multica-upload">{locale.t("issues.detail.uploadFile")}<input type="file" hidden disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(file); }} /></label>{(attachmentsQuery.data ?? []).map((attachment) => <div className="multica-attachment-row" key={attachment.id}><button type="button" onClick={() => void download(attachment.id)}>{attachment.filename}</button><span>{locale.t("issues.detail.bytes", { size: attachment.sizeBytes })}</span></div>)}</section>
+      <section className="multica-detail-section"><h2>{locale.t("issues.detail.attachments")}</h2><div className="multica-upload"><Button variant="secondary" size="sm" disabled={busy} onClick={() => uploadInputRef.current?.click()}><UiIcon name="plus" size={14} />{locale.t("issues.detail.uploadFile")}</Button><input ref={uploadInputRef} type="file" hidden disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(file); }} /></div>{(attachmentsQuery.data ?? []).map((attachment) => <div className="multica-attachment-row" key={attachment.id}><Button variant="quiet" onClick={() => void download(attachment.id)}>{attachment.filename}</Button><span>{locale.t("issues.detail.bytes", { size: attachment.sizeBytes })}</span></div>)}</section>
       <div className="multica-subscription-row"><Button onClick={() => void write(() => call('issue.subscribe', { issueId: issue.id, subscribed: !subscribed }, { workspaceId }))}>{locale.t(subscribed ? 'issues.detail.unsubscribe' : 'issues.detail.subscribe')}</Button></div>
       <section className="multica-activity"><h2>{locale.t("issues.detail.activity")}</h2>{activityQuery.isError && <Notice tone="error" actions={<Button onClick={() => void activityQuery.refetch()}>{locale.t("common.retry")}</Button>}>{locale.t("issues.detail.activityLoadFailed")}</Notice>}{(activityQuery.data ?? []).map((entry) => entry.kind === 'comment' ? <CommentCard key={`${entry.kind}-${entry.id}`} entry={entry} onReply={setReplyTo} actorName={findAssigneeName(assigneesQuery.data ?? [], entry.actorType, entry.actorId)} /> : <ProcessActivityBlock key={`${entry.kind}-${entry.id}`} entry={entry} />)}</section>
       <CommentInput primary={!canExecuteIssue(issue)} assignees={assigneesQuery.data ?? []} parentId={replyTo} onCancelReply={() => setReplyTo(null)} onSend={sendComment} />
-      {leaveDescription && <Modal title={locale.t('issues.detail.unsavedDescription')} onClose={() => setLeaveDescription(null)} size="confirm" footer={<><Button onClick={() => setLeaveDescription(null)}>{locale.t('team.keepEditing')}</Button><Button variant="danger" onClick={() => { discardDescription(); setLeaveDescription(null); leaveDescription(); }}>{locale.t('issues.detail.discardDescription')}</Button></>}><div className="multica-delete-confirm"><p>{locale.t('issues.detail.unsavedDescriptionBody')}</p></div></Modal>}
-      {confirmDelete && <Modal title={locale.t("issues.detail.deleteTitle", { id: issue.identifier })} onClose={() => setConfirmDelete(false)} busy={busy} size="confirm" closeLabel={locale.t("issues.detail.closeConfirm")} footer={<><Button onClick={() => setConfirmDelete(false)} disabled={busy}>{locale.t("common.cancel")}</Button><Button variant="danger" busy={busy} onClick={async () => { setBusy(true); try { await call('issue.delete', { id: issue.id, confirm: true }, { workspaceId }); await queryClient.invalidateQueries({ queryKey: ['issues', workspaceId] }); setConfirmDelete(false); onClose(); } catch (cause) { setError(locale.errorMessage(cause)); setConfirmDelete(false); } finally { setBusy(false); } }}>{locale.t("issues.detail.deleteConfirm")}</Button></>}><div className="multica-delete-confirm"><p>{locale.t("issues.detail.deleteBody")}</p></div></Modal>}
+      {leaveDescription && <ConfirmDialog title={locale.t('issues.detail.unsavedDescription')} onClose={() => setLeaveDescription(null)} cancelLabel={locale.t('team.keepEditing')} confirmLabel={locale.t('issues.detail.discardDescription')} onConfirm={() => { const action = leaveDescription; discardDescription(); action(); }}><p>{locale.t('issues.detail.unsavedDescriptionBody')}</p></ConfirmDialog>}
+      {confirmDelete && <ConfirmDialog title={locale.t("issues.detail.deleteTitle", { id: issue.identifier })} onClose={() => setConfirmDelete(false)} confirmLabel={locale.t("issues.detail.deleteConfirm")} onConfirm={async () => { await call('issue.delete', { id: issue.id, confirm: true }, { workspaceId }); await queryClient.invalidateQueries({ queryKey: ['issues', workspaceId] }); onClose(); }}><p>{locale.t("issues.detail.deleteBody")}</p></ConfirmDialog>}
     </article>
   );
 }

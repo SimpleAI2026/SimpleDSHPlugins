@@ -6,6 +6,7 @@ import { useRunEvents } from '@multica/dsh/api/run-data';
 import { Button } from '@multica/dsh/ui/Button';
 import { Badge } from '@multica/dsh/ui/Badge';
 import { Modal } from '@multica/dsh/ui/Modal';
+import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { useMulticaLocale, type MulticaLocaleRuntime } from '@multica/dsh/app/locale';
 import type { RunEvent } from '@multica/shared/runtime-protocol';
@@ -140,10 +141,9 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
   };
   const refreshRuns = async () => { await queryClient.invalidateQueries({ queryKey: ['runs', workspaceId, task.issueId] }); };
   const stop = async () => {
-    setBusy(true); setActionError(null);
-    try { await call('run.cancel', { id: task.id }, { workspaceId }); setConfirmStop(false); await Promise.all([refreshRuns(), transcript.refresh()]); }
-    catch (cause) { setActionError(locale.errorMessage(cause)); }
-    finally { setBusy(false); }
+    await call('run.cancel', { id: task.id }, { workspaceId });
+    setConfirmStop(false);
+    await Promise.all([refreshRuns(), transcript.refresh()]);
   };
   const retry = async (fresh: boolean, confirmed = false) => {
     if (busy) return;
@@ -157,15 +157,16 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
   };
 
   if (!open) return null;
-  return (
-    <Modal title={title} onClose={close} size="wide" closeLabel={locale.t('run.transcript.closeAria')}>
+  return <>
+    <Modal title={title} description={issueIdentifier} onClose={close} size="full" bodyLayout="fixed" closeLabel={locale.t('run.transcript.closeAria')}
+      headerExtra={<div className="multica-transcript-header-actions">
+        <Badge tone={task.status === 'failed' ? 'danger' : task.status === 'completed' ? 'success' : 'warning'}>{locale.runStatusLabel(task.status)}</Badge>
+        <span className="multica-run-time">{formatRunDuration(elapsed)}</span>
+        {active && <Button variant="danger" onClick={() => setConfirmStop(true)}>{locale.t('common.stop')}</Button>}
+        {(task.status === 'failed' || task.status === 'cancelled') && <><Button busy={busy} onClick={() => void retry(false)}>{locale.t('common.retry')}</Button><Button busy={busy} disabled={busy} onClick={() => void retry(true)}>{locale.t('run.transcript.freshRetry')}</Button></>}
+      </div>}
+      footer={<><span className="multica-transcript-close-note">{locale.t('run.transcript.closeNote')}</span><Button variant="secondary" onClick={close}>{locale.t('common.close')}</Button></>}>
       <article className="multica-transcript" data-run-id={task.id}>
-        <header className="multica-run-header">
-          <Badge tone={task.status === 'failed' ? 'danger' : task.status === 'completed' ? 'success' : 'warning'}>{locale.runStatusLabel(task.status)}</Badge>
-          <span className="multica-run-time">{formatRunDuration(elapsed)}</span>
-          {active && <Button variant="danger" busy={busy} onClick={() => setConfirmStop(true)}>{locale.t('common.stop')}</Button>}
-          {(task.status === 'failed' || task.status === 'cancelled') && <><Button busy={busy} onClick={() => void retry(false)}>{locale.t('common.retry')}</Button><Button busy={busy} disabled={busy} onClick={() => void retry(true)}>{locale.t('run.transcript.freshRetry')}</Button></>}
-        </header>
         <dl className="multica-run-facts">
           <div><dt>{locale.t('run.transcript.trigger')}</dt><dd>{locale.enumLabel('trigger', task.triggerType)}{task.attempt > 1 ? ` · ${locale.t('run.attemptShort', { attempt: task.attempt })}` : ''}</dd></div>
           <div><dt>{locale.t('run.transcript.permission')}</dt><dd>{locale.enumLabel('permission', task.permissionMode)}</dd></div>
@@ -174,8 +175,6 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
           <div><dt>{locale.t('run.transcript.runId')}</dt><dd><code>{task.id}</code></dd></div>
           {task.error && <div className="multica-run-error"><dt>{locale.t('run.transcript.diagnostics')}</dt><dd>{task.error}</dd></div>}
         </dl>
-        {confirmStop && <div className="multica-inline-confirm" role="alert"><span>{locale.t('run.transcript.stopConfirmBody')}</span><Button onClick={() => setConfirmStop(false)}>{locale.t('common.keepRunning')}</Button><Button variant="danger" busy={busy} onClick={() => void stop()}>{locale.t('common.confirmStop')}</Button></div>}
-        {permissionRetry && <div className="multica-inline-confirm" role="alert"><span>{locale.t('run.transcript.inPlaceRetryBody')}</span><Button onClick={() => setPermissionRetry(null)}>{locale.t('common.cancel')}</Button><Button variant="danger" busy={busy} onClick={() => void retry(permissionRetry.fresh, true)}>{locale.t('run.transcript.inPlaceRetryConfirm')}</Button></div>}
         {actionError && <Notice tone="error">{actionError}</Notice>}
         <div className="multica-transcript-toolbar">
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={locale.t('run.transcript.searchPlaceholder')} aria-label={locale.t('run.transcript.searchAria')} />
@@ -206,8 +205,9 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
           </div>
           {!following && <Button className="multica-jump-latest" onClick={jumpToLatest}>{locale.t('run.transcript.jumpLatest')}</Button>}
         </div>
-        <footer className="multica-transcript-footer"><span>{locale.t('run.transcript.closeNote')}</span><Button onClick={close}>{locale.t('common.close')}</Button></footer>
       </article>
     </Modal>
-  );
+    {confirmStop && <ConfirmDialog title={locale.t('common.confirmStop')} onClose={() => setConfirmStop(false)} cancelLabel={locale.t('common.keepRunning')} confirmLabel={locale.t('common.confirmStop')} onConfirm={stop}><p>{locale.t('run.transcript.stopConfirmBody')}</p></ConfirmDialog>}
+    {permissionRetry && <ConfirmDialog title={locale.t('run.outcome.confirmPermissionTitle')} tone="primary" onClose={() => setPermissionRetry(null)} confirmLabel={locale.t('run.transcript.inPlaceRetryConfirm')} onConfirm={async () => { await call('run.retry', { id: task.id, fresh: permissionRetry.fresh, inPlaceAuthorized: true }, { workspaceId, requestId: crypto.randomUUID() }); setPermissionRetry(null); await refreshRuns(); }}><p>{locale.t('run.transcript.inPlaceRetryBody')}</p></ConfirmDialog>}
+  </>;
 }

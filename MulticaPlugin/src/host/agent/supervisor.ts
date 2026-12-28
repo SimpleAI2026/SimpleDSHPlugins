@@ -10,6 +10,8 @@ import type { WorkdirService } from './workdir.ts';
 import { WorkdirError } from './workdir.ts';
 import { FileRawLog, runLogPath } from './stream.ts';
 import type { ProviderAdapter, ProviderExecution } from './providers/types.ts';
+import { ensureBridgeCommand } from './bridge/command.ts';
+import { buildSquadLeaderContext, type SquadContextMember } from './squad-context.ts';
 
 interface ActiveRun {
   controller: AbortController;
@@ -26,6 +28,8 @@ interface SupervisorOptions {
   captureFingerprint?: (pid: number) => Promise<string | null>;
   resolveAdapter: (runtimeId: string) => ProviderAdapter | Promise<ProviderAdapter>;
   loadSecrets: (agentId: string) => Promise<Record<string, string>>;
+  /** Absolute path to the bundled bridge CLI (lib/bridge-cli.js). When absent, Squad leaders get no delegation context. */
+  bridgeCliPath?: string;
   bridge?: {
     start(runId: string): Promise<{ token: string; socketPath: string }>;
     stop(runId: string): Promise<void>;
@@ -59,9 +63,31 @@ export class AgentSupervisor {
     const candidate = cause as { message?: string; failureReason?: string; retryable?: boolean };
     return {
       message: cause instanceof Error ? cause.message : String(cause),
-      failureReason: candidate.failureReason ?? 'process_failure',
+      failureReason: candidate.failureReason ?? (cause instanceof WorkdirError ? cause.code : 'process_failure'),
       retryable: candidate.retryable === true,
     };
+  }
+
+  private leaderInstructions(run: RunView, base: string): string {
+    const context = this.squadLeaderContext(run);
+    if (!context) return base;
+    return base.trim() ? `${base}\n\n${context}` : context;
+  }
+
+  private squadLeaderContext(run: RunView): string | null {
+    if (!run.squadId || !run.issueId || run.triggerType === 'chat' || !this.options.bridgeCliPath) return null;
+    const squad = this.host.db.prepare('SELECT name,leader_agent_id FROM squads WHERE id=? AND workspace_id=? AND archived_at IS NULL')
+      .get(run.squadId, run.workspaceId) as { name: string; leader_agent_id: string } | undefined;
+    if (!squad || squad.leader_agent_id !== run.agentId) return null;
+    const issue = this.host.db.prepare('SELECT identifier FROM issues WHERE id=? AND workspace_id=?')
+      .get(run.issueId, run.workspaceId) as { identifier: string } | undefined;
+    if (!issue) return null;
+    const members = this.host.db.prepare(`SELECT a.id,a.name,a.description FROM squad_members sm JOIN agents a ON a.id=sm.agent_id AND a.workspace_id=?
+      WHERE sm.squad_id=? AND a.archived_at IS NULL AND a.id<>? ORDER BY a.name,a.id`)
+      .all(run.workspaceId, run.squadId, run.agentId) as unknown as SquadContextMember[];
+    if (!members.length) return null;
+    const delegateCommand = ensureBridgeCommand({ stateDir: this.options.stateDir, cliPath: this.options.bridgeCliPath });
+    return buildSquadLeaderContext({ squadName: squad.name, issueId: run.issueId, issueIdentifier: issue.identifier, members, delegateCommand });
   }
 
   async execute(run: RunView): Promise<void> {
@@ -116,7 +142,7 @@ export class AgentSupervisor {
           }
         }
         const env = await this.options.loadSecrets(current.agentId);
-        if (this.options.bridge) {
+        if (this.options.bridge && current.triggerType !== 'chat') {
           const bridge = await this.options.bridge.start(current.id);
           env.DSH_MULTICA_BRIDGE_SOCKET = bridge.socketPath;
           env.DSH_MULTICA_BRIDGE_TOKEN = bridge.token;
@@ -131,7 +157,7 @@ export class AgentSupervisor {
           runId: current.id,
           issueId: current.issueId,
           prompt: current.prompt,
-          instructions: agent.instructions,
+          instructions: this.leaderInstructions(current, agent.instructions),
           model: current.model,
           reasoningEffort: current.reasoningEffort,
           customArgs: JSON.parse(agent.custom_args_json) as string[],
@@ -250,7 +276,7 @@ export class AgentSupervisor {
     } finally {
       if (timeout) clearTimeout(timeout);
       if (!rawLogClosed) await rawLog.close().catch(() => undefined);
-      await this.options.bridge?.stop(run.id).catch(() => undefined);
+      if (run.triggerType !== 'chat') await this.options.bridge?.stop(run.id).catch(() => undefined);
       this.workdirs.release(run.id);
       this.active.delete(run.id);
     }

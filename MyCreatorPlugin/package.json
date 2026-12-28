@@ -1,6 +1,6 @@
 {
   "name": "dsh-mycreator-plugin",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "description": "MyCreatorPlugin: unified DeepSeek Creator Console for DeepSeek Harness (image, video, six ZIP-backed inspiration libraries with 3,600+ cases, game, and novel modes).",
@@ -68,18 +68,18 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.0-0 <0.4.0-0",
+    "dsh": ">=0.2.0-0 <0.5.0-0",
     "node": ">=22.0.0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2 || ^4.1.0 || ^4.2.0",
-    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0-0 <0.5.0-0",
     "@deepseek-ai/schemastery": "^3.18.4 || ^3.19.0 || ^3.20.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.2.0",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
-    "@deepseek-ai/schemastery": "3.20.0",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "3.21.0",
     "@types/node": "^22.15.0",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",

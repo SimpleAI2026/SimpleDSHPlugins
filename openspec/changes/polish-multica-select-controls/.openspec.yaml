@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-26
+goal: 在不改变原生 select 交互与选项语义的前提下，消除 compact 样式失效、原生箭头割裂、label 间距不一和工具条错位，形成统一可复用的
+  Select 视觉规范并通过浅深主题与多宽度 Chrome 矩阵验证

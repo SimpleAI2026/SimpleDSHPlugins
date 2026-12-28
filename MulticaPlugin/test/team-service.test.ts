@@ -291,3 +291,22 @@ test('reasoning effort persists, copies, clears on model/runtime changes and fil
   assert.deepEqual(dshAgent.agent.customArgs, ['--safe']);
   assert.deepEqual(dshAgent.blockedArgs, ['--profile', '--stdio']);
 });
+
+test('Agent workdir strategy defaults to auto and round-trips fixed choices through update and copy', async (t) => {
+  const fixture = setup(t);
+  const { workdirMode: _omitted, ...withoutMode } = input('Auto default', fixture.runtimeId);
+  const created = await fixture.agents.create(fixture.workspace.id, { ...withoutMode, requestId: crypto.randomUUID() } as never);
+  assert.equal(created.agent.workdirMode, 'auto');
+  const columns = () => ({ ...fixture.raw.prepare('SELECT workdir_mode,workdir_auto FROM agents WHERE id=?').get(created.agent.id) as object });
+  assert.deepEqual(columns(), { workdir_mode: 'worktree', workdir_auto: 1 });
+
+  for (const workdirMode of ['in_place', 'auto', 'worktree'] as const) {
+    const updated = await fixture.agents.update(fixture.workspace.id, created.agent.id, { workdirMode, requestId: crypto.randomUUID() });
+    assert.equal(updated.agent.workdirMode, workdirMode);
+    const copied = await fixture.agents.copy(fixture.workspace.id, created.agent.id, `Copy ${workdirMode}`, crypto.randomUUID());
+    assert.equal(copied.agent.workdirMode, workdirMode);
+  }
+  await fixture.agents.update(fixture.workspace.id, created.agent.id, { workdirMode: 'auto', requestId: crypto.randomUUID() });
+  const renamed = await fixture.agents.update(fixture.workspace.id, created.agent.id, { name: 'Renamed', requestId: crypto.randomUUID() });
+  assert.equal(renamed.agent.workdirMode, 'auto', 'an update without workdirMode keeps the strategy');
+});

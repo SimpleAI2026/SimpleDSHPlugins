@@ -100,9 +100,10 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
     if (preferenceText.includes(kind)) regressions.push(`preference ${kind} is not localized`);
   }
   await act(async () => { ([...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent?.trim() === 'Close') as HTMLButtonElement).click(); });
-  assert.equal(document.querySelectorAll('.multica-inbox-filterbar > .multica-inbox-filters > select').length, 3);
+  assert.equal(document.querySelectorAll('.multica-inbox-filterbar > .multica-inbox-filters > .multica-select-field').length, 3);
+  assert.equal(document.querySelectorAll('.multica-inbox-filters > .multica-select-field > .multica-select-control > select').length, 3);
   assert.equal(document.querySelectorAll('.multica-inbox-filterbar > .multica-inbox-bulk-actions > button').length, 3);
-  assert.ok([...document.querySelectorAll('.multica-inbox-filters select')].every((select) => select.classList.contains('multica-select-compact')));
+  assert.ok([...document.querySelectorAll('.multica-inbox-filters select')].every((select) => select.classList.contains('multica-select-default')));
   const statusFilter = document.querySelector('[aria-label="Filter issue status"]') as HTMLSelectElement;
   await act(async () => {
     Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype, 'value')!.set!.call(statusFilter, 'done');
@@ -115,6 +116,21 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
   await act(async () => { document.querySelector('.multica-inbox-open')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });
   await waitFor(() => Boolean(document.querySelector('.multica-inbox-detail .multica-issue-detail')));
   assert.ok(calls.includes('inbox.read'));
+
+  const snoozeTrigger = buttons('Snooze')[0] as HTMLButtonElement;
+  await act(async () => { snoozeTrigger.click(); });
+  await waitFor(() => document.querySelector('[role="menu"]') !== null);
+  const firstMenuItem = document.querySelector('[role="menuitem"]') as HTMLButtonElement;
+  assert.equal(document.activeElement, firstMenuItem, 'Snooze menu focuses first item on open');
+  await act(async () => { document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); });
+  assert.notEqual(document.activeElement, firstMenuItem, 'ArrowDown moves to next menuitem');
+  await act(async () => { document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+  await waitFor(() => document.querySelector('[role="menu"]') === null);
+  assert.equal(document.activeElement, snoozeTrigger, 'Escape returns focus to Snooze trigger');
+  await act(async () => { snoozeTrigger.click(); });
+  await waitFor(() => document.querySelector('[role="menu"]') !== null);
+  await act(async () => { document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true })); });
+  await waitFor(() => document.querySelector('[role="menu"]') === null);
 
   const focusedRow = document.querySelector('.multica-inbox-open') as HTMLButtonElement;
   focusedRow.focus();
@@ -134,6 +150,8 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
   await act(async () => { detailClose.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });
   await waitFor(() => !document.querySelector('.multica-inbox-detail .multica-issue-detail'));
   assert.equal(document.querySelectorAll('.multica-inbox-row').length, 2);
+  assert.equal(document.querySelector('.multica-inbox-page')?.classList.contains('has-detail'), false);
+  assert.ok(document.querySelector('.multica-inbox-detail-empty'), 'unselected state keeps the detail empty slot for desktop layout');
 
   await act(async () => { buttons('Archive all')[0]!.click(); });
   const archiveDialog = document.querySelector('[role="dialog"]')!;

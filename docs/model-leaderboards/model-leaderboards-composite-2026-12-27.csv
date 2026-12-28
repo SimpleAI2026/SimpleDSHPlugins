@@ -1,0 +1,568 @@
+board_id,rank,canonical_id,model,vendor,effort_tier,open_weights,is_new,release_date,composite_score,display_value,coverage_count,low_coverage,cost_per_task_usd,time_per_task_min,ttft_sec,context_window
+intelligence,1,openai/gpt-6.3-astra@max,GPT-6.3 Astra Max,OpenAI,max,false,true,2026-12-11,100,100,3,false,8.71,18.5,175.69,1050000
+intelligence,2,anthropic/claude-opus-5.6@max,Claude Opus 5.6 Max,Anthropic,max,false,true,2026-12-21,100,100,1,false,11.54,26.5,146.21,1000000
+intelligence,3,anthropic/claude-sonnet-5.6@max,Claude Sonnet 5.6 Max,Anthropic,max,false,true,2026-12-21,96.41,96.41,1,false,7.96,21.9,127.9,1000000
+intelligence,4,anthropic/claude-fable-5.2@max,Claude Fable 5.2 Max,Anthropic,max,false,true,2026-11-09,90.73,90.73,2,false,32.67,51.6,247.9,1000000
+intelligence,5,google/gemini-4-carbon@high,Gemini 4 Carbon High,Google,high,false,true,2026-11-10,89.75,89.75,3,false,8.75,28.6,68.12,1048576
+intelligence,6,openai/gpt-6.2-sol@max,GPT-6.2 Sol Max,OpenAI,max,false,true,2026-11-17,85.86,85.86,1,false,1.14,11.5,92.89,1050000
+intelligence,7,google/gemini-4-neon@xhigh,Gemini 4 Neon Xhigh,Google,xhigh,false,true,2026-11-18,81.6,81.6,3,false,7.54,20.8,55.72,1048576
+intelligence,8,openai/gpt-6.1-terra@max,GPT-6.1 Terra Max,OpenAI,max,false,true,2026-10-26,71.1,71.1,1,false,1.08,17,165.45,1050000
+intelligence,9,muse-wonder-full@max,Muse Wonder Full Max,Meta,max,false,true,2026-10-12,68.99,68.99,1,false,,,,1000000
+intelligence,10,moonshot/kimi-k3.2-flash@max,Kimi K3.2 Flash Max,Kimi,max,false,true,2026-12-25,64.77,64.77,1,false,1.64,,,1048576
+intelligence,11,deepseek/deepseek-v4.1-flash@max,DeepSeek V4.1 Flash 1214 Max,DeepSeek,max,true,true,2026-12-14,64.27,64.27,2,false,1.17,22.9,31.29,1048576
+intelligence,12,minimax/minimax-m4@max,MiniMax-M4 Max,MiniMax,max,false,true,2026-12-03,62.66,62.66,1,false,1.8,34.2,118.95,1048576
+intelligence,13,ling-3-3-flash@default,Ling 3.3 Flash,InclusionAI,default,true,false,,58.44,58.44,1,false,,,,1000000
+intelligence,14,moonshot/kimi-k3.1-pro@max,Kimi K3.1 Pro Max,Kimi,max,true,true,2026-10-23,57.12,57.12,3,false,4.55,40.7,163.84,1048576
+intelligence,15,qwen/qwen4-max@default,Qwen4 Max,Alibaba,default,false,true,2026-11-16,54.22,54.22,1,false,3.65,24.5,68.02,1000000
+intelligence,16,google/gemini-helium@xhigh,Gemini Helium Xhigh,Google,xhigh,false,true,2026-12-18,52.78,52.78,2,false,3.8,12.1,28.05,1048576
+intelligence,17,subq-savant-1-5@default,SubQ Savant 1.5,Subquadratic,default,false,true,2026-12-21,52.11,52.11,1,false,0.92,31.3,69.41,4194304
+intelligence,18,zhipu/glm-5.4@max,GLM-5.4 Max,Z.AI,max,true,true,2026-12-02,50,50,1,false,6.57,15.8,35.43,1048576
+intelligence,19,mistral/mistral-5-flash@max,Mistral 5 Flash Max,Mistral,max,true,true,2026-12-17,50,50,1,false,0.97,14.6,48.22,1000000
+intelligence,20,stepfun/step-5@default,Step 5,StepFun,default,true,true,2026-11-30,50,50,1,false,1.9,6.4,24.58,1048576
+intelligence,21,google/gemini-4-hydrogen@xhigh,Gemini 4 Hydrogen Xhigh,Google,xhigh,false,true,2026-11-12,49.16,49.16,2,false,3.74,14.1,37.9,1048576
+intelligence,22,muse-ember-1-1@max,Muse Ember 1.1 Max,Meta,max,false,true,2026-12-08,46.62,46.62,2,false,0.0932,6.8,13.84,1048576
+intelligence,23,amazon-ergo@default,Amazon Ergo,Amazon,default,true,true,2026-12-01,45.78,45.78,1,false,2.15,9.9,16.65,1000000
+intelligence,24,xai/grok-4.7@xhigh,Grok 4.7 Xhigh,SpaceXAI,xhigh,false,false,2026-09-21,43.67,43.67,1,false,16.07,32.6,71.6,500000
+intelligence,25,anthropic/claude-haiku-5.5@max,Claude Haiku 5.5 Max,Anthropic,max,false,true,2026-10-07,43.67,43.67,1,false,2.28,18.2,176.53,1000000
+intelligence,26,mistral/mistral-5-nano@max,Mistral 5 Nano Max,Mistral,max,true,false,,43.67,43.67,1,false,0.57,7.8,26.73,1000000
+intelligence,27,muse-wonder@max,Muse Wonder Max,Meta,max,false,true,2026-10-12,42.6,42.6,3,false,8.32,11.3,15.14,1048576
+intelligence,28,tencent/hy4@default,Tencent Hy4,Tencent,default,true,true,2026-11-03,39.45,39.45,1,false,1.19,15.1,62.42,1000000
+intelligence,29,muse-glimmer-1-5@xhigh,Muse Glimmer 1.5 Xhigh,Meta,xhigh,true,true,2026-12-18,37.34,37.34,1,false,2.77,11.3,89.82,1048576
+intelligence,30,claude-opus-5-5@high,Claude Opus 5.5 (High),Anthropic,high,false,false,2026-09-22,36.36,36.36,3,false,,,,1000000
+intelligence,31,ling-3-2-flash@default,Ling 3.2 Flash,InclusionAI,default,true,true,2026-11-13,35.23,35.23,1,false,4.06,40.8,30.17,1000000
+intelligence,32,ernie-5-5-flash@default,ERNIE 5.5 Flash Preview,Baidu,default,false,false,,33.12,33.12,1,false,1.15,11,10.48,1000000
+intelligence,33,glm-5-3-flash@max,GLM-5.3-Flash Max,Z.AI,max,true,false,2026-08-26,31.98,31.98,3,false,0.81,37.1,81.71,1048576
+intelligence,34,gpt-6-luna@max,GPT-6 Luna Max,OpenAI,max,false,false,2026-09-22,31.25,31.25,2,false,0.27,10.9,50.46,1050000
+intelligence,35,inkling-2-small@default,Inkling 2 Small,Thinking Machines,default,true,true,2026-11-09,31.01,31.01,1,false,1.39,26,33.8,1048576
+intelligence,36,claude-fable-5-1@max,Claude Fable 5.1 (Max),Anthropic,max,false,false,2026-09-01,29.58,29.58,2,false,,,,1000000
+intelligence,37,tencent/hy4-flash@default,Tencent Hy4 Flash,Tencent,default,false,true,2026-11-16,28.12,28.12,2,false,0.0675,6.5,42.15,1048576
+intelligence,38,mimo-v2-6-pro@default,MiMo-V2.6-Pro,Xiaomi,default,true,false,2026-09-21,28.09,28.09,2,false,0.32,40.2,65.81,1048576
+intelligence,39,mistral-large-4@high,Mistral Large 4 High,Mistral,high,true,false,,22.57,22.57,1,false,2.77,16,35.59,1000000
+intelligence,40,qwen4-35b-a3b@xhigh,Qwen4 35B A3B Xhigh,Alibaba,xhigh,true,true,2026-12-04,22.57,22.57,1,false,0.69,49.2,43.88,1048576
+intelligence,41,solar-mini-4-5@default,Solar Mini 4.5,Upstage,default,false,true,2026-12-08,20.46,20.46,1,false,1.09,15.3,21.08,524288
+intelligence,42,inkling-2-mini@default,Inkling 2 Mini,Thinking Machines,default,true,true,2026-11-21,12.03,12.03,1,false,0.72,38.9,49.6,1048576
+intelligence,43,reflection-beam@default,Beam 1.0,Reflection,default,true,true,2026-10-16,3.59,3.59,1,false,0.5,1.8,5.32,1000000
+intelligence,44,nemotron-3-5-super-vl@default,Nemotron 3.5 Super VL,NVIDIA,default,true,true,2026-10-15,0,0,1,false,0.88,5.5,8.34,1048576
+intelligence,45,command-a-plus@default,Command A+,Cohere,default,false,false,2026-09-22,0,0,1,false,0,3.4,13.03,192000
+intelligence,46,north-mini-code@default,North Mini Code,Cohere,default,false,false,,0,0,1,false,0,2.3,3.41,256000
+intelligence,47,gemini-4-argon@medium,Gemini 4 Argon Medium,Google,medium,false,true,2026-10-13,89.92,89.92,1,true,,,28.64,1048576
+intelligence,48,gemini-4-argon@high,Gemini 4 Argon (High),Google,high,false,false,,68.37,68.37,1,true,,,,
+intelligence,49,muse-ember-1-1-free@default,Muse Ember 1.1 (free),Meta,default,false,false,,62.52,62.52,1,true,,,,
+intelligence,50,claude-fable-5@high,Claude Fable 5 (High),Anthropic,high,false,false,2026-06-09,60.97,60.97,1,true,,,,1000000
+intelligence,51,claude-opus-4-6@high,Claude Opus 4.6 (High),Anthropic,high,false,false,2026-02-04,59.15,59.15,1,true,,,,1000000
+intelligence,52,minimax-m3-1-flash@default,MiniMax-M3.1-Flash,MiniMax,default,true,true,2026-10-19,53.34,53.34,1,true,,,57.95,1048576
+intelligence,53,tencent/hy4.1-flash@default,Tencent Hy4.1 Flash,Tencent,default,false,true,2026-12-24,40.86,40.86,1,true,,,,1048576
+intelligence,54,kimi-k3@default,Kimi K3,Moonshot AI,default,true,false,,36.41,36.41,1,true,,,,
+intelligence,55,glm-5-3@default,GLM-5.3,Z.AI,default,true,false,,28.53,28.53,1,true,,,,
+intelligence,56,zhipu/glm-5.2@default,GLM-5.2,Z.AI,default,true,false,2026-06-16,17.61,17.61,1,true,,,,1048576
+intelligence,57,mimo-v2-5-pro@default,MiMo V2.5 Pro,Xiaomi,default,true,false,,3.52,3.52,1,true,,,,
+intelligence,58,claude-opus-5@max,Claude Opus 5 (Max),Anthropic,max,false,false,2026-07-24,3.09,3.09,1,true,,,,1000000
+intelligence,59,glm-5-1@default,GLM-5.1,Z.AI,default,true,false,,2.3,2.3,1,true,,,,
+intelligence,60,deepseek-v4-pro@max,DeepSeek V4 Pro 0813 Max,DeepSeek,max,true,false,2026-04-24,0.18,0.18,1,true,,,67.71,1048576
+intelligence,61,nemotron-3-5-super-vl-free@default,Nemotron 3.5 Super VL (free),NVIDIA,default,true,false,,0,0,1,true,,,,
+intelligence,62,kimi-k2-6@default,Kimi K2.6,Moonshot AI,default,true,false,,0,0,1,true,,,,
+coding,1,anthropic/claude-opus-5.6@max,Claude Opus 5.6 Max,Anthropic,max,false,true,2026-12-21,100,100,1,false,11.54,26.5,146.21,1000000
+coding,2,anthropic/claude-sonnet-5.6@max,Claude Sonnet 5.6 Max,Anthropic,max,false,true,2026-12-21,100,100,1,false,7.96,21.9,127.9,1000000
+coding,3,openai/gpt-6.2-sol@max,GPT-6.2 Sol Max,OpenAI,max,false,true,2026-11-17,87.31,87.31,1,false,1.14,11.5,92.89,1050000
+coding,4,google/gemini-4-hydrogen@xhigh,Gemini 4 Hydrogen Xhigh,Google,xhigh,false,true,2026-11-12,79.7,79.7,1,false,3.74,14.1,37.9,1048576
+coding,5,openai/gpt-6.3-astra@max,GPT-6.3 Astra Max,OpenAI,max,false,true,2026-12-11,77.64,77.64,4,false,8.71,18.5,175.69,1050000
+coding,6,anthropic/claude-fable-5.2@max,Claude Fable 5.2 Max,Anthropic,max,false,true,2026-11-09,77.25,77.25,3,false,32.67,51.6,247.9,1000000
+coding,7,google/gemini-4-neon@xhigh,Gemini 4 Neon Xhigh,Google,xhigh,false,true,2026-11-18,74.67,74.67,4,false,7.54,20.8,55.72,1048576
+coding,8,google/gemini-4-carbon@high,Gemini 4 Carbon High,Google,high,false,true,2026-11-10,73.83,73.83,3,false,8.75,28.6,68.12,1048576
+coding,9,moonshot/kimi-k3.2-flash@max,Kimi K3.2 Flash Max,Kimi,max,false,true,2026-12-25,70.87,70.87,2,false,1.64,,,1048576
+coding,10,muse-wonder@max,Muse Wonder Max,Meta,max,false,true,2026-10-12,69.86,69.86,2,false,8.32,11.3,15.14,1048576
+coding,11,moonshot/kimi-k3.1-pro@max,Kimi K3.1 Pro Max,Kimi,max,true,true,2026-10-23,67.1,67.1,3,false,4.55,40.7,163.84,1048576
+coding,12,muse-wonder-full@max,Muse Wonder Full Max,Meta,max,false,true,2026-10-12,64.18,64.18,1,false,,,,1000000
+coding,13,minimax/minimax-m4@max,MiniMax-M4 Max,MiniMax,max,false,true,2026-12-03,59.39,59.39,1,false,1.8,34.2,118.95,1048576
+coding,14,gpt-6-luna@max,GPT-6 Luna Max,OpenAI,max,false,false,2026-09-22,56.67,56.67,1,false,0.27,10.9,50.46,1050000
+coding,15,anthropic/claude-haiku-5.5@max,Claude Haiku 5.5 Max,Anthropic,max,false,true,2026-10-07,56.36,56.36,1,false,2.28,18.2,176.53,1000000
+coding,16,google/gemini-helium@xhigh,Gemini Helium Xhigh,Google,xhigh,false,true,2026-12-18,54.69,54.69,2,false,3.8,12.1,28.05,1048576
+coding,17,ling-3-3-flash@default,Ling 3.3 Flash,InclusionAI,default,true,false,,54.31,54.31,1,false,,,,1000000
+coding,18,deepseek/deepseek-v4.1-flash@max,DeepSeek V4.1 Flash 1214 Max,DeepSeek,max,true,true,2026-12-14,51.78,51.78,1,false,1.17,22.9,31.29,1048576
+coding,19,qwen/qwen4-max@default,Qwen4 Max,Alibaba,default,false,true,2026-11-16,49.24,49.24,1,false,3.65,24.5,68.02,1000000
+coding,20,subq-savant-1-5@default,SubQ Savant 1.5,Subquadratic,default,false,true,2026-12-21,46.7,46.7,1,false,0.92,31.3,69.41,4194304
+coding,21,muse-ember-1-1@max,Muse Ember 1.1 Max,Meta,max,false,true,2026-12-08,44.16,44.16,1,false,0.0932,6.8,13.84,1048576
+coding,22,zhipu/glm-5.4@max,GLM-5.4 Max,Z.AI,max,true,true,2026-12-02,44.16,44.16,1,false,6.57,15.8,35.43,1048576
+coding,23,mistral/mistral-5-flash@max,Mistral 5 Flash Max,Mistral,max,true,true,2026-12-17,44.16,44.16,1,false,0.97,14.6,48.22,1000000
+coding,24,stepfun/step-5@default,Step 5,StepFun,default,true,true,2026-11-30,44.16,44.16,1,false,1.9,6.4,24.58,1048576
+coding,25,openai/gpt-6.1-terra@max,GPT-6.1 Terra Max,OpenAI,max,false,true,2026-10-26,41.69,41.69,1,false,1.08,17,165.45,1050000
+coding,26,amazon-ergo@default,Amazon Ergo,Amazon,default,true,true,2026-12-01,39.09,39.09,1,false,2.15,9.9,16.65,1000000
+coding,27,claude-opus-5-5@high,Claude Opus 5.5 (High),Anthropic,high,false,false,2026-09-22,39.03,39.03,3,false,,,,1000000
+coding,28,mistral/mistral-5-nano@max,Mistral 5 Nano Max,Mistral,max,true,false,,36.55,36.55,1,false,0.57,7.8,26.73,1000000
+coding,29,xai/grok-4.7@xhigh,Grok 4.7 Xhigh,SpaceXAI,xhigh,false,false,2026-09-21,36.13,36.13,1,false,16.07,32.6,71.6,500000
+coding,30,k2-horizon-375b-a23b@default,K2 Horizon 375B A23B,Institute of Foundation Models,default,true,false,2026-09-03,31.71,31.71,1,false,,,21.83,524000
+coding,31,tencent/hy4@default,Tencent Hy4,Tencent,default,true,true,2026-11-03,31.47,31.47,1,false,1.19,15.1,62.42,1000000
+coding,32,muse-glimmer-1-5@xhigh,Muse Glimmer 1.5 Xhigh,Meta,xhigh,true,true,2026-12-18,28.93,28.93,1,false,2.77,11.3,89.82,1048576
+coding,33,ling-3-2-flash@default,Ling 3.2 Flash,InclusionAI,default,true,true,2026-11-13,26.4,26.4,1,false,4.06,40.8,30.17,1000000
+coding,34,ernie-5-5-flash@default,ERNIE 5.5 Flash Preview,Baidu,default,false,false,,23.86,23.86,1,false,1.15,11,10.48,1000000
+coding,35,inkling-2-small@default,Inkling 2 Small,Thinking Machines,default,true,true,2026-11-09,21.32,21.32,1,false,1.39,26,33.8,1048576
+coding,36,glm-5-3-flash@max,GLM-5.3-Flash Max,Z.AI,max,true,false,2026-08-26,16.38,16.38,2,false,0.81,37.1,81.71,1048576
+coding,37,claude-opus-4-6@high,Claude Opus 4.6 (High),Anthropic,high,false,false,2026-02-04,15.45,15.45,2,false,,,,1000000
+coding,38,nemotron-3-5-super-vl@default,Nemotron 3.5 Super VL,NVIDIA,default,true,true,2026-10-15,15.04,15.04,1,false,0.88,5.5,8.34,1048576
+coding,39,mimo-v2-6-pro@default,MiMo-V2.6-Pro,Xiaomi,default,true,false,2026-09-21,13.31,13.31,3,false,0.32,40.2,65.81,1048576
+coding,40,reflection-beam@default,Beam 1.0,Reflection,default,true,true,2026-10-16,11.98,11.98,1,false,0.5,1.8,5.32,1000000
+coding,41,mistral-large-4@high,Mistral Large 4 High,Mistral,high,true,false,,11.17,11.17,1,false,2.77,16,35.59,1000000
+coding,42,qwen4-35b-a3b@xhigh,Qwen4 35B A3B Xhigh,Alibaba,xhigh,true,true,2026-12-04,11.17,11.17,1,false,0.69,49.2,43.88,1048576
+coding,43,solar-mini-4-5@default,Solar Mini 4.5,Upstage,default,false,true,2026-12-08,8.63,8.63,1,false,1.09,15.3,21.08,524288
+coding,44,tencent/hy4-flash@default,Tencent Hy4 Flash,Tencent,default,false,true,2026-11-16,6.09,6.09,1,false,0.0675,6.5,42.15,1048576
+coding,45,inkling-2-mini@default,Inkling 2 Mini,Thinking Machines,default,true,true,2026-11-21,0,0,1,false,0.72,38.9,49.6,1048576
+coding,46,command-a-plus@default,Command A+,Cohere,default,false,false,2026-09-22,0,0,1,false,0,3.4,13.03,192000
+coding,47,north-mini-code@default,North Mini Code,Cohere,default,false,false,,0,0,1,false,0,2.3,3.41,256000
+coding,48,claude-opus-5-6@high,Claude Opus 5.6 (High),Anthropic,high,false,false,,100,100,1,true,,,,
+coding,49,claude-opus-5-5@max,Claude Opus 5.5 (Max),Anthropic,max,false,false,,97.74,97.74,1,true,,,,
+coding,50,claude-fable-5-2@xhigh,Claude Fable 5.2 (xHigh),Anthropic,xhigh,false,false,,96.24,96.24,1,true,,,,
+coding,51,gemini-4-argon@medium,Gemini 4 Argon Medium,Google,medium,false,true,2026-10-13,89.92,89.92,1,true,,,28.64,1048576
+coding,52,gpt-6-2-astra@max,GPT-6.2 Astra (Max),OpenAI,max,false,true,2026-11-17,84.13,84.13,1,true,,,,1050000
+coding,53,claude-sonnet-5-5@xhigh,Claude Sonnet 5.5 (xHigh),Anthropic,xhigh,false,true,2026-09-28,81.26,81.26,1,true,,,,1000000
+coding,54,gpt-6-astra@max,GPT-6 Astra (Max),OpenAI,max,false,false,2026-09-04,79.58,79.58,1,true,,,,1050000
+coding,55,claude-fable-5@high,Claude Fable 5 (High),Anthropic,high,false,false,2026-06-09,60.97,60.97,1,true,,,,1000000
+coding,56,claude-fable-5-1@max,Claude Fable 5.1 (Max),Anthropic,max,false,false,2026-09-01,56.87,56.87,1,true,,,,1000000
+coding,57,kimi-k3@default,Kimi K3,Moonshot AI,default,true,false,,36.41,36.41,1,true,,,,
+coding,58,glm-5-3@default,GLM-5.3,Z.AI,default,true,false,,28.53,28.53,1,true,,,,
+coding,59,zhipu/glm-5.2@default,GLM-5.2,Z.AI,default,true,false,2026-06-16,17.61,17.61,1,true,,,,1048576
+coding,60,gemini-4-argon@high,Gemini 4 Argon (High),Google,high,false,false,,4.63,4.63,1,true,,,,
+coding,61,mimo-v2-5-pro@default,MiMo V2.5 Pro,Xiaomi,default,true,false,,3.52,3.52,1,true,,,,
+coding,62,glm-5-1@default,GLM-5.1,Z.AI,default,true,false,,2.3,2.3,1,true,,,,
+coding,63,deepseek-v4-pro@max,DeepSeek V4 Pro 0813 Max,DeepSeek,max,true,false,2026-04-24,0.18,0.18,1,true,,,67.71,1048576
+coding,64,claude-opus-5@high,Claude Opus 5 (High),Anthropic,high,false,false,,0.01,0.01,1,true,,,,
+coding,65,claude-opus-5@max,Claude Opus 5 (Max),Anthropic,max,false,false,2026-07-24,0,0,1,true,,,,1000000
+coding,66,kimi-k2-6@default,Kimi K2.6,Moonshot AI,default,true,false,,0,0,1,true,,,,
+agentic,1,anthropic/claude-fable-5.2@max,Claude Fable 5.2 Max,Anthropic,max,false,true,2026-11-09,100,100,3,false,32.67,51.6,247.9,1000000
+agentic,2,anthropic/claude-opus-5.6@max,Claude Opus 5.6 Max,Anthropic,max,false,true,2026-12-21,91.21,91.21,3,false,11.54,26.5,146.21,1000000
+agentic,3,openai/gpt-6.3-astra@max,GPT-6.3 Astra Max,OpenAI,max,false,true,2026-12-11,89.47,89.47,3,false,8.71,18.5,175.69,1050000
+agentic,4,openai/gpt-6.2-sol@max,GPT-6.2 Sol Max,OpenAI,max,false,true,2026-11-17,85.86,85.86,1,false,1.14,11.5,92.89,1050000
+agentic,5,anthropic/claude-sonnet-5.6@max,Claude Sonnet 5.6 Max,Anthropic,max,false,true,2026-12-21,71.17,71.17,4,false,7.96,21.9,127.9,1000000
+agentic,6,openai/gpt-6.1-terra@max,GPT-6.1 Terra Max,OpenAI,max,false,true,2026-10-26,71.1,71.1,1,false,1.08,17,165.45,1050000
+agentic,7,moonshot/kimi-k3.2-flash@max,Kimi K3.2 Flash Max,Kimi,max,false,true,2026-12-25,70.04,70.04,2,false,1.64,,,1048576
+agentic,8,muse-wonder-full@max,Muse Wonder Full Max,Meta,max,false,true,2026-10-12,68.99,68.99,1,false,,,,1000000
+agentic,9,google/gemini-helium@xhigh,Gemini Helium Xhigh,Google,xhigh,false,true,2026-12-18,67.64,67.64,2,false,3.8,12.1,28.05,1048576
+agentic,10,minimax/minimax-m4@max,MiniMax-M4 Max,MiniMax,max,false,true,2026-12-03,62.66,62.66,1,false,1.8,34.2,118.95,1048576
+agentic,11,google/gemini-4-neon@xhigh,Gemini 4 Neon Xhigh,Google,xhigh,false,true,2026-11-18,60.1,60.1,4,false,7.54,20.8,55.72,1048576
+agentic,12,google/gemini-4-hydrogen@xhigh,Gemini 4 Hydrogen Xhigh,Google,xhigh,false,true,2026-11-12,59.66,59.66,2,false,3.74,14.1,37.9,1048576
+agentic,13,subq-savant-1-5@default,SubQ Savant 1.5,Subquadratic,default,false,true,2026-12-21,59.2,59.2,2,false,0.92,31.3,69.41,4194304
+agentic,14,ling-3-3-flash@default,Ling 3.3 Flash,InclusionAI,default,true,false,,58.44,58.44,1,false,,,,1000000
+agentic,15,muse-wonder@max,Muse Wonder Max,Meta,max,false,true,2026-10-12,56.33,56.33,1,false,8.32,11.3,15.14,1048576
+agentic,16,deepseek/deepseek-v4.1-flash@max,DeepSeek V4.1 Flash 1214 Max,DeepSeek,max,true,true,2026-12-14,56.33,56.33,1,false,1.17,22.9,31.29,1048576
+agentic,17,google/gemini-4-carbon@high,Gemini 4 Carbon High,Google,high,false,true,2026-11-10,54.81,54.81,3,false,8.75,28.6,68.12,1048576
+agentic,18,qwen/qwen4-max@default,Qwen4 Max,Alibaba,default,false,true,2026-11-16,54.22,54.22,1,false,3.65,24.5,68.02,1000000
+agentic,19,moonshot/kimi-k3.1-pro@max,Kimi K3.1 Pro Max,Kimi,max,true,true,2026-10-23,51.79,51.79,2,false,4.55,40.7,163.84,1048576
+agentic,20,muse-ember-1-1@max,Muse Ember 1.1 Max,Meta,max,false,true,2026-12-08,50,50,1,false,0.0932,6.8,13.84,1048576
+agentic,21,zhipu/glm-5.4@max,GLM-5.4 Max,Z.AI,max,true,true,2026-12-02,50,50,1,false,6.57,15.8,35.43,1048576
+agentic,22,mistral/mistral-5-flash@max,Mistral 5 Flash Max,Mistral,max,true,true,2026-12-17,50,50,1,false,0.97,14.6,48.22,1000000
+agentic,23,stepfun/step-5@default,Step 5,StepFun,default,true,true,2026-11-30,50,50,1,false,1.9,6.4,24.58,1048576
+agentic,24,amazon-ergo@default,Amazon Ergo,Amazon,default,true,true,2026-12-01,45.78,45.78,1,false,2.15,9.9,16.65,1000000
+agentic,25,xai/grok-4.7@xhigh,Grok 4.7 Xhigh,SpaceXAI,xhigh,false,false,2026-09-21,43.67,43.67,1,false,16.07,32.6,71.6,500000
+agentic,26,anthropic/claude-haiku-5.5@max,Claude Haiku 5.5 Max,Anthropic,max,false,true,2026-10-07,43.67,43.67,1,false,2.28,18.2,176.53,1000000
+agentic,27,mistral/mistral-5-nano@max,Mistral 5 Nano Max,Mistral,max,true,false,,43.67,43.67,1,false,0.57,7.8,26.73,1000000
+agentic,28,tencent/hy4@default,Tencent Hy4,Tencent,default,true,true,2026-11-03,39.45,39.45,1,false,1.19,15.1,62.42,1000000
+agentic,29,muse-glimmer-1-5@xhigh,Muse Glimmer 1.5 Xhigh,Meta,xhigh,true,true,2026-12-18,37.34,37.34,1,false,2.77,11.3,89.82,1048576
+agentic,30,ling-3-2-flash@default,Ling 3.2 Flash,InclusionAI,default,true,true,2026-11-13,35.23,35.23,1,false,4.06,40.8,30.17,1000000
+agentic,31,ernie-5-5-flash@default,ERNIE 5.5 Flash Preview,Baidu,default,false,false,,33.12,33.12,1,false,1.15,11,10.48,1000000
+agentic,32,inkling-2-small@default,Inkling 2 Small,Thinking Machines,default,true,true,2026-11-09,31.01,31.01,1,false,1.39,26,33.8,1048576
+agentic,33,mimo-v2-6-pro@default,MiMo-V2.6-Pro,Xiaomi,default,true,false,2026-09-21,28.9,28.9,1,false,0.32,40.2,65.81,1048576
+agentic,34,glm-5-3-flash@max,GLM-5.3-Flash Max,Z.AI,max,true,false,2026-08-26,26.79,26.79,1,false,0.81,37.1,81.71,1048576
+agentic,35,mistral-large-4@high,Mistral Large 4 High,Mistral,high,true,false,,22.57,22.57,1,false,2.77,16,35.59,1000000
+agentic,36,gpt-6-luna@max,GPT-6 Luna Max,OpenAI,max,false,false,2026-09-22,22.57,22.57,1,false,0.27,10.9,50.46,1050000
+agentic,37,qwen4-35b-a3b@xhigh,Qwen4 35B A3B Xhigh,Alibaba,xhigh,true,true,2026-12-04,22.57,22.57,1,false,0.69,49.2,43.88,1048576
+agentic,38,claude-opus-5-5@high,Claude Opus 5.5 (High),Anthropic,high,false,false,2026-09-22,21.15,21.15,3,false,,,,1000000
+agentic,39,solar-mini-4-5@default,Solar Mini 4.5,Upstage,default,false,true,2026-12-08,20.46,20.46,1,false,1.09,15.3,21.08,524288
+agentic,40,tencent/hy4-flash@default,Tencent Hy4 Flash,Tencent,default,false,true,2026-11-16,18.35,18.35,1,false,0.0675,6.5,42.15,1048576
+agentic,41,inkling-2-mini@default,Inkling 2 Mini,Thinking Machines,default,true,true,2026-11-21,12.03,12.03,1,false,0.72,38.9,49.6,1048576
+agentic,42,claude-sonnet-5-5@xhigh,Claude Sonnet 5.5 (xHigh),Anthropic,xhigh,false,true,2026-09-28,7.07,7.07,2,false,,,,1000000
+agentic,43,reflection-beam@default,Beam 1.0,Reflection,default,true,true,2026-10-16,3.59,3.59,1,false,0.5,1.8,5.32,1000000
+agentic,44,nemotron-3-5-super-vl@default,Nemotron 3.5 Super VL,NVIDIA,default,true,true,2026-10-15,0,0,1,false,0.88,5.5,8.34,1048576
+agentic,45,command-a-plus@default,Command A+,Cohere,default,false,false,2026-09-22,0,0,1,false,0,3.4,13.03,192000
+agentic,46,north-mini-code@default,North Mini Code,Cohere,default,false,false,,0,0,1,false,0,2.3,3.41,256000
+agentic,47,tencent/hy4.1-flash@default,Tencent Hy4.1 Flash,Tencent,default,false,true,2026-12-24,100,100,1,true,,,,1048576
+agentic,48,subq-snap-1-3@default,SubQ Snap 1.3,Subquadratic,default,false,false,,76.63,76.63,1,true,,,,
+agentic,49,claude-opus-5-5@max,Claude Opus 5.5 (Max),Anthropic,max,false,false,,72.77,72.77,1,true,,,,
+agentic,50,qwen4-35b-a3b-batch@default,Qwen4 35B A3B (batch),Alibaba,default,true,true,2026-12-04,72.06,72.06,1,true,,,,1048576
+agentic,51,gpt-6-2-astra-pro-batch@default,GPT-6.2 Astra Pro (batch),OpenAI,default,false,true,2026-11-17,63.55,63.55,1,true,,,,1050000
+agentic,52,nano-banana-3-batch@default,Nano Banana 3 (batch),Google,default,false,false,,56.36,56.36,1,true,,,,
+agentic,53,claude-opus-5-6@high,Claude Opus 5.6 (High),Anthropic,high,false,false,,55.96,55.96,1,true,,,,
+agentic,54,codestral-2508-batch@default,Codestral 2508 (batch),Mistral,default,false,false,2025-08-01,47,47,1,true,,,,256000
+agentic,55,gpt-6-3-astra@medium,GPT-6.3 Astra (Medium),OpenAI,medium,false,false,,16.26,16.26,1,true,,,,
+agentic,56,claude-sonnet-5-5@max,Claude Sonnet 5.5 (Max),Anthropic,max,false,false,,1.21,1.21,1,true,,,,
+agentic,57,gpt-6-1-sol@max,GPT-6.1 Sol (Max),OpenAI,max,false,true,2026-09-29,0,0,1,true,,,,1050000
+cost,1,north-mini-code@default,North Mini Code,Cohere,default,false,false,,100,0,1,false,0,2.3,3.41,256000
+cost,2,command-a-plus@default,Command A+,Cohere,default,false,false,2026-09-22,79.56,0,2,false,0,3.4,13.03,192000
+cost,3,tencent/hy4-flash@default,Tencent Hy4 Flash,Tencent,default,false,true,2026-11-16,98.95,0.0675,2,false,0.0675,6.5,42.15,1048576
+cost,4,muse-ember-1-1@max,Muse Ember 1.1 Max,Meta,max,false,true,2026-12-08,89.5,0.0932,2,false,0.0932,6.8,13.84,1048576
+cost,5,gpt-6-luna@max,GPT-6 Luna Max,OpenAI,max,false,false,2026-09-22,76.44,0.27,2,false,0.27,10.9,50.46,1050000
+cost,6,mimo-v2-6-pro@default,MiMo-V2.6-Pro,Xiaomi,default,true,false,2026-09-21,66.02,0.32,2,false,0.32,40.2,65.81,1048576
+cost,7,reflection-beam@default,Beam 1.0,Reflection,default,true,true,2026-10-16,62.42,0.5,1,false,0.5,1.8,5.32,1000000
+cost,8,mistral/mistral-5-nano@max,Mistral 5 Nano Max,Mistral,max,true,false,,59.84,0.57,1,false,0.57,7.8,26.73,1000000
+cost,9,qwen4-35b-a3b@xhigh,Qwen4 35B A3B Xhigh,Alibaba,xhigh,true,true,2026-12-04,78.03,0.69,2,false,0.69,49.2,43.88,1048576
+cost,10,inkling-2-mini@default,Inkling 2 Mini,Thinking Machines,default,true,true,2026-11-21,77.61,0.72,2,false,0.72,38.9,49.6,1048576
+cost,11,glm-5-3-flash@max,GLM-5.3-Flash Max,Z.AI,max,true,false,2026-08-26,70.06,0.81,2,false,0.81,37.1,81.71,1048576
+cost,12,nemotron-3-5-super-vl@default,Nemotron 3.5 Super VL,NVIDIA,default,true,true,2026-10-15,63.61,0.88,2,false,0.88,5.5,8.34,1048576
+cost,13,subq-savant-1-5@default,SubQ Savant 1.5,Subquadratic,default,false,true,2026-12-21,70.22,0.92,2,false,0.92,31.3,69.41,4194304
+cost,14,mistral/mistral-5-flash@max,Mistral 5 Flash Max,Mistral,max,true,true,2026-12-17,49.3,0.97,1,false,0.97,14.6,48.22,1000000
+cost,15,openai/gpt-6.1-terra@max,GPT-6.1 Terra Max,OpenAI,max,false,true,2026-10-26,42.35,1.08,2,false,1.08,17,165.45,1050000
+cost,16,solar-mini-4-5@default,Solar Mini 4.5,Upstage,default,false,true,2026-12-08,73.49,1.09,2,false,1.09,15.3,21.08,524288
+cost,17,openai/gpt-6.2-sol@max,GPT-6.2 Sol Max,OpenAI,max,false,true,2026-11-17,35.56,1.14,2,false,1.14,11.5,92.89,1050000
+cost,18,ernie-5-5-flash@default,ERNIE 5.5 Flash Preview,Baidu,default,false,false,,45.91,1.15,1,false,1.15,11,10.48,1000000
+cost,19,deepseek/deepseek-v4.1-flash@max,DeepSeek V4.1 Flash 1214 Max,DeepSeek,max,true,true,2026-12-14,68.04,1.17,2,false,1.17,22.9,31.29,1048576
+cost,20,tencent/hy4@default,Tencent Hy4,Tencent,default,true,true,2026-11-03,45.23,1.19,1,false,1.19,15.1,62.42,1000000
+cost,21,inkling-2-small@default,Inkling 2 Small,Thinking Machines,default,true,true,2026-11-09,58.78,1.39,2,false,1.39,26,33.8,1048576
+cost,22,moonshot/kimi-k3.2-flash@max,Kimi K3.2 Flash Max,Kimi,max,false,true,2026-12-25,50.16,1.64,2,false,1.64,,,1048576
+cost,23,minimax/minimax-m4@max,MiniMax-M4 Max,MiniMax,max,false,true,2026-12-03,40.62,1.8,2,false,1.8,34.2,118.95,1048576
+cost,24,stepfun/step-5@default,Step 5,StepFun,default,true,true,2026-11-30,39.76,1.9,2,false,1.9,6.4,24.58,1048576
+cost,25,amazon-ergo@default,Amazon Ergo,Amazon,default,true,true,2026-12-01,33.42,2.15,1,false,2.15,9.9,16.65,1000000
+cost,26,anthropic/claude-haiku-5.5@max,Claude Haiku 5.5 Max,Anthropic,max,false,true,2026-10-07,55.32,2.28,2,false,2.28,18.2,176.53,1000000
+cost,27,muse-glimmer-1-5@xhigh,Muse Glimmer 1.5 Xhigh,Meta,xhigh,true,true,2026-12-18,45.04,2.77,2,false,2.77,11.3,89.82,1048576
+cost,28,mistral-large-4@high,Mistral Large 4 High,Mistral,high,true,false,,28.34,2.77,1,false,2.77,16,35.59,1000000
+cost,29,qwen/qwen4-max@default,Qwen4 Max,Alibaba,default,false,true,2026-11-16,29.58,3.65,2,false,3.65,24.5,68.02,1000000
+cost,30,google/gemini-4-hydrogen@xhigh,Gemini 4 Hydrogen Xhigh,Google,xhigh,false,true,2026-11-12,26.28,3.74,2,false,3.74,14.1,37.9,1048576
+cost,31,google/gemini-helium@xhigh,Gemini Helium Xhigh,Google,xhigh,false,true,2026-12-18,26.12,3.8,2,false,3.8,12.1,28.05,1048576
+cost,32,ling-3-2-flash@default,Ling 3.2 Flash,InclusionAI,default,true,true,2026-11-13,42.44,4.06,2,false,4.06,40.8,30.17,1000000
+cost,33,moonshot/kimi-k3.1-pro@max,Kimi K3.1 Pro Max,Kimi,max,true,true,2026-10-23,27.01,4.55,2,false,4.55,40.7,163.84,1048576
+cost,34,zhipu/glm-5.4@max,GLM-5.4 Max,Z.AI,max,true,true,2026-12-02,23.63,6.57,2,false,6.57,15.8,35.43,1048576
+cost,35,google/gemini-4-neon@xhigh,Gemini 4 Neon Xhigh,Google,xhigh,false,true,2026-11-18,12.99,7.54,2,false,7.54,20.8,55.72,1048576
+cost,36,anthropic/claude-sonnet-5.6@max,Claude Sonnet 5.6 Max,Anthropic,max,false,true,2026-12-21,16.11,7.96,2,false,7.96,21.9,127.9,1000000
+cost,37,muse-wonder@max,Muse Wonder Max,Meta,max,false,true,2026-10-12,9.41,8.32,2,false,8.32,11.3,15.14,1048576
+cost,38,openai/gpt-6.3-astra@max,GPT-6.3 Astra Max,OpenAI,max,false,true,2026-12-11,2.69,8.71,2,false,8.71,18.5,175.69,1050000
+cost,39,google/gemini-4-carbon@high,Gemini 4 Carbon High,Google,high,false,true,2026-11-10,8.9,8.75,2,false,8.75,28.6,68.12,1048576
+cost,40,anthropic/claude-opus-5.6@max,Claude Opus 5.6 Max,Anthropic,max,false,true,2026-12-21,6.26,11.54,2,false,11.54,26.5,146.21,1000000
+cost,41,xai/grok-4.7@xhigh,Grok 4.7 Xhigh,SpaceXAI,xhigh,false,false,2026-09-21,15.12,16.07,2,false,16.07,32.6,71.6,500000
+cost,42,anthropic/claude-fable-5.2@max,Claude Fable 5.2 Max,Anthropic,max,false,true,2026-11-09,0,32.67,2,false,32.67,51.6,247.9,1000000
+cost,43,mistral/mistral-nemo@default,Mistral Nemo,Mistral,default,true,false,2024-07-19,100,,1,true,,,,131072
+cost,44,nemotron-3-5-lightning@default,Nemotron 3.5 Lightning,NVIDIA,default,true,false,2026-08-11,100,,1,true,,,13.61,1000000
+cost,45,gpt-oss-20b@low,gpt-oss-20b Low,OpenAI,low,false,false,2025-08-05,99.61,,1,true,,,1.39,131072
+cost,46,tencent/hy4.1-flash@default,Tencent Hy4.1 Flash,Tencent,default,false,true,2026-12-24,97.91,,1,true,,,,1048576
+cost,47,qwen4-35b-a3b-batch@default,Qwen4 35B A3B (batch),Alibaba,default,true,true,2026-12-04,96.43,,1,true,,,,1048576
+cost,48,granite-4-2-8b@default,Granite 4.2 8B,IBM,default,true,false,2026-08-31,93.23,,1,true,,,33.39,131072
+cost,49,phi-4@default,Phi-4,Microsoft,default,true,false,2025-01-10,92.28,,1,true,,,1.88,16384
+cost,50,qwen3-5-9b@non-reasoning,Qwen3.5 9B Non-reasoning,Alibaba,non-reasoning,true,false,2026-03-10,90.93,,1,true,,,0.93,262144
+cost,51,reka-flash-3@default,Reka Flash 3,Reka AI,default,false,false,2025-03-12,86.39,,1,true,,,29.25,128000
+cost,52,minimax-m3-1-flash@default,MiniMax-M3.1-Flash,MiniMax,default,true,true,2026-10-19,85.58,,1,true,,,57.95,1048576
+cost,53,llama-4-scout@default,Llama 4 Scout,Meta,default,true,false,2025-04-05,83.32,,1,true,,,1.03,10000000
+cost,54,gpt-oss-120b@low,gpt-oss-120b Low,OpenAI,low,false,false,2025-08-05,82.49,,1,true,,,1.52,131072
+cost,55,mimo-v2-6-flash@default,MiMo-V2.6-Flash,Xiaomi,default,true,false,2026-09-21,80.69,,1,true,,,38.66,1048576
+cost,56,codestral-2508-batch@default,Codestral 2508 (batch),Mistral,default,false,false,2025-08-01,76.36,,1,true,,,,256000
+cost,57,qwen3-coder-next@default,Qwen3 Coder Next,Alibaba,default,true,false,2026-02-04,71.94,,1,true,,,1.67,262144
+cost,58,qwen3-next-80b-a3b-instruct@default,Qwen3 Next 80B A3B Instruct,Alibaba,default,true,false,2025-09-11,69.03,,1,true,,,0.88,262144
+cost,59,midm-k-3-0-pro@default,Mi:dm K 3.0 Pro,Korea Telecom,default,false,true,2026-11-05,68.65,,1,true,,,,262000
+cost,60,llama-4-maverick@default,Llama 4 Maverick,Meta,default,true,false,2025-04-05,61.91,,1,true,,,1.18,1000000
+cost,61,nemotron-3-ultra-550b-a55b@default,Nemotron 3 Ultra 550B A55B Reasoning,NVIDIA,default,true,false,2026-06-04,61.48,,1,true,,,3.52,1000000
+cost,62,motif-3@default,Motif 3,Motif Technologies,default,false,true,2026-11-02,61.48,,1,true,,,,262144
+cost,63,qwen3-7-plus@default,Qwen3.7 Plus,Alibaba,default,true,false,2026-06-03,60.33,,1,true,,,42.94,1000000
+cost,64,ling-3-2-air@default,Ling-3.2-air,InclusionAI,default,true,true,2026-11-25,58.38,,1,true,,,,1000000
+cost,65,qwen3-5-122b-a10b@non-reasoning,Qwen3.5 122B A10B Non-reasoning,Alibaba,non-reasoning,true,false,2026-02-25,55.98,,1,true,,,4.42,262144
+cost,66,gemini-3-5-flash-lite@default,Gemini 3.5 Flash-Lite,Google,default,false,false,2026-07-21,52.89,,1,true,,,4.71,1048576
+cost,67,deepseek-v4-pro@max,DeepSeek V4 Pro 0813 Max,DeepSeek,max,true,false,2026-04-24,49.21,,1,true,,,67.71,1048576
+cost,68,zhipu/glm-5.2@default,GLM-5.2,Z.AI,default,true,false,2026-06-16,48.77,,1,true,,,,1048576
+cost,69,google/gemini-3.1-flash-image@default,Nano Banana 2 (Gemini 3.1 Flash Image),Google,default,false,false,2026-06-18,47.87,,1,true,,,,131072
+cost,70,qwen3-5-397b-a17b@default,Qwen3.5 397B A17B Reasoning,Alibaba,default,true,false,2026-02-16,45.63,,1,true,,,53.81,262144
+cost,71,kimi-k2-7-code@default,Kimi K2.7 Code,Kimi,default,true,false,2026-06-12,44.64,,1,true,,,23.46,262144
+cost,72,gemini-3-7-flash@high,Gemini 3.7 Flash (High),Google,high,false,false,2026-08-13,42.71,,1,true,,,,1048576
+cost,73,gemini-3-8-flash@high,Gemini 3.8 Flash (High),Google,high,false,false,2026-09-02,41,,1,true,,,,1048576
+cost,74,muse-spark-open@xhigh,Muse Spark Open Xhigh,Meta,xhigh,false,true,2026-10-15,37.54,,1,true,,,10.95,1048576
+cost,75,inkling@xhigh,Inkling Xhigh,Thinking Machines,xhigh,true,false,2026-07-17,36.23,,1,true,,,16.86,1048576
+cost,76,qwen3-8-2-4t-a95b@default,Qwen3.8 2.4T A95B,Alibaba,default,true,false,2026-08-12,30.23,,1,true,,,132.85,1000000
+cost,77,mistral-medium-3-5@medium,Mistral Medium 3.5,Mistral,medium,true,false,2026-04-30,30.23,,1,true,,,27.44,262144
+cost,78,gemini-nano-banana-3@default,Gemini Nano Banana 3,Google,default,false,true,2026-12-08,30.23,,1,true,,,,131072
+cost,79,google/gemini-nano-banana-2.1@default,Nano Banana 2.1,Google,default,false,true,2026-10-06,30.23,,1,true,,,,65536
+cost,80,gemini-omni-1-2-flash@default,Gemini Omni 1.2 Flash,Google,default,false,true,2026-11-05,28.11,,1,true,,,,131072
+cost,81,gemini-omni-1-1-flash@default,Gemini Omni 1.1 Flash,Google,default,false,true,2026-11-04,28.11,,1,true,,,,131072
+cost,82,claude-sonnet-5-5@xhigh,Claude Sonnet 5.5 (xHigh),Anthropic,xhigh,false,true,2026-09-28,25.04,,1,true,,,,1000000
+cost,83,gpt-6-1-sol@max,GPT-6.1 Sol (Max),OpenAI,max,false,true,2026-09-29,25.04,,1,true,,,,1050000
+cost,84,gemini-3-1-pro-preview@default,Gemini 3.1 Pro Preview,Google,default,false,false,2026-02-19,22.92,,1,true,,,14.39,1048576
+cost,85,gpt-5-3-codex@xhigh,GPT-5.3 Codex Xhigh,OpenAI,xhigh,false,false,2026-02-24,21.71,,1,true,,,37.21,400000
+cost,86,gemini-4-argon@medium,Gemini 4 Argon Medium,Google,medium,false,true,2026-10-13,12.53,,1,true,,,28.64,1048576
+cost,87,claude-opus-5-5@high,Claude Opus 5.5 (High),Anthropic,high,false,false,2026-09-22,12.53,,1,true,,,,1000000
+cost,88,gpt-6-2-astra-pro-batch@default,GPT-6.2 Astra Pro (batch),OpenAI,default,false,true,2026-11-17,12.53,,1,true,,,,1050000
+cost,89,claude-opus-5@max,Claude Opus 5 (Max),Anthropic,max,false,false,2026-07-24,8.5,,1,true,,,,1000000
+cost,90,claude-opus-4-6@high,Claude Opus 4.6 (High),Anthropic,high,false,false,2026-02-04,8.5,,1,true,,,,1000000
+cost,91,claude-opus-4-7@default,Claude Opus 4.7,Anthropic,default,false,false,2026-04-16,8.5,,1,true,,,,1000000
+cost,92,gpt-5-5@high,GPT-5.5 (High),OpenAI,high,false,false,2026-04-24,6.37,,1,true,,,,1050000
+cost,93,gpt-5-6-sol@xhigh,GPT-5.6 Sol (xHigh),OpenAI,xhigh,false,false,2026-07-09,4.64,,1,true,,,,1050000
+cost,94,gpt-6-2-astra@max,GPT-6.2 Astra (Max),OpenAI,max,false,true,2026-11-17,0,,1,true,,,,1050000
+cost,95,claude-fable-5-1@max,Claude Fable 5.1 (Max),Anthropic,max,false,false,2026-09-01,0,,1,true,,,,1000000
+cost,96,gpt-6-astra@max,GPT-6 Astra (Max),OpenAI,max,false,false,2026-09-04,0,,1,true,,,,1050000
+cost,97,claude-fable-5@high,Claude Fable 5 (High),Anthropic,high,false,false,2026-06-09,0,,1,true,,,,1000000
+cost,98,gpt-5-5-pro@xhigh,GPT-5.5 Pro Xhigh,OpenAI,xhigh,false,false,2026-04-24,0,,1,true,,,,1050000
+speed,1,reflection-beam@default,Beam 1.0,Reflection,default,true,true,2026-10-16,87.02,1.8,1,false,0.5,1.8,5.32,1000000
+speed,2,north-mini-code@default,North Mini Code,Cohere,default,false,false,,90.64,2.3,1,false,0,2.3,3.41,256000
+speed,3,command-a-plus@default,Command A+,Cohere,default,false,false,2026-09-22,79.7,3.4,1,false,0,3.4,13.03,192000
+speed,4,nemotron-3-5-super-vl@default,Nemotron 3.5 Super VL,NVIDIA,default,true,true,2026-10-15,71.81,5.5,1,false,0.88,5.5,8.34,1048576
+speed,5,stepfun/step-5@default,Step 5,StepFun,default,true,true,2026-11-30,59.3,6.4,1,false,1.9,6.4,24.58,1048576
+speed,6,tencent/hy4-flash@default,Tencent Hy4 Flash,Tencent,default,false,true,2026-11-16,54.5,6.5,1,false,0.0675,6.5,42.15,1048576
+speed,7,muse-ember-1-1@max,Muse Ember 1.1 Max,Meta,max,false,true,2026-12-08,62.55,6.8,1,false,0.0932,6.8,13.84,1048576
+speed,8,mistral/mistral-5-nano@max,Mistral 5 Nano Max,Mistral,max,true,false,,53.85,7.8,1,false,0.57,7.8,26.73,1000000
+speed,9,amazon-ergo@default,Amazon Ergo,Amazon,default,true,true,2026-12-01,51.98,9.9,1,false,2.15,9.9,16.65,1000000
+speed,10,gpt-6-luna@max,GPT-6 Luna Max,OpenAI,max,false,false,2026-09-22,40.55,10.9,1,false,0.27,10.9,50.46,1050000
+speed,11,ernie-5-5-flash@default,ERNIE 5.5 Flash Preview,Baidu,default,false,false,,53.22,11,1,false,1.15,11,10.48,1000000
+speed,12,muse-wonder@max,Muse Wonder Max,Meta,max,false,true,2026-10-12,49.56,11.3,1,false,8.32,11.3,15.14,1048576
+speed,13,muse-glimmer-1-5@xhigh,Muse Glimmer 1.5 Xhigh,Meta,xhigh,true,true,2026-12-18,34.94,11.3,1,false,2.77,11.3,89.82,1048576
+speed,14,openai/gpt-6.2-sol@max,GPT-6.2 Sol Max,OpenAI,max,false,true,2026-11-17,34.24,11.5,1,false,1.14,11.5,92.89,1050000
+speed,15,google/gemini-helium@xhigh,Gemini Helium Xhigh,Google,xhigh,false,true,2026-12-18,42.85,12.1,1,false,3.8,12.1,28.05,1048576
+speed,16,google/gemini-4-hydrogen@xhigh,Gemini 4 Hydrogen Xhigh,Google,xhigh,false,true,2026-11-12,36.68,14.1,1,false,3.74,14.1,37.9,1048576
+speed,17,mistral/mistral-5-flash@max,Mistral 5 Flash Max,Mistral,max,true,true,2026-12-17,33.85,14.6,1,false,0.97,14.6,48.22,1000000
+speed,18,tencent/hy4@default,Tencent Hy4,Tencent,default,true,true,2026-11-03,30.92,15.1,1,false,1.19,15.1,62.42,1000000
+speed,19,solar-mini-4-5@default,Solar Mini 4.5,Upstage,default,false,true,2026-12-08,39.52,15.3,1,false,1.09,15.3,21.08,524288
+speed,20,zhipu/glm-5.4@max,GLM-5.4 Max,Z.AI,max,true,true,2026-12-02,34.48,15.8,1,false,6.57,15.8,35.43,1048576
+speed,21,mistral-large-4@high,Mistral Large 4 High,Mistral,high,true,false,,34.14,16,1,false,2.77,16,35.59,1000000
+speed,22,openai/gpt-6.1-terra@max,GPT-6.1 Terra Max,OpenAI,max,false,true,2026-10-26,21.21,17,1,false,1.08,17,165.45,1050000
+speed,23,anthropic/claude-haiku-5.5@max,Claude Haiku 5.5 Max,Anthropic,max,false,true,2026-10-07,19.56,18.2,1,false,2.28,18.2,176.53,1000000
+speed,24,openai/gpt-6.3-astra@max,GPT-6.3 Astra Max,OpenAI,max,false,true,2026-12-11,19.16,18.5,1,false,8.71,18.5,175.69,1050000
+speed,25,google/gemini-4-neon@xhigh,Gemini 4 Neon Xhigh,Google,xhigh,false,true,2026-11-18,24.1,20.8,1,false,7.54,20.8,55.72,1048576
+speed,26,anthropic/claude-sonnet-5.6@max,Claude Sonnet 5.6 Max,Anthropic,max,false,true,2026-12-21,16.02,21.9,1,false,7.96,21.9,127.9,1000000
+speed,27,deepseek/deepseek-v4.1-flash@max,DeepSeek V4.1 Flash 1214 Max,DeepSeek,max,true,true,2026-12-14,26.51,22.9,1,false,1.17,22.9,31.29,1048576
+speed,28,qwen/qwen4-max@default,Qwen4 Max,Alibaba,default,false,true,2026-11-16,18.49,24.5,1,false,3.65,24.5,68.02,1000000
+speed,29,inkling-2-small@default,Inkling 2 Small,Thinking Machines,default,true,true,2026-11-09,22.8,26,1,false,1.39,26,33.8,1048576
+speed,30,anthropic/claude-opus-5.6@max,Claude Opus 5.6 Max,Anthropic,max,false,true,2026-12-21,10.46,26.5,1,false,11.54,26.5,146.21,1000000
+speed,31,google/gemini-4-carbon@high,Gemini 4 Carbon High,Google,high,false,true,2026-11-10,14.73,28.6,1,false,8.75,28.6,68.12,1048576
+speed,32,subq-savant-1-5@default,SubQ Savant 1.5,Subquadratic,default,false,true,2026-12-21,12.39,31.3,1,false,0.92,31.3,69.41,4194304
+speed,33,xai/grok-4.7@xhigh,Grok 4.7 Xhigh,SpaceXAI,xhigh,false,false,2026-09-21,11.15,32.6,1,false,16.07,32.6,71.6,500000
+speed,34,minimax/minimax-m4@max,MiniMax-M4 Max,MiniMax,max,false,true,2026-12-03,5.82,34.2,1,false,1.8,34.2,118.95,1048576
+speed,35,glm-5-3-flash@max,GLM-5.3-Flash Max,Z.AI,max,true,false,2026-08-26,6.93,37.1,1,false,0.81,37.1,81.71,1048576
+speed,36,inkling-2-mini@default,Inkling 2 Mini,Thinking Machines,default,true,true,2026-11-21,9.89,38.9,1,false,0.72,38.9,49.6,1048576
+speed,37,mimo-v2-6-pro@default,MiMo-V2.6-Pro,Xiaomi,default,true,false,2026-09-21,6.76,40.2,1,false,0.32,40.2,65.81,1048576
+speed,38,moonshot/kimi-k3.1-pro@max,Kimi K3.1 Pro Max,Kimi,max,true,true,2026-10-23,0.06,40.7,1,false,4.55,40.7,163.84,1048576
+speed,39,ling-3-2-flash@default,Ling 3.2 Flash,InclusionAI,default,true,true,2026-11-13,12.81,40.8,1,false,4.06,40.8,30.17,1000000
+speed,40,qwen4-35b-a3b@xhigh,Qwen4 35B A3B Xhigh,Alibaba,xhigh,true,true,2026-12-04,9.74,49.2,1,false,0.69,49.2,43.88,1048576
+speed,41,anthropic/claude-fable-5.2@max,Claude Fable 5.2 Max,Anthropic,max,false,true,2026-11-09,0,51.6,1,false,32.67,51.6,247.9,1000000
+context,1,llama-4-scout@default,Llama 4 Scout,Meta,default,true,false,2025-04-05,10000000,10000000,2,false,,,1.03,10000000
+context,2,subq-savant-1-5@default,SubQ Savant 1.5,Subquadratic,default,false,true,2026-12-21,4194304,4194304,2,false,0.92,31.3,69.41,4194304
+context,3,openai/gpt-6.3-astra@max,GPT-6.3 Astra Max,OpenAI,max,false,true,2026-12-11,1050000,1050000,2,false,8.71,18.5,175.69,1050000
+context,4,openai/gpt-6.2-sol@max,GPT-6.2 Sol Max,OpenAI,max,false,true,2026-11-17,1050000,1050000,2,false,1.14,11.5,92.89,1050000
+context,5,openai/gpt-6.1-terra@max,GPT-6.1 Terra Max,OpenAI,max,false,true,2026-10-26,1050000,1050000,2,false,1.08,17,165.45,1050000
+context,6,gpt-6-luna@max,GPT-6 Luna Max,OpenAI,max,false,false,2026-09-22,1050000,1050000,2,false,0.27,10.9,50.46,1050000
+context,7,gpt-5-5-pro@xhigh,GPT-5.5 Pro Xhigh,OpenAI,xhigh,false,false,2026-04-24,1050000,1050000,2,false,,,,1050000
+context,8,gpt-6-2-astra@max,GPT-6.2 Astra (Max),OpenAI,max,false,true,2026-11-17,1050000,1050000,1,false,,,,1050000
+context,9,gpt-6-astra@max,GPT-6 Astra (Max),OpenAI,max,false,false,2026-09-04,1050000,1050000,1,false,,,,1050000
+context,10,gpt-5-5@high,GPT-5.5 (High),OpenAI,high,false,false,2026-04-24,1050000,1050000,1,false,,,,1050000
+context,11,gpt-5-6-sol@xhigh,GPT-5.6 Sol (xHigh),OpenAI,xhigh,false,false,2026-07-09,1050000,1050000,1,false,,,,1050000
+context,12,gpt-6-1-sol@max,GPT-6.1 Sol (Max),OpenAI,max,false,true,2026-09-29,1050000,1050000,1,false,,,,1050000
+context,13,gpt-6-2-astra-pro-batch@default,GPT-6.2 Astra Pro (batch),OpenAI,default,false,true,2026-11-17,1050000,1050000,1,false,,,,1050000
+context,14,google/gemini-4-neon@xhigh,Gemini 4 Neon Xhigh,Google,xhigh,false,true,2026-11-18,1048576,1048576,2,false,7.54,20.8,55.72,1048576
+context,15,google/gemini-4-carbon@high,Gemini 4 Carbon High,Google,high,false,true,2026-11-10,1048576,1048576,2,false,8.75,28.6,68.12,1048576
+context,16,google/gemini-helium@xhigh,Gemini Helium Xhigh,Google,xhigh,false,true,2026-12-18,1048576,1048576,2,false,3.8,12.1,28.05,1048576
+context,17,google/gemini-4-hydrogen@xhigh,Gemini 4 Hydrogen Xhigh,Google,xhigh,false,true,2026-11-12,1048576,1048576,2,false,3.74,14.1,37.9,1048576
+context,18,moonshot/kimi-k3.2-flash@max,Kimi K3.2 Flash Max,Kimi,max,false,true,2026-12-25,1048576,1048576,2,false,1.64,,,1048576
+context,19,minimax/minimax-m4@max,MiniMax-M4 Max,MiniMax,max,false,true,2026-12-03,1048576,1048576,2,false,1.8,34.2,118.95,1048576
+context,20,moonshot/kimi-k3.1-pro@max,Kimi K3.1 Pro Max,Kimi,max,true,true,2026-10-23,1048576,1048576,2,false,4.55,40.7,163.84,1048576
+context,21,muse-wonder@max,Muse Wonder Max,Meta,max,false,true,2026-10-12,1048576,1048576,2,false,8.32,11.3,15.14,1048576
+context,22,deepseek/deepseek-v4.1-flash@max,DeepSeek V4.1 Flash 1214 Max,DeepSeek,max,true,true,2026-12-14,1048576,1048576,2,false,1.17,22.9,31.29,1048576
+context,23,muse-ember-1-1@max,Muse Ember 1.1 Max,Meta,max,false,true,2026-12-08,1048576,1048576,2,false,0.0932,6.8,13.84,1048576
+context,24,zhipu/glm-5.4@max,GLM-5.4 Max,Z.AI,max,true,true,2026-12-02,1048576,1048576,2,false,6.57,15.8,35.43,1048576
+context,25,stepfun/step-5@default,Step 5,StepFun,default,true,true,2026-11-30,1048576,1048576,2,false,1.9,6.4,24.58,1048576
+context,26,muse-glimmer-1-5@xhigh,Muse Glimmer 1.5 Xhigh,Meta,xhigh,true,true,2026-12-18,1048576,1048576,2,false,2.77,11.3,89.82,1048576
+context,27,inkling-2-small@default,Inkling 2 Small,Thinking Machines,default,true,true,2026-11-09,1048576,1048576,2,false,1.39,26,33.8,1048576
+context,28,mimo-v2-6-pro@default,MiMo-V2.6-Pro,Xiaomi,default,true,false,2026-09-21,1048576,1048576,2,false,0.32,40.2,65.81,1048576
+context,29,glm-5-3-flash@max,GLM-5.3-Flash Max,Z.AI,max,true,false,2026-08-26,1048576,1048576,2,false,0.81,37.1,81.71,1048576
+context,30,qwen4-35b-a3b@xhigh,Qwen4 35B A3B Xhigh,Alibaba,xhigh,true,true,2026-12-04,1048576,1048576,2,false,0.69,49.2,43.88,1048576
+context,31,tencent/hy4-flash@default,Tencent Hy4 Flash,Tencent,default,false,true,2026-11-16,1048576,1048576,2,false,0.0675,6.5,42.15,1048576
+context,32,inkling-2-mini@default,Inkling 2 Mini,Thinking Machines,default,true,true,2026-11-21,1048576,1048576,2,false,0.72,38.9,49.6,1048576
+context,33,nemotron-3-5-super-vl@default,Nemotron 3.5 Super VL,NVIDIA,default,true,true,2026-10-15,1048576,1048576,2,false,0.88,5.5,8.34,1048576
+context,34,gemini-3-5-flash-lite@default,Gemini 3.5 Flash-Lite,Google,default,false,false,2026-07-21,1048576,1048576,2,false,,,4.71,1048576
+context,35,inkling@xhigh,Inkling Xhigh,Thinking Machines,xhigh,true,false,2026-07-17,1048576,1048576,2,false,,,16.86,1048576
+context,36,mimo-v2-6-flash@default,MiMo-V2.6-Flash,Xiaomi,default,true,false,2026-09-21,1048576,1048576,2,false,,,38.66,1048576
+context,37,muse-spark-open@xhigh,Muse Spark Open Xhigh,Meta,xhigh,false,true,2026-10-15,1048576,1048576,2,false,,,10.95,1048576
+context,38,gemini-4-argon@medium,Gemini 4 Argon Medium,Google,medium,false,true,2026-10-13,1048576,1048576,2,false,,,28.64,1048576
+context,39,deepseek-v4-pro@max,DeepSeek V4 Pro 0813 Max,DeepSeek,max,true,false,2026-04-24,1048576,1048576,2,false,,,67.71,1048576
+context,40,gemini-3-1-pro-preview@default,Gemini 3.1 Pro Preview,Google,default,false,false,2026-02-19,1048576,1048576,2,false,,,14.39,1048576
+context,41,minimax-m3-1-flash@default,MiniMax-M3.1-Flash,MiniMax,default,true,true,2026-10-19,1048576,1048576,2,false,,,57.95,1048576
+context,42,gemini-3-8-flash@high,Gemini 3.8 Flash (High),Google,high,false,false,2026-09-02,1048576,1048576,1,false,,,,1048576
+context,43,gemini-3-7-flash@high,Gemini 3.7 Flash (High),Google,high,false,false,2026-08-13,1048576,1048576,1,false,,,,1048576
+context,44,tencent/hy4.1-flash@default,Tencent Hy4.1 Flash,Tencent,default,false,true,2026-12-24,1048576,1048576,1,false,,,,1048576
+context,45,qwen4-35b-a3b-batch@default,Qwen4 35B A3B (batch),Alibaba,default,true,true,2026-12-04,1048576,1048576,1,false,,,,1048576
+context,46,zhipu/glm-5.2@default,GLM-5.2,Z.AI,default,true,false,2026-06-16,1048576,1048576,1,false,,,,1048576
+context,47,anthropic/claude-opus-5.6@max,Claude Opus 5.6 Max,Anthropic,max,false,true,2026-12-21,1000000,1000000,2,false,11.54,26.5,146.21,1000000
+context,48,anthropic/claude-fable-5.2@max,Claude Fable 5.2 Max,Anthropic,max,false,true,2026-11-09,1000000,1000000,2,false,32.67,51.6,247.9,1000000
+context,49,anthropic/claude-sonnet-5.6@max,Claude Sonnet 5.6 Max,Anthropic,max,false,true,2026-12-21,1000000,1000000,2,false,7.96,21.9,127.9,1000000
+context,50,muse-wonder-full@max,Muse Wonder Full Max,Meta,max,false,true,2026-10-12,1000000,1000000,1,false,,,,1000000
+context,51,ling-3-3-flash@default,Ling 3.3 Flash,InclusionAI,default,true,false,,1000000,1000000,1,false,,,,1000000
+context,52,qwen/qwen4-max@default,Qwen4 Max,Alibaba,default,false,true,2026-11-16,1000000,1000000,2,false,3.65,24.5,68.02,1000000
+context,53,mistral/mistral-5-flash@max,Mistral 5 Flash Max,Mistral,max,true,true,2026-12-17,1000000,1000000,1,false,0.97,14.6,48.22,1000000
+context,54,amazon-ergo@default,Amazon Ergo,Amazon,default,true,true,2026-12-01,1000000,1000000,1,false,2.15,9.9,16.65,1000000
+context,55,anthropic/claude-haiku-5.5@max,Claude Haiku 5.5 Max,Anthropic,max,false,true,2026-10-07,1000000,1000000,2,false,2.28,18.2,176.53,1000000
+context,56,mistral/mistral-5-nano@max,Mistral 5 Nano Max,Mistral,max,true,false,,1000000,1000000,1,false,0.57,7.8,26.73,1000000
+context,57,tencent/hy4@default,Tencent Hy4,Tencent,default,true,true,2026-11-03,1000000,1000000,1,false,1.19,15.1,62.42,1000000
+context,58,ling-3-2-flash@default,Ling 3.2 Flash,InclusionAI,default,true,true,2026-11-13,1000000,1000000,2,false,4.06,40.8,30.17,1000000
+context,59,ernie-5-5-flash@default,ERNIE 5.5 Flash Preview,Baidu,default,false,false,,1000000,1000000,1,false,1.15,11,10.48,1000000
+context,60,mistral-large-4@high,Mistral Large 4 High,Mistral,high,true,false,,1000000,1000000,1,false,2.77,16,35.59,1000000
+context,61,reflection-beam@default,Beam 1.0,Reflection,default,true,true,2026-10-16,1000000,1000000,1,false,0.5,1.8,5.32,1000000
+context,62,nova-2-0-omni@medium,Nova 2.0 Omni Medium,Amazon,medium,false,false,,1000000,1000000,1,false,,,,1000000
+context,63,quasar-1-2-358b@max,"Quasar 1.2 358B Max, Based on GLM-5.3",Multiverse Computing,max,true,false,,1000000,1000000,1,false,,,33.35,1000000
+context,64,nvidia-nemotron-3-nano-30b-a3b@non-reasoning,NVIDIA Nemotron 3 Nano 30B A3B Non-reasoning,NVIDIA,non-reasoning,true,false,,1000000,1000000,1,false,,,0.89,1000000
+context,65,nemotron-3-5-lightning@default,Nemotron 3.5 Lightning,NVIDIA,default,true,false,2026-08-11,1000000,1000000,2,false,,,13.61,1000000
+context,66,lingsante-3-1-flash-1119@default,LingSante-3.1-flash,InclusionAI,default,true,false,,1000000,1000000,1,false,,,,1000000
+context,67,nex-n3-flash-preview@max,Nex N3-Flash-Preview max,Shanghai Innovation Institute,max,false,false,,1000000,1000000,1,false,,,,1000000
+context,68,astra-for-law-6-2@max,Astra for Law 6.2 Max,OpenAI,max,false,false,,1000000,1000000,1,false,,,,1000000
+context,69,kimi-linear-48b-a3b-instruct@default,Kimi Linear 48B A3B Instruct,Kimi,default,true,false,,1000000,1000000,1,false,,,,1000000
+context,70,nemotron-3-ultra-550b-a55b@default,Nemotron 3 Ultra 550B A55B Reasoning,NVIDIA,default,true,false,2026-06-04,1000000,1000000,2,false,,,3.52,1000000
+context,71,longcat-2-0@default,LongCat 2.0,LongCat,default,false,false,,1000000,1000000,1,false,,,40.99,1000000
+context,72,joyai-vl@default,JoyAI-VL-Preview,Joy Future Academy,default,false,false,,1000000,1000000,1,false,,,,1000000
+context,73,nova-2-0-lite@high,Nova 2.0 Lite High,Amazon,high,false,false,,1000000,1000000,1,false,,,16.68,1000000
+context,74,deepseek-v4-flash-vision@max,DeepSeek V4 Flash Vision Max,DeepSeek,max,true,false,,1000000,1000000,1,false,,,41.08,1000000
+context,75,dfs-flash1@default,dfs-flash1,depthfirst,default,false,false,,1000000,1000000,1,false,,,,1000000
+context,76,solar-open2-250b@default,Solar Open2 250B,Upstage,default,true,false,,1000000,1000000,1,false,,,,1000000
+context,77,qwen3-8-2-4t-a95b@default,Qwen3.8 2.4T A95B,Alibaba,default,true,false,2026-08-12,1000000,1000000,2,false,,,132.85,1000000
+context,78,llama-4-maverick@default,Llama 4 Maverick,Meta,default,true,false,2025-04-05,1000000,1000000,2,false,,,1.18,1000000
+context,79,gpt-6-sol-daybreak-blue@max,"GPT-6 Sol Daybreak Blue, max",OpenAI,max,false,false,,1000000,1000000,1,false,,,,1000000
+context,80,nemotron-cascade-2-30b-a3b@default,Nemotron Cascade 2 30B A3B,NVIDIA,default,true,false,,1000000,1000000,1,false,,,,1000000
+context,81,qwen3-7-plus@default,Qwen3.7 Plus,Alibaba,default,true,false,2026-06-03,1000000,1000000,2,false,,,42.94,1000000
+context,82,agnes-2-5-pro-theta@default,Agnes 2.5 Pro Theta,Sapiens AI,default,false,false,,1000000,1000000,1,false,,,10.29,1000000
+context,83,nova-premier@default,Nova Premier,Amazon,default,false,false,,1000000,1000000,1,false,,,,1000000
+context,84,reflection-beam-2-0-pre-rl-checkpoint@default,Beam 2.0 (Pre-RL Checkpoint),Reflection,default,false,false,,1000000,1000000,1,false,,,,1000000
+context,85,ling-3-2-air@default,Ling-3.2-air,InclusionAI,default,true,true,2026-11-25,1000000,1000000,2,false,,,,1000000
+context,86,quasar-438b@max,"Quasar 438B Max, Based on GLM-5.2",Multiverse Computing,max,true,false,,1000000,1000000,1,false,,,,1000000
+context,87,claude-fable-5-1@max,Claude Fable 5.1 (Max),Anthropic,max,false,false,2026-09-01,1000000,1000000,1,false,,,,1000000
+context,88,claude-opus-5-5@high,Claude Opus 5.5 (High),Anthropic,high,false,false,2026-09-22,1000000,1000000,1,false,,,,1000000
+context,89,claude-opus-5@max,Claude Opus 5 (Max),Anthropic,max,false,false,2026-07-24,1000000,1000000,1,false,,,,1000000
+context,90,claude-sonnet-5-5@xhigh,Claude Sonnet 5.5 (xHigh),Anthropic,xhigh,false,true,2026-09-28,1000000,1000000,1,false,,,,1000000
+context,91,claude-fable-5@high,Claude Fable 5 (High),Anthropic,high,false,false,2026-06-09,1000000,1000000,1,false,,,,1000000
+context,92,claude-opus-4-6@high,Claude Opus 4.6 (High),Anthropic,high,false,false,2026-02-04,1000000,1000000,1,false,,,,1000000
+context,93,claude-opus-4-7@default,Claude Opus 4.7,Anthropic,default,false,false,2026-04-16,1000000,1000000,1,false,,,,1000000
+context,94,mai-code-2@default,MAI Code 2,Microsoft,default,false,false,,922000,922000,1,false,,,,922000
+context,95,mai-code-2-1@max,MAI Code 2.1 Max,Microsoft,max,false,false,,922000,922000,1,false,,,,922000
+context,96,solar-mini-4-5@default,Solar Mini 4.5,Upstage,default,false,true,2026-12-08,524288,524288,2,false,1.09,15.3,21.08,524288
+context,97,k2-horizon-7b@default,K2 Horizon 7B,Institute of Foundation Models,default,false,false,,524000,524000,1,false,,,,524000
+context,98,k2-horizon-3-7b@default,K2 Horizon 3.7B,Institute of Foundation Models,default,false,false,,524000,524000,1,false,,,,524000
+context,99,nanbeige4-3-33b@default,Nanbeige4.3-33B,Nanbeige,default,false,false,,524000,524000,1,false,,,,524000
+context,100,k2-horizon-mova-36b-a4b@default,K2 Horizon MoVA 36B A4B,Institute of Foundation Models,default,false,false,,524000,524000,1,false,,,,524000
+context,101,nanbeige4-3-3b@default,Nanbeige4.3-3B,Nanbeige,default,false,false,,524000,524000,1,false,,,,524000
+context,102,minicpm5-15b-a2-5b@default,MiniCPM5-15B-A2.5B,OpenBMB,default,false,false,,524000,524000,1,false,,,50.33,524000
+context,103,k2-horizon-32b@default,K2 Horizon 32B,Institute of Foundation Models,default,false,false,,524000,524000,1,false,,,,524000
+context,104,k2-horizon-375b-a23b@default,K2 Horizon 375B A23B,Institute of Foundation Models,default,true,false,2026-09-03,524000,524000,1,false,,,21.83,524000
+context,105,solar-pro-4@default,Solar Pro 4,Upstage,default,true,false,,512000,512000,1,false,,,20.93,512000
+context,106,trinity-large-thinking@default,Trinity Large Thinking,Arcee AI,default,false,false,,512000,512000,1,false,,,,512000
+context,107,xai/grok-4.7@xhigh,Grok 4.7 Xhigh,SpaceXAI,xhigh,false,false,2026-09-21,500000,500000,2,false,16.07,32.6,71.6,500000
+context,108,gpt-5-3-codex@xhigh,GPT-5.3 Codex Xhigh,OpenAI,xhigh,false,false,2026-02-24,400000,400000,2,false,,,37.21,400000
+context,109,gpt-5-5-instant-06-26@default,GPT-5.5 Instant (June 2026),OpenAI,default,false,false,,400000,400000,1,false,,,1.28,400000
+context,110,inkling-interaction@default,Inkling Interaction,Thinking Machines,default,true,false,,311000,311000,1,false,,,,311000
+context,111,qwen3-5-122b-a10b@non-reasoning,Qwen3.5 122B A10B Non-reasoning,Alibaba,non-reasoning,true,false,2026-02-25,262144,262144,2,false,,,4.42,262144
+context,112,qwen3-5-397b-a17b@default,Qwen3.5 397B A17B Reasoning,Alibaba,default,true,false,2026-02-16,262144,262144,2,false,,,53.81,262144
+context,113,qwen3-5-9b@non-reasoning,Qwen3.5 9B Non-reasoning,Alibaba,non-reasoning,true,false,2026-03-10,262144,262144,2,false,,,0.93,262144
+context,114,qwen3-next-80b-a3b-instruct@default,Qwen3 Next 80B A3B Instruct,Alibaba,default,true,false,2025-09-11,262144,262144,2,false,,,0.88,262144
+context,115,kimi-k2-7-code@default,Kimi K2.7 Code,Kimi,default,true,false,2026-06-12,262144,262144,2,false,,,23.46,262144
+context,116,motif-3@default,Motif 3,Motif Technologies,default,false,true,2026-11-02,262144,262144,2,false,,,,262144
+context,117,mistral-medium-3-5@medium,Mistral Medium 3.5,Mistral,medium,true,false,2026-04-30,262144,262144,2,false,,,27.44,262144
+context,118,qwen3-coder-next@default,Qwen3 Coder Next,Alibaba,default,true,false,2026-02-04,262144,262144,2,false,,,1.67,262144
+context,119,gemma-4-12b@non-reasoning,Gemma 4 12B Non-reasoning,Google,non-reasoning,true,false,,262000,262000,1,false,,,,262000
+context,120,qwen3-5-2b@non-reasoning,Qwen3.5 2B Non-reasoning,Alibaba,non-reasoning,true,false,,262000,262000,1,false,,,,262000
+context,121,k-exaone-2-0@default,K-EXAONE 2.0,LG AI Research,default,false,false,,262000,262000,1,false,,,,262000
+context,122,qwen3-5-4b@non-reasoning,Qwen3.5 4B Non-reasoning,Alibaba,non-reasoning,true,false,,262000,262000,1,false,,,,262000
+context,123,exaone-4-5-33b@non-reasoning,EXAONE 4.5 33B Non-reasoning,LG AI Research,non-reasoning,false,false,,262000,262000,1,false,,,,262000
+context,124,nex-n2-pro@default,Nex-N2-Pro Based on Qwen3.5-397B-A17B,Shanghai Innovation Institute,default,true,false,,262000,262000,1,false,,,,262000
+context,125,qwen3-5-0-8b@non-reasoning,Qwen3.5 0.8B Non-reasoning,Alibaba,non-reasoning,true,false,,262000,262000,1,false,,,,262000
+context,126,ling-3-0-flash-vl@default,Ling-3.0-flash-VL,InclusionAI,default,true,false,,262000,262000,1,false,,,,262000
+context,127,minicpm-v-4-6-1-3b@default,MiniCPM-V 4.6 1.3B,OpenBMB,default,false,false,,262000,262000,1,false,,,,262000
+context,128,ling-3-0-flash-fin@default,Ling-3.0-flash-Fin,InclusionAI,default,true,false,,262000,262000,1,false,,,,262000
+context,129,nemotron-3-5-bolt-74b-a9b@default,Nemotron 3.5 Bolt 74B-A9B,NVIDIA,default,true,false,,262000,262000,1,false,,,,262000
+context,130,ling-3-0-tiny@default,Ling 3.0 Tiny,InclusionAI,default,true,false,,262000,262000,1,false,,,12.9,262000
+context,131,a-x-k2@default,A.X-K2,SK Telecom,default,false,false,,262000,262000,1,false,,,,262000
+context,132,midm-k-3-0-pro@default,Mi:dm K 3.0 Pro,Korea Telecom,default,false,true,2026-11-05,262000,262000,2,false,,,,262000
+context,133,nvidia-nemotron-3-nano-4b@default,NVIDIA Nemotron 3 Nano 4B,NVIDIA,default,true,false,,262000,262000,1,false,,,,262000
+context,134,jt-4-1-flash-236b-a21b@default,JT-4.1 Flash 236B A21B,China Mobile,default,false,false,,262000,262000,1,false,,,,262000
+context,135,lfm3-1-7b@default,LFM3-1.7B,Liquid AI,default,false,false,,262000,262000,1,false,,,10.1,262000
+context,136,qwen3-next-80b-a3b@default,Qwen3 Next 80B A3B (Reasoning),Alibaba,default,true,false,,262000,262000,1,false,,,,262000
+context,137,ring-2-6-1t@default,Ring-2.6-1T,InclusionAI,default,false,false,,262000,262000,1,false,,,,262000
+context,138,jamba-reasoning-3b@default,Jamba Reasoning 3B,AI21 Labs,default,false,false,,262000,262000,1,false,,,,262000
+context,139,mercury-2-5@default,Mercury 2.5,Inception,default,false,false,,260000,260000,1,false,,,3.74,260000
+context,140,jamba-1-7-mini@default,Jamba 1.7 Mini,AI21 Labs,default,false,false,,258000,258000,1,false,,,,258000
+context,141,north-mini-code@default,North Mini Code,Cohere,default,false,false,,256000,256000,1,false,0,2.3,3.41,256000
+context,142,jt-35b-flash@default,JT-35B-Flash,China Mobile,default,false,false,,256000,256000,1,false,,,,256000
+context,143,qwen3-5-omni-plus@default,Qwen3.5 Omni Plus,Alibaba,default,true,false,,256000,256000,1,false,,,2.7,256000
+context,144,apodex-1-1@default,Apodex 1.1,Apodex,default,false,false,,256000,256000,1,false,,,22.65,256000
+context,145,nova-2-0-pro-preview@medium,Nova 2.0 Pro Preview Medium,Amazon,medium,false,false,,256000,256000,1,false,,,14.67,256000
+context,146,mistral-small-4@non-reasoning,Mistral Small 4 Non-reasoning,Mistral,non-reasoning,true,false,,256000,256000,1,false,,,1.46,256000
+context,147,longcat-flash-lite@default,LongCat Flash Lite,LongCat,default,false,false,,256000,256000,1,false,,,,256000
+context,148,ministral-3-3b@default,Ministral 3 3B,Mistral,default,false,false,,256000,256000,1,false,,,1.33,256000
+context,149,gemma-4-26b-a4b@default,Gemma 4 26B A4B Reasoning,Google,default,true,false,,256000,256000,1,false,,,13.3,256000
+context,150,qwen3-5-omni-flash@default,Qwen3.5 Omni Flash,Alibaba,default,true,false,,256000,256000,1,false,,,2.95,256000
+context,151,ministral-3-14b@default,Ministral 3 14B,Mistral,default,false,false,,256000,256000,1,false,,,2.84,256000
+context,152,jamba-1-7-large@default,Jamba 1.7 Large,AI21 Labs,default,false,false,,256000,256000,1,false,,,,256000
+context,153,nemotron-3-nano-omni-30b-a3b@default,Nemotron 3 Nano Omni 30B A3B Reasoning,NVIDIA,default,true,false,,256000,256000,1,false,,,,256000
+context,154,ministral-3-8b@default,Ministral 3 8B,Mistral,default,false,false,,256000,256000,1,false,,,1.85,256000
+context,155,qwen3-8-flash-next@default,Qwen3.8-Flash-Next,Alibaba,default,true,false,,256000,256000,1,false,,,55.6,256000
+context,156,diffusiongemma-26b-a4b@default,DiffusionGemma 26B A4B,Google,default,true,false,,256000,256000,1,false,,,,256000
+context,157,falcon-h1r-7b@default,Falcon-H1R-7B,TII UAE,default,false,false,,256000,256000,1,false,,,,256000
+context,158,gemma-4-31b@default,Gemma 4 31B Reasoning,Google,default,true,false,,256000,256000,1,false,,,38.99,256000
+context,159,kat-coder-pro-v2@default,KAT Coder Pro V2,KwaiKAT,default,false,false,,256000,256000,1,false,,,,256000
+context,160,codestral-2508-batch@default,Codestral 2508 (batch),Mistral,default,false,false,2025-08-01,256000,256000,1,false,,,,256000
+context,161,o3@default,o3,OpenAI,default,false,false,,200000,200000,1,false,,,,200000
+context,162,command-a-plus@default,Command A+,Cohere,default,false,false,2026-09-22,192000,192000,2,false,0,3.4,13.03,192000
+context,163,gpt-oss-20b@low,gpt-oss-20b Low,OpenAI,low,false,false,2025-08-05,131072,131072,2,false,,,1.39,131072
+context,164,granite-4-2-8b@default,Granite 4.2 8B,IBM,default,true,false,2026-08-31,131072,131072,2,false,,,33.39,131072
+context,165,gpt-oss-120b@low,gpt-oss-120b Low,OpenAI,low,false,false,2025-08-05,131072,131072,2,false,,,1.52,131072
+context,166,gemini-nano-banana-3@default,Gemini Nano Banana 3,Google,default,false,true,2026-12-08,131072,131072,1,false,,,,131072
+context,167,gemini-omni-1-2-flash@default,Gemini Omni 1.2 Flash,Google,default,false,true,2026-11-05,131072,131072,1,false,,,,131072
+context,168,gemini-omni-1-1-flash@default,Gemini Omni 1.1 Flash,Google,default,false,true,2026-11-04,131072,131072,1,false,,,,131072
+context,169,google/gemini-3.1-flash-image@default,Nano Banana 2 (Gemini 3.1 Flash Image),Google,default,false,false,2026-06-18,131072,131072,1,false,,,,131072
+context,170,mistral/mistral-nemo@default,Mistral Nemo,Mistral,default,true,false,2024-07-19,131072,131072,1,false,,,,131072
+context,171,nemotron-3-5-bolt-e4b-q4km@default,Nemotron 3.5 Bolt E4B (Q4_K_M) 64K Context,NVIDIA,default,true,false,,131000,131000,1,false,,,,131000
+context,172,granite-4-2-3b@default,Granite 4.2 3B,IBM,default,true,false,,131000,131000,1,false,,,,131000
+context,173,granite-4-2-30b@default,Granite 4.2 30B,IBM,default,true,false,,131000,131000,1,false,,,,131000
+context,174,nvidia-nemotron-nano-9b-v2@non-reasoning,NVIDIA Nemotron Nano 9B V2 Non-reasoning,NVIDIA,non-reasoning,true,false,,131000,131000,1,false,,,1.46,131000
+context,175,g9v3-3b@default,G9v3-3B,AI9Stars,default,false,false,,131000,131000,1,false,,,,131000
+context,176,hypernova-60b@high,"HyperNova 60B 2605 High, Based on gpt-oss-120b",Multiverse Computing,high,false,false,,131000,131000,1,false,,,,131000
+context,177,intellect-3@default,INTELLECT-3 Based on GLM-4.5-Air,Prime Intellect,default,true,false,,131000,131000,1,false,,,,131000
+context,178,nemotron-3-5-bolt-e4b-4gb@default,Nemotron 3.5 Bolt E4B 4GB Reasoning,NVIDIA,default,true,false,,131000,131000,1,false,,,,131000
+context,179,minicpm5-2b@default,MiniCPM5-2B,OpenBMB,default,false,false,,131000,131000,1,false,,,,131000
+context,180,celeris-1@default,Celeris-1,Celeris,default,false,false,,131000,131000,1,false,,,1.65,131000
+context,181,k2-horizon-0-9b@default,K2 Horizon 0.9B,Institute of Foundation Models,default,false,false,,131000,131000,1,false,,,,131000
+context,182,ernie-4-5-300b-a47b@default,ERNIE 4.5 300B A47B,Baidu,default,false,false,,131000,131000,1,false,,,,131000
+context,183,g9v3-39a5b@default,G9v3-39A5B,AI9Stars,default,false,false,,131000,131000,1,false,,,,131000
+context,184,nova-micro@default,Nova Micro,Amazon,default,false,false,,130000,130000,1,false,,,1.23,130000
+context,185,granite-4-0-micro@default,Granite 4.0 Micro,IBM,default,true,false,,128000,128000,1,false,,,,128000
+context,186,hermes-4-llama-3-1-70b@non-reasoning,Hermes 4 - Llama-3.1 70B Non-reasoning,Nous Research,non-reasoning,true,false,,128000,128000,1,false,,,,128000
+context,187,lfm3-vl-2b@default,LFM3-VL-2B,Liquid AI,default,false,false,,128000,128000,1,false,,,7.05,128000
+context,188,phi-4-multimodal@default,Phi-4 Multimodal Instruct,Microsoft,default,true,false,,128000,128000,1,false,,,0.72,128000
+context,189,hyperclova-x-seed-think-32b@default,HyperCLOVA X SEED Think (32B),Naver,default,false,false,,128000,128000,1,false,,,,128000
+context,190,jt-mini@default,JT-MINI,China Mobile,default,false,false,,128000,128000,1,false,,,,128000
+context,191,sarvam-105b@high,Sarvam 105B High,Sarvam,high,false,false,,128000,128000,1,false,,,8.29,128000
+context,192,llama-3-1-instruct-405b@default,Llama 3.1 Instruct 405B,Meta,default,true,false,,128000,128000,1,false,,,,128000
+context,193,ring-flash-2-0@default,Ring-flash-2.0,InclusionAI,default,false,false,,128000,128000,1,false,,,,128000
+context,194,gemma-4-e4b@non-reasoning,Gemma 4 E4B Non-reasoning,Google,non-reasoning,true,false,,128000,128000,1,false,,,,128000
+context,195,solar-open-100b@default,Solar Open 100B Reasoning,Upstage,default,true,false,,128000,128000,1,false,,,,128000
+context,196,granite-4-0-h-small@default,Granite 4.0 H Small,IBM,default,true,false,,128000,128000,1,false,,,,128000
+context,197,llama-3-2-instruct-11b-vision@default,Llama 3.2 Instruct 11B (Vision),Meta,default,true,false,,128000,128000,1,false,,,,128000
+context,198,motif-2-12-7b-reasoning@default,Motif-2-12.7B-Reasoning,Motif Technologies,default,false,false,,128000,128000,1,false,,,,128000
+context,199,nvidia-nemotron-nano-12b-v2-vl@default,NVIDIA Nemotron Nano 12B v2 VL Reasoning,NVIDIA,default,true,false,,128000,128000,1,false,,,,128000
+context,200,magistral-small-2509@default,Magistral Small 1.2,Mistral,default,false,false,,128000,128000,1,false,,,2.05,128000
+context,201,gemma-4-e2b@non-reasoning,Gemma 4 E2B Non-reasoning,Google,non-reasoning,true,false,,128000,128000,1,false,,,,128000
+context,202,minicpm5-1b@default,MiniCPM5-1B Reasoning,OpenBMB,default,false,false,,128000,128000,1,false,,,,128000
+context,203,hermes-4-llama-3-1-405b@default,Hermes 4 - Llama-3.1 405B Reasoning,Nous Research,default,true,false,,128000,128000,1,false,,,21.7,128000
+context,204,magistral-medium-2509@medium,Magistral Medium 1.2,Mistral,medium,false,false,,128000,128000,1,false,,,,128000
+context,205,llama-3-3-instruct-70b@default,Llama 3.3 Instruct 70B,Meta,default,true,false,,128000,128000,1,false,,,1.64,128000
+context,206,r1-1776@default,R1 1776,Perplexity,default,false,false,,128000,128000,1,false,,,,128000
+context,207,llama-3-2-instruct-90b-vision@default,Llama 3.2 Instruct 90B (Vision),Meta,default,true,false,,128000,128000,1,false,,,,128000
+context,208,phi-4-mini@default,Phi-4 Mini Instruct,Microsoft,default,true,false,,128000,128000,1,false,,,4.93,128000
+context,209,gemini-3-deep-think@default,Gemini 3 Deep Think,Google,default,false,false,,128000,128000,1,false,,,,128000
+context,210,ernie-5-0-thinking-preview@default,ERNIE 5.0 Thinking Preview,Baidu,default,false,false,,128000,128000,1,false,,,,128000
+context,211,apriel-v1-6-15b-thinker@default,Apriel-v1.6-15B-Thinker,ServiceNow,default,false,false,,128000,128000,1,false,,,,128000
+context,212,deephermes-3-llama-3-1-8b-preview@non-reasoning,DeepHermes 3 - Llama-3.1 8B Preview Non-reasoning,Nous Research,non-reasoning,true,false,,128000,128000,1,false,,,,128000
+context,213,llama-3-1-nemotron-ultra-253b-v1@default,Llama 3.1 Nemotron Ultra 253B v1 Reasoning,NVIDIA,default,true,false,,128000,128000,1,false,,,,128000
+context,214,granite-4-0-h-nano-1b@default,Granite 4.0 H 1B,IBM,default,true,false,,128000,128000,1,false,,,,128000
+context,215,reka-flash-3@default,Reka Flash 3,Reka AI,default,false,false,2025-03-12,128000,128000,2,false,,,29.25,128000
+context,216,lfm2-5-2-6b@default,LFM2.5-2.6B,Liquid AI,default,false,false,,128000,128000,1,false,,,,128000
+context,217,cogito-v2-1@default,Cogito v2.1 Reasoning,Deep Cogito,default,false,false,,128000,128000,1,false,,,,128000
+context,218,qwen3-omni-30b-a3b-instruct@default,Qwen3 Omni 30B A3B Instruct,Alibaba,default,true,false,,66000,66000,1,false,,,1.18,66000
+context,219,olmo-3-7b-think@default,Olmo 3 7B Think,Allen Institute for AI,default,true,false,,66000,66000,1,false,,,,66000
+context,220,olmo-3-1-32b-think@default,Olmo 3.1 32B Think,Allen Institute for AI,default,true,false,,66000,66000,1,false,,,,66000
+context,221,apertus-70b-instruct@default,Apertus 70B Instruct,Swiss AI Initiative,default,false,false,,66000,66000,1,false,,,,66000
+context,222,sarvam-30b@high,Sarvam 30B High,Sarvam,high,false,false,,66000,66000,1,false,,,,66000
+context,223,apertus-8b-instruct@default,Apertus 8B Instruct,Swiss AI Initiative,default,false,false,,66000,66000,1,false,,,,66000
+context,224,olmo-3-7b-instruct@default,Olmo 3 7B Instruct,Allen Institute for AI,default,true,false,,66000,66000,1,false,,,,66000
+context,225,olmo-3-1-32b-instruct@default,Olmo 3.1 32B Instruct,Allen Institute for AI,default,true,false,,66000,66000,1,false,,,,66000
+context,226,step3-vl-10b@default,Step3 VL 10B,StepFun,default,true,false,,66000,66000,1,false,,,,66000
+context,227,qwen3-omni-30b-a3b@default,Qwen3 Omni 30B A3B (Reasoning),Alibaba,default,true,false,,66000,66000,1,false,,,26.88,66000
+context,228,google/gemini-nano-banana-2.1@default,Nano Banana 2.1,Google,default,false,true,2026-10-06,65536,65536,1,false,,,,65536
+context,229,exaone-4-0-1-2b@non-reasoning,Exaone 4.0 1.2B Non-reasoning,LG AI Research,non-reasoning,false,false,,64000,64000,1,false,,,,64000
+context,230,molmo2-8b@default,Molmo2-8B,Allen Institute for AI,default,true,false,,37000,37000,1,false,,,,37000
+context,231,granite-4-0-350m@default,Granite 4.0 350M,IBM,default,true,false,,33000,33000,1,false,,,,33000
+context,232,granite-4-0-h-350m@default,Granite 4.0 H 350M,IBM,default,true,false,,33000,33000,1,false,,,,33000
+context,233,lfm2-5-8b-a1b@default,LFM2.5-8B-A1B,Liquid AI,default,false,false,,33000,33000,1,false,,,,33000
+context,234,lfm2-24b-a2b@default,LFM2 24B A2B,Liquid AI,default,false,false,,33000,33000,1,false,,,,33000
+context,235,gemma-3-270m@default,Gemma 3 270M,Google,default,true,false,,32000,32000,1,false,,,,32000
+context,236,lfm2-5-vl-1-6b@default,LFM2.5-VL-1.6B,Liquid AI,default,false,false,,32000,32000,1,false,,,,32000
+context,237,lfm2-5-1-2b-instruct@default,LFM2.5-1.2B-Instruct,Liquid AI,default,false,false,,32000,32000,1,false,,,,32000
+context,238,lfm2-5-1-2b-thinking@default,LFM2.5-1.2B-Thinking,Liquid AI,default,false,false,,32000,32000,1,false,,,,32000
+context,239,tri-21b-think-v0-5@default,Tri-21B-Think,Trillion Labs,default,false,false,,32000,32000,1,false,,,,32000
+context,240,deephermes-3-mistral-24b-preview@non-reasoning,DeepHermes 3 - Mistral 24B Preview Non-reasoning,Nous Research,non-reasoning,true,false,,32000,32000,1,false,,,,32000
+context,241,phi-4@default,Phi-4,Microsoft,default,true,false,2025-01-10,16384,16384,2,false,,,1.88,16384
+context,242,tiny-aya-global@default,Tiny Aya Global,Cohere,default,true,false,,8000,8000,1,false,,,0.19,8000
+context,243,molmo-7b-d@default,Molmo 7B-D,Allen Institute for AI,default,true,false,,4000,4000,1,false,,,,4000

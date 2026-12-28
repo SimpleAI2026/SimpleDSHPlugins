@@ -123,7 +123,10 @@ async function createHarness(t: TestContext, options: { intent?: unknown; additi
   };
   const click = async (element: Element) => { await act(async () => { element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); }); };
   const button = (text: string) => [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === text || item.getAttribute('aria-label') === text);
-  const field = (label: string) => [...document.querySelectorAll('label')].find((item) => item.textContent?.startsWith(label))?.querySelector('input,textarea,select');
+  const field = (label: string) => {
+    const wrapper = [...document.querySelectorAll('label')].find((item) => item.textContent?.startsWith(label));
+    return wrapper?.querySelector('input,textarea,select') ?? (wrapper?.htmlFor ? document.getElementById(wrapper.htmlFor) : null);
+  };
   const setValue = async (element: Element, value: string) => {
     const prototype = element.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : element.tagName === 'SELECT' ? dom.window.HTMLSelectElement.prototype : dom.window.HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value);

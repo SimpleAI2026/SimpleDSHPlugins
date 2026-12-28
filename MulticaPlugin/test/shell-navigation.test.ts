@@ -103,13 +103,8 @@ test('top Shell restores area, shows unread count, handles keyboard and intent, 
     await act(async () => { document.querySelector<HTMLButtonElement>(`[data-area="${area}"]`)!.click(); });
     assert.equal(document.querySelector('.multica-footer'), null, `${area} has no global footer`);
   }
-  const aboutButton = document.querySelector('button[aria-label="About Multica"]') as HTMLButtonElement;
-  aboutButton.focus();
-  await act(async () => { aboutButton.click(); });
-  assert.match(document.querySelector('[role="dialog"]')?.textContent ?? '', /© 2025–2026 Index Labs \(Hong Kong\) Limited/);
-  await act(async () => { document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-  assert.equal(document.querySelector('[role="dialog"]'), null);
-  assert.equal(document.activeElement, aboutButton);
+  assert.equal(document.querySelector('button[aria-label="About Multica"]'), null, 'the header about entry is removed');
+  assert.equal(document.querySelector('.multica-about'), null, 'no about-only modal remains');
   const returnButton = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Back to DSH chat') as HTMLButtonElement;
   await act(async () => { returnButton.click(); });
   assert.equal(returned, 1);

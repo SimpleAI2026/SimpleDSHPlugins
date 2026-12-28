@@ -63,6 +63,13 @@ test('dispatch separates isolated autonomy from per-Run in-place confirmation', 
   assert.equal(details.autonomy, true);
   assert.equal(details.inPlace, true);
   assert.equal(details.workdirPath, inPlace.stateDir);
+
+  const disabledInPlace = setup(t, { allowInPlace: false, isolatedAutonomy: true });
+  disabledInPlace.raw.prepare('UPDATE agents SET workdir_mode=? WHERE id=?').run('in_place', disabledInPlace.agentId);
+  const disabledDispatch = await dispatch(disabledInPlace, 'Disabled in-place run', { inPlaceAuthorized: true });
+  assert.deepEqual(disabledDispatch, { status: 'blocked', reason: 'in_place_disabled' });
+  assert.equal(disabledInPlace.runs.list(disabledInPlace.workspace.id).length, 0);
+  assert.equal(audit(disabledInPlace, null, 'run.authorization_blocked')[0]?.details.reason, 'in_place_disabled');
 });
 
 test('denial and timeout never invoke process start and persist a cancelled audit trail', async (t) => {

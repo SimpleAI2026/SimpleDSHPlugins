@@ -1,0 +1,5 @@
+dsh-knowledge-notes-plugin
+
+Third-party dependencies:
+- foam-core (0.55.0) — MIT License (Foam / Microsoft contributors)
+- minisearch (7.3.0) — MIT License (Luca Ongaro)

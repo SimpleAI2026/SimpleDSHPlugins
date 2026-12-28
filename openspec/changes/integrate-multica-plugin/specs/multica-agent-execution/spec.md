@@ -60,7 +60,7 @@
 - **THEN** 系统按持久创建顺序和显式优先级规则选择，重启不会改变既有队列顺序
 
 ### Requirement: 工作目录与并行写入隔离
-系统 SHALL 为 Run 明确记录工作目录模式；Git 项目 SHALL 默认使用独立 worktree，原目录运行 MUST 由用户显式选择，同一原目录的写任务 MUST 串行或经用户确认并行。
+系统 SHALL 为 Run 明确记录工作目录模式；Git 项目 SHALL 默认使用独立 worktree，原目录运行 MUST 由用户显式选择，或由“自动”策略在目录无法使用 worktree 时选中（见 `add-multica-auto-workdir-mode`），且每次执行 MUST 经确认；同一原目录的写任务 MUST 串行或经用户确认并行。
 
 #### Scenario: 默认 Git worktree
 - **WHEN** 用户在 Git 项目中分派两个不同 Issue 给不同 Agent
@@ -71,7 +71,7 @@
 - **THEN** 系统使用所选真实目录、记录路径与风险确认，并在另一个同目录写 Run 未结束时排队
 
 #### Scenario: 非 Git 目录
-- **WHEN** 目标目录不是可用 Git 工作树且用户未明确允许原目录写入
+- **WHEN** 目标目录不是可用 Git 工作树且本次执行未取得原目录写入确认
 - **THEN** 系统在工作开始前拒绝执行并给出可选择的安全处理方式，不静默复制到未知目录
 
 ### Requirement: 权限模式与高风险启动确认

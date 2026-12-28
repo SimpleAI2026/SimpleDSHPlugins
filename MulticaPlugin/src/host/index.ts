@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis';
+import { fileURLToPath } from 'node:url';
 import { Config, type MulticaConfig } from './config.ts';
 import { createHostLifecycle } from './lifecycle.ts';
 import { openDatabase } from './db/database.ts';
@@ -20,6 +21,7 @@ import { InboxTriageService } from './modules/inbox/triage-service.ts';
 import { createInboxActions } from './modules/inbox/actions.ts';
 import { RunService } from './modules/run/service.ts';
 import { createRunActions } from './modules/run/actions.ts';
+import { createChatActions } from './modules/run/chat-actions.ts';
 import { RunRecoveryService } from './modules/run/recovery.ts';
 import { RunScheduler } from './modules/run/scheduler.ts';
 import { AgentSupervisor } from './agent/supervisor.ts';
@@ -142,6 +144,7 @@ export function apply(ctx: Context, config: MulticaConfig): void {
       return registry.adapter(runtime.provider);
     },
     loadSecrets: (agentId) => secrets.loadAgentEnv(agentId),
+    bridgeCliPath: fileURLToPath(new URL('./bridge-cli.js', import.meta.url)),
     bridge,
   });
   const pruneLogs = () => {
@@ -189,6 +192,7 @@ export function apply(ctx: Context, config: MulticaConfig): void {
       ...createDiscussionActions(comments, attachments),
       ...createInboxActions(inbox, workspaces, inboxTriage),
       ...createRunActions(runs, { ...config, recovery }),
+      ...createChatActions(runs),
       ...createTeamActions(agentService, runtimeService, workspaces, squadService),
     },
     maxBodyBytes: 16 * 1024 * 1024,

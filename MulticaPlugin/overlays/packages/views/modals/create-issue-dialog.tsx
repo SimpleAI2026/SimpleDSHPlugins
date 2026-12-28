@@ -9,6 +9,7 @@ import { Button } from '@multica/dsh/ui/Button';
 import { Modal } from '@multica/dsh/ui/Modal';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { Select } from '@multica/dsh/ui/Select';
+import { TextAreaField, TextField } from '@multica/dsh/ui/TextField';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
 
 export function CreateIssueDialog({ call, workspaceId, parentIssueId, onCreated, onOpenRun, onClose }: {
@@ -92,15 +93,15 @@ export function CreateIssueDialog({ call, workspaceId, parentIssueId, onCreated,
     <Modal title={locale.t('create.title')} onClose={onClose} busy={busy} closeLabel={locale.t('create.closeAria')} footer={<><Button onClick={onClose} disabled={busy}>{locale.t('common.cancel')}</Button><Button type="submit" form={formId} variant="primary" busy={busy} disabled={relationRetry ? busy : !title.trim() && !description.trim()}>{relationRetry ? locale.t('common.retry') : busy ? locale.t('create.creating') : locale.t('create.submit')}</Button></>}>
       <form id={formId} className="multica-form" onSubmit={submit}>
         <fieldset className="multica-create-fields" disabled={Boolean(relationRetry)}>
-        <label>{locale.t('create.name')}<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={locale.t('create.titlePlaceholder')} /></label>
-        <label>{locale.t('create.description')}<textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={5} placeholder={locale.t('create.descriptionPlaceholder')} /></label>
+        <TextField label={locale.t('create.name')} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={locale.t('create.titlePlaceholder')} />
+        <TextAreaField label={locale.t('create.description')} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={locale.t('create.descriptionPlaceholder')} />
         <div className="multica-form-grid multica-create-core-fields">
           <Select label={locale.t('create.status')} value={status} onChange={(event) => setStatus(event.target.value)}>{ISSUE_STATUSES.map((item) => <option key={item} value={item}>{locale.statusLabel(item)}</option>)}</Select>
           <Select label={locale.t('create.priority')} value={priority} onChange={(event) => setPriority(event.target.value)}>{ISSUE_PRIORITIES.map((item) => <option key={item} value={item}>{locale.priorityLabel(item)}</option>)}</Select>
           <Select label={locale.t('create.assignTo')} value={assignee} onChange={(event) => setAssignee(event.target.value)}><option value="">{locale.t('issues.unassigned')}</option>{(assignees.data ?? []).map((item) => <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>{item.name} · {locale.enumLabel('assigneeType', item.type)}</option>)}</Select>
-        </div>
-        <div className="multica-form-grid">
           <Select label={locale.t('create.project')} value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">{locale.t('issues.detail.noProject')}</option>{(projects.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+        </div>
+        <div className="multica-form-grid multica-relation-fields">
           <IssueRelationSelect call={call} workspaceId={workspaceId} label={locale.t('create.parent')} value={parentId} emptyLabel={locale.t('create.noParent')} onChange={setParentId} />
           <IssueRelationSelect call={call} workspaceId={workspaceId} label={locale.t('create.blockedBy')} value={blockedBy} emptyLabel={locale.t('create.noBlocker')} onChange={setBlockedBy} />
         </div>

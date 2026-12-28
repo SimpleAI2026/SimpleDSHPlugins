@@ -27,9 +27,8 @@ export function IssueRunsDialog({ open, onOpenChange, issueId, identifier, issue
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const closeTranscript = useCallback(() => setSelectedId(null), []);
   return <>
-    {open && !selected && <Modal title={locale.t('run.runsTitle', { id: identifier })} onClose={close} closeLabel={locale.t('common.closeDialog')}>
+    {open && !selected && <Modal title={locale.t('run.runsTitle', { id: identifier })} description={issueTitle} onClose={close} size="wide" bodyLayout="scroll" closeLabel={locale.t('common.closeDialog')} footer={<Button onClick={close}>{locale.t('common.close')}</Button>}>
       <div className="multica-runs-dialog">
-        {issueTitle && <p>{issueTitle}</p>}
         <p>{locale.t('run.runsSummary', { active: timeline.activeCount, failed: timeline.failedCount, cancelled: timeline.cancelledCount })}</p>
         {query.isPending && <p role="status">{locale.t('run.log.loading')}</p>}
         {query.isError && <Notice tone="error" actions={<Button onClick={() => void query.refetch()}>{locale.t('common.retry')}</Button>}>{locale.t('run.log.loadFailed')}</Notice>}

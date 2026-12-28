@@ -7,8 +7,10 @@ import { useMulticaLocale } from '@multica/dsh/app/locale';
 import { providerDisplayName } from '@multica/dsh/app/provider-label';
 import { Badge } from '@multica/dsh/ui/Badge';
 import { Button } from '@multica/dsh/ui/Button';
+import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
 import { Notice } from '@multica/dsh/ui/Notice';
-import { Modal } from '@multica/dsh/ui/Modal';
+import { PropertyGrid } from '@multica/dsh/ui/Section';
+import { AgentChatPanel } from '@multica/dsh/app/AgentChatPanel';
 
 export function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, onEdit, onChanged }: {
   call: HostCall;
@@ -45,7 +47,7 @@ export function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, on
   }
 
   return <article className="multica-team-detail">
-    <header className="multica-agent-detail-header"><div><h1>{agent.name}</h1><p>{agent.description || agent.instructions || '—'}</p></div><div className="multica-agent-badges"><Badge tone={agent.runtimeStatus === 'online' ? 'success' : 'neutral'}>{agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable}</Badge><Badge tone={agent.workload === 'working' ? 'warning' : 'neutral'}>{t[agent.workload]}</Badge></div></header>
+    <header className="multica-agent-detail-header"><div><h2>{agent.name}</h2><p>{agent.description || agent.instructions || '—'}</p></div><div className="multica-agent-badges"><Badge tone={agent.runtimeStatus === 'online' ? 'success' : 'neutral'}>{agent.runtimeStatus ? t[agent.runtimeStatus] : t.unavailable}</Badge><Badge tone={agent.workload === 'working' ? 'warning' : 'neutral'}>{t[agent.workload]}</Badge></div></header>
     {agent.archivedAt && <Notice tone="warning">{t.archived}: {localeRuntime.formatDate(agent.archivedAt)}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
     <div className="multica-detail-actions">
@@ -53,23 +55,28 @@ export function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, on
       <Button onClick={() => void duplicate()} disabled={pending}>{t.copy}</Button>
       {agent.archivedAt ? <Button onClick={() => void action('agent.restore', { id: agent.id })} disabled={pending}>{t.restore}</Button> : <Button variant="danger" onClick={() => setConfirmArchive(true)} disabled={pending}>{t.archive}</Button>}
     </div>
-    <section className="multica-team-section"><h2>{t.runtimeModel}</h2><dl className="multica-property-grid">
-      <div><dt>{t.runtime}</dt><dd>{runtime ? `${providerDisplayName(runtime.provider)} · ${runtime.machineName}` : '—'}</dd></div>
-      <div><dt>{t.model}</dt><dd><code>{agent.model ?? '—'}</code></dd></div>
-      <div><dt>{t.modelEffort}</dt><dd><code>{agent.reasoningEffort ?? '—'}</code></dd></div>
-      <div><dt>{t.concurrency}</dt><dd>{agent.maxConcurrentTasks}</dd></div>
-      <div><dt>{t.workdirMode}</dt><dd>{agent.workdirMode === 'worktree' ? t.worktree : t.inPlace}</dd></div>
-      <div><dt>{t.permission}</dt><dd>{agent.permissionMode === 'default' ? t.defaultPermission : t.autonomous}</dd></div>
-      <div><dt>{t.workdirPath}</dt><dd><code>{agent.workdirPath ?? '—'}</code></dd></div>
-    </dl></section>
+    <AgentChatPanel key={agent.id} call={call} workspaceId={workspaceId} agent={agent} runtime={runtime} onEditAgent={onEdit} />
+    <section className="multica-team-section"><h2>{t.runtimeModel}</h2><PropertyGrid items={[
+      { label: t.runtime, value: runtime ? `${providerDisplayName(runtime.provider)} · ${runtime.machineName}` : '—' },
+      { label: t.model, value: <code>{agent.model ?? '—'}</code> },
+      { label: t.modelEffort, value: <code>{agent.reasoningEffort ?? '—'}</code> },
+      { label: t.concurrency, value: agent.maxConcurrentTasks },
+      { label: t.workdirMode, value: { auto: t.workdirAuto, worktree: t.worktree, in_place: t.inPlace }[agent.workdirMode] },
+      { label: t.permission, value: agent.permissionMode === 'default' ? t.defaultPermission : t.autonomous },
+      { label: t.workdirPath, value: <code>{agent.workdirPath ?? '—'}</code> },
+    ]} /></section>
     <section className="multica-team-section"><h2>{t.access}</h2><p>{agent.environment.persistent ? t.persistent : t.processOnly}</p>{agent.environment.keys.length ? <ul className="multica-env-list">{agent.environment.keys.map((key) => <li key={key}><code>{key}=••••••••</code></li>)}</ul> : <p>—</p>}</section>
     <section className="multica-team-section"><h2>{t.currentWork}</h2>{activeRuns.length ? <RunRows runs={activeRuns} /> : <p>{t.noRuns}</p>}</section>
     <section className="multica-team-section"><h2>{t.recentWork}</h2>{recentRuns.length ? <RunRows runs={recentRuns} /> : <p>{t.noRuns}</p>}</section>
-    {confirmArchive && <Modal title={t.confirmArchive} onClose={() => setConfirmArchive(false)} busy={pending} size="confirm" closeLabel={localeRuntime.t('common.closeDialog')} footer={<><Button onClick={() => setConfirmArchive(false)} disabled={pending}>{t.cancel}</Button><Button variant="danger" busy={pending} onClick={() => { void action('agent.archive', { id: agent.id }).then(() => setConfirmArchive(false)); }}>{t.archive}</Button></>}><div className="multica-delete-confirm"><p>{localeRuntime.t('team.archiveAgentBody', { name: agent.name, count: activeRuns.length })}</p></div></Modal>}
+    {confirmArchive && <ConfirmDialog title={t.confirmArchive} onClose={() => setConfirmArchive(false)} confirmLabel={t.archive} onConfirm={async () => {
+      await call('agent.archive', { id: agent.id }, { workspaceId, requestId: crypto.randomUUID() });
+      await invalidateTeam(queryClient);
+      onChanged(agent.id);
+    }}><p>{localeRuntime.t('team.archiveAgentBody', { name: agent.name, count: activeRuns.length })}</p></ConfirmDialog>}
   </article>;
 }
 
-function RunRows({ runs }: { runs: Array<{ id: string; issueId: string | null; status: string; createdAt: string; output: string | null; error: string | null }> }) {
+function RunRows({ runs }: { runs: Array<{ id: string; issueId: string | null; status: string; createdAt: string; output: string | null; error: string | null; triggerType?: string; issueIdentifier?: string | null }> }) {
   const localeRuntime = useMulticaLocale();
-  return <ul className="multica-run-summary-list">{runs.map((run) => <li key={run.id}><span className="multica-status-badge" data-run-status={run.status}>{localeRuntime.runStatusLabel(run.status)}</span><div><strong>{run.output || run.error || run.id.slice(0, 8)}</strong><small>{run.issueId ?? '—'} · {localeRuntime.formatDate(run.createdAt)}</small></div></li>)}</ul>;
+  return <ul className="multica-run-summary-list">{runs.map((run) => <li key={run.id}><Badge tone={run.status === 'completed' ? 'success' : run.status === 'failed' ? 'danger' : run.status === 'running' ? 'warning' : 'neutral'}>{localeRuntime.runStatusLabel(run.status)}</Badge><div><strong className="multica-run-summary-text">{run.output || run.error || run.id.slice(0, 8)}</strong><small>{run.triggerType === 'chat' ? localeRuntime.t('enum.trigger.chat') : run.issueIdentifier ?? '—'} · {localeRuntime.formatDate(run.createdAt)}</small></div></li>)}</ul>;
 }

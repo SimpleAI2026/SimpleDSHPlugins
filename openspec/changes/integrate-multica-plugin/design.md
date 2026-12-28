@@ -643,7 +643,7 @@ Client `inject` 与 `dsh.client.inject` 同时包含 locale 服务。`src/client
 | `globalMaxConcurrentRuns` | `6` | 本插件全局进程额度，允许五类 CLI 按容量并行 |
 | `runtimeMaxConcurrentRuns` | `3` | Runtime 默认值，可被单个 Runtime 更小值覆盖 |
 | `agentMaxConcurrentRuns` | `2` | Agent 默认值，0 不用于表示无限 |
-| `allowInPlace` | `false` | 是否允许用户进一步选择原目录执行 |
+| `allowInPlace` | `true` | 是否允许原目录执行（每次执行仍需确认；默认值由 `add-multica-auto-workdir-mode` 调整） |
 | `isolatedAutonomy` | `false` | 是否允许用户在隔离 worktree 显式开启自主写入 |
 | `eventPollMs` / `hiddenEventPollMs` | `1000` / `5000` | 有界增量轮询；变更后立即拉取 |
 | `runtimeProbeIntervalMs` | `120000` | 对齐上游发现节奏；手工 Refresh 立即可用 |

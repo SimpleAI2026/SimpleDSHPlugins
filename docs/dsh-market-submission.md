@@ -2,8 +2,8 @@
 
 对象：公开仓库 [SimpleAI2026/SimpleDSHPlugins](https://github.com/SimpleAI2026/SimpleDSHPlugins) 里的两个插件。
 
-- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.16.0（新增生成结果自动保存：默认开启，可在「作品保存」设置开关与目录，Host 后台保存、重启恢复；已保存作品隐藏「保存到本地」；界面一致性与移除外观控件；灵感搜索区去除外框、灵感提示词改为换行展示；小说新增 12 个剧本模板：短剧 15–30 秒、长剧 5 分钟、电影与好莱坞约 10 分钟分集，含好莱坞与儿童细分类型及剧本时长估算）
-- `Star500Plugin/`，包名 `dsh-star500-plugin`，当前待发布版本 0.4.0（只读 Skill 与 MCP 市场各有 100 个主题标签；统一三市场视觉层级、焦点与触屏可达性，区分安装取消/未执行状态并补齐复制失败反馈）
+- `MyCreatorPlugin/`，包名 `dsh-mycreator-plugin`，版本 0.17.0（适配 DSH 0.4.0-rc.1；新增生成结果自动保存：默认开启，可在「作品保存」设置开关与目录，Host 后台保存、重启恢复；已保存作品隐藏「保存到本地」；界面一致性与移除外观控件；灵感搜索区去除外框、灵感提示词改为换行展示；小说新增 12 个剧本模板：短剧 15–30 秒、长剧 5 分钟、电影与好莱坞约 10 分钟分集，含好莱坞与儿童细分类型及剧本时长估算）
+- `Star500Plugin/`，包名 `dsh-star500-plugin`，当前待发布版本 0.5.2（只读 Skill 与 MCP 市场各有 100 个主题标签；统一三市场视觉层级、焦点与触屏可达性，区分安装取消/未执行状态并补齐复制失败反馈；新增离线四源加权综合模型排行与 ECharts 图表，修复模型排行居中布局与纵向滚动，美化筛选下拉框外观与窄屏对齐）
 
 整理日期：2026-12-15（北京时间）。调研时的提交是 `de62018c516b09180e20b71652259ef61baa7394`。
 
@@ -215,9 +215,9 @@ MyCreator 的 Issue 草稿：
 - 插件地址：https://github.com/SimpleAI2026/SimpleDSHPlugins/tree/main/MyCreatorPlugin
 - 子目录：`MyCreatorPlugin`
 - 固定提交：调研时为 `de62018c516b09180e20b71652259ef61baa7394`，提交时改成当时的 HEAD
-- 版本：0.16.0，未发布 npm
+- 版本：0.17.0，未发布 npm
 - 简短说明：DeepSeek Harness 创作工作台，提供灵感、图片、视频、小说和游戏五种模式，可配置服务商渠道，内置 Prompt 案例库。
-- 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；许可证 MIT（`MyCreatorPlugin/LICENSE`）
+- 补充：engines.dsh `>=0.2.0-0 <0.5.0-0`；许可证 MIT（`MyCreatorPlugin/LICENSE`）
 
 Star500 的 Issue 草稿：
 
@@ -228,7 +228,7 @@ Star500 的 Issue 草稿：
 - 固定提交：提交前填入实际包含 Star500 0.3.0（含 Skill 市场和 MCP 市场）的 40 位 SHA；此前调研提交不对应此版本
 - 版本：0.3.0，未发布 npm
 - 简短说明：「精选插件」面板列出 GitHub Stars 大于 500 的 DeepSeek Harness 插件，支持筛选、搜索、详情和安装；只读的「Skill 市场」和「MCP 市场」分别展示 Stars 大于 1,000 的热门 Skill 与 MCP 仓库，各自支持 100 个主题标签筛选，并保留原始 GitHub Tags。
-- 补充：engines.dsh `>=0.2.0-0 <0.4.0-0`；`package.json` 声明 MIT，但目录里目前没有 LICENSE 文件
+- 补充：engines.dsh `>=0.2.0-0 <0.5.0-0`；`package.json` 声明 MIT，但目录里目前没有 LICENSE 文件
 
 ## 有阻碍的市场
 
@@ -309,7 +309,7 @@ dsh plugin --profile web add github:SimpleAI2026/SimpleDSHPlugins#path:/MyCreato
 dsh plugin --profile web add github:SimpleAI2026/SimpleDSHPlugins#path:/Star500Plugin
 
 ### 兼容与运行要求
-Node.js >= 22；MyCreatorPlugin engines.dsh >=0.2.0-0 <0.4.0-0，Star500Plugin engines.dsh >=0.2.0-0 <0.4.0-0
+Node.js >= 22；MyCreatorPlugin engines.dsh >=0.2.0-0 <0.5.0-0，Star500Plugin engines.dsh >=0.2.0-0 <0.5.0-0
 
 ### 许可证
 MIT（MyCreatorPlugin/LICENSE；Star500Plugin 在 package.json 中声明 MIT）

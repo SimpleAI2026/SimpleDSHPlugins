@@ -58,33 +58,43 @@ export async function buildArtifacts({ write = true } = {}) {
   const wrappedClient = [
     '// Generated from src/client/index.tsx. Do not edit; run npm run build.',
     `window.__ModuleLoader__.load({ id: ${JSON.stringify(manifest.name)}, factory: (require) => {`,
-    'var module = { exports: {} }; var exports = module.exports;',
+    'var module = { exports: {} }; var exports = module.exports; var navigator = typeof globalThis.navigator === "object" ? globalThis.navigator : { userAgent: "" };',
     clientBody,
     'return module.exports; } });',
     '',
   ].join('\n');
 
   const hostCode = hostResult.outputFiles[0].text;
+  const [echartsLicense, echartsNotice] = await Promise.all([
+    readFile(join(root, 'node_modules/echarts/LICENSE'), 'utf8'),
+    readFile(join(root, 'node_modules/echarts/NOTICE'), 'utf8'),
+  ]);
 
   if (write) {
     await rm(join(root, 'lib'), { recursive: true, force: true });
     await mkdir(join(root, 'lib'), { recursive: true });
     await writeFile(join(root, 'lib/index.js'), hostCode, 'utf8');
     await writeFile(join(root, 'lib/client.js'), wrappedClient, 'utf8');
+    await writeFile(join(root, 'lib/ECHARTS-LICENSE'), echartsLicense, 'utf8');
+    await writeFile(join(root, 'lib/ECHARTS-NOTICE'), echartsNotice, 'utf8');
   }
 
-  return { hostCode, clientCode: wrappedClient };
+  return { hostCode, clientCode: wrappedClient, echartsLicense, echartsNotice };
 }
 
 export async function checkArtifacts() {
-  const { hostCode, clientCode } = await buildArtifacts({ write: false });
+  const { hostCode, clientCode, echartsLicense, echartsNotice } = await buildArtifacts({ write: false });
   const normalize = (s) => s.replace(/\r\n/g, '\n');
-  const [diskHost, diskClient] = await Promise.all([
+  const [diskHost, diskClient, diskLicense, diskNotice] = await Promise.all([
     readFile(join(root, 'lib/index.js'), 'utf8').catch(() => ''),
     readFile(join(root, 'lib/client.js'), 'utf8').catch(() => ''),
+    readFile(join(root, 'lib/ECHARTS-LICENSE'), 'utf8').catch(() => ''),
+    readFile(join(root, 'lib/ECHARTS-NOTICE'), 'utf8').catch(() => ''),
   ]);
   if (normalize(diskHost) !== normalize(hostCode)) throw new Error('lib/index.js is missing or out of date. Run npm run build.');
   if (normalize(diskClient) !== normalize(clientCode)) throw new Error('lib/client.js is missing or out of date. Run npm run build.');
+  if (normalize(diskLicense) !== normalize(echartsLicense)) throw new Error('lib/ECHARTS-LICENSE is missing or out of date. Run npm run build.');
+  if (normalize(diskNotice) !== normalize(echartsNotice)) throw new Error('lib/ECHARTS-NOTICE is missing or out of date. Run npm run build.');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

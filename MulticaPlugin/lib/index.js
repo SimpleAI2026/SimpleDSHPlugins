@@ -5,6 +5,9 @@ var __export = (target, all) => {
     __defProp(target, name2, { get: all[name2], enumerable: true });
 };
 
+// src/host/index.ts
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
 // src/host/config.ts
 import { homedir } from "node:os";
 import path from "node:path";
@@ -827,10 +830,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj4, path19) {
-  if (!path19)
+function getElementAtPath(obj4, path20) {
+  if (!path20)
     return obj4;
-  return path19.reduce((acc, key) => acc?.[key], obj4);
+  return path20.reduce((acc, key) => acc?.[key], obj4);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1170,11 +1173,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path19, issues) {
+function prefixIssues(path20, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path19);
+    iss.path.unshift(path20);
     return iss;
   });
 }
@@ -1636,16 +1639,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path19 = []) => {
+  const processError = (error63, path20 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path19, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path20, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path19, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path19, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
       } else {
-        const fullpath = [...path19, ...issue2.path];
+        const fullpath = [...path20, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -1684,17 +1687,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path19 = []) => {
+  const processError = (error63, path20 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path19, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path20, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path19, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path19, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
       } else {
-        const fullpath = [...path19, ...issue2.path];
+        const fullpath = [...path20, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -1733,8 +1736,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path19 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path19) {
+  const path20 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path20) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -18872,13 +18875,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path19 = ref.slice(1).split("/").filter(Boolean);
-  if (path19.length === 0) {
+  const path20 = ref.slice(1).split("/").filter(Boolean);
+  if (path20.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path19[0] === defsKey) {
-    const key = path19[1] === void 0 ? void 0 : decodeJSONPointerSegment(path19[1]);
+  if (path20[0] === defsKey) {
+    const key = path20[1] === void 0 ? void 0 : decodeJSONPointerSegment(path20[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -19808,7 +19811,7 @@ var DEFAULT_CONFIG = {
   globalMaxConcurrentRuns: 6,
   runtimeMaxConcurrentRuns: 3,
   agentMaxConcurrentRuns: 2,
-  allowInPlace: false,
+  allowInPlace: true,
   isolatedAutonomy: false,
   eventPollMs: 1e3,
   hiddenEventPollMs: 5e3,
@@ -19831,7 +19834,7 @@ var Config = Schema.object({
   globalMaxConcurrentRuns: Schema.number().min(1).default(6),
   runtimeMaxConcurrentRuns: Schema.number().min(1).default(3),
   agentMaxConcurrentRuns: Schema.number().min(1).default(2),
-  allowInPlace: Schema.boolean().default(false),
+  allowInPlace: Schema.boolean().default(true),
   isolatedAutonomy: Schema.boolean().default(false),
   eventPollMs: Schema.number().min(250).default(1e3),
   hiddenEventPollMs: Schema.number().min(250).default(5e3),
@@ -20320,6 +20323,7 @@ function shouldAutoStart(status, blockedCount) {
 }
 
 // src/host/agent/workdir.ts
+import { spawnSync } from "node:child_process";
 import { existsSync as existsSync2, mkdirSync as mkdirSync3, realpathSync as realpathSync2, statSync as statSync2 } from "node:fs";
 import path4 from "node:path";
 
@@ -20696,6 +20700,39 @@ function parseNumstat(value) {
   }
   return summary;
 }
+function hasGitMarker(directory) {
+  for (let current = directory; ; current = path4.dirname(current)) {
+    if (existsSync2(path4.join(current, ".git"))) return true;
+    if (path4.dirname(current) === current) return false;
+  }
+}
+function detectWorkdirMode(directory, options = {}) {
+  let resolved;
+  try {
+    resolved = canonicalDirectory(directory);
+  } catch {
+    return { blocked: "local_directory_required" };
+  }
+  if (!hasGitMarker(resolved)) return { mode: "in_place" };
+  const run = (args) => spawnSync(options.gitExecutable ?? "git", ["-C", resolved, ...args], {
+    encoding: "utf8",
+    env: buildChildEnvironment(),
+    shell: false,
+    timeout: options.timeoutMs ?? 5e3,
+    windowsHide: true
+  });
+  const failed = { blocked: "workdir_detection_failed" };
+  const location = run(["rev-parse", "--show-toplevel", "--show-prefix"]);
+  if (location.error || location.status !== 0) return failed;
+  const head = run(["rev-parse", "--verify", "-q", "HEAD"]);
+  if (head.error || head.status !== 0 && head.status !== 1) return failed;
+  if (head.status === 1) return { mode: "in_place" };
+  const prefix = location.stdout.split("\n")[1] ?? "";
+  if (!prefix) return { mode: "worktree" };
+  const tracked = run(["rev-parse", "--verify", "-q", `HEAD:${prefix}`]);
+  if (tracked.error || tracked.status !== 0 && tracked.status !== 1) return failed;
+  return { mode: tracked.status === 0 ? "worktree" : "in_place" };
+}
 var WorkdirService = class {
   host;
   stateDir;
@@ -20724,6 +20761,31 @@ var WorkdirService = class {
   async prepare(run, confirmation2 = {}) {
     const existing = this.existing(run.workspaceId, run.id);
     if (existing) return existing;
+    if (run.triggerType === "chat" && !run.issueId && run.triggerId && run.workdirMode === "worktree") {
+      const first = this.host.db.prepare(`SELECT rw.original_path,rw.actual_path,rw.base_commit,rw.branch
+        FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+        WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=? AND rw.mode='worktree'
+        ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`).get(run.workspaceId, run.triggerId);
+      if (first) {
+        if (!existsSync2(first.actual_path)) {
+          throw new WorkdirError("conversation_workdir_missing", `Conversation worktree no longer exists: ${first.actual_path}`, false);
+        }
+        const actualPath = canonicalDirectory(first.actual_path);
+        const managedRoot = realpathSync2(path4.join(this.stateDir, "worktrees"));
+        const relative = path4.relative(managedRoot, actualPath);
+        if (!relative || relative.startsWith("..") || path4.isAbsolute(relative)) {
+          throw new WorkdirError("unsafe_workdir", `Conversation worktree escapes managed root: ${actualPath}`, false);
+        }
+        return await this.record(run, {
+          originalPath: canonicalDirectory(first.original_path),
+          actualPath,
+          mode: "worktree",
+          baseCommit: first.base_commit,
+          branch: first.branch,
+          authorized: false
+        });
+      }
+    }
     const originalPath = canonicalDirectory(run.workdirPath);
     if (run.workdirMode === "in_place") {
       if (!this.allowInPlace || !confirmation2.inPlace) {
@@ -20915,7 +20977,7 @@ function failure2(status, code, message, options = {}) {
 function domainStatus(code) {
   if (code.endsWith("_not_found")) return 404;
   if (code === "forbidden" || code === "issue_scope_mismatch" || code === "not_squad_leader" || code === "not_squad_member") return 403;
-  if (code === "revision_conflict" || code === "confirmation_required" || code === "in_place_confirmation_required" || code === "permission_confirmation_required") return 409;
+  if (code === "revision_conflict" || code === "confirmation_required" || code === "in_place_confirmation_required" || code === "in_place_disabled" || code === "permission_confirmation_required") return 409;
   if (code.endsWith("_exists") || code.endsWith("_conflict") || code === "workspace_mismatch" || code === "run_active" || code === "run_cancellation_pending" || code === "process_cleanup_unconfirmed" || code === "issue_terminal") return 409;
   return 400;
 }
@@ -21301,6 +21363,11 @@ function mapRun(row) {
     modelSnapshotSource: row.model_snapshot_source ?? "legacy-unknown"
   };
 }
+function chatTitle(prompt) {
+  const normalized = prompt.trim().replace(/\s+/g, " ");
+  const characters = Array.from(normalized);
+  return characters.length > 40 ? `${characters.slice(0, 40).join("")}…` : normalized;
+}
 var RunRepository = class {
   db;
   constructor(db) {
@@ -21311,26 +21378,69 @@ var RunRepository = class {
     return row ? mapRun(row) : null;
   }
   list(workspaceId, options = {}) {
-    const where = ["workspace_id=?"];
+    const where = ["runs.workspace_id=?"];
     const values = [workspaceId];
     if (options.issueId) {
-      where.push("issue_id=?");
+      where.push("runs.issue_id=?");
       values.push(options.issueId);
     }
     if (options.status) {
-      where.push("status=?");
+      where.push("runs.status=?");
       values.push(options.status);
     }
     if (options.agentId) {
-      where.push("agent_id=?");
+      where.push("runs.agent_id=?");
       values.push(options.agentId);
     }
     if (options.runtimeId) {
-      where.push("runtime_id=?");
+      where.push("runs.runtime_id=?");
       values.push(options.runtimeId);
     }
-    const rows = this.db.prepare(`SELECT * FROM runs WHERE ${where.join(" AND ")} ORDER BY created_at DESC,id DESC LIMIT ?`).all(...values, Math.max(1, Math.min(200, options.limit ?? 100)));
+    const rows = this.db.prepare(`SELECT runs.*, issues.identifier AS issue_identifier FROM runs
+      LEFT JOIN issues ON issues.id=runs.issue_id AND issues.workspace_id=runs.workspace_id
+      WHERE ${where.join(" AND ")} ORDER BY runs.created_at DESC,runs.id DESC LIMIT ?`).all(...values, Math.max(1, Math.min(200, options.limit ?? 100)));
+    return rows.map((row) => ({ ...mapRun(row), issueIdentifier: row.issue_identifier ?? null }));
+  }
+  chatRuns(workspaceId, conversationId, limit) {
+    const bounded = Math.max(1, Math.min(100, Math.trunc(limit)));
+    const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND id IN (
+      SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
+      ORDER BY created_at DESC,id DESC LIMIT ?
+    ) ORDER BY created_at ASC,id ASC`).all(workspaceId, workspaceId, conversationId, bounded);
     return rows.map(mapRun);
+  }
+  chatThreads(workspaceId, filter = {}) {
+    const where = [`r.workspace_id=?`, `r.trigger_type='chat'`, `r.trigger_id IS NOT NULL`];
+    const values = [workspaceId];
+    if (filter.agentId) {
+      where.push("r.agent_id=?");
+      values.push(filter.agentId);
+    }
+    if (filter.runtimeId) {
+      where.push("r.runtime_id=?");
+      values.push(filter.runtimeId);
+    }
+    const limit = Math.max(1, Math.min(50, Math.trunc(filter.limit ?? 20)));
+    const groups = this.db.prepare(`SELECT r.trigger_id AS conversation_id, COUNT(*) AS run_count,
+      MIN(r.created_at) AS created_at, MAX(r.updated_at) AS updated_at
+      FROM runs r WHERE ${where.join(" AND ")}
+      GROUP BY r.trigger_id ORDER BY MAX(r.updated_at) DESC, r.trigger_id DESC LIMIT ?`).all(...values, limit);
+    return groups.map((group) => {
+      const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
+        ORDER BY created_at ASC,id ASC`).all(workspaceId, group.conversation_id);
+      const runs = rows.map(mapRun);
+      const last = runs.at(-1);
+      return {
+        conversationId: group.conversation_id,
+        agentId: last.agentId,
+        runtimeId: last.runtimeId,
+        title: chatTitle(runs[0].prompt),
+        createdAt: group.created_at,
+        updatedAt: group.updated_at,
+        runCount: Number(group.run_count),
+        lastStatus: last.status
+      };
+    });
   }
   active(workspaceId) {
     const where = `status IN ('dispatched','running')`;
@@ -23048,6 +23158,92 @@ var RunService = class {
     if (!this.get(workspaceId, runId)) throw new DomainError("run_not_found", "Run not found");
     return this.repository().events(workspaceId, runId, afterSequence, limit);
   }
+  sendChat(workspaceId, input2, options) {
+    if (this.host.inTransaction) return this.sendChatNow(workspaceId, input2, options.requestId);
+    return withTransaction(this.host.db, () => this.sendChatNow(workspaceId, input2, options.requestId));
+  }
+  sendChatNow(workspaceId, input2, requestId2) {
+    const agent = this.host.db.prepare(`SELECT id,runtime_id,workdir_mode,workdir_auto,workdir_path,permission_mode,model,reasoning_effort FROM agents
+      WHERE id=? AND workspace_id=? AND archived_at IS NULL`).get(input2.agentId, workspaceId);
+    if (!agent) return { status: "blocked", reason: "agent_unavailable" };
+    let auditedMode = agent.workdir_auto ? "auto" : agent.workdir_mode;
+    const auditBlocked = (reason, workdirPath2) => {
+      this.auditAuthorization(workspaceId, null, agent.id, null, {
+        outcome: "blocked",
+        reason,
+        permissionMode: agent.permission_mode,
+        workdirMode: auditedMode,
+        workdirPath: workdirPath2
+      });
+      return { status: "blocked", reason };
+    };
+    if (!agent.runtime_id) return auditBlocked("runtime_unavailable", agent.workdir_path);
+    const runtime = this.host.db.prepare("SELECT id FROM runtimes WHERE id=? AND workspace_id=?").get(agent.runtime_id, workspaceId);
+    if (!runtime) return auditBlocked("runtime_unavailable", agent.workdir_path);
+    const workdirPath = agent.workdir_path ?? this.options.defaultWorkdir(workspaceId, null, null);
+    if (!workdirPath) return auditBlocked("local_directory_required", null);
+    const firstTurn = this.host.db.prepare(`SELECT agent_id,runtime_id FROM runs
+      WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? ORDER BY created_at ASC,id ASC LIMIT 1`).get(workspaceId, input2.conversationId);
+    if (firstTurn && (firstTurn.agent_id !== agent.id || firstTurn.runtime_id !== agent.runtime_id)) {
+      return auditBlocked("conversation_target_mismatch", workdirPath);
+    }
+    const resolution = this.resolveWorkdirMode(workspaceId, agent, workdirPath, input2.conversationId);
+    if ("blocked" in resolution) return auditBlocked(resolution.blocked, workdirPath);
+    const workdirMode = resolution.mode;
+    auditedMode = workdirMode;
+    const needsAutonomy = agent.permission_mode === "isolated-autonomous";
+    const needsInPlace = workdirMode === "in_place";
+    if (needsInPlace && !this.options.allowInPlace) return auditBlocked("in_place_disabled", workdirPath);
+    if (needsInPlace && !input2.inPlaceAuthorized || needsAutonomy && !this.options.isolatedAutonomy && !input2.authorized) {
+      const reason = needsInPlace ? "in_place_confirmation_required" : "permission_confirmation_required";
+      return auditBlocked(reason, workdirPath);
+    }
+    return withIdempotency(this.host.db, { workspaceId, requestId: requestId2, action: "chat.send" }, () => {
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const run = this.insertRun({
+        workspaceId,
+        issueId: null,
+        agentId: agent.id,
+        runtimeId: agent.runtime_id,
+        squadId: null,
+        triggerType: "chat",
+        triggerId: input2.conversationId,
+        triggerMemberId: this.options.workspaces.localMember(workspaceId)?.id ?? null,
+        prompt: input2.text,
+        attempt: 1,
+        retryOf: null,
+        providerSessionId: null,
+        continuity: "new",
+        workdirMode,
+        workdirPath,
+        permissionMode: agent.permission_mode,
+        model: agent.model ?? null,
+        reasoningEffort: agent.reasoning_effort ?? null,
+        modelSnapshotSource: "agent",
+        authorizedAt: input2.authorized || input2.inPlaceAuthorized || needsAutonomy && this.options.isolatedAutonomy ? now : null,
+        authorization: {
+          autonomy: needsAutonomy && (this.options.isolatedAutonomy || input2.authorized === true),
+          inPlace: needsInPlace && input2.inPlaceAuthorized === true
+        }
+      });
+      return { status: "queued", runId: run.id, conversationId: input2.conversationId, run };
+    });
+  }
+  chatHistory(workspaceId, input2) {
+    return this.host.read(() => {
+      const runs = this.repository().chatRuns(workspaceId, input2.conversationId, input2.runLimit ?? 50);
+      const eventsByRun = {};
+      for (const run of runs) {
+        const events = this.repository().events(workspaceId, run.id, 0, 500);
+        const total = Number(this.host.db.prepare("SELECT count(*) AS count FROM run_events WHERE workspace_id=? AND run_id=?").get(workspaceId, run.id).count);
+        eventsByRun[run.id] = { events, omittedEvents: Math.max(0, total - events.length) };
+      }
+      return { conversationId: input2.conversationId, runs, eventsByRun };
+    });
+  }
+  chatThreads(workspaceId, input2) {
+    return this.host.read(() => ({ threads: this.repository().chatThreads(workspaceId, input2) }));
+  }
   dispatch(input2) {
     if (this.host.inTransaction) return this.dispatchNow(input2);
     return withTransaction(this.host.db, () => this.dispatchNow(input2));
@@ -23069,7 +23265,7 @@ var RunService = class {
       if (!squad) return { status: "blocked", reason: "squad_leader_unavailable" };
       agentId = squad.leader_agent_id;
     }
-    const agent = this.host.db.prepare(`SELECT id,runtime_id,workdir_mode,workdir_path,permission_mode,model,reasoning_effort FROM agents
+    const agent = this.host.db.prepare(`SELECT id,runtime_id,workdir_mode,workdir_auto,workdir_path,permission_mode,model,reasoning_effort FROM agents
       WHERE id=? AND workspace_id=? AND archived_at IS NULL`).get(agentId, input2.workspaceId);
     if (!agent) return { status: "blocked", reason: "agent_unavailable" };
     if (!agent.runtime_id) return { status: "blocked", reason: "runtime_unavailable" };
@@ -23081,15 +23277,37 @@ var RunService = class {
     const project = issue2?.projectId ? this.host.db.prepare("SELECT local_root FROM projects WHERE id=? AND workspace_id=?").get(issue2.projectId, input2.workspaceId) : void 0;
     const workdirPath = project?.local_root ?? agent.workdir_path ?? this.options.defaultWorkdir(input2.workspaceId, input2.issueId, issue2?.projectId ?? null);
     if (!workdirPath) return { status: "blocked", reason: "local_directory_required" };
+    const resolution = this.resolveWorkdirMode(input2.workspaceId, agent, workdirPath);
+    if ("blocked" in resolution) {
+      this.auditAuthorization(input2.workspaceId, null, agentId, input2.issueId, {
+        outcome: "blocked",
+        reason: resolution.blocked,
+        permissionMode: agent.permission_mode,
+        workdirMode: "auto",
+        workdirPath
+      });
+      return { status: "blocked", reason: resolution.blocked };
+    }
+    const workdirMode = resolution.mode;
     const needsAutonomy = agent.permission_mode === "isolated-autonomous";
-    const needsInPlace = agent.workdir_mode === "in_place";
-    if (needsInPlace && (!this.options.allowInPlace || !input2.inPlaceAuthorized) || needsAutonomy && !this.options.isolatedAutonomy && !input2.authorized) {
-      const reason = needsInPlace && (!this.options.allowInPlace || !input2.inPlaceAuthorized) ? "in_place_confirmation_required" : "permission_confirmation_required";
+    const needsInPlace = workdirMode === "in_place";
+    if (needsInPlace && !this.options.allowInPlace) {
+      this.auditAuthorization(input2.workspaceId, null, agentId, input2.issueId, {
+        outcome: "blocked",
+        reason: "in_place_disabled",
+        permissionMode: agent.permission_mode,
+        workdirMode,
+        workdirPath
+      });
+      return { status: "blocked", reason: "in_place_disabled" };
+    }
+    if (needsInPlace && !input2.inPlaceAuthorized || needsAutonomy && !this.options.isolatedAutonomy && !input2.authorized) {
+      const reason = needsInPlace ? "in_place_confirmation_required" : "permission_confirmation_required";
       this.auditAuthorization(input2.workspaceId, null, agentId, input2.issueId, {
         outcome: "blocked",
         reason,
         permissionMode: agent.permission_mode,
-        workdirMode: agent.workdir_mode,
+        workdirMode,
         workdirPath
       });
       return { status: "blocked", reason };
@@ -23105,7 +23323,7 @@ var RunService = class {
       triggerId: input2.triggerId ?? null,
       triggerMemberId: this.options.workspaces.localMember(input2.workspaceId)?.id ?? null,
       prompt: input2.prompt,
-      workdirMode: agent.workdir_mode,
+      workdirMode,
       workdirPath,
       permissionMode: agent.permission_mode,
       model: agent.model ?? null,
@@ -23118,6 +23336,18 @@ var RunService = class {
       }
     });
     return { status: "queued", runId: run.id, run };
+  }
+  /** Turns an Agent's configured strategy into the concrete mode of one new Run. */
+  resolveWorkdirMode(workspaceId, agent, directory, conversationId) {
+    if (!agent.workdir_auto) return { mode: agent.workdir_mode };
+    if (conversationId) {
+      const first = this.host.db.prepare(`SELECT rw.mode FROM run_workdirs rw
+        JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+        WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=?
+        ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`).get(workspaceId, conversationId);
+      if (first) return { mode: first.mode };
+    }
+    return detectWorkdirMode(directory);
   }
   insertRun(input2) {
     const id = randomUUID8();
@@ -23319,7 +23549,7 @@ var RunService = class {
       error62 = "Agent exited without a final response";
       failureReason = "empty_or_unparseable_output";
     }
-    const shouldRetry = automaticRetryEligible({
+    const shouldRetry = initial.triggerType === "chat" ? false : automaticRetryEligible({
       status,
       retryable: result.retryable,
       automaticRetry: result.automaticRetry,
@@ -23377,17 +23607,19 @@ var RunService = class {
         });
       }
       if (status === "completed") {
-        this.options.comments.addInTransaction(workspaceId, {
-          issueId: initial.issueId,
-          content: output3,
-          authorType: "agent",
-          authorId: initial.agentId,
-          sourceRunId: id,
-          requestId: `run-result-${id}`
-        });
-        if (initial.issueId) this.updateIssueStatus(workspaceId, initial.issueId, "in_review", id, initial.agentId, now);
+        if (initial.issueId) {
+          this.options.comments.addInTransaction(workspaceId, {
+            issueId: initial.issueId,
+            content: output3,
+            authorType: "agent",
+            authorId: initial.agentId,
+            sourceRunId: id,
+            requestId: `run-result-${id}`
+          });
+          this.updateIssueStatus(workspaceId, initial.issueId, "in_review", id, initial.agentId, now);
+        }
       } else if (status === "failed") {
-        if (!shouldRetry) {
+        if (!shouldRetry && initial.issueId) {
           this.options.inbox.notifyRunFailure({
             workspaceId,
             issueId: initial.issueId,
@@ -23396,7 +23628,7 @@ var RunService = class {
             title: this.options.issues.repository().byId(workspaceId, initial.issueId)?.title ?? "Agent run",
             error: error62 ?? "Agent run failed"
           });
-          if (initial.issueId) this.updateIssueStatus(workspaceId, initial.issueId, "todo", id, initial.agentId, now);
+          this.updateIssueStatus(workspaceId, initial.issueId, "todo", id, initial.agentId, now);
         }
       } else if (status === "cancelled" && initial.issueId) {
         this.updateIssueStatus(workspaceId, initial.issueId, "todo", id, initial.agentId, now);
@@ -23450,7 +23682,10 @@ var RunService = class {
     if (original.processCleanupConfirmed === false && !options.recoveryConfirmed) {
       throw new DomainError("process_cleanup_unconfirmed", "The previous process tree must be verified as stopped before retrying");
     }
-    if (original.workdirMode === "in_place" && (!this.options.allowInPlace || !options.inPlaceAuthorized)) {
+    if (original.workdirMode === "in_place" && !this.options.allowInPlace) {
+      throw new DomainError("in_place_disabled", "In-place execution is disabled by configuration (allowInPlace=false)");
+    }
+    if (original.workdirMode === "in_place" && !options.inPlaceAuthorized) {
       throw new DomainError("in_place_confirmation_required", "Each in-place retry requires new confirmation");
     }
     return this.host.write((db) => options.requestId ? withIdempotency(db, { workspaceId, requestId: options.requestId, action: "run.retry" }, () => this.insertRetry(original, options, (/* @__PURE__ */ new Date()).toISOString())) : this.insertRetry(original, options, (/* @__PURE__ */ new Date()).toISOString()));
@@ -23470,7 +23705,10 @@ var RunService = class {
         return { accepted: true, receipt: receipt.receipt, runId: id };
       }
     }
-    if (current.workdirMode === "in_place" && (!this.options.allowInPlace || !authorization.inPlaceAuthorized)) {
+    if (current.workdirMode === "in_place" && !this.options.allowInPlace) {
+      return { accepted: false, reason: "in_place_disabled" };
+    }
+    if (current.workdirMode === "in_place" && !authorization.inPlaceAuthorized) {
       return { accepted: false, permissionRequired: "in_place", reason: "in_place_confirmation_required" };
     }
     const run = await this.host.write(() => this.insertRun({
@@ -23614,6 +23852,43 @@ function createRunActions(runs, options = {}) {
         authorized: payload.authorized,
         inPlaceAuthorized: payload.inPlaceAuthorized
       })
+    }
+  };
+}
+
+// src/host/modules/run/chat-actions.ts
+var chatSendSchema = external_exports.object({
+  agentId: idSchema,
+  conversationId: idSchema,
+  text: external_exports.string().trim().min(1).max(65536),
+  authorized: external_exports.boolean().optional(),
+  inPlaceAuthorized: external_exports.boolean().optional()
+}).strict();
+var chatHistorySchema = external_exports.object({
+  conversationId: idSchema,
+  runLimit: external_exports.number().int().min(1).max(100).default(50)
+}).strict();
+var chatThreadsSchema = external_exports.object({
+  agentId: idSchema.optional(),
+  runtimeId: idSchema.optional(),
+  limit: external_exports.number().int().min(1).max(50).default(20)
+}).strict();
+function createChatActions(runs) {
+  return {
+    "chat.send": {
+      input: chatSendSchema,
+      workspaceRequired: true,
+      handle: (payload, context) => runs.sendChat(context.workspaceId, payload, { requestId: context.requestId })
+    },
+    "chat.history": {
+      input: chatHistorySchema,
+      workspaceRequired: true,
+      handle: (payload, context) => runs.chatHistory(context.workspaceId, payload)
+    },
+    "chat.threads": {
+      input: chatThreadsSchema,
+      workspaceRequired: true,
+      handle: (payload, context) => runs.chatThreads(context.workspaceId, payload)
     }
   };
 }
@@ -23763,6 +24038,7 @@ var RunScheduler = class {
   runs;
   host;
   options;
+  processInspector;
   timer = null;
   pending = /* @__PURE__ */ new Set();
   activeTick = null;
@@ -23771,11 +24047,32 @@ var RunScheduler = class {
     this.runs = runs;
     this.host = host;
     this.options = options;
+    this.processInspector = options.processInspector ?? new LocalProcessInspector();
+  }
+  async settleVerifiedCleanup(workspaceId, triggerId) {
+    const staleIds = this.host.read((db) => db.prepare(`SELECT id FROM runs
+      WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND process_cleanup_confirmed=0 ORDER BY created_at ASC,id ASC`).all(workspaceId, triggerId).map((row) => row.id));
+    if (!staleIds.length) return true;
+    for (const id of staleIds) {
+      const run = this.runs.get(workspaceId, id);
+      if (!run) continue;
+      const inspection = await this.processInspector.inspect(run);
+      if (inspection.state !== "dead") return false;
+    }
+    await this.host.write((db) => {
+      const update = db.prepare(`UPDATE runs SET process_cleanup_confirmed=1
+        WHERE workspace_id=? AND id=? AND process_cleanup_confirmed=0`);
+      for (const id of staleIds) update.run(workspaceId, id);
+    });
+    return true;
   }
   async claimNext(workspaceId) {
     if (this.runs.repository().active().length >= this.options.globalMaxConcurrentRuns) return null;
     const candidates = this.runs.repository().queued(workspaceId);
     for (const candidate of candidates) {
+      if (candidate.triggerType === "chat" && candidate.triggerId) {
+        if (!await this.settleVerifiedCleanup(candidate.workspaceId, candidate.triggerId)) continue;
+      }
       const claimed = await this.host.write((db) => {
         const fresh = this.runs.get(candidate.workspaceId, candidate.id);
         if (!fresh || fresh.status !== "queued") return null;
@@ -23798,7 +24095,7 @@ var RunScheduler = class {
             return null;
           }
         }
-        const runtime = db.prepare(`SELECT status,max_concurrent_tasks FROM runtimes WHERE id=? AND workspace_id=?`).get(fresh.runtimeId, fresh.workspaceId);
+        const runtime = db.prepare(`SELECT status,max_concurrent_tasks,capabilities_json FROM runtimes WHERE id=? AND workspace_id=?`).get(fresh.runtimeId, fresh.workspaceId);
         if (!runtime || runtime.status !== "online") return null;
         const agent = db.prepare("SELECT max_concurrent_tasks FROM agents WHERE id=? AND workspace_id=? AND archived_at IS NULL").get(fresh.agentId, fresh.workspaceId);
         if (!agent) return null;
@@ -23811,8 +24108,36 @@ var RunScheduler = class {
           if (parent && ["queued", "dispatched", "running"].includes(parent.status)) return null;
         }
         if (fresh.workdirMode === "in_place" && currentActive.some((run) => run.workdirMode === "in_place" && run.workdirPath === fresh.workdirPath)) return null;
+        let resolvedSessionId = null;
+        let resolvedContinuity = "new";
+        const isChat = fresh.triggerType === "chat" && Boolean(fresh.triggerId);
+        if (isChat) {
+          const unresolvedCleanup = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
+            AND process_cleanup_confirmed=0 LIMIT 1`).get(fresh.workspaceId, fresh.triggerId);
+          if (unresolvedCleanup) return null;
+          const activeSibling = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND id<>?
+            AND status IN ('dispatched','running') LIMIT 1`).get(fresh.workspaceId, fresh.triggerId, fresh.id);
+          if (activeSibling) return null;
+          const earlierQueued = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND id<>?
+            AND status='queued' AND (created_at < ? OR (created_at = ? AND id < ?)) LIMIT 1`).get(fresh.workspaceId, fresh.triggerId, fresh.id, fresh.createdAt, fresh.createdAt, fresh.id);
+          if (earlierQueued) return null;
+          const prevSession = db.prepare(`SELECT provider_session_id AS sid FROM runs
+            WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND id<>?
+              AND provider_session_id IS NOT NULL AND provider_session_id<>'' AND status IN ('completed','failed','cancelled')
+            ORDER BY created_at DESC,id DESC LIMIT 1`).get(fresh.workspaceId, fresh.triggerId, fresh.id);
+          let canResume = false;
+          try {
+            canResume = JSON.parse(runtime.capabilities_json || "{}").resume === true;
+          } catch {
+            canResume = false;
+          }
+          if (prevSession?.sid && canResume) {
+            resolvedSessionId = prevSession.sid;
+            resolvedContinuity = "resumed";
+          }
+        }
         const lease = randomUUID9();
-        const result = db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, now, fresh.id, fresh.workspaceId);
+        const result = isChat ? db.prepare(`UPDATE runs SET status='dispatched',lease=?,provider_session_id=?,continuity=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, resolvedSessionId, resolvedContinuity, now, fresh.id, fresh.workspaceId) : db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, now, fresh.id, fresh.workspaceId);
         if (result.changes !== 1) return null;
         appendOutbox(db, {
           workspaceId: fresh.workspaceId,
@@ -23900,8 +24225,8 @@ var RunScheduler = class {
 };
 
 // src/host/agent/supervisor.ts
-import { mkdirSync as mkdirSync5 } from "node:fs";
-import path9 from "node:path";
+import { mkdirSync as mkdirSync6 } from "node:fs";
+import path10 from "node:path";
 
 // src/host/agent/stream.ts
 import { createWriteStream } from "node:fs";
@@ -24048,6 +24373,61 @@ function runLogPath(stateDir, runId) {
   return path8.join(stateDir, "run-logs", `${runId}.jsonl`);
 }
 
+// src/host/agent/bridge/command.ts
+import { chmodSync as chmodSync2, mkdirSync as mkdirSync5, writeFileSync as writeFileSync2 } from "node:fs";
+import path9 from "node:path";
+function bridgeCommandPath(stateDir, platform = process.platform) {
+  return path9.join(stateDir, "bin", platform === "win32" ? "dsh-multica-bridge.cmd" : "dsh-multica-bridge");
+}
+function posixQuote(value) {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+function ensureBridgeCommand(options) {
+  const platform = options.platform ?? process.platform;
+  const target = bridgeCommandPath(options.stateDir, platform);
+  const executable = options.execPath ?? process.execPath;
+  mkdirSync5(path9.dirname(target), { recursive: true });
+  if (platform === "win32") {
+    const script = `@echo off\r
+set "ELECTRON_RUN_AS_NODE=1"\r
+"${executable.replaceAll('"', '""')}" "${options.cliPath.replaceAll('"', '""')}" %*\r
+`;
+    writeFileSync2(target, script, { encoding: "utf8" });
+  } else {
+    const script = `#!/bin/sh
+ELECTRON_RUN_AS_NODE=1 exec ${posixQuote(executable)} ${posixQuote(options.cliPath)} "$@"
+`;
+    writeFileSync2(target, script, { encoding: "utf8", mode: 493 });
+    chmodSync2(target, 493);
+  }
+  return target;
+}
+
+// src/host/agent/squad-context.ts
+function shellQuote(value) {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+function inline(value, max) {
+  const collapsed = value.replace(/\s+/g, " ").trim();
+  return collapsed.length > max ? `${collapsed.slice(0, max - 1)}…` : collapsed;
+}
+function buildSquadLeaderContext(input2) {
+  const members2 = input2.members.filter((member) => Boolean(member.id));
+  if (!members2.length) return null;
+  const lines = [
+    "## Squad delegation (Multica)",
+    `You are the leader of the squad "${inline(input2.squadName, 120)}". For issue ${inline(input2.issueIdentifier, 40)} (issueId: ${input2.issueId}), these squad members are available for delegation:`,
+    ...members2.map((member) => {
+      const description = member.description?.trim() ? `: ${inline(member.description, 200)}` : "";
+      return `- ${inline(member.name, 120)} (agentId: ${member.id})${description}`;
+    }),
+    "To delegate work, run this command with your shell tool:",
+    `${shellQuote(input2.delegateCommand)} squad.delegate ${shellQuote(JSON.stringify({ issueId: input2.issueId, agentId: "<member agentId>", prompt: "<self-contained task for the member>" }))}`,
+    "The command prints a runId when the delegation is accepted. Each delegated member runs in its own worktree, so include every file path, requirement and expected result in the prompt. Only the listed members accept delegation. Never print or share bridge environment variables."
+  ];
+  return lines.join("\n");
+}
+
 // src/host/agent/supervisor.ts
 var AgentSupervisor = class {
   host;
@@ -24068,9 +24448,28 @@ var AgentSupervisor = class {
     const candidate = cause;
     return {
       message: cause instanceof Error ? cause.message : String(cause),
-      failureReason: candidate.failureReason ?? "process_failure",
+      failureReason: candidate.failureReason ?? (cause instanceof WorkdirError ? cause.code : "process_failure"),
       retryable: candidate.retryable === true
     };
+  }
+  leaderInstructions(run, base2) {
+    const context = this.squadLeaderContext(run);
+    if (!context) return base2;
+    return base2.trim() ? `${base2}
+
+${context}` : context;
+  }
+  squadLeaderContext(run) {
+    if (!run.squadId || !run.issueId || run.triggerType === "chat" || !this.options.bridgeCliPath) return null;
+    const squad = this.host.db.prepare("SELECT name,leader_agent_id FROM squads WHERE id=? AND workspace_id=? AND archived_at IS NULL").get(run.squadId, run.workspaceId);
+    if (!squad || squad.leader_agent_id !== run.agentId) return null;
+    const issue2 = this.host.db.prepare("SELECT identifier FROM issues WHERE id=? AND workspace_id=?").get(run.issueId, run.workspaceId);
+    if (!issue2) return null;
+    const members2 = this.host.db.prepare(`SELECT a.id,a.name,a.description FROM squad_members sm JOIN agents a ON a.id=sm.agent_id AND a.workspace_id=?
+      WHERE sm.squad_id=? AND a.archived_at IS NULL AND a.id<>? ORDER BY a.name,a.id`).all(run.workspaceId, run.squadId, run.agentId);
+    if (!members2.length) return null;
+    const delegateCommand = ensureBridgeCommand({ stateDir: this.options.stateDir, cliPath: this.options.bridgeCliPath });
+    return buildSquadLeaderContext({ squadName: squad.name, issueId: run.issueId, issueIdentifier: issue2.identifier, members: members2, delegateCommand });
   }
   async execute(run) {
     if (this.stopping) {
@@ -24083,7 +24482,7 @@ var AgentSupervisor = class {
     this.active.set(run.id, active);
     const startedAt = Date.now();
     let secrets = [];
-    mkdirSync5(path9.dirname(runLogPath(this.options.stateDir, run.id)), { recursive: true, mode: 448 });
+    mkdirSync6(path10.dirname(runLogPath(this.options.stateDir, run.id)), { recursive: true, mode: 448 });
     const rawLog = new FileRawLog(runLogPath(this.options.stateDir, run.id), { maxBytes: this.options.rawLogMaxBytes });
     let rawLogClosed = false;
     let requeued = false;
@@ -24120,7 +24519,7 @@ var AgentSupervisor = class {
           }
         }
         const env = await this.options.loadSecrets(current.agentId);
-        if (this.options.bridge) {
+        if (this.options.bridge && current.triggerType !== "chat") {
           const bridge = await this.options.bridge.start(current.id);
           env.DSH_MULTICA_BRIDGE_SOCKET = bridge.socketPath;
           env.DSH_MULTICA_BRIDGE_TOKEN = bridge.token;
@@ -24135,7 +24534,7 @@ var AgentSupervisor = class {
           runId: current.id,
           issueId: current.issueId,
           prompt: current.prompt,
-          instructions: agent.instructions,
+          instructions: this.leaderInstructions(current, agent.instructions),
           model: current.model,
           reasoningEffort: current.reasoningEffort,
           customArgs: JSON.parse(agent.custom_args_json),
@@ -24253,7 +24652,7 @@ var AgentSupervisor = class {
     } finally {
       if (timeout) clearTimeout(timeout);
       if (!rawLogClosed) await rawLog.close().catch(() => void 0);
-      await this.options.bridge?.stop(run.id).catch(() => void 0);
+      if (run.triggerType !== "chat") await this.options.bridge?.stop(run.id).catch(() => void 0);
       this.workdirs.release(run.id);
       this.active.delete(run.id);
     }
@@ -24425,7 +24824,7 @@ var RunPermissionService = class {
 
 // src/host/agent/providers/registry.ts
 import { accessSync, constants, realpathSync as realpathSync5, statSync as statSync6 } from "node:fs";
-import path11 from "node:path";
+import path12 from "node:path";
 import { createHash as createHash2 } from "node:crypto";
 import { hostname as hostname3 } from "node:os";
 
@@ -24643,7 +25042,7 @@ function filterProviderArgs(provider, customArgs) {
 // src/host/agent/providers/dsh-profile.ts
 import { existsSync as existsSync3, readdirSync as readdirSync2, readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import path10 from "node:path";
+import path11 from "node:path";
 
 // src/host/agent/providers/channel.ts
 var BoundedAsyncChannel = class {
@@ -25309,12 +25708,12 @@ function isExecutableFile(candidate) {
 function resolveDshHome(options = {}) {
   const env = options.env ?? process.env;
   const explicit = options.dshHome?.trim() || env.DSH_HOME?.trim();
-  if (explicit) return path10.resolve(explicit);
+  if (explicit) return path11.resolve(explicit);
   const home = env.HOME?.trim() || env.USERPROFILE?.trim() || homedir2();
-  return path10.resolve(home, ".dsh");
+  return path11.resolve(home, ".dsh");
 }
 function dshProfileManifestPath(dshHome) {
-  return path10.join(dshHome, "profiles", DSH_PROFILE_NAME, "package.json");
+  return path11.join(dshHome, "profiles", DSH_PROFILE_NAME, "package.json");
 }
 function namesRuntime(manifest) {
   const dsh = manifest.dsh && typeof manifest.dsh === "object" ? manifest.dsh : {};
@@ -25357,13 +25756,13 @@ function dshAppDataDirs(env, platform, home) {
   if (platform === "darwin") {
     if (!home) return [];
     return [
-      path10.join(home, "Library", "Application Support", "DSH Desktop"),
-      path10.join(home, "Library", "Application Support", "DeepSeek Harness")
+      path11.join(home, "Library", "Application Support", "DSH Desktop"),
+      path11.join(home, "Library", "Application Support", "DeepSeek Harness")
     ];
   }
   if (platform === "win32") {
-    const base2 = env.APPDATA?.trim() || (home ? path10.join(home, "AppData", "Roaming") : "");
-    return base2 ? [path10.join(base2, "DSH Desktop"), path10.join(base2, "DeepSeek Harness")] : [];
+    const base2 = env.APPDATA?.trim() || (home ? path11.join(home, "AppData", "Roaming") : "");
+    return base2 ? [path11.join(base2, "DSH Desktop"), path11.join(base2, "DeepSeek Harness")] : [];
   }
   return [];
 }
@@ -25377,8 +25776,8 @@ function listBinDirsUnder(root) {
   }
   for (const entry of entries) {
     if (entry === "bin") continue;
-    const candidate = path10.join(root, entry);
-    const bin = path10.join(candidate, "bin");
+    const candidate = path11.join(root, entry);
+    const bin = path11.join(candidate, "bin");
     if (isDir(bin)) {
       let mtimeMs = 0;
       try {
@@ -25388,14 +25787,14 @@ function listBinDirsUnder(root) {
       out.push({ dir: bin, mtimeMs });
     }
   }
-  if (isDir(path10.join(root, "bin"))) out.push({ dir: path10.join(root, "bin"), mtimeMs: 0 });
+  if (isDir(path11.join(root, "bin"))) out.push({ dir: path11.join(root, "bin"), mtimeMs: 0 });
   out.sort((a, b) => b.mtimeMs - a.mtimeMs || b.dir.localeCompare(a.dir));
   return out;
 }
 function dshShimCandidates(appData, names) {
   const tiers = [
-    { dir: path10.join(appData, "host-commands"), profiled: true },
-    { dir: path10.join(appData, "cli"), profiled: false }
+    { dir: path11.join(appData, "host-commands"), profiled: true },
+    { dir: path11.join(appData, "cli"), profiled: false }
   ];
   const paths = [];
   for (const tier of tiers) {
@@ -25403,7 +25802,7 @@ function dshShimCandidates(appData, names) {
     if (tier.profiled) {
       try {
         for (const entry of readdirSync2(tier.dir)) {
-          const generations = path10.join(tier.dir, entry, "generations");
+          const generations = path11.join(tier.dir, entry, "generations");
           if (isDir(generations)) roots.push(generations);
         }
       } catch {
@@ -25411,7 +25810,7 @@ function dshShimCandidates(appData, names) {
     } else roots.push(tier.dir);
     const dirs = roots.flatMap((root) => listBinDirsUnder(root)).sort((a, b) => b.mtimeMs - a.mtimeMs || b.dir.localeCompare(a.dir));
     for (const { dir } of dirs) {
-      for (const name2 of names) paths.push(path10.join(dir, name2));
+      for (const name2 of names) paths.push(path11.join(dir, name2));
     }
   }
   return paths;
@@ -25425,11 +25824,11 @@ function dshExecutableCandidates(options = {}) {
   for (const appData of dshAppDataDirs(env, platform, home)) candidates.push(...dshShimCandidates(appData, names));
   if (platform === "darwin") {
     for (const appName of ["DeepSeek Harness.app", "DSH Desktop.app"]) {
-      const roots = [path10.join("/Applications", appName)];
-      if (home) roots.push(path10.join(home, "Applications", appName));
+      const roots = [path11.join("/Applications", appName)];
+      if (home) roots.push(path11.join(home, "Applications", appName));
       for (const appRoot of roots) {
-        candidates.push(path10.join(appRoot, "Contents", "Resources", "runtime", "cli", "bin", "dsh"));
-        candidates.push(path10.join(appRoot, "Contents", "Resources", "app.asar.unpacked", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js"));
+        candidates.push(path11.join(appRoot, "Contents", "Resources", "runtime", "cli", "bin", "dsh"));
+        candidates.push(path11.join(appRoot, "Contents", "Resources", "app.asar.unpacked", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js"));
       }
     }
   }
@@ -25446,8 +25845,8 @@ function dshPluginPathDirs(env, platform = process.platform, home = env.HOME ?? 
   if (override) return isDir(override) ? [override] : [];
   const dirs = [];
   for (const appData of dshAppDataDirs(env, platform, home)) {
-    const root = path10.join(appData, "runtime-commands");
-    for (const { dir } of listBinDirsUnder(path10.join(root, "generations"))) dirs.push(dir);
+    const root = path11.join(appData, "runtime-commands");
+    for (const { dir } of listBinDirsUnder(path11.join(root, "generations"))) dirs.push(dir);
     for (const { dir } of listBinDirsUnder(root)) dirs.push(dir);
   }
   return [...new Set(dirs)];
@@ -25457,7 +25856,7 @@ function dshPluginEnvironment(env, platform = process.platform) {
   if (!dirs.length) return {};
   const existingKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
   const existing = env[existingKey] ?? "";
-  return { [existingKey]: `${dirs.join(path10.delimiter)}${existing ? `${path10.delimiter}${existing}` : ""}` };
+  return { [existingKey]: `${dirs.join(path11.delimiter)}${existing ? `${path11.delimiter}${existing}` : ""}` };
 }
 function sanitizeDshDiagnostic(raw, secrets = [], maxLength = 2e3) {
   return sanitizeAcpDiagnostic(raw.replace(/\0/g, ""), secrets, maxLength);
@@ -25553,7 +25952,7 @@ function validateDshBundleSource(source) {
   if (value.startsWith("-")) return { ok: false, reason: "bundle source must not start with - (option injection)" };
   if (/[\0\r\n;`|&><$()]/.test(value)) return { ok: false, reason: "bundle source contains disallowed shell or control characters" };
   if (value.includes(",")) return { ok: false, reason: "only a single bundle source per install is accepted" };
-  if (path10.isAbsolute(value)) {
+  if (path11.isAbsolute(value)) {
     if (!existsSync3(value)) return { ok: false, reason: "local bundle path does not exist" };
     return { ok: true, value, kind: "path" };
   }
@@ -25636,15 +26035,15 @@ var ProviderRegistry = class {
   executable(provider) {
     const override = this.options.providerPaths?.[provider];
     if (override !== void 0) {
-      if (!path11.isAbsolute(override)) return null;
+      if (!path12.isAbsolute(override)) return null;
       return this.executableFile(override) ? realpathSync5(override) : null;
     }
     const command = provider === "antigravity" ? "agy" : provider === "dsh" ? "dsh" : provider;
     const environment = this.options.environment ?? process.env;
     const extensions = process.platform === "win32" ? (environment.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter(Boolean) : [""];
-    for (const directory of (environment.PATH ?? "").split(path11.delimiter).filter(Boolean)) {
+    for (const directory of (environment.PATH ?? "").split(path12.delimiter).filter(Boolean)) {
       for (const extension of extensions) {
-        const candidate = path11.join(directory, `${command}${extension}`);
+        const candidate = path12.join(directory, `${command}${extension}`);
         if (this.executableFile(candidate)) return realpathSync5(candidate);
       }
     }
@@ -26369,9 +26768,9 @@ function object3(value) {
 function string5(value) {
   return typeof value === "string" ? value : "";
 }
-function nested(value, ...path19) {
+function nested(value, ...path20) {
   let current = value;
-  for (const key of path19) current = object3(current)?.[key];
+  for (const key of path20) current = object3(current)?.[key];
   return current;
 }
 function tokenUsage(value) {
@@ -26940,12 +27339,12 @@ ${input2.prompt}` : input2.prompt;
 };
 
 // src/host/agent/providers/antigravity.ts
-import { mkdirSync as mkdirSync6 } from "node:fs";
-import path13 from "node:path";
+import { mkdirSync as mkdirSync7 } from "node:fs";
+import path14 from "node:path";
 
 // src/host/agent/providers/antigravity-protocol.ts
 import { closeSync, createReadStream, openSync, readFileSync as readFileSync4, readSync, realpathSync as realpathSync6, statSync as statSync7 } from "node:fs";
-import path12 from "node:path";
+import path13 from "node:path";
 function object4(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
@@ -27051,9 +27450,9 @@ async function readAntigravityTranscriptOutput(logPath, conversationId, maxLineB
   const appData = antigravityAppDataDir(logPath);
   if (!appData || !/^[0-9a-f-]{36}$/i.test(conversationId)) return "";
   try {
-    const root = realpathSync6(path12.join(appData, "brain", conversationId));
-    const transcript = realpathSync6(path12.join(root, ".system_generated", "logs", "transcript.jsonl"));
-    if (!transcript.startsWith(`${root}${path12.sep}`)) return "";
+    const root = realpathSync6(path13.join(appData, "brain", conversationId));
+    const transcript = realpathSync6(path13.join(root, ".system_generated", "logs", "transcript.jsonl"));
+    if (!transcript.startsWith(`${root}${path13.sep}`)) return "";
     const parts = [];
     for await (const line of readBoundedLines(createReadStream(transcript), { maxLineBytes })) {
       if (line.truncated) continue;
@@ -27264,7 +27663,7 @@ function buildAntigravityArgs(input2) {
   if (input2.model) args.push("--model", input2.model);
   args.push("--print-timeout", `${input2.printTimeoutMs ?? 2147483647}ms`, "--log-file", input2.logPath);
   if (input2.sessionId) args.push("--conversation", input2.sessionId);
-  args.push("--add-dir", path13.resolve(input2.cwd));
+  args.push("--add-dir", path14.resolve(input2.cwd));
   const filtered = filterAntigravityArgs(input2.customArgs);
   args.push(...filtered.args);
   return { args, blocked: filtered.blocked };
@@ -27278,8 +27677,8 @@ var AntigravityAdapter = class {
     this.options = options;
   }
   async startProcess(input2, sessionId, channel) {
-    mkdirSync6(path13.join(this.options.stateDir, "run-logs"), { recursive: true, mode: 448 });
-    const logPath = path13.join(this.options.stateDir, "run-logs", `${input2.runId}.provider.log`);
+    mkdirSync7(path14.join(this.options.stateDir, "run-logs"), { recursive: true, mode: 448 });
+    const logPath = path14.join(this.options.stateDir, "run-logs", `${input2.runId}.provider.log`);
     const prompt = input2.instructions.trim() ? `${input2.instructions.trim()}
 
 ${input2.prompt}` : input2.prompt;
@@ -27437,11 +27836,11 @@ ${input2.prompt}` : input2.prompt;
 // src/host/agent/providers/kimi.ts
 import { mkdtempSync, rmSync as rmSync3 } from "node:fs";
 import { tmpdir } from "node:os";
-import path15 from "node:path";
+import path16 from "node:path";
 
 // src/host/agent/providers/kimi-protocol.ts
 import { existsSync as existsSync4, readFileSync as readFileSync5, readdirSync as readdirSync3 } from "node:fs";
-import path14 from "node:path";
+import path15 from "node:path";
 function obj3(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
@@ -27808,10 +28207,10 @@ function readKimiWireSummary(options) {
   if (!kimiHome) {
     const home = str3(env.HOME ?? baseEnv.HOME) || str3(baseEnv.USERPROFILE);
     if (!home) return empty;
-    kimiHome = path14.join(home, ".kimi-code");
+    kimiHome = path15.join(home, ".kimi-code");
   }
-  if (!path14.isAbsolute(kimiHome)) kimiHome = path14.resolve(options.cwd || str3(options.env?.PWD) || process.cwd(), kimiHome);
-  const root = path14.join(kimiHome, "sessions");
+  if (!path15.isAbsolute(kimiHome)) kimiHome = path15.resolve(options.cwd || str3(options.env?.PWD) || process.cwd(), kimiHome);
+  const root = path15.join(kimiHome, "sessions");
   const usage3 = {};
   let mainTurnError = null;
   let workspaces = [];
@@ -27821,7 +28220,7 @@ function readKimiWireSummary(options) {
     return empty;
   }
   for (const workspace of workspaces.slice(0, 64)) {
-    const agentsDir = path14.join(root, workspace, sessionId, "agents");
+    const agentsDir = path15.join(root, workspace, sessionId, "agents");
     let agents = [];
     try {
       agents = readdirSync3(agentsDir);
@@ -27829,7 +28228,7 @@ function readKimiWireSummary(options) {
       continue;
     }
     for (const agent of agents.slice(0, 16)) {
-      const wirePath = path14.join(agentsDir, agent, "wire.jsonl");
+      const wirePath = path15.join(agentsDir, agent, "wire.jsonl");
       try {
         if (!existsSync4(wirePath)) continue;
         const content = readFileSync5(wirePath, "utf8").slice(0, 8 * 1024 * 1024);
@@ -28173,7 +28572,7 @@ var KimiAdapter = class {
     return baseEnv ?? this.options.baseEnv;
   }
   async discoverAcpSession(executable, options = {}) {
-    const tmpDir = mkdtempSync(path15.join(tmpdir(), "multica-kimi-discovery-"));
+    const tmpDir = mkdtempSync(path16.join(tmpdir(), "multica-kimi-discovery-"));
     let managed;
     let client;
     try {
@@ -28992,8 +29391,8 @@ var AgentBridgeService = class {
 };
 
 // src/host/agent/bridge/server.ts
-import { chmodSync as chmodSync2, mkdirSync as mkdirSync7, rmSync as rmSync4 } from "node:fs";
-import path16 from "node:path";
+import { chmodSync as chmodSync3, mkdirSync as mkdirSync8, rmSync as rmSync4 } from "node:fs";
+import path17 from "node:path";
 import { createHash as createHash4 } from "node:crypto";
 import { createServer } from "node:net";
 
@@ -29076,16 +29475,16 @@ var AgentBridgeServer = class {
   async start(runId) {
     if (this.active.has(runId)) throw new Error("A bridge is already active for this Run");
     const runHash = createHash4("sha256").update(runId).digest("hex").slice(0, 24);
-    const preferredPath = path16.join(this.stateDir, "bridge", `${runHash}.sock`);
-    const shortPath = path16.join(
+    const preferredPath = path17.join(this.stateDir, "bridge", `${runHash}.sock`);
+    const shortPath = path17.join(
       "/tmp",
       `dshm-${createHash4("sha256").update(this.stateDir).digest("hex").slice(0, 12)}`,
       `${runHash.slice(0, 16)}.sock`
     );
     const socketPath = this.platform === "win32" ? `\\\\.\\pipe\\dsh-multica-${runHash}` : Buffer.byteLength(preferredPath) < 100 ? preferredPath : shortPath;
     if (this.platform !== "win32") {
-      mkdirSync7(path16.dirname(socketPath), { recursive: true, mode: 448 });
-      chmodSync2(path16.dirname(socketPath), 448);
+      mkdirSync8(path17.dirname(socketPath), { recursive: true, mode: 448 });
+      chmodSync3(path17.dirname(socketPath), 448);
       rmSync4(socketPath, { force: true });
     }
     const token = this.tokens.issue(runId);
@@ -29104,7 +29503,7 @@ var AgentBridgeServer = class {
           resolve();
         });
       });
-      if (this.platform !== "win32") chmodSync2(socketPath, 384);
+      if (this.platform !== "win32") chmodSync3(socketPath, 384);
     } catch (cause) {
       this.tokens.revoke(runId);
       if (this.platform !== "win32") rmSync4(socketPath, { force: true });
@@ -29204,9 +29603,9 @@ var AgentBridgeServer = class {
 
 // src/host/agent/log-retention.ts
 import { readdirSync as readdirSync4, rmSync as rmSync5, statSync as statSync8 } from "node:fs";
-import path17 from "node:path";
+import path18 from "node:path";
 function pruneRawLogs(stateDir, retentionDays, activeRunIds, now = Date.now()) {
-  const directory = path17.join(stateDir, "run-logs");
+  const directory = path18.join(stateDir, "run-logs");
   let entries;
   try {
     entries = readdirSync4(directory);
@@ -29219,7 +29618,7 @@ function pruneRawLogs(stateDir, retentionDays, activeRunIds, now = Date.now()) {
     if (!entry.endsWith(".jsonl")) continue;
     const runId = entry.slice(0, -".jsonl".length);
     if (activeRunIds.has(runId)) continue;
-    const target = path17.join(directory, entry);
+    const target = path18.join(directory, entry);
     if (!statSync8(target).isFile() || statSync8(target).mtimeMs >= cutoff) continue;
     rmSync5(target, { force: true });
     removed += 1;
@@ -29229,7 +29628,11 @@ function pruneRawLogs(stateDir, retentionDays, activeRunIds, now = Date.now()) {
 
 // src/host/modules/team/agent-service.ts
 import { randomUUID as randomUUID13 } from "node:crypto";
-import path18 from "node:path";
+import path19 from "node:path";
+var workdirModeSchema = external_exports.enum(["auto", "worktree", "in_place"]);
+function workdirColumns(mode) {
+  return mode === "auto" ? ["worktree", 1] : [mode, 0];
+}
 var agentInputSchema = external_exports.object({
   name: external_exports.string().trim().min(1).max(120),
   description: external_exports.string().max(4096).nullable().optional(),
@@ -29239,7 +29642,7 @@ var agentInputSchema = external_exports.object({
   reasoningEffort: external_exports.string().trim().max(128).nullable().optional(),
   customArgs: external_exports.array(external_exports.string().max(4096)).max(64).default([]),
   maxConcurrentTasks: external_exports.number().int().min(1).max(32).default(2),
-  workdirMode: external_exports.enum(["worktree", "in_place"]).default("worktree"),
+  workdirMode: workdirModeSchema.default("auto"),
   workdirPath: external_exports.string().max(4096).nullable().optional(),
   permissionMode: external_exports.enum(["default", "isolated-autonomous"]).default("default")
 }).strict();
@@ -29248,7 +29651,7 @@ var agentUpdateSchema = external_exports.object({
   instructions: external_exports.string().max(65536),
   customArgs: external_exports.array(external_exports.string().max(4096)).max(64),
   maxConcurrentTasks: external_exports.number().int().min(1).max(32),
-  workdirMode: external_exports.enum(["worktree", "in_place"]),
+  workdirMode: workdirModeSchema,
   permissionMode: external_exports.enum(["default", "isolated-autonomous"])
 }).partial().strict();
 var AgentService = class {
@@ -29291,7 +29694,7 @@ var AgentService = class {
       }
     }
     const workdirPath = input2.workdirPath !== void 0 ? input2.workdirPath : current?.workdirPath ?? null;
-    if (workdirPath && !path18.isAbsolute(workdirPath)) throw new DomainError("invalid_workdir", "Agent workdirPath must be absolute");
+    if (workdirPath && !path19.isAbsolute(workdirPath)) throw new DomainError("invalid_workdir", "Agent workdirPath must be absolute");
     return { runtimeId, runtime, model, reasoningEffort, workdirPath };
   }
   filterArgs(provider, args) {
@@ -29324,7 +29727,7 @@ var AgentService = class {
       reasoningEffort: row.reasoning_effort ? String(row.reasoning_effort) : null,
       customArgs: JSON.parse(String(row.custom_args_json)),
       maxConcurrentTasks: Number(row.max_concurrent_tasks),
-      workdirMode: row.workdir_mode,
+      workdirMode: row.workdir_auto ? "auto" : row.workdir_mode,
       workdirPath: row.workdir_path ? String(row.workdir_path) : null,
       permissionMode: row.permission_mode,
       archivedAt: row.archived_at ? String(row.archived_at) : null,
@@ -29362,8 +29765,8 @@ var AgentService = class {
       if (duplicate) throw new DomainError("agent_name_exists", "An active Agent with this name already exists");
       db.prepare(`INSERT INTO agents (
         id,workspace_id,owner_member_id,name,description,instructions,runtime_id,model,reasoning_effort,custom_args_json,
-        max_concurrent_tasks,workdir_mode,workdir_path,permission_mode,created_at,updated_at
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        max_concurrent_tasks,workdir_mode,workdir_auto,workdir_path,permission_mode,created_at,updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
         id,
         workspaceId,
         this.ownerId(workspaceId),
@@ -29375,7 +29778,7 @@ var AgentService = class {
         normalized.reasoningEffort,
         JSON.stringify(filtered.args),
         input2.maxConcurrentTasks,
-        input2.workdirMode,
+        ...workdirColumns(input2.workdirMode),
         normalized.workdirPath,
         input2.permissionMode,
         now,
@@ -29400,7 +29803,7 @@ var AgentService = class {
       if (duplicate) throw new DomainError("agent_name_exists", "An active Agent with this name already exists");
       const now = (/* @__PURE__ */ new Date()).toISOString();
       db.prepare(`UPDATE agents SET name=?,description=?,instructions=?,runtime_id=?,model=?,reasoning_effort=?,custom_args_json=?,max_concurrent_tasks=?,
-        workdir_mode=?,workdir_path=?,permission_mode=?,updated_at=? WHERE id=? AND workspace_id=? AND archived_at IS NULL`).run(
+        workdir_mode=?,workdir_auto=?,workdir_path=?,permission_mode=?,updated_at=? WHERE id=? AND workspace_id=? AND archived_at IS NULL`).run(
         name2,
         input2.description !== void 0 ? input2.description : current.description,
         input2.instructions ?? current.instructions,
@@ -29409,7 +29812,7 @@ var AgentService = class {
         normalized.reasoningEffort,
         JSON.stringify(filtered.args),
         input2.maxConcurrentTasks ?? current.maxConcurrentTasks,
-        input2.workdirMode ?? current.workdirMode,
+        ...workdirColumns(input2.workdirMode ?? current.workdirMode),
         normalized.workdirPath,
         input2.permissionMode ?? current.permissionMode,
         now,
@@ -30119,7 +30522,7 @@ function createTeamTool(agents, runtimes, squads, workspaces) {
       reasoningEffort: { type: "string" },
       customArgs: { type: "json" },
       maxConcurrentTasks: { type: "integer" },
-      workdirMode: { type: "string", enum: ["worktree", "in_place"] },
+      workdirMode: { type: "string", enum: ["auto", "worktree", "in_place"], description: "Defaults to auto: a Git worktree for committed Git directories, otherwise in place with per-Run confirmation." },
       workdirPath: { type: "string" },
       permissionMode: { type: "string", enum: ["default", "isolated-autonomous"] },
       values: { type: "json", description: "Environment values to write; never included in results." },
@@ -30376,6 +30779,7 @@ function apply(ctx, config2) {
       return registry2.adapter(runtime.provider);
     },
     loadSecrets: (agentId) => secrets.loadAgentEnv(agentId),
+    bridgeCliPath: fileURLToPath2(new URL("./bridge-cli.js", import.meta.url)),
     bridge
   });
   const pruneLogs = () => {
@@ -30423,6 +30827,7 @@ function apply(ctx, config2) {
       ...createDiscussionActions(comments, attachments),
       ...createInboxActions(inbox, workspaces, inboxTriage),
       ...createRunActions(runs, { ...config2, recovery }),
+      ...createChatActions(runs),
       ...createTeamActions(agentService, runtimeService, workspaces, squadService)
     },
     maxBodyBytes: 16 * 1024 * 1024,

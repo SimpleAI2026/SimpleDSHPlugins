@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
 import { UiIcon } from './Icons.tsx';
@@ -25,19 +25,26 @@ export function focusNextModalControl(trigger: HTMLElement, backwards: boolean) 
   (items[(index + (backwards ? -1 : 1) + items.length) % items.length] ?? trigger).focus();
 }
 
-export function Modal({ title, onClose, children, footer, size = 'default', closeLabel, busy = false }: {
-  title: string;
+export interface ModalProps {
+  title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  size?: 'confirm' | 'default' | 'wide';
+  size?: 'confirm' | 'default' | 'wide' | 'full';
   closeLabel?: string;
   busy?: boolean;
-}) {
+  description?: ReactNode;
+  headerExtra?: ReactNode;
+  bodyLayout?: 'scroll' | 'fixed';
+  initialFocusRef?: RefObject<HTMLElement | null>;
+}
+
+export function Modal({ title, onClose, children, footer, size = 'default', closeLabel, busy = false, description, headerExtra, bodyLayout = 'scroll', initialFocusRef }: ModalProps) {
   const locale = useOptionalMulticaLocale();
   const ref = useRef<HTMLDivElement>(null);
   const tokenRef = useRef(Symbol('multica-modal'));
   const titleId = useId();
+  const descId = `${titleId}-desc`;
   const closeRef = useRef(onClose);
   const busyRef = useRef(busy);
   closeRef.current = onClose;
@@ -46,7 +53,7 @@ export function Modal({ title, onClose, children, footer, size = 'default', clos
     const token = tokenRef.current;
     const previous = document.activeElement as HTMLElement | null;
     const dialog = ref.current;
-    const shell = document.querySelector('.multica-plugin[data-layout]');
+    const shell = document.querySelector('.multica-plugin[data-layout]:not(.multica-modal-backdrop)');
     const backdrop = dialog?.parentElement;
     let layoutObserver: MutationObserver | null = null;
     if (shell && backdrop && typeof window.MutationObserver === 'function') {
@@ -58,7 +65,9 @@ export function Modal({ title, onClose, children, footer, size = 'default', clos
     modalStack.push(token);
     const isTop = () => modalStack.at(-1) === token;
     const ownedPortals = () => Array.from(document.querySelectorAll<HTMLElement>('[data-multica-owner]')).filter((element) => element.dataset.multicaOwner === titleId);
-    (focusable(dialog?.querySelector('.multica-modal-body'))[0] ?? focusable(dialog)[0] ?? dialog)?.focus();
+    const preferred = initialFocusRef?.current;
+    const preferredUsable = preferred && document.contains(preferred) && !(preferred as HTMLButtonElement).disabled ? preferred : null;
+    (preferredUsable ?? focusable(dialog?.querySelector('.multica-modal-body'))[0] ?? focusable(dialog)[0] ?? dialog)?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !isTop()) return;
       if (event.key === 'Escape') {
@@ -81,15 +90,20 @@ export function Modal({ title, onClose, children, footer, size = 'default', clos
       if (index >= 0) modalStack.splice(index, 1);
       previous?.focus();
     };
-  }, [titleId]);
+  }, [titleId, initialFocusRef]);
   const requestClose = () => { if (!busyRef.current) closeRef.current(); };
   const isTop = () => modalStack.at(-1) === tokenRef.current;
   return createPortal(
     <div className="multica-plugin multica-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && isTop()) requestClose(); }}>
-      <div className={`multica-modal multica-modal-${size}`} data-size={size} data-busy={busy || undefined} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} tabIndex={-1} ref={ref}>
-        <div className="multica-modal-header"><h2 id={titleId}>{title}</h2><Button variant="icon" aria-label={closeLabel ?? locale?.t('common.closeDialog') ?? 'Close dialog'} disabled={busy} onClick={requestClose}><UiIcon name="close" /></Button></div>
-        <div className="multica-modal-body"><ModalOwner.Provider value={titleId}>{children}</ModalOwner.Provider></div>
-        {footer ? <div className="multica-modal-footer">{footer}</div> : null}
+      <div className={`multica-modal multica-modal-${size}`} data-size={size} data-busy={busy || undefined} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descId : undefined} aria-busy={busy || undefined} tabIndex={-1} ref={ref}>
+        <ModalOwner.Provider value={titleId}>
+          <div className="multica-modal-header">
+            <div className="multica-modal-heading"><h2 id={titleId} className="multica-modal-title">{title}</h2>{description ? <div id={descId} className="multica-modal-desc">{description}</div> : null}</div>
+            <div className="multica-modal-header-actions">{headerExtra}<Button variant="icon" aria-label={closeLabel ?? locale?.t('common.closeDialog')} disabled={busy} onClick={requestClose}><UiIcon name="close" /></Button></div>
+          </div>
+          <div className={`multica-modal-body${bodyLayout === 'fixed' ? ' multica-modal-body-fixed' : ''}`}>{children}</div>
+          {footer ? <div className="multica-modal-footer">{footer}</div> : null}
+        </ModalOwner.Provider>
       </div>
     </div>, document.body,
   );

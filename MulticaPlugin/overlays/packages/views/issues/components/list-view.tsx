@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { PriorityIcon } from '@multica/views/issues/components/priority-icon';
+import { PriorityIndicator } from '@multica/dsh/ui/PriorityIndicator';
 import { BUILT_IN_STATUS_ORDER } from '@multica/core/issues/config/status';
 import type { AssigneeOption, IssueView } from '@multica/dsh/types';
-import { Badge } from '@multica/dsh/ui/Badge';
 import { Select } from '@multica/dsh/ui/Select';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
 
@@ -17,15 +16,28 @@ export function StatusGlyph({ status }: { status: string }) {
   );
 }
 
-export function StatusSelect({ issue, onChange }: { issue: IssueView; onChange: (status: string) => void }) {
+export function StatusSelect({ issue, onChange, density = 'compact', label }: {
+  issue: IssueView;
+  onChange: (status: string) => void;
+  density?: 'default' | 'compact';
+  label?: string;
+}) {
   const locale = useMulticaLocale();
-  return (
-    <span className="multica-status-select">
-      <StatusGlyph status={issue.status} />
-      <Select density="compact" aria-label={locale.t('issues.table.status') + ' ' + issue.identifier} value={issue.status} onChange={(event) => onChange(event.target.value)}>
-        {BUILT_IN_STATUS_ORDER.map((status) => <option key={status} value={status}>{locale.statusLabel(status)}</option>)}
+  const options = BUILT_IN_STATUS_ORDER.map((status) => <option key={status} value={status}>{locale.statusLabel(status)}</option>);
+  if (label !== undefined) {
+    return (
+      <Select label={label} density={density} value={issue.status} onChange={(event) => onChange(event.target.value)} prefix={<StatusGlyph status={issue.status} />}>
+        {options}
       </Select>
-    </span>
+    );
+  }
+  return (
+    <div className="multica-status-select">
+      <StatusGlyph status={issue.status} />
+      <Select density={density} aria-label={locale.t('issues.table.status') + ' ' + issue.identifier} value={issue.status} onChange={(event) => onChange(event.target.value)}>
+        {options}
+      </Select>
+    </div>
   );
 }
 
@@ -61,7 +73,7 @@ export function IssueListView({ issues, assignees, onOpen, onOpenRun, onStatusCh
     return { issue, cells: [
       <button type="button" className="multica-issue-link" title={`${issue.identifier} ${issue.title}`} aria-label={`${issue.identifier} ${issue.title}`} onClick={() => onOpen(issue)}><span className="multica-issue-identifier">{issue.identifier}{issue.blockedCount > 0 ? ` · ${locale.t('issues.blockedShort', { count: issue.blockedCount })}` : ''}</span><span className="multica-issue-title-text">{issue.title}</span></button>,
       <StatusSelect issue={issue} onChange={(status) => onStatusChange(issue, status)} />,
-      <Badge tone={issue.priority === 'urgent' || issue.priority === 'high' ? 'warning' : 'neutral'}><span className="multica-priority"><PriorityIcon priority={issue.priority} inheritColor className="multica-priority-icon" />{locale.priorityLabel(issue.priority)}</span></Badge>,
+      <PriorityIndicator priority={issue.priority} />,
       <span className="multica-assignee-cell" title={assigneeLabel}>{assigneeLabel}</span>,
       run ? <button type="button" className="multica-latest-run" data-status={run.status} title={run.id} onClick={() => onOpenRun(run.id, issue)}>{locale.runStatusLabel(run.status)}</button> : <span className="multica-table-muted">{run === null ? locale.t('run.outcome.neverRun') : locale.t('run.outcome.latestUnknown')}</span>,
     ] };

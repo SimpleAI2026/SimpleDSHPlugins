@@ -6,7 +6,7 @@ import { useRuntimes } from '@multica/dsh/api/team-data';
 import { useRuns } from '@multica/dsh/api/run-data';
 import { runOutcomeMessage, runOutcomeTone } from '@multica/dsh/app/run-outcome';
 import { Button } from '@multica/dsh/ui/Button';
-import { Modal } from '@multica/dsh/ui/Modal';
+import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
 import { AgentTranscriptDialog } from '../../common/task-transcript/agent-transcript-dialog.tsx';
@@ -66,9 +66,9 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
   }, [onRunIntentConsumed, requestedRunId, runs]);
 
   const cancel = async (run: RunRecord) => {
-    setError(null);
-    try { await call('run.cancel', { id: run.id }, { workspaceId }); setCancelId(null); await query.refetch(); }
-    catch (cause) { setError(locale.errorMessage(cause)); }
+    await call('run.cancel', { id: run.id }, { workspaceId });
+    setCancelId(null);
+    await query.refetch();
   };
 
   async function dispatch(authorization: { authorized?: boolean; inPlaceAuthorized?: boolean } = {}) {
@@ -136,11 +136,11 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
             </div>
           ))}
         </div>
-        {cancelId && <div className="multica-inline-confirm" role="alert"><span>{locale.t('run.log.stopQuestion')}</span><Button onClick={() => setCancelId(null)}>{locale.t('common.keepRunning')}</Button><Button variant="danger" onClick={() => void cancel(runs.find((run) => run.id === cancelId)!)}>{locale.t('common.confirmStop')}</Button></div>}
+        {cancelId && <ConfirmDialog title={locale.t('run.log.stopQuestion')} onClose={() => setCancelId(null)} cancelLabel={locale.t('common.keepRunning')} confirmLabel={locale.t('common.confirmStop')} onConfirm={async () => { const run = runs.find((item) => item.id === cancelId); if (!run) return false; await cancel(run); }}><p>{locale.t('run.log.stopQuestion')}</p></ConfirmDialog>}
       </>}
       <IssueRunsDialog open={runsOpen} onOpenChange={changeRuns} issueId={issue.id} identifier={identifier} issueTitle={issueTitle} call={call} workspaceId={workspaceId} />
       {selected && <AgentTranscriptDialog open onOpenChange={closeTranscript} task={selected} call={call} workspaceId={workspaceId} agentName={selectedAgentName} issueIdentifier={identifier} />}
-      {permissionReason && <Modal title={locale.t('run.outcome.confirmPermissionTitle')} onClose={() => setPermissionReason(null)} busy={dispatchBusy} size="confirm" closeLabel={locale.t('common.closeDialog')} footer={<><Button onClick={() => setPermissionReason(null)} disabled={dispatchBusy}>{locale.t('common.cancel')}</Button><Button variant="primary" busy={dispatchBusy} onClick={() => { const authorization = permissionReason === 'in_place_confirmation_required' ? { inPlaceAuthorized: true } : { authorized: true }; void dispatch(authorization).then((result) => { if (result) setPermissionReason(null); }); }}>{locale.t('run.outcome.confirmExecute')}</Button></>}><div className="multica-delete-confirm"><p>{locale.t('run.outcome.confirmPermissionBody')}</p></div></Modal>}
+      {permissionReason && <ConfirmDialog title={locale.t('run.outcome.confirmPermissionTitle')} tone="primary" onClose={() => setPermissionReason(null)} confirmLabel={locale.t('run.outcome.confirmExecute')} onConfirm={async () => { const authorization = permissionReason === 'in_place_confirmation_required' ? { inPlaceAuthorized: true } : { authorized: true }; const result = await dispatch(authorization); return Boolean(result); }}><p>{locale.t('run.outcome.confirmPermissionBody')}</p></ConfirmDialog>}
     </section>
   );
 }

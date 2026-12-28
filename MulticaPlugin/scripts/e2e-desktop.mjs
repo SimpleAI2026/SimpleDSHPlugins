@@ -156,7 +156,7 @@ try {
   await page.locator('.multica-run-open').first().click();
   await page.locator('.multica-transcript').last().waitFor({ state: 'visible', timeout: 8000 });
   await page.screenshot({ path: path.join(output, 'desktop-p8-transcript.png') });
-  await page.locator('.multica-transcript-footer button').last().click();
+  await page.locator('.multica-modal-footer button').last().click();
   await page.locator('.multica-transcript').waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
 
   // Switch language + dark theme without reload and verify user title unchanged.

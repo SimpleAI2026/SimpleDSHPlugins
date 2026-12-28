@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import { build } from 'esbuild';
 import React, { act, createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createPortal } from 'react-dom';
 
 const require = createRequire(import.meta.url);
 
@@ -18,7 +19,7 @@ async function loadComponents() {
         "export { Badge } from './src/client/ui/Badge.tsx';",
         "export { Notice } from './src/client/ui/Notice.tsx';",
         "export { EmptyState } from './src/client/ui/EmptyState.tsx';",
-        "export { Modal } from './src/client/ui/Modal.tsx';",
+        "export { Modal, useModalOwner } from './src/client/ui/Modal.tsx';",
         "export { LocaleProvider, MulticaLocaleRuntime } from './src/client/app/locale.ts';",
       ].join('\n'),
     },
@@ -37,6 +38,7 @@ async function loadComponents() {
     Notice: React.ComponentType<Record<string, unknown>>;
     EmptyState: React.ComponentType<Record<string, unknown>>;
     Modal: React.ComponentType<Record<string, unknown>>;
+    useModalOwner: () => string | undefined;
     LocaleProvider: React.ComponentType<Record<string, unknown>>;
     MulticaLocaleRuntime: new () => any;
   };
@@ -95,6 +97,132 @@ test('shared UI primitives cover busy, error, dismiss, selection and modal focus
       else delete (globalThis as Record<string, unknown>)[key];
     }
   });
+});
+
+test('Modal supports description, headerExtra, fixed body, initialFocusRef and owned popover Escape ownership', async (t) => {
+  const { Modal, useModalOwner, Button } = await loadComponents();
+  const dom = new JSDOM('<html><body><button id="opener">Open</button><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent })) {
+    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  document.getElementById('opener')!.focus();
+  const root = createRoot(document.getElementById('root')!);
+  let modalCloses = 0;
+  let popoverOpen = true;
+  const cancelRef = React.createRef<HTMLButtonElement>();
+  function OwnerPopover() {
+    const owner = useModalOwner();
+    return createPortal(h('div', {
+      'data-multica-owner': owner,
+      onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); popoverOpen = false; document.getElementById('owner-trigger')?.focus(); } },
+    }, h('button', { id: 'owner-action' }, 'Popover action')), document.body);
+  }
+  function Harness() {
+    const [open, setOpen] = React.useState(true);
+    return open ? h(Modal, {
+      title: h('span', null, 'Custom title'), description: 'Helpful description', headerExtra: h('span', { id: 'header-extra' }, 'Extra'),
+      size: 'full', bodyLayout: 'fixed', onClose: () => { modalCloses += 1; setOpen(false); }, initialFocusRef: cancelRef, closeLabel: 'Close',
+      footer: h(Button, { ref: cancelRef, id: 'modal-cancel' }, 'Cancel'),
+    }, h('button', { id: 'owner-trigger', type: 'button' }, 'Open popover'), h(OwnerPopover)) : null;
+  }
+  try {
+    await act(async () => {
+      root.render(h(Harness));
+    });
+    const dialog = document.querySelector('[role="dialog"]')!;
+    assert.equal(dialog.getAttribute('data-size'), 'full');
+    assert.ok(dialog.getAttribute('aria-describedby'));
+    assert.equal(document.getElementById(dialog.getAttribute('aria-describedby')!)?.textContent, 'Helpful description');
+    assert.ok(document.getElementById('header-extra'));
+    assert.ok(dialog.querySelector('.multica-modal-body.multica-modal-body-fixed'));
+    assert.equal(document.activeElement?.id, 'modal-cancel');
+
+    document.getElementById('owner-action')!.focus();
+    await act(async () => { document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); });
+    const active = document.activeElement as HTMLElement;
+    assert.ok(dialog.contains(active) || active.closest('[data-multica-owner]'), 'Tab remains in dialog or owned portal');
+
+    popoverOpen = true;
+    await act(async () => {
+      document.getElementById('owner-action')!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    assert.equal(modalCloses, 0, 'owner popover handles its own Escape');
+    assert.equal(document.activeElement?.id, 'owner-trigger');
+
+    await act(async () => { document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    assert.equal(modalCloses, 1);
+    assert.equal(document.activeElement?.id, 'opener');
+  } finally {
+    await act(async () => { root.unmount(); });
+    dom.window.close();
+    for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }
+  }
+});
+
+test('Button size variants append size classes and Select hint/error ids join aria-describedby', async (t) => {
+  const { Button, Select } = await loadComponents();
+  assert.ok(Button && Select);
+  const elements = [
+    h(Button, { key: 'sm', size: 'sm' }, 'S'),
+    h(Button, { key: 'md', size: 'md' }, 'M'),
+    h(Button, { key: 'lg', size: 'lg' }, 'L'),
+  ];
+  assert.deepEqual(elements.map((element) => (element.props as { size?: string }).size), ['sm', 'md', 'lg']);
+  const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event })) {
+    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => {
+      root.render(h('div', null,
+        h(Button, { size: 'sm' }, 'S'), h(Button, { size: 'md' }, 'M'), h(Button, { size: 'lg' }, 'L'),
+        h(Select, { id: 'select-with-hint', label: 'Model', hint: 'Choose one', error: 'Required', options: [] })));
+    });
+    const buttons = [...document.querySelectorAll('button')];
+    for (const size of ['sm', 'md', 'lg']) assert.ok(buttons.some((button) => button.classList.contains(`multica-btn-${size}`)));
+    const select = document.getElementById('select-with-hint')!;
+    assert.equal(select.getAttribute('aria-describedby'), 'select-with-hint-hint select-with-hint-error');
+    assert.ok(document.getElementById('select-with-hint-hint'));
+    assert.equal(document.querySelectorAll('label label').length, 0);
+  } finally {
+    await act(async () => { root.unmount(); });
+    dom.window.close();
+    for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }
+  }
+});
+
+test('Select does not nest labels and its explicit label focuses the matching select', async (t) => {
+  const { Select } = await loadComponents();
+  const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { url: 'http://localhost/' });
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event })) {
+    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await act(async () => {
+      root.render(h(Select, { id: 'select-label-target', label: 'Model', value: 'm1', onChange: () => undefined, options: [{ value: 'm1', label: 'Model 1' }] }));
+    });
+    assert.equal(document.querySelector('.multica-select-field')?.tagName, 'DIV', 'Select wrapper is a neutral container');
+    assert.equal(document.querySelectorAll('label label').length, 0, 'Select must not render nested labels');
+    const innerLabel = document.querySelector('label[for="select-label-target"]') as HTMLLabelElement;
+    assert.ok(innerLabel, 'explicit htmlFor label exists');
+    assert.equal(innerLabel.htmlFor, 'select-label-target');
+    assert.equal((innerLabel.control as HTMLSelectElement | null)?.id, 'select-label-target');
+  } finally {
+    await act(async () => { root.unmount(); });
+    dom.window.close();
+    for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }
+  }
 });
 
 test('Select links errors and Modal blocks busy close while only the top dialog handles Escape', async (t) => {
@@ -211,4 +339,106 @@ test('TEST-24 default Modal and Notice labels follow the active locale', async (
   });
   assert.ok(document.querySelector('[aria-label="关闭对话框"]'));
   assert.ok(document.querySelector('[aria-label="关闭"]'));
+});
+
+async function renderSelectProbe(props: Record<string, unknown>, t: { after: (fn: () => void | Promise<void>) => void }) {
+  const { Select } = await loadComponents();
+  const dom = new JSDOM('<!doctype html><html><body><div id="host"><div id="root"></div></div></body></html>', { url: 'http://localhost/' });
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent })) {
+    previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => { root.unmount(); });
+    dom.window.close();
+    for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }
+  });
+  await act(async () => { root.render(h(Select, props)); });
+  return { document: dom.window.document, mount: dom.window.document.getElementById('root')! };
+}
+
+test('label-less Select renders one field wrapper containing control chevron hint and error', async (t) => {
+  const { document, mount } = await renderSelectProbe({
+    id: 'probe-bare', 'aria-label': 'Filter status', density: 'compact', hint: 'Pick a status', error: 'Required status',
+    options: [{ value: 'todo', label: 'Todo' }],
+  }, t);
+  const wrappers = mount.querySelectorAll(':scope > div.multica-select-field');
+  assert.equal(mount.querySelectorAll('.multica-select-field').length, 1, 'exactly one select field wrapper exists');
+  assert.equal(wrappers.length, 1, 'label-less Select wrapper is a direct child of the external container');
+  assert.equal(wrappers[0]!.tagName, 'DIV');
+  assert.ok(wrappers[0]!.classList.contains('multica-field'));
+  assert.ok(wrappers[0]!.classList.contains('multica-select-field-compact'));
+  const wrapper = wrappers[0]!;
+  assert.equal(mount.children.length, 1, 'hint/error must not spill into external parent as extra flex/grid items');
+  const select = wrapper.querySelector('select')!;
+  assert.ok(select, 'select is inside wrapper');
+  assert.ok(select.classList.contains('multica-select') && select.classList.contains('multica-select-compact'));
+  const control = select.parentElement!;
+  assert.ok(control.classList.contains('multica-select-control'), 'select direct parent is .multica-select-control');
+  assert.ok(control.closest('.multica-select-field') === wrapper);
+  const chevron = control.querySelector(':scope > svg');
+  assert.ok(chevron, 'chevron svg is a sibling of select inside .multica-select-control');
+  assert.equal(chevron.querySelector('path')?.getAttribute('d'), 'm5 7.5 5 5 5-5');
+  assert.equal(chevron.getAttribute('aria-hidden'), 'true');
+  const hint = wrapper.querySelector('.multica-field-hint')!;
+  const error = wrapper.querySelector('.multica-field-error')!;
+  assert.ok(hint && hint.tagName === 'DIV' && hint.parentElement === wrapper, 'hint is a div child inside the field wrapper');
+  assert.ok(error && error.tagName === 'DIV' && error.parentElement === wrapper, 'error is a div child inside the field wrapper');
+  assert.ok(hint.id && error.id);
+  const describedBy = (select.getAttribute('aria-describedby') ?? '').split(/\s+/);
+  assert.ok(describedBy.includes(hint.id) && describedBy.includes(error.id), 'aria-describedby links hint and error on select');
+  assert.equal(select.getAttribute('aria-invalid'), 'true');
+  assert.equal(document.querySelectorAll('[role="listbox"]').length, 0, 'no custom listbox popup is rendered');
+  assert.equal(wrapper.querySelectorAll('select').length, 1);
+});
+
+test('Select separates fieldClassName on wrapper, className on select and renders prefix', async (t) => {
+  const { mount } = await renderSelectProbe({
+    id: 'probe-prefix', label: 'Status', className: 'custom-select-hook', fieldClassName: 'custom-field-hook',
+    prefix: h('span', { 'data-prefix-mark': 'yes' }, 'icon'), options: [{ value: 'a', label: 'A' }],
+  }, t);
+  const wrapper = mount.querySelector(':scope > .multica-select-field')!;
+  assert.ok(wrapper, 'wrapper exists with label');
+  assert.ok(wrapper.classList.contains('custom-field-hook'), 'fieldClassName is merged onto the outer div');
+  assert.ok(!wrapper.classList.contains('custom-select-hook'), 'className is not moved onto the wrapper');
+  const select = wrapper.querySelector('select')!;
+  assert.ok(select.classList.contains('custom-select-hook') && select.classList.contains('multica-select'), 'className stays on <select>');
+  assert.ok(select.classList.contains('multica-select-has-prefix'), 'select reserves prefix padding class');
+  const control = select.closest('.multica-select-control')!;
+  assert.ok(control.classList.contains('multica-select-control-has-prefix'));
+  const prefix = control.querySelector(':scope > .multica-select-prefix')!;
+  assert.ok(prefix && prefix.tagName === 'SPAN', 'prefix is rendered in a span inside .multica-select-control');
+  assert.equal(prefix.getAttribute('aria-hidden'), 'true');
+  assert.ok(prefix.querySelector('[data-prefix-mark="yes"]'));
+  assert.ok(select.parentElement === control && control.querySelector(':scope > svg'), 'select and chevron share the relative control box');
+});
+
+test('Select supports ReactNode labels with htmlFor association and aria on select only', async (t) => {
+  const { document } = await renderSelectProbe({
+    id: 'probe-reactnode-label',
+    label: h('span', { 'data-label-node': 'x' }, 'Priority ', h('strong', null, 'label')),
+    hint: 'Hint text', error: 'Bad choice',
+    options: [{ value: 'high', label: 'High' }], 'aria-label': 'Priority override',
+  }, t);
+  const wrapper = document.querySelector('.multica-select-field')!;
+  const label = wrapper.querySelector(':scope > label') as HTMLLabelElement;
+  assert.ok(label, 'label element is a direct child of wrapper');
+  assert.ok(label.classList.contains('multica-field-label'));
+  assert.equal(label.htmlFor, 'probe-reactnode-label');
+  assert.equal((label.control as HTMLSelectElement | null)?.id, 'probe-reactnode-label');
+  assert.ok(label.querySelector('[data-label-node="x"]'));
+  assert.equal(document.querySelectorAll('label label').length, 0, 'no nested labels');
+  const select = wrapper.querySelector('select')!;
+  assert.ok(label.nextElementSibling?.classList.contains('multica-select-control'), 'label is followed by .multica-select-control inside wrapper');
+  assert.ok(wrapper.classList.contains('multica-field'));
+  assert.equal(wrapper.querySelector('.multica-field-hint')?.tagName, 'DIV');
+  assert.equal(select.getAttribute('aria-invalid'), 'true');
+  assert.ok((select.getAttribute('aria-describedby') ?? '').includes(`${'probe-reactnode-label'}-error`));
+  assert.equal(wrapper.getAttribute('aria-invalid'), null, 'wrapper must not carry aria-invalid');
+  assert.equal(select.parentElement!.getAttribute('aria-invalid'), null, '.multica-select-control span must not carry aria-invalid');
+  assert.equal(select.parentElement!.getAttribute('aria-describedby'), null, '.multica-select-control span must not carry aria-describedby');
+  assert.equal(select.getAttribute('aria-label'), 'Priority override');
 });

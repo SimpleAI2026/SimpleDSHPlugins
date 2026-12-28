@@ -13,7 +13,7 @@
 - thirdparty/storyforge/ 浅克隆后约占 2.8 GB（其中 .git 约 1.0 GB，tests/ 验收数据约 1.1 GB，另有 showcase 等媒体），体积来自当前版本文件本身，不是历史记录；未使用 LFS。
 - thirdparty/LocalMiniDrama/ 有 4 个 LFS 文件（example_drama/衣服设计天才302.zip 与 项目截图/1.mp4–3.mp4）只保留了指针文件，没有下载实际内容。
 - 表格文件：[ai-novel-writing-projects.csv](./ai-novel-writing-projects.csv)，覆盖全部 40 个项目并附文章附录，含「thirdparty 留档」列。
-- 留档登记见 [../thirdparty/README.md](../thirdparty/README.md) 末尾「AI 写作项目留档」一节。
+- 留档登记见 [../thirdparty/README.md](../../thirdparty/README.md) 末尾「AI 写作项目留档」一节。
 
 ## 项目表格
 

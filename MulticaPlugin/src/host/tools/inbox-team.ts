@@ -87,7 +87,7 @@ export function createTeamTool(agents: AgentService, runtimes: RuntimeService, s
       reasoningEffort: { type: 'string' },
       customArgs: { type: 'json' },
       maxConcurrentTasks: { type: 'integer' },
-      workdirMode: { type: 'string', enum: ['worktree', 'in_place'] },
+      workdirMode: { type: 'string', enum: ['auto', 'worktree', 'in_place'], description: 'Defaults to auto: a Git worktree for committed Git directories, otherwise in place with per-Run confirmation.' },
       workdirPath: { type: 'string' },
       permissionMode: { type: 'string', enum: ['default', 'isolated-autonomous'] },
       values: { type: 'json', description: 'Environment values to write; never included in results.' },

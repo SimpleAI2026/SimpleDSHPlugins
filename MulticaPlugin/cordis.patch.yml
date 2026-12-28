@@ -11,7 +11,7 @@
         globalMaxConcurrentRuns: 6
         runtimeMaxConcurrentRuns: 3
         agentMaxConcurrentRuns: 2
-        allowInPlace: false
+        allowInPlace: true
         isolatedAutonomy: false
         eventPollMs: 1000
         hiddenEventPollMs: 5000

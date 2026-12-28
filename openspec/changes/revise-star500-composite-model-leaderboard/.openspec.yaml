@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-27
+goal: 取代按开源榜单分块展示的旧形态，基于 Artificial Analysis、OpenRouter、LMArena、GitHub
+  快照四家最新数据通过统一归一化与加权公式生成类似 Artificial Analysis 的综合榜单，并按 Artificial Analysis
+  配色体系优化 ECharts 图表。

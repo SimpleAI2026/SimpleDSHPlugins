@@ -4,6 +4,7 @@ import type { HostCall } from '../types.ts';
 import { Button } from '../ui/Button.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { Notice } from '../ui/Notice.tsx';
+import { TextField } from '../ui/TextField.tsx';
 import { useMulticaLocale } from './locale.ts';
 
 export function WorkspaceCreateDialog({ call, onSwitch, onClose }: {
@@ -50,11 +51,7 @@ export function WorkspaceCreateDialog({ call, onSwitch, onClose }: {
 
   return <Modal title={locale.t('shell.workspace.create.title')} onClose={onClose} busy={busy} size="confirm" closeLabel={locale.t('common.closeDialog')} footer={<><Button onClick={onClose} disabled={busy}>{locale.t('common.cancel')}</Button><Button variant="primary" type="submit" form="multica-workspace-create" busy={busy} disabled={!name.trim()}>{locale.t(created ? 'shell.workspace.create.retrySwitch' : 'common.create')}</Button></>}>
     <form id="multica-workspace-create" className="multica-workspace-create-form" onSubmit={(event) => void submit(event)}>
-      <label className="multica-select-field" htmlFor="multica-workspace-create-name">
-        <span>{locale.t('shell.workspace.create.name')}</span>
-        <input id="multica-workspace-create-name" name="name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={busy || Boolean(created)} autoComplete="off" />
-      </label>
-      <p className="multica-field-help">{locale.t('shell.workspace.create.hint')}</p>
+      <TextField label={locale.t('shell.workspace.create.name')} id="multica-workspace-create-name" name="name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={busy || Boolean(created)} autoComplete="off" hint={locale.t('shell.workspace.create.hint')} />
       {errorMessage ? <Notice tone="error">{errorMessage}</Notice> : null}
     </form>
   </Modal>;

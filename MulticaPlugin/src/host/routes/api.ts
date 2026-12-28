@@ -52,7 +52,7 @@ function failure(status: number, code: string, message: string, options: Partial
 function domainStatus(code: string): number {
   if (code.endsWith('_not_found')) return 404;
   if (code === 'forbidden' || code === 'issue_scope_mismatch' || code === 'not_squad_leader' || code === 'not_squad_member') return 403;
-  if (code === 'revision_conflict' || code === 'confirmation_required' || code === 'in_place_confirmation_required' || code === 'permission_confirmation_required') return 409;
+  if (code === 'revision_conflict' || code === 'confirmation_required' || code === 'in_place_confirmation_required' || code === 'in_place_disabled' || code === 'permission_confirmation_required') return 409;
   if (code.endsWith('_exists') || code.endsWith('_conflict') || code === 'workspace_mismatch' || code === 'run_active' || code === 'run_cancellation_pending' || code === 'process_cleanup_unconfirmed' || code === 'issue_terminal') return 409;
   return 400;
 }

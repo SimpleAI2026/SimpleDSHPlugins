@@ -14,6 +14,7 @@ import { useMulticaLocale } from '@multica/dsh/app/locale';
 import { IssueDetail } from '../../issues/components/issue-detail.tsx';
 import { CreateIssueDialog } from '../../modals/create-issue-dialog.tsx';
 import { Modal } from '@multica/dsh/ui/Modal';
+import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
 import { InboxTabs, type InboxTab } from './inbox-tabs.tsx';
 import { InboxList } from './inbox-list.tsx';
 import { InboxSnoozeMenu } from './inbox-snooze-menu.tsx';
@@ -98,7 +99,7 @@ function InboxPreferencesDialog({ call, workspaceId, onClose }: {
       ? () => void update({ kind: retrySave.kind, enabled: retrySave.enabled }, retrySave.enabled)
       : undefined;
 
-  return <Modal title={locale.t('inbox.preferencesTitle')} onClose={onClose} busy={busy} closeLabel={locale.t('common.closeDialog')} footer={<Button onClick={onClose} disabled={busy}>{locale.t('common.close')}</Button>}>
+  return <Modal title={locale.t('inbox.preferencesTitle')} onClose={onClose} size="default" bodyLayout="scroll" busy={busy} closeLabel={locale.t('common.closeDialog')} footer={<Button onClick={onClose} disabled={busy}>{locale.t('common.close')}</Button>}>
     <div className="multica-preferences">
       {query.isPending && <EmptyState title={locale.t('common.loading')} loading />}
       {error && <Notice tone="error" actions={retry ? <Button onClick={retry}>{locale.t('common.retry')}</Button> : undefined}>{error}</Notice>}
@@ -124,6 +125,7 @@ export function InboxPage({ call, workspaceId, onOpenIssue }: {
   const queryClient = useQueryClient();
   const panelId = useId();
   const focusRowRef = useRef(false);
+  const snoozeTriggerRef = useRef<HTMLButtonElement>(null);
   const [tab, setTab] = useState<InboxTab>('inbox');
   const [showSnooze, setShowSnooze] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
@@ -256,11 +258,11 @@ export function InboxPage({ call, workspaceId, onOpenIssue }: {
         </header>
         <div className="multica-inbox-filterbar">
           <div className="multica-inbox-filters" role="group" aria-label={locale.t('inbox.filtersAria')}>
-            <Select density="compact" aria-label={locale.t('inbox.filter.typeAria')} value={type} onChange={(event) => updateFilter('type', event.target.value)}>
+            <Select density="default" aria-label={locale.t('inbox.filter.typeAria')} value={type} onChange={(event) => updateFilter('type', event.target.value)}>
               <option value="">{locale.t('inbox.filter.allTypes')}</option>{['new_comment', 'mentioned', 'issue_assigned', 'status_changed', 'priority_changed', 'blockers_done', 'task_failed', 'issue_snoozed'].map((kind) => <option key={kind} value={kind}>{locale.t(`inbox.type.${kind}`)}</option>)}
             </Select>
-            <Select density="compact" aria-label={locale.t('inbox.filter.statusAria')} value={status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">{locale.t('issues.filter.allStatuses')}</option>{ISSUE_STATUSES.map((item) => <option key={item} value={item}>{locale.statusLabel(item)}</option>)}</Select>
-            <Select density="compact" aria-label={locale.t('inbox.filter.priorityAria')} value={priority} onChange={(event) => updateFilter('priority', event.target.value)}><option value="">{locale.t('issues.filter.allPriorities')}</option>{ISSUE_PRIORITIES.map((item) => <option key={item} value={item}>{locale.priorityLabel(item)}</option>)}</Select>
+            <Select density="default" aria-label={locale.t('inbox.filter.statusAria')} value={status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">{locale.t('issues.filter.allStatuses')}</option>{ISSUE_STATUSES.map((item) => <option key={item} value={item}>{locale.statusLabel(item)}</option>)}</Select>
+            <Select density="default" aria-label={locale.t('inbox.filter.priorityAria')} value={priority} onChange={(event) => updateFilter('priority', event.target.value)}><option value="">{locale.t('issues.filter.allPriorities')}</option>{ISSUE_PRIORITIES.map((item) => <option key={item} value={item}>{locale.priorityLabel(item)}</option>)}</Select>
             {(type || status || priority) && <Button variant="quiet" onClick={resetFilters}>{locale.t('common.clearFilters')}</Button>}
           </div>
           <div className="multica-inbox-bulk-actions" role="group" aria-label={locale.t('inbox.bulkAria')}>
@@ -279,17 +281,28 @@ export function InboxPage({ call, workspaceId, onOpenIssue }: {
       </div>
       {selected?.issueId ? <div className="multica-inbox-detail">
         <div className="multica-inbox-triage">
-          <Button onClick={() => setShowSnooze(!showSnooze)}>{locale.t('inbox.snooze')}</Button>
+          <Button ref={snoozeTriggerRef} aria-haspopup="menu" aria-expanded={showSnooze} onClick={() => setShowSnooze(!showSnooze)}>{locale.t('inbox.snooze')}</Button>
           <Button onClick={() => void run(() => leave.markDoneArchive(selected))}>{locale.t('inbox.doneArchive')}</Button>
           <Button onClick={() => void run(() => leave.archive(selected))}>{locale.t('inbox.archive')}</Button>
           <Button onClick={() => void run(async () => { await inboxMutation(call, workspaceId, selected.read ? 'inbox.unread' : 'inbox.read', { id: selected.id }); await refresh(); })}>{locale.t(selected.read ? 'inbox.markUnread' : 'inbox.markRead')}</Button>
           <Button onClick={() => void run(() => leave.unsubscribeArchive(selected))}>{locale.t('inbox.unsubscribeArchive')}</Button>
         </div>
-        {showSnooze && <InboxSnoozeMenu onSelect={(until) => { setShowSnooze(false); void run(() => snooze.snooze(selected, until)); }} onError={setError} />}
+        {showSnooze && <InboxSnoozeMenu anchorRef={snoozeTriggerRef} onClose={() => setShowSnooze(false)} onSelect={(until) => { setShowSnooze(false); void run(() => snooze.snooze(selected, until)); }} onError={setError} />}
         <IssueDetail call={call} workspaceId={workspaceId} issueId={selected.issueId} onClose={() => select(workspaceId, null)} onSelectIssue={onOpenIssue} onCreateSubIssue={setCreateParent} onUpdate={updateIssue} targetCommentId={selected.commentId} />
       </div> : <div className="multica-inbox-detail-empty"><strong>{locale.t('inbox.select')}</strong><p>{locale.t('inbox.shortcuts')}</p></div>}
       {leave.undoState && <div className="multica-undo-toast" role="status"><span>{undoLabel(leave.undoState)}</span><Button onClick={() => void run(() => leave.undo())}>{locale.t('common.undo')}</Button></div>}
-      {showArchiveAll && <Modal title={locale.t('inbox.archiveAllTitle')} onClose={() => setShowArchiveAll(false)} busy={bulkBusy} size="confirm" closeLabel={locale.t('common.closeDialog')} footer={<><Button onClick={() => setShowArchiveAll(false)} disabled={bulkBusy}>{locale.t('common.cancel')}</Button><Button variant="danger" busy={bulkBusy} onClick={() => void bulk('archive_all')}>{locale.t('inbox.archiveAll')}</Button></>}><div className="multica-delete-confirm"><p>{locale.t('inbox.archiveAllBody')}</p></div></Modal>}
+      {showArchiveAll && <ConfirmDialog title={locale.t('inbox.archiveAllTitle')} onClose={() => setShowArchiveAll(false)} confirmLabel={locale.t('inbox.archiveAll')} onConfirm={async () => {
+        setBulkBusy(true);
+        try {
+          const result = await inboxMutation<{ changed: number; undoId: string | null }>(call, workspaceId, 'inbox.bulk', { action: 'archive_all', confirm: true });
+          if (result.undoId) leave.setUndoState({ id: result.undoId, itemId: selected?.id ?? '', label: 'archive_all', kind: 'bulk', actionName: 'archive_all', count: result.changed });
+          select(workspaceId, null);
+          setShowArchiveAll(false);
+          await refresh();
+        } finally {
+          setBulkBusy(false);
+        }
+      }}><p>{locale.t('inbox.archiveAllBody')}</p></ConfirmDialog>}
       {showPreferences && <InboxPreferencesDialog call={call} workspaceId={workspaceId} onClose={() => setShowPreferences(false)} />}
       {createParent !== undefined && <CreateIssueDialog call={call} workspaceId={workspaceId} parentIssueId={createParent ?? undefined} onCreated={(issue) => onOpenIssue(issue.id)} onClose={() => setCreateParent(undefined)} />}
     </section>

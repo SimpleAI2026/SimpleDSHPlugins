@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { canTransitionRun, isTerminalIssueStatus, isTerminalRunStatus, type IssueStatus, type RunStatus } from '../../../shared/domain/index.ts';
 import { type ProviderId, type ProviderResult, type TokenUsage } from '../../../shared/runtime-protocol/index.ts';
 import { normalizeProviderEvent } from '../../agent/normalize.ts';
+import { detectWorkdirMode, type WorkdirDetection } from '../../agent/workdir.ts';
 import { appendOutbox } from '../../db/outbox.ts';
 import { HostDatabase, RevisionConflictError, withIdempotency, withTransaction } from '../../db/transaction.ts';
 import type { WorkspaceService } from '../workspace/service.ts';
@@ -33,6 +34,18 @@ export interface RunAuthorization {
   allowConcurrent?: boolean;
   requestId?: string;
 }
+
+export interface ChatSendInput {
+  agentId: string;
+  conversationId: string;
+  text: string;
+  authorized?: boolean;
+  inPlaceAuthorized?: boolean;
+}
+
+export type ChatSendResult =
+  | { status: 'queued'; runId: string; conversationId: string; run: RunView }
+  | { status: 'blocked'; reason: string };
 
 interface InsertRunInput {
   workspaceId: string;
@@ -86,6 +99,116 @@ export class RunService {
     return this.repository().events(workspaceId, runId, afterSequence, limit);
   }
 
+  sendChat(workspaceId: string, input: ChatSendInput, options: { requestId: string }): ChatSendResult {
+    if (this.host.inTransaction) return this.sendChatNow(workspaceId, input, options.requestId);
+    return withTransaction(this.host.db, () => this.sendChatNow(workspaceId, input, options.requestId));
+  }
+
+  private sendChatNow(workspaceId: string, input: ChatSendInput, requestId: string): ChatSendResult {
+    const agent = this.host.db.prepare(`SELECT id,runtime_id,workdir_mode,workdir_auto,workdir_path,permission_mode,model,reasoning_effort FROM agents
+      WHERE id=? AND workspace_id=? AND archived_at IS NULL`).get(input.agentId, workspaceId) as {
+      id: string;
+      runtime_id: string | null;
+      workdir_mode: 'worktree' | 'in_place';
+      workdir_auto: number;
+      workdir_path: string | null;
+      permission_mode: string;
+      model: string | null;
+      reasoning_effort: string | null;
+    } | undefined;
+    if (!agent) return { status: 'blocked', reason: 'agent_unavailable' };
+
+    // Stays `auto` in blocked audits until the mode of this Run has been resolved.
+    let auditedMode: string = agent.workdir_auto ? 'auto' : agent.workdir_mode;
+    const auditBlocked = (reason: string, workdirPath: string | null): ChatSendResult => {
+      this.auditAuthorization(workspaceId, null, agent.id, null, {
+        outcome: 'blocked',
+        reason,
+        permissionMode: agent.permission_mode,
+        workdirMode: auditedMode,
+        workdirPath,
+      });
+      return { status: 'blocked', reason };
+    };
+
+    if (!agent.runtime_id) return auditBlocked('runtime_unavailable', agent.workdir_path);
+    const runtime = this.host.db.prepare('SELECT id FROM runtimes WHERE id=? AND workspace_id=?').get(agent.runtime_id, workspaceId);
+    if (!runtime) return auditBlocked('runtime_unavailable', agent.workdir_path);
+
+    const workdirPath = agent.workdir_path ?? this.options.defaultWorkdir(workspaceId, null, null);
+    if (!workdirPath) return auditBlocked('local_directory_required', null);
+
+    const firstTurn = this.host.db.prepare(`SELECT agent_id,runtime_id FROM runs
+      WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? ORDER BY created_at ASC,id ASC LIMIT 1`)
+      .get(workspaceId, input.conversationId) as { agent_id: string; runtime_id: string } | undefined;
+    if (firstTurn && (firstTurn.agent_id !== agent.id || firstTurn.runtime_id !== agent.runtime_id)) {
+      return auditBlocked('conversation_target_mismatch', workdirPath);
+    }
+
+    const resolution = this.resolveWorkdirMode(workspaceId, agent, workdirPath, input.conversationId);
+    if ('blocked' in resolution) return auditBlocked(resolution.blocked, workdirPath);
+    const workdirMode = resolution.mode;
+    auditedMode = workdirMode;
+
+    const needsAutonomy = agent.permission_mode === 'isolated-autonomous';
+    const needsInPlace = workdirMode === 'in_place';
+    if (needsInPlace && !this.options.allowInPlace) return auditBlocked('in_place_disabled', workdirPath);
+    if ((needsInPlace && !input.inPlaceAuthorized) ||
+        (needsAutonomy && !this.options.isolatedAutonomy && !input.authorized)) {
+      const reason = needsInPlace ? 'in_place_confirmation_required' : 'permission_confirmation_required';
+      return auditBlocked(reason, workdirPath);
+    }
+
+    return withIdempotency(this.host.db, { workspaceId, requestId, action: 'chat.send' }, (): ChatSendResult => {
+      const now = new Date().toISOString();
+      const run = this.insertRun({
+        workspaceId,
+        issueId: null,
+        agentId: agent.id,
+        runtimeId: agent.runtime_id!,
+        squadId: null,
+        triggerType: 'chat',
+        triggerId: input.conversationId,
+        triggerMemberId: this.options.workspaces.localMember(workspaceId)?.id ?? null,
+        prompt: input.text,
+        attempt: 1,
+        retryOf: null,
+        providerSessionId: null,
+        continuity: 'new',
+        workdirMode,
+        workdirPath,
+        permissionMode: agent.permission_mode,
+        model: agent.model ?? null,
+        reasoningEffort: agent.reasoning_effort ?? null,
+        modelSnapshotSource: 'agent',
+        authorizedAt: input.authorized || input.inPlaceAuthorized || (needsAutonomy && this.options.isolatedAutonomy) ? now : null,
+        authorization: {
+          autonomy: needsAutonomy && (this.options.isolatedAutonomy || input.authorized === true),
+          inPlace: needsInPlace && input.inPlaceAuthorized === true,
+        },
+      });
+      return { status: 'queued', runId: run.id, conversationId: input.conversationId, run };
+    });
+  }
+
+  chatHistory(workspaceId: string, input: { conversationId: string; runLimit?: number }) {
+    return this.host.read(() => {
+      const runs = this.repository().chatRuns(workspaceId, input.conversationId, input.runLimit ?? 50);
+      const eventsByRun: Record<string, { events: ReturnType<RunService['events']>; omittedEvents: number }> = {};
+      for (const run of runs) {
+        const events = this.repository().events(workspaceId, run.id, 0, 500);
+        const total = Number((this.host.db.prepare('SELECT count(*) AS count FROM run_events WHERE workspace_id=? AND run_id=?')
+          .get(workspaceId, run.id) as { count: number }).count);
+        eventsByRun[run.id] = { events, omittedEvents: Math.max(0, total - events.length) };
+      }
+      return { conversationId: input.conversationId, runs, eventsByRun };
+    });
+  }
+
+  chatThreads(workspaceId: string, input: { agentId?: string; runtimeId?: string; limit?: number }) {
+    return this.host.read(() => ({ threads: this.repository().chatThreads(workspaceId, input) }));
+  }
+
   dispatch(input: DispatchHookInput & RunAuthorization) {
     if (this.host.inTransaction) return this.dispatchNow(input);
     return withTransaction(this.host.db, () => this.dispatchNow(input));
@@ -109,11 +232,12 @@ export class RunService {
       if (!squad) return { status: 'blocked', reason: 'squad_leader_unavailable' };
       agentId = squad.leader_agent_id;
     }
-    const agent = this.host.db.prepare(`SELECT id,runtime_id,workdir_mode,workdir_path,permission_mode,model,reasoning_effort FROM agents
+    const agent = this.host.db.prepare(`SELECT id,runtime_id,workdir_mode,workdir_auto,workdir_path,permission_mode,model,reasoning_effort FROM agents
       WHERE id=? AND workspace_id=? AND archived_at IS NULL`).get(agentId, input.workspaceId) as {
         id: string;
         runtime_id: string | null;
         workdir_mode: 'worktree' | 'in_place';
+        workdir_auto: number;
         workdir_path: string | null;
         permission_mode: string;
         model: string | null;
@@ -129,18 +253,38 @@ export class RunService {
     const project = issue?.projectId ? this.host.db.prepare('SELECT local_root FROM projects WHERE id=? AND workspace_id=?').get(issue.projectId, input.workspaceId) as { local_root: string | null } | undefined : undefined;
     const workdirPath = project?.local_root ?? agent.workdir_path ?? this.options.defaultWorkdir(input.workspaceId, input.issueId, issue?.projectId ?? null);
     if (!workdirPath) return { status: 'blocked', reason: 'local_directory_required' };
+    const resolution = this.resolveWorkdirMode(input.workspaceId, agent, workdirPath);
+    if ('blocked' in resolution) {
+      this.auditAuthorization(input.workspaceId, null, agentId, input.issueId, {
+        outcome: 'blocked',
+        reason: resolution.blocked,
+        permissionMode: agent.permission_mode,
+        workdirMode: 'auto',
+        workdirPath,
+      });
+      return { status: 'blocked', reason: resolution.blocked };
+    }
+    const workdirMode = resolution.mode;
     const needsAutonomy = agent.permission_mode === 'isolated-autonomous';
-    const needsInPlace = agent.workdir_mode === 'in_place';
-    if ((needsInPlace && (!this.options.allowInPlace || !input.inPlaceAuthorized)) ||
+    const needsInPlace = workdirMode === 'in_place';
+    if (needsInPlace && !this.options.allowInPlace) {
+      this.auditAuthorization(input.workspaceId, null, agentId, input.issueId, {
+        outcome: 'blocked',
+        reason: 'in_place_disabled',
+        permissionMode: agent.permission_mode,
+        workdirMode,
+        workdirPath,
+      });
+      return { status: 'blocked', reason: 'in_place_disabled' };
+    }
+    if ((needsInPlace && !input.inPlaceAuthorized) ||
         (needsAutonomy && !this.options.isolatedAutonomy && !input.authorized)) {
-      const reason = needsInPlace && (!this.options.allowInPlace || !input.inPlaceAuthorized)
-        ? 'in_place_confirmation_required'
-        : 'permission_confirmation_required';
+      const reason = needsInPlace ? 'in_place_confirmation_required' : 'permission_confirmation_required';
       this.auditAuthorization(input.workspaceId, null, agentId, input.issueId, {
         outcome: 'blocked',
         reason,
         permissionMode: agent.permission_mode,
-        workdirMode: agent.workdir_mode,
+        workdirMode,
         workdirPath,
       });
       return { status: 'blocked', reason };
@@ -156,7 +300,7 @@ export class RunService {
       triggerId: input.triggerId ?? null,
       triggerMemberId: this.options.workspaces.localMember(input.workspaceId)?.id ?? null,
       prompt: input.prompt,
-      workdirMode: agent.workdir_mode,
+      workdirMode,
       workdirPath,
       permissionMode: agent.permission_mode,
       model: agent.model ?? null,
@@ -169,6 +313,26 @@ export class RunService {
       },
     });
     return { status: 'queued', runId: run.id, run };
+  }
+
+  /** Turns an Agent's configured strategy into the concrete mode of one new Run. */
+  private resolveWorkdirMode(
+    workspaceId: string,
+    agent: { workdir_mode: 'worktree' | 'in_place'; workdir_auto: number },
+    directory: string,
+    conversationId?: string,
+  ): WorkdirDetection {
+    if (!agent.workdir_auto) return { mode: agent.workdir_mode };
+    if (conversationId) {
+      // A conversation keeps the mode its first prepared turn used, even if the directory changed since.
+      const first = this.host.db.prepare(`SELECT rw.mode FROM run_workdirs rw
+        JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+        WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=?
+        ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`)
+        .get(workspaceId, conversationId) as { mode: 'worktree' | 'in_place' } | undefined;
+      if (first) return { mode: first.mode };
+    }
+    return detectWorkdirMode(directory);
   }
 
   private insertRun(input: InsertRunInput): RunView {
@@ -346,7 +510,7 @@ export class RunService {
       error = 'Agent exited without a final response';
       failureReason = 'empty_or_unparseable_output';
     }
-    const shouldRetry = automaticRetryEligible({
+    const shouldRetry = initial.triggerType === 'chat' ? false : automaticRetryEligible({
       status,
       retryable: result.retryable,
       automaticRetry: result.automaticRetry,
@@ -388,26 +552,28 @@ export class RunService {
         });
       }
       if (status === 'completed') {
-        this.options.comments.addInTransaction(workspaceId, {
-          issueId: initial.issueId!,
-          content: output,
-          authorType: 'agent',
-          authorId: initial.agentId,
-          sourceRunId: id,
-          requestId: `run-result-${id}`,
-        });
-        if (initial.issueId) this.updateIssueStatus(workspaceId, initial.issueId, 'in_review', id, initial.agentId, now);
+        if (initial.issueId) {
+          this.options.comments.addInTransaction(workspaceId, {
+            issueId: initial.issueId,
+            content: output,
+            authorType: 'agent',
+            authorId: initial.agentId,
+            sourceRunId: id,
+            requestId: `run-result-${id}`,
+          });
+          this.updateIssueStatus(workspaceId, initial.issueId, 'in_review', id, initial.agentId, now);
+        }
       } else if (status === 'failed') {
-        if (!shouldRetry) {
+        if (!shouldRetry && initial.issueId) {
           this.options.inbox.notifyRunFailure({
             workspaceId,
-            issueId: initial.issueId!,
+            issueId: initial.issueId,
             runId: id,
             agentId: initial.agentId,
-            title: this.options.issues.repository().byId(workspaceId, initial.issueId!)?.title ?? 'Agent run',
+            title: this.options.issues.repository().byId(workspaceId, initial.issueId)?.title ?? 'Agent run',
             error: error ?? 'Agent run failed',
           });
-          if (initial.issueId) this.updateIssueStatus(workspaceId, initial.issueId, 'todo', id, initial.agentId, now);
+          this.updateIssueStatus(workspaceId, initial.issueId, 'todo', id, initial.agentId, now);
         }
       } else if (status === 'cancelled' && initial.issueId) {
         this.updateIssueStatus(workspaceId, initial.issueId, 'todo', id, initial.agentId, now);
@@ -472,7 +638,10 @@ export class RunService {
     if (original.processCleanupConfirmed === false && !options.recoveryConfirmed) {
       throw new DomainError('process_cleanup_unconfirmed', 'The previous process tree must be verified as stopped before retrying');
     }
-    if (original.workdirMode === 'in_place' && (!this.options.allowInPlace || !options.inPlaceAuthorized)) {
+    if (original.workdirMode === 'in_place' && !this.options.allowInPlace) {
+      throw new DomainError('in_place_disabled', 'In-place execution is disabled by configuration (allowInPlace=false)');
+    }
+    if (original.workdirMode === 'in_place' && !options.inPlaceAuthorized) {
       throw new DomainError('in_place_confirmation_required', 'Each in-place retry requires new confirmation');
     }
     return this.host.write((db) => options.requestId
@@ -493,7 +662,10 @@ export class RunService {
         return { accepted: true, receipt: receipt.receipt, runId: id };
       }
     }
-    if (current.workdirMode === 'in_place' && (!this.options.allowInPlace || !authorization.inPlaceAuthorized)) {
+    if (current.workdirMode === 'in_place' && !this.options.allowInPlace) {
+      return { accepted: false, reason: 'in_place_disabled' };
+    }
+    if (current.workdirMode === 'in_place' && !authorization.inPlaceAuthorized) {
       return { accepted: false, permissionRequired: 'in_place', reason: 'in_place_confirmation_required' };
     }
     const run = await this.host.write(() => this.insertRun({
