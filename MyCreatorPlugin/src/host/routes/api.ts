@@ -271,7 +271,7 @@ export function createRouteHandler({
         case 'pick_output_directory': {
           const capability = directoryPickerCapability(ctx);
           if (capability.kind === 'native') {
-            const selected = await capability.pick(new AbortController().signal);
+            const selected = await capability.pick(request.signal);
             return json({ ok: true, kind: 'native', path: selected || '', cancelled: !selected });
           }
           if (capability.kind === 'browse') return json({ ok: true, kind: 'browse' });
@@ -280,7 +280,7 @@ export function createRouteHandler({
         case 'list_output_directory': {
           const capability = browseDirectoryCapability(ctx);
           const path = typeof body.path === 'string' && body.path.trim() ? body.path.trim() : undefined;
-          const listing = await capability.list(path, new AbortController().signal);
+          const listing = await capability.list(path, request.signal);
           return json({ ok: true, ...listing });
         }
         case 'create_output_directory': {
@@ -390,6 +390,12 @@ export function createRouteHandler({
         case 'novel_library_delete':
           if (body.confirm !== true) throw new NovelError('novel_delete_confirmation_required', '请先确认仅从书架移除这部小说；不会删除磁盘目录、DSH 空间或会话。');
           return json({ ok: true, ...await novelLibrary.remove(body.novelId) });
+        case 'novel_library_pending':
+          return json({ ok: true, pending: await novelLibrary.pendingList(request.signal) });
+        case 'novel_library_validate_directory':
+          return json({ ok: true, ...(await novelLibrary.validateDirectory({ path: body.path, novelId: body.novelId }, request.signal)) });
+        case 'novel_library_discard_pending':
+          return json({ ok: true, ...(await novelLibrary.discardPending({ novelId: body.novelId, confirm: body.confirm }, request.signal)) });
         case 'novel_library_read':
           return json({ ok: true, ...await novelLibrary.read(body.novelId, body.chapter, request.signal) });
         case 'novel_library_cover':

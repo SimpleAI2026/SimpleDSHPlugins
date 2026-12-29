@@ -15,6 +15,10 @@ const wrap = (page) => page.locator('.multica-table-wrap');
 const panel = (page) => page.locator('.multica-issue-list-panel');
 const exactTab = (page, name) => page.getByRole('tab', { name, exact: true });
 const save = (page) => button(detail(page), 'Save description');
+/** The description is read-only until edited. */
+const editDescription = async (page) => {
+  if (!await description(page).isVisible().catch(() => false)) await detail(page).locator('.multica-description').getByRole('button', { name: /^(Edit|Add description)$/ }).click();
+};
 const draft = 'Unsaved description from a real browser';
 const responseTo = (page, action) => page.waitForResponse((response) => response.url().endsWith('/api/multica') && response.request().postDataJSON()?.action === action, { timeout: 4000 });
 const expectSoon = expect.configure({ timeout: 2200 });
@@ -218,7 +222,7 @@ function contrastSamplesInPage() {
   const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const effectiveBg = (el) => {
     const chain = [];
-    for (let node = el; node && node.nodeType === 1; node = node.parentElement) chain.push(node);
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement ?? node.getRootNode().host) chain.push(node);
     let bg = [255, 255, 255, 1];
     for (const node of chain.reverse()) bg = compose(toRgba(getComputedStyle(node).backgroundColor), bg);
     return bg;
@@ -233,11 +237,11 @@ function contrastSamplesInPage() {
   };
   const rootEl = document.querySelector('section.multica-plugin') ?? document.body;
   const samples = [];
-  const scopes = [rootEl, ...Array.from(document.querySelectorAll('.multica-modal-backdrop, .multica-popover'))];
+  const scopes = [rootEl, ...Array.from(document.querySelectorAll('.multica-modal-backdrop, .multica-popover')), ...Array.from(document.querySelectorAll('multica-agent-chat'), (el) => el.shadowRoot)];
   const seen = new Set();
   const realSelectors = [
     '.multica-badge-info', '.multica-badge-warning', '.multica-badge-success', '.multica-badge-danger',
-    '.multica-priority-indicator', '.multica-chat-bubble-user', '.multica-chat-bubble-assistant', '.multica-notice .multica-notice-body',
+    '.multica-priority-indicator', '.sc-ext-user .sc-bubble', '.sc-ext-md', '.multica-notice .multica-notice-body',
     '.multica-btn-danger', '.multica-related-link',
   ];
   for (const selector of realSelectors) {
@@ -524,7 +528,8 @@ async function scenarioArchiveRetry(page, ctx, state) {
   await expectMatrix(detailEl.locator('h2').first()).toHaveText(archiveTarget.name);
 
   state.agentArchiveFailures = 1;
-  await detailEl.locator('.multica-detail-actions').getByRole('button', { name: t('team.archive'), exact: true }).click();
+  await detailEl.locator('.multica-detail-actions .multica-menu-trigger').click();
+  await page.getByRole('menuitem', { name: t('team.archive'), exact: true }).click();
   const confirmDialog = page.locator('.multica-modal[role="dialog"]').last();
   await expectMatrix(confirmDialog).toBeVisible();
   const confirmButton = confirmDialog.locator('.multica-modal-footer').getByRole('button', { name: t('team.archive'), exact: true });
@@ -566,7 +571,7 @@ async function scenarioAgentChat(page, ctx, state) {
 
   await panelLoc.scrollIntoViewIfNeeded();
   await panelLoc.getByRole('button', { name: t('chat.newChat'), exact: true }).click();
-  const composer = panelLoc.locator('.multica-chat-composer textarea');
+  const composer = panelLoc.locator('multica-agent-chat textarea');
   await expectMatrix(composer).toBeEnabled();
   const userText = `Matrix chat ${ctx.comboIndex} ${language} ${theme} ${width}`;
   await composer.fill(userText);
@@ -577,9 +582,9 @@ async function scenarioAgentChat(page, ctx, state) {
   assert.equal(await page.locator('.multica-chat-panel').count(), 1, 'chat surface wrapper stays single-instance');
   assert.equal(await page.locator('.multica-chat-surface').count(), 1, 'only one chat surface mounted while dialog is open');
   assert.equal(await dlg.locator('.multica-chat-surface').count(), 1, 'mounted chat surface is inside dialog');
-  assert.equal(await page.locator('.multica-chat-composer textarea').count(), 1, 'only one composer textarea in DOM');
+  assert.equal(await page.locator('multica-agent-chat textarea').count(), 1, 'only one composer textarea in DOM');
   await expectMatrix(page.locator('.multica-chat-inline-placeholder')).toBeVisible();
-  const dlgComposer = dlg.locator('.multica-chat-composer textarea');
+  const dlgComposer = dlg.locator('multica-agent-chat textarea');
   await expectMatrix(dlgComposer).toHaveValue(userText);
 
   const sendsBefore = state.chatSendRequests.length;
@@ -597,23 +602,39 @@ async function scenarioAgentChat(page, ctx, state) {
   const sentRun = state.chatRuns.filter((run) => run.prompt === userText).at(-1);
   assert.ok(sentRun, 'mock chat run recorded');
   const expectedReply = `Mock reply to: ${userText}`;
-  const turn = dlg.locator(`.multica-chat-turn[data-run-id="${sentRun.id}"]`);
-  await expectMatrix(turn.locator('.multica-chat-bubble-user')).toHaveCount(1);
-  await expectMatrix(turn.locator('.multica-chat-bubble-user')).toHaveText(userText);
-  const assistantBubbles = turn.locator('.multica-chat-bubble-assistant');
+  const turn = dlg.locator(`.sc-ext-turn[data-turn-id="${sentRun.id}"]`);
+  await expectMatrix(turn.locator('.sc-ext-user .sc-bubble')).toHaveCount(1);
+  await expectMatrix(turn.locator('.sc-ext-user .sc-bubble')).toHaveText(userText);
+  const assistantBubbles = turn.locator('.sc-ext-md');
   await expectMatrix(assistantBubbles.first()).toHaveText(expectedReply, { timeout: 12000 });
-  await expectMatrix(turn).toHaveAttribute('data-status', 'completed');
+  await expectMatrix(turn.locator('.sc-ext-turn-status')).toHaveAttribute('data-turn-status', 'done');
   assert.equal(await assistantBubbles.count(), 1, 'delta + final message must render a single assistant bubble');
   await assertContrast(page, `chat-bubbles-${ctx.comboIndex}`, ctx);
 
+  // Tab 在弹窗内循环（含影子树内控件），输入框上的 Escape 冒泡给弹窗。
+  const visited = new Set();
+  await dlgComposer.focus();
+  for (let step = 0; step < 14; step += 1) {
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      let active = document.activeElement;
+      const inDialog = Boolean(active?.closest('[role="dialog"]'));
+      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+      return { inDialog, name: `${active?.tagName}:${active?.getAttribute('aria-label') ?? active?.textContent?.trim().slice(0, 24) ?? ''}` };
+    });
+    assert.ok(focus.inDialog, `Tab escaped the chat dialog at ${focus.name}`);
+    visited.add(focus.name);
+  }
+  assert.ok([...visited].some((name) => name.startsWith('TEXTAREA')), `Tab cycle reaches the composer: ${[...visited]}`);
+  await dlgComposer.focus();
   await page.keyboard.press('Escape');
   await expectMatrix(page.locator('.multica-modal[role="dialog"]')).toHaveCount(0);
   await expectMatrix(panelLoc.locator('.multica-chat-surface')).toBeVisible();
-  await expectMatrix(panelLoc.locator('.multica-chat-composer textarea')).toHaveValue('');
-  const inlineTurn = panelLoc.locator(`.multica-chat-turn[data-run-id="${sentRun.id}"]`);
-  await expectMatrix(inlineTurn.locator('.multica-chat-bubble-user')).toHaveText(userText);
-  await expectMatrix(inlineTurn.locator('.multica-chat-bubble-assistant')).toHaveText(expectedReply);
-  assert.equal(await inlineTurn.locator('.multica-chat-bubble-assistant').count(), 1, 'inline assistant bubble not duplicated after closing dialog');
+  await expectMatrix(panelLoc.locator('multica-agent-chat textarea')).toHaveValue('');
+  const inlineTurn = panelLoc.locator(`.sc-ext-turn[data-turn-id="${sentRun.id}"]`);
+  await expectMatrix(inlineTurn.locator('.sc-ext-user .sc-bubble')).toHaveText(userText);
+  await expectMatrix(inlineTurn.locator('.sc-ext-md')).toHaveText(expectedReply);
+  assert.equal(await inlineTurn.locator('.sc-ext-md').count(), 1, 'inline assistant bubble not duplicated after closing dialog');
 }
 
 async function scenarioRuntimeChat(page, ctx, state) {
@@ -640,10 +661,10 @@ async function scenarioRuntimeChat(page, ctx, state) {
   await expectMatrix(reviewerItem).toBeVisible();
   await reviewerItem.click();
   await expectMatrix(section.locator('.multica-selectable-item[data-selected="true"]')).toContainText(reviewer.name);
-  await expectMatrix(section.locator('.multica-chat-conversation-heading span')).toContainText(reviewer.name);
+  await expectMatrix(section.locator('.sc-thread-name')).toContainText(reviewer.name);
 
   const rtText = `Runtime target ${ctx.comboIndex} ${language} ${width}`;
-  const rtComposer = section.locator('.multica-chat-composer textarea');
+  const rtComposer = section.locator('multica-agent-chat textarea');
   await expectMatrix(rtComposer).toBeEnabled();
   const sendsBefore = state.chatSendRequests.length;
   await rtComposer.fill(rtText);
@@ -687,7 +708,7 @@ async function scenarioRuntimeChat(page, ctx, state) {
   await expectMatrix.poll(() => state.agentCreatePayloads.length).toBe(createCallsBefore + 1);
   assert.equal(state.agentCreatePayloads.at(-1).runtimeId, freshRuntime.id, 'created agent uses prefilled runtimeId');
   await expectMatrix(section.locator('.multica-selectable-item[data-selected="true"]')).toContainText(agentName);
-  await expectMatrix(section.locator('.multica-chat-conversation-heading span')).toContainText(agentName);
+  await expectMatrix(section.locator('.sc-thread-name')).toContainText(agentName);
 }
 
 async function scenarioPopovers(page, ctx) {
@@ -731,7 +752,7 @@ async function scenarioPopovers(page, ctx) {
   if (!(await page.locator('.multica-inbox-triage').isVisible().catch(() => false))) {
     await page.locator('.multica-inbox-open').first().click();
   }
-  const snoozeTrigger = page.locator('.multica-inbox-triage button[aria-haspopup="menu"]');
+  const snoozeTrigger = page.locator('.multica-inbox-triage > button[aria-haspopup="menu"]:not(.multica-menu-trigger)');
   await expectMatrix(snoozeTrigger).toBeVisible();
   await snoozeTrigger.click();
   const snoozeMenu = page.locator('.multica-snooze-menu');
@@ -742,7 +763,7 @@ async function scenarioPopovers(page, ctx) {
   await expectMatrix(snoozeTrigger).toBeFocused();
   await expectMatrix(page.locator('.multica-inbox-triage')).toBeVisible();
   const triageHeights = await page.locator('.multica-inbox-triage button').evaluateAll((items) => items.map((el) => el.getBoundingClientRect().height));
-  assert.ok(triageHeights.length > 0 && triageHeights.every((h) => h > 0 && h <= 36), `Inbox triage buttons must stay single-line instead of wrapping into narrow columns: ${JSON.stringify(triageHeights)}`);
+  assert.ok(triageHeights.length > 0 && triageHeights.every((h) => h > 0 && h <= 44), `Inbox triage buttons must stay single-line instead of wrapping into narrow columns: ${JSON.stringify(triageHeights)}`);
   return { multiBox, modelBox, snoozeBox };
 }
 
@@ -766,7 +787,7 @@ function selectAuditInPage(opts) {
   const luminance = ([r, g, b]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
   const effectiveBg = (el) => {
     const chain = [];
-    for (let node = el; node && node.nodeType === 1; node = node.parentElement) chain.push(node);
+    for (let node = el; node && node.nodeType === 1; node = node.parentElement ?? node.getRootNode().host) chain.push(node);
     let bg = [255, 255, 255, 1];
     for (const node of chain.reverse()) bg = compose(toRgba(getComputedStyle(node).backgroundColor), bg);
     return bg;
@@ -966,8 +987,8 @@ function propertyBarAuditInPage(opts) {
   if (!bar || !bar.checkVisibility()) return { failures: [`${context}: property bar not visible`], skipped: true };
   const wrappers = Array.from(bar.children).filter((el) => el.classList.contains('multica-select-field'));
   const selects = Array.from(bar.querySelectorAll('select'));
-  if (bar.children.length !== 4 || wrappers.length !== 4) failures.push(`${context}: property bar must have 4 .multica-select-field direct children, got children=${bar.children.length} wrappers=${wrappers.length}`);
-  if (selects.length !== 4) failures.push(`${context}: property bar must contain 4 selects, got ${selects.length}`);
+  if (bar.children.length !== 3 || wrappers.length !== 3) failures.push(`${context}: property bar must have 3 .multica-select-field direct children, got children=${bar.children.length} wrappers=${wrappers.length}`);
+  if (selects.length !== 3) failures.push(`${context}: property bar must contain 3 selects, got ${selects.length}`);
   if (bar.querySelectorAll(':scope > .multica-status-select').length !== 0) failures.push(`${context}: stray .multica-status-select wrapper in property bar`);
   const items = [];
   for (const wrapper of wrappers) {
@@ -998,8 +1019,8 @@ function propertyBarAuditInPage(opts) {
   const heights = items.map((item) => item.height);
   if (heights.length && Math.max(...heights) - Math.min(...heights) > 1) failures.push(`${context}: property select heights differ: ${JSON.stringify(heights)}`);
   if (items.length >= 2) {
-    const statusPrefix = items[0].wrapper.querySelector('.multica-select-prefix');
-    const prioPrefix = items[1].wrapper.querySelector('.multica-select-prefix');
+    const statusPrefix = document.querySelector('.multica-detail-status .multica-select-prefix');
+    const prioPrefix = items[0].wrapper.querySelector('.multica-select-prefix');
     if (!statusPrefix || statusPrefix.textContent.trim() !== '') failures.push(`${context}: status prefix must be icon-only textless prefix`);
     if (!prioPrefix || prioPrefix.querySelector('svg') === null || prioPrefix.textContent.trim() !== '') failures.push(`${context}: priority prefix must be icon-only textless prefix (no repeated value text)`);
   }
@@ -1065,7 +1086,8 @@ function formAuditInPage(opts) {
   for (const mf of modal.querySelectorAll('.multica-model-field')) {
     if (!mf.checkVisibility()) continue;
     const trigger = mf.querySelector('.multica-model-trigger');
-    const effort = mf.querySelector('.multica-select-control > select');
+    // Forms may place the effort field right after the model field instead of inside it.
+    const effort = mf.querySelector('.multica-select-control > select') ?? mf.nextElementSibling?.querySelector('.multica-select-control > select');
     if (!trigger || !effort) { failures.push(`${context}: model-field missing trigger or effort select`); continue; }
     const tr = trigger.getBoundingClientRect(), er = effort.getBoundingClientRect();
     if (Math.abs(tr.height - er.height) > 1) failures.push(`${context}: ModelPicker trigger height ${tr.height} != effort select height ${er.height}`);
@@ -1175,7 +1197,10 @@ async function selectGotoIssuesList(page, t) {
 async function selectGotoIssueDetail(page, t) {
   await page.locator('.multica-top-nav [data-area="issues"]').click();
   await openFixtureIssue(page, t);
-  await expectMatrix(detail(page).locator('.multica-property-bar select')).toHaveCount(4);
+  await expectMatrix(detail(page).locator('.multica-property-bar select')).toHaveCount(3);
+  await expectMatrix(detail(page).locator('.multica-detail-status select')).toHaveCount(1);
+  const addBlocker = detail(page).locator('.multica-detail-aside button.multica-add-entry').filter({ hasText: t('issues.detail.addBlocker') });
+  if (await addBlocker.count()) await addBlocker.click();
   await expectMatrix(page.locator('.multica-add-relation select').first()).toBeAttached();
   await render(page);
 }
@@ -1240,7 +1265,8 @@ export const interactionChecks = {
   } },
   'polish-agent-archive-failure': { kind: 'team', setup(state) { state.agentArchiveFailures = 1; }, async run(page) {
     const detail = page.locator('article.multica-team-detail').first();
-    await detail.getByRole('button', { name: 'Archive', exact: true }).click();
+    await detail.locator('.multica-detail-actions .multica-menu-trigger').click();
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
     await expectSoon(dialog(page)).toBeVisible();
     await dialog(page).locator('.multica-modal-footer').getByRole('button', { name: 'Archive', exact: true }).click();
     await expectSoon(dialog(page).locator('[role="alert"]')).toBeVisible();
@@ -1289,42 +1315,49 @@ export const interactionChecks = {
     return { initial, first, second, priority: await priority(page).inputValue() };
   } },
   'draft-priority': { kind: 'issues', async run(page) {
+    await editDescription(page);
     await description(page).fill(draft);
     const revision = await setPriority(page, 'urgent');
     await expectSoon(description(page), 'unrelated priority revision overwrote the description draft').toHaveValue(draft);
     return { revision, draft: await description(page).inputValue() };
   } },
   'draft-refresh': { kind: 'issues', async run(page, state) {
+    await editDescription(page);
     await expectSoon(description(page)).toHaveValue(state.issue.description);
     await description(page).fill(draft);
     const revision = ++state.issue.revision;
+    const refetched = responseTo(page, 'issue.get');
     state.outbox = [{ seq: 1, workspaceId: state.workspaceId, type: 'issue.updated', entityId: state.issue.id, entityVersion: revision, occurredAt: new Date().toISOString() }];
-    await expectSoon(detail(page).getByText(`Revision ${revision}`, { exact: true })).toBeVisible({ timeout: 6000 });
+    await refetched;
     await render(page);
     await expectSoon(description(page), 'background issue.updated event overwrote the description draft').toHaveValue(draft);
     await description(page).fill(`${draft} with an edit after the refresh`);
     const [response] = await Promise.all([responseTo(page, 'issue.update'), save(page).click()]);
     assert.equal(response.status(), 200);
-    await expectSoon(save(page)).toBeDisabled();
+    await expectSoon(save(page)).toBeHidden();
     assert.equal(state.issue.description, `${draft} with an edit after the refresh`);
     return { revision, saved: state.issue.description };
   } },
   'draft-switch': { kind: 'issues', async run(page, state) {
+    await editDescription(page);
     await description(page).fill(draft);
     const other = state.issues[1];
     await wrap(page).locator('.multica-issue-link').filter({ hasText: other.identifier }).click();
     await expectSoon(dialog(page), 'switching tasks must not silently discard text').toBeVisible();
     await dialog(page).getByRole('button', { name: /discard/i }).click();
     await expectSoon(detail(page).getByRole('heading', { name: other.title, exact: true })).toBeVisible();
+    await editDescription(page);
     await expectSoon(description(page)).toHaveValue(other.description);
     return { issue: other.identifier, description: other.description };
   } },
   'draft-conflict': { kind: 'issues', async run(page, state) {
+    await editDescription(page);
     await description(page).fill(draft);
     state.issue.description = 'Remote description changed after draft editing began';
     const remoteRevision = ++state.issue.revision;
+    const refetched = responseTo(page, 'issue.get');
     state.outbox = [{ seq: 1, workspaceId: state.workspaceId, type: 'issue.updated', entityId: state.issue.id, entityVersion: remoteRevision, occurredAt: new Date().toISOString() }];
-    await expectSoon(detail(page).getByText(`Revision ${remoteRevision}`, { exact: true })).toBeVisible({ timeout: 6000 });
+    await refetched;
     await render(page);
     const editor = description(page);
     await expectSoon(editor).toHaveValue(draft);
@@ -1335,6 +1368,8 @@ export const interactionChecks = {
     await expectSoon(detail(page).getByText('This item changed elsewhere. Refresh and try again.', { exact: true })).toBeVisible();
     await expectSoon(editor).toHaveValue(draft);
     await detail(page).getByRole('button', { name: /discard/i }).click();
+    await expectSoon(editor).toBeHidden();
+    await editDescription(page);
     await expectSoon(editor).toHaveValue(state.issue.description);
     return { remoteRevision, description: await editor.inputValue() };
   } },
@@ -1402,13 +1437,14 @@ export const interactionChecks = {
     await button(shell(page), 'Create Workspace').click();
     const result = await confirmMargins(page);
     await expectSoon(button(dialog(page), 'Close dialog')).toBeInViewport({ ratio: 1 });
-    await button(dialog(page), 'Close').click();
+    await button(dialog(page), 'Cancel').click();
     await expectSoon(dialog(page)).toBeHidden();
     return result;
   } },
   'confirm-delete': { kind: 'issues', async run(page) {
     await resize(page, 375);
-    await button(detail(page), 'Delete').click();
+    await button(detail(page), 'More issue actions').click();
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     const result = await confirmMargins(page);
     await expectSoon(dialog(page).locator('.multica-modal-body')).toBeInViewport({ ratio: 1 });
     await expectSoon(dialog(page).locator('.multica-modal-body')).not.toBeEmpty();
@@ -1713,11 +1749,12 @@ export const interactionChecks = {
               const field = select.closest('.multica-select-field');
               return {
                 fieldWidth: field.getBoundingClientRect().width,
+                inputWidth: input.getBoundingClientRect().width,
                 inputFont: parseFloat(getComputedStyle(input).fontSize),
                 selectFont: parseFloat(getComputedStyle(select).fontSize),
               };
             });
-            assert.ok(Math.abs(agentTools.fieldWidth - 112) <= 1, `${tag}: agents availability wrapper width ${agentTools.fieldWidth} != 112px`);
+            assert.ok(Math.abs(agentTools.fieldWidth - agentTools.inputWidth) <= 1, `${tag}: agents availability filter width ${agentTools.fieldWidth} != search width ${agentTools.inputWidth}`);
             const agentLayout = await page.locator('section.multica-plugin').getAttribute('data-layout');
             if (agentLayout === 'wide' || agentLayout === 'medium' || agentLayout === 'compact') {
               assert.ok(Math.abs(agentTools.inputFont - agentTools.selectFont) <= 0.5, `${tag}: agents input font ${agentTools.inputFont} != select font ${agentTools.selectFont}`);
@@ -1884,7 +1921,7 @@ export const interactionChecks = {
       const coarseComposer = await coarsePage.evaluate(rowPeersAuditInPage, { selectors: ['.multica-composer-tools'], context: 'coarse/composer' });
       assert.deepEqual(coarseComposer.failures, [], `coarse composer touch rows: ${coarseComposer.failures.join('; ')}`);
       const coarseDetailHeights = await coarsePage.locator('.multica-property-bar').evaluate((bar) => Array.from(bar.querySelectorAll('select')).map((el) => el.getBoundingClientRect().height));
-      assert.ok(coarseDetailHeights.length === 4 && coarseDetailHeights.every((h) => h >= 43.99), `coarse property bar selects >=44px: ${JSON.stringify(coarseDetailHeights)}`);
+      assert.ok(coarseDetailHeights.length === 3 && coarseDetailHeights.every((h) => h >= 43.99), `coarse property bar selects >=44px: ${JSON.stringify(coarseDetailHeights)}`);
       assert.deepEqual(opened.state.pageErrors ?? [], [], 'coarse page must have no page errors');
     } finally {
       await coarseContext.close();

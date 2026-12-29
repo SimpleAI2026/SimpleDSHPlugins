@@ -22,7 +22,9 @@ const ALLOWED_ATTRS = [
   'stroke-linecap', 'stroke-linejoin', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
   'cx', 'cy', 'r', 'rx', 'ry', 'points', 'transform', 'opacity', 'fill-opacity',
   'stroke-opacity', 'font-size', 'font-family', 'font-weight', 'text-anchor',
-  'dominant-baseline', 'marker-end', 'marker-start', 'aria-hidden', 'role', 'focusable',
+  'dominant-baseline', 'marker-end', 'marker-start', 'marker-mid', 'aria-hidden', 'role', 'focusable',
+  // 箭头尺寸与文字定位所需的几何属性
+  'markerwidth', 'markerheight', 'markerunits', 'refx', 'refy', 'orient', 'dx', 'dy', 'preserveaspectratio',
 ];
 
 const ALLOWED_CSS_PROPERTIES = new Set([

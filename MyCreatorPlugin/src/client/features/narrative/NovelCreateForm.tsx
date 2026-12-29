@@ -2,33 +2,46 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import type { NovelTemplateOption } from '../../../shared/novel-template.ts';
 import { DirectoryPickerDialog, InlineDirectoryPicker } from '../media/DirectoryPickerDialog.tsx';
 import { NovelLibraryDialog } from './NovelLibraryDialog.tsx';
-import { errorMessage, newNovelId, type NovelLibraryBridge, type NovelWorkCard } from './novel-library-model.ts';
+import { PendingCreationsList } from './NovelPendingList.tsx';
+import {
+  errorMessage, isNovelPendingItem, newNovelId, type NovelLibraryBridge, type NovelPendingItem, type NovelWorkCard,
+} from './novel-library-model.ts';
 import { finishNovelCreateReceipt, getNovelCreateReceipt } from './novel-create-receipt.ts';
 import { isTemplateWork } from './novel-template-launch-model.ts';
 
-type Props = NovelLibraryBridge & { attempts: Map<string, string> } & (
+type Props = NovelLibraryBridge & { attempts: Map<string, string>; pendingItems?: NovelPendingItem[] } & (
   | { mode: 'blank'; onClose: () => void; onCreated: () => void }
   | { mode: 'template'; template: NovelTemplateOption; pending: boolean; onRecheck: () => void; onCreated: (work: NovelWorkCard) => void }
 );
+
+type PathCheck = { status: 'idle' | 'checking' | 'valid' | 'invalid'; code?: string; conflictKind?: string; message?: string };
 
 export function NovelCreateForm(props: Props) {
   const { t, call, attempts } = props;
   const inline = props.mode === 'template';
   const template = inline ? props.template : undefined;
   const pending = inline && props.pending;
-  const [title, setTitle] = useState('');
-  const [path, setPath] = useState('');
+  const targetPending = pending ? props.pendingItems?.[0] : undefined;
+  const [title, setTitle] = useState(() => targetPending?.title ?? '');
+  const [path, setPath] = useState(() => targetPending?.path ?? '');
+  const [pathCheck, setPathCheck] = useState<PathCheck>({ status: 'idle' });
+  const [blankPending, setBlankPending] = useState<NovelPendingItem[]>([]);
   const [browse, setBrowse] = useState(false);
   const [picking, setPicking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [canRecheck, setCanRecheck] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const pickingRequest = useRef<AbortController | null>(null);
   const browseRequest = useRef<AbortController | null>(null);
   const browseOpen = useRef(false);
   const restorePicker = useRef<'browse' | 'native' | null>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
+  const discardWriting = useRef(false);
+  const validateSeq = useRef(0);
+  const validateAbort = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const setupHeading = useId();
 
@@ -39,8 +52,20 @@ export function NovelCreateForm(props: Props) {
       browseOpen.current = false;
       pickingRequest.current?.abort();
       browseRequest.current?.abort();
+      validateSeq.current++;
+      validateAbort.current?.abort();
     };
   }, []);
+
+  useEffect(() => {
+    if (props.mode !== 'blank') return undefined;
+    const controller = new AbortController();
+    void call('novel_library_pending', undefined, controller.signal).then((response) => {
+      if (controller.signal.aborted || !mounted.current || !Array.isArray(response?.pending)) return;
+      setBlankPending((response.pending as unknown[]).filter(isNovelPendingItem));
+    }).catch(() => { /* Optional cleanup list must never block creating a novel. */ });
+    return () => controller.abort();
+  }, [call, props.mode]);
 
   useEffect(() => {
     if (browse || picking || !restorePicker.current) return;
@@ -51,8 +76,44 @@ export function NovelCreateForm(props: Props) {
     if (from === 'browse' || !active || active === document.body || active === pickerButton.current) pickerButton.current?.focus();
   }, [browse, picking]);
 
+  const runPreflight = async (targetPath: string, extraNovelId?: string): Promise<{ valid: boolean; canonicalPath?: string; message?: string; aborted?: boolean }> => {
+    const id = ++validateSeq.current;
+    validateAbort.current?.abort();
+    const controller = new AbortController();
+    validateAbort.current = controller;
+    if (mounted.current) setPathCheck({ status: 'checking' });
+    try {
+      const result = await call('novel_library_validate_directory', {
+        path: targetPath,
+        ...(extraNovelId ? { novelId: extraNovelId } : {}),
+      }, controller.signal);
+      if (id !== validateSeq.current || controller.signal.aborted || !mounted.current) return { valid: false, aborted: true };
+      if (result?.valid === true) {
+        const canonicalPath = typeof result.canonicalPath === 'string' && result.canonicalPath ? result.canonicalPath : targetPath;
+        setPathCheck({ status: 'valid' });
+        return { valid: true, canonicalPath };
+      }
+      const message = typeof result?.message === 'string' && result.message ? result.message : t('novelLibraryCreateFailed');
+      const code = typeof result?.code === 'string' ? result.code : undefined;
+      const conflictKind = typeof result?.conflictKind === 'string' ? result.conflictKind : undefined;
+      setPathCheck({ status: 'invalid', code, conflictKind, message });
+      return { valid: false, message };
+    } catch (cause) {
+      if (id !== validateSeq.current || controller.signal.aborted || !mounted.current
+          || (cause as { name?: string } | null)?.name === 'AbortError') return { valid: false, aborted: true };
+      const message = errorMessage(cause, t('novelLibraryCreateFailed'));
+      setPathCheck({ status: 'invalid', message });
+      return { valid: false, message };
+    }
+  };
+
+  const resumeKey = targetPending ? `${targetPending.novelId}:${targetPending.path}:${targetPending.title}` : '';
+  useEffect(() => {
+    if (targetPending) void runPreflight(targetPending.path, targetPending.novelId);
+  }, [resumeKey]);
+
   const pick = async () => {
-    if (pickingRequest.current || submittingRef.current) return;
+    if (pickingRequest.current || submittingRef.current || discarding) return;
     const controller = new AbortController();
     pickingRequest.current = controller;
     let restoreNative = document.activeElement === pickerButton.current || document.activeElement === document.body;
@@ -65,8 +126,10 @@ export function NovelCreateForm(props: Props) {
         restoreNative = false;
         browseOpen.current = true;
         setBrowse(true);
-      } else if (result?.kind === 'native' && typeof result.path === 'string' && result.path) setPath(result.path);
-      else throw new Error(t('directoryPickerUnavailable'));
+      } else if (result?.kind === 'native' && typeof result.path === 'string' && result.path) {
+        setPath(result.path);
+        await runPreflight(result.path);
+      } else throw new Error(t('directoryPickerUnavailable'));
     } catch (cause) {
       if (!controller.signal.aborted) setError(errorMessage(cause, t('directoryPickerUnavailable')));
     } finally {
@@ -86,13 +149,29 @@ export function NovelCreateForm(props: Props) {
     setBrowse(false);
   };
 
-  const callBrowse = useCallback<NovelLibraryBridge['call']>((action, payload) => {
+  const callBrowse = useCallback<NovelLibraryBridge['call']>((action, payload, externalSignal) => {
     if (!browseOpen.current) return Promise.reject(new DOMException('Directory picker closed', 'AbortError'));
-    if (action !== 'list_output_directory') return call(action, payload);
-    browseRequest.current?.abort();
-    const controller = new AbortController();
-    browseRequest.current = controller;
-    return call(action, payload, controller.signal);
+    const forwardTo = (controller: AbortController) => {
+      const forward = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener('abort', forward, { once: true });
+      }
+      return () => externalSignal?.removeEventListener('abort', forward);
+    };
+    if (action === 'list_output_directory') {
+      browseRequest.current?.abort();
+      const controller = new AbortController();
+      browseRequest.current = controller;
+      const disposeForward = forwardTo(controller);
+      return call(action, payload, controller.signal).finally(() => {
+        disposeForward();
+        if (browseRequest.current === controller) browseRequest.current = null;
+      });
+    }
+    const local = new AbortController();
+    const disposeForward = forwardTo(local);
+    return call(action, payload, local.signal).finally(disposeForward);
   }, [call]);
   const browseT = useCallback((key: string) => t(
     key === 'chooseSaveDirectory' ? 'novelLibraryChooseFolder'
@@ -104,7 +183,7 @@ export function NovelCreateForm(props: Props) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
-    if (!trimmedTitle || !path || browseOpen.current || pickingRequest.current || submittingRef.current) return;
+    if (!trimmedTitle || !path || browseOpen.current || pickingRequest.current || submittingRef.current || discarding || pathCheck.status !== 'valid') return;
     submittingRef.current = true;
     setSubmitting(true);
     setError('');
@@ -140,6 +219,45 @@ export function NovelCreateForm(props: Props) {
     }
   };
 
+  const useOriginal = () => {
+    if (!targetPending || submitting || discarding) return;
+    setTitle(targetPending.title);
+    setPath(targetPending.path);
+    setError('');
+    void runPreflight(targetPending.path, targetPending.novelId);
+  };
+
+  const discardAndRestart = async () => {
+    if (!targetPending || discarding || discardWriting.current || props.mode !== 'template') return;
+    discardWriting.current = true;
+    setDiscarding(true);
+    setError('');
+    try {
+      const result = await call('novel_library_discard_pending', { novelId: targetPending.novelId, confirm: true });
+      if (result?.novelId !== targetPending.novelId) throw new Error(t('novelPendingDiscardFailed'));
+      if (mounted.current) {
+        setConfirmRestart(false);
+        props.onRecheck();
+      }
+    } catch (cause) {
+      if (mounted.current) setError(errorMessage(cause, t('novelPendingDiscardFailed')));
+    } finally {
+      discardWriting.current = false;
+      if (mounted.current) setDiscarding(false);
+    }
+  };
+
+  if (pending && props.mode === 'template' && props.pendingItems !== undefined && !targetPending) {
+    return (
+      <div className="mc-novel-create-inline">
+        <p className="mc-meta">{t('novelTemplateRetryOriginal')}</p>
+        <div className="mc-row">
+          <button type="button" className="mc-btn" onClick={props.onRecheck}>{t('retry')}</button>
+        </div>
+      </div>
+    );
+  }
+
   const form = (
     <form aria-labelledby={inline ? setupHeading : undefined} inert={(inline && browse) || undefined} onSubmit={(event) => void submit(event)}>
       <div className={inline ? 'mc-novel-create-fields' : 'mc-modal-body'}>
@@ -148,22 +266,56 @@ export function NovelCreateForm(props: Props) {
         <label className="mc-novel-library-field">
           <span>{t('novelLibraryBookTitle')}</span>
           <input className="mc-input wide" value={title} onChange={(event) => setTitle(event.currentTarget.value)}
-            placeholder={t('novelLibraryTitlePlaceholder')} required disabled={submitting} />
+            placeholder={t('novelLibraryTitlePlaceholder')} required readOnly={Boolean(pending)} disabled={submitting || discarding} />
         </label>
         <div className="mc-novel-library-field">
           <span>{t('novelLibraryFolder')}</span>
           {path ? <output className="mc-novel-library-path">{path}</output> : !pending ? <span className="mc-meta">{t('novelLibraryEmptyFolder')}</span> : null}
-          <button type="button" className="mc-btn" ref={pickerButton} onClick={() => void pick()} disabled={picking || browse || submitting} aria-busy={picking}>
-            {picking ? t('novelLibraryPicking') : t('novelLibraryChooseFolder')}
-          </button>
+          {pending ? null : (
+            <button type="button" className="mc-btn" ref={pickerButton} onClick={() => void pick()} disabled={picking || browse || submitting || discarding} aria-busy={picking}>
+              {picking ? t('novelLibraryPicking') : t('novelLibraryChooseFolder')}
+            </button>
+          )}
+          {pathCheck.status === 'checking' ? <span className="mc-meta" role="status">{t('novelLibraryFolderChecking')}</span> : null}
         </div>
+        {pathCheck.status === 'invalid' && pathCheck.message && pathCheck.message !== error ? (
+          <div role="alert" className="mc-notice error">
+            <span>{pathCheck.message}</span>
+            {pathCheck.conflictKind === 'pending' ? <span>{` ${t('novelDirectoryPendingHint')}`}</span> : null}
+          </div>
+        ) : null}
         {!pending && (inline || path) ? <p className="mc-notice">{t('novelLibraryFolderUse')}</p> : null}
         {error ? <div role="alert" className="mc-notice error">{error}</div> : null}
+        {inline && pending && targetPending ? (
+          confirmRestart ? (
+            <div className="mc-novel-restart-confirm">
+              <span className="mc-meta">{t('novelPendingHint')}</span>
+              <button type="button" className="mc-btn danger" disabled={discarding || submitting} aria-busy={discarding} onClick={() => void discardAndRestart()}>
+                {discarding ? t('novelLibraryDeleting') : t('novelPendingConfirmDiscard')}
+              </button>
+              <button type="button" className="mc-btn" disabled={discarding} onClick={() => setConfirmRestart(false)}>{t('cancel')}</button>
+            </div>
+          ) : (
+            <div className="mc-row">
+              <button type="button" className="mc-btn" onClick={useOriginal} disabled={submitting || discarding}>{t('novelTemplateUseOriginal')}</button>
+              <button type="button" className="mc-btn" onClick={() => { setConfirmRestart(true); setError(''); }} disabled={submitting || discarding}>
+                {t('novelTemplateDiscardAndRestart')}
+              </button>
+            </div>
+          )
+        ) : null}
+        {!inline && blankPending.length > 0 ? (
+          <PendingCreationsList t={t} call={call} items={blankPending} onDiscarded={(novelId) => {
+            setBlankPending((current) => current.filter((item) => item.novelId !== novelId));
+            setError('');
+            if (path) void runPreflight(path);
+          }} />
+        ) : null}
       </div>
       <div className={inline ? 'mc-row' : 'mc-modal-foot mc-novel-library-dialog-actions'}>
-        {!inline ? <button type="button" className="mc-btn" onClick={props.onClose} disabled={submitting}>{t('cancel')}</button> : null}
-        {inline && (canRecheck || pending) ? <button type="button" className="mc-btn" onClick={props.onRecheck} disabled={browse || submitting || picking}>{t('retry')}</button> : null}
-        <button type="submit" className="mc-btn primary" disabled={!title.trim() || !path || browse || submitting || picking} aria-busy={submitting}>
+        {!inline ? <button type="button" className="mc-btn" onClick={props.onClose} disabled={submitting || discarding}>{t('cancel')}</button> : null}
+        {inline && (canRecheck || (pending && !targetPending)) ? <button type="button" className="mc-btn" onClick={props.onRecheck} disabled={browse || submitting || picking || discarding}>{t('retry')}</button> : null}
+        <button type="submit" className="mc-btn primary" disabled={!title.trim() || !path || browse || submitting || picking || discarding || pathCheck.status !== 'valid'} aria-busy={submitting}>
           {submitting ? t('novelLibraryCreating') : t('novelLibraryConfirmCreate')}
         </button>
       </div>
@@ -174,8 +326,13 @@ export function NovelCreateForm(props: Props) {
     <>
       {inline ? <div className="mc-novel-create-inline">{form}</div>
         : <NovelLibraryDialog dismissOnBackdrop={false} title={t('novelLibraryCreate')} closeLabel={t('close')} onClose={props.onClose} busy={submitting} inert={browse}>{form}</NovelLibraryDialog>}
-      {browse ? <Picker t={browseT} call={callBrowse} onClose={closeBrowse} onSelect={async (selected) => {
-        setPath(selected);
+      {browse ? <Picker t={browseT} call={callBrowse} initialPath={path || undefined} hideHidden onClose={closeBrowse} onSelect={async (selected) => {
+        const check = await runPreflight(selected);
+        if (!check.valid) {
+          if (check.aborted) throw new DOMException('Folder check aborted', 'AbortError');
+          throw new Error(check.message || t('novelLibraryCreateFailed'));
+        }
+        setPath(check.canonicalPath || selected);
         closeBrowse();
       }} /> : null}
     </>

@@ -1,40 +1,40 @@
 import type { Context } from '@deepseek-ai/cordis';
+import type { DomainFacility } from '@deepseek-ai/dsh-storage-domain';
 import { Config, normalizeConfig, type KnowledgeNotesConfig } from './config.ts';
 import { registerKnowledgeRoutes } from './routes.ts';
 import { KnowledgeService, type DirectoryPickerLike } from './service.ts';
-import { VaultStore, type StorageDomainService } from './storage.ts';
+import { VaultStore } from './storage.ts';
 import { registerKnowledgeTools } from './tools.ts';
 import type { DshFsLike } from './vault-fs.ts';
 
 export { Config } from './config.ts';
 export const name = 'knowledge-notes';
-export const inject = ['tools'];
+export const inject = ['tools', 'storageDomain'];
 
 export function apply(ctx: Context, rawConfig?: Partial<KnowledgeNotesConfig>): void {
   const config = normalizeConfig(rawConfig);
-  const dshStorage = (ctx as unknown as { storageDomain?: StorageDomainService }).storageDomain;
-  const dshFs = (ctx as unknown as { fs?: DshFsLike }).fs;
-  const directoryPicker = (ctx as unknown as { directoryPicker?: DirectoryPickerLike }).directoryPicker;
-
-  const store = new VaultStore({ service: dshStorage, memoryFallback: true });
+  const store = new VaultStore((ctx as unknown as { storageDomain: DomainFacility }).storageDomain);
+  // fs 与 directoryPicker 是可选能力：用 ctx.get 在使用时读取，不声明为启动依赖。
+  const optional = <T>(key: string) => (ctx as unknown as { get(k: string): unknown }).get(key) as T | undefined;
   const service = new KnowledgeService({
     config,
     store,
-    dshFs,
-    directoryPicker,
+    getFs: () => optional<DshFsLike>('fs'),
+    getDirectoryPicker: () => optional<DirectoryPickerLike>('directoryPicker'),
   });
 
-  void service.init().catch(() => {
-    // Runtime storage unavailability is surfaced cleanly on API calls
+  void service.ready().catch(() => {
+    // 失败原因在每次接口调用时返回给面板
   });
 
   const routes = registerKnowledgeRoutes(ctx, service);
   const disposeTools = registerKnowledgeTools(ctx, service);
 
-  ctx.effect(() => () => {
+  ctx.effect(() => async () => {
     disposeTools();
-    void routes.dispose();
-    void service.dispose();
+    await routes.dispose();
+    // 等领域关闭完成，避免热重载时同名领域仍处于打开状态。
+    await service.dispose();
   });
 }
 

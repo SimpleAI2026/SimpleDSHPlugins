@@ -1,8 +1,78 @@
 # MulticaPlugin
 
-MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.11.0`）是面向 DeepSeek Harness 的 Multica 核心工作台移植：Workspace、Issue（界面术语“任务”）、Inbox（“收件箱”）、Team，以及 Claude Code、Codex、Antigravity（`agy`）、Kimi（ACP）和 DeepSeek Harness（`dsh --profile multica`）五种受管 Runtime。
+MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.13.0`）是面向 DeepSeek Harness 的 Multica 核心工作台移植：Workspace、Issue（界面术语“任务”）、Inbox（“收件箱”）、Team，以及 Claude Code、Codex、Antigravity（`agy`）、Kimi（ACP）和 DeepSeek Harness（`dsh --profile multica`）五种受管 Runtime。
 
 > 当前处于实施结果审查前阶段。功能支持和验收状态以本文 Provider 实测矩阵和 OpenSpec `tasks.md` 勾选状态为准；未执行的真实外部模型 smoke 一律标为 `not-tested`，不以 fake 闭环替代真实 smoke 结论。
+
+## 0.13.0 版本说明（0.x MINOR）
+
+### 行为变化：后续运行沿用上次的工作目录
+
+- worktree 模式下，同一任务、同一智能体、同一源仓库的后续运行（手动重试、自动重试、追加要求、要求修改、再次执行、提及唤起）默认在上一次的受管 worktree 与分支里继续，未提交的改动和新文件都保留。旧版本以上一个 worktree 的 HEAD 另开目录，未提交的改动会丢。
+- 其他智能体与小队委派成员使用各自的目录。原目录执行方式不变。
+- 重试和“立即执行”旁可勾选**从头开始**：基于源仓库已提交内容新建目录，旧目录保留。它与“全新会话重试”互相独立。
+- 应沿用的目录丢失时运行以 `workdir_missing` 失败，不会悄悄新建空目录。
+- 共用目录的运行一次只执行一个，排队时界面写明原因；上一个进程未确认退出时保持排队，可从头开始绕过。
+
+### 审查闭环
+
+- **查看改动**：待审任务详情和运行记录里可打开改动文件列表与逐文件 diff，范围是相对该工作目录首次基线的累计改动（含已提交、未提交、未跟踪）。上限 500 个文件、单文件 256 KiB 或 2000 行；原目录执行和已删除的目录无法查看。
+- **通过 / 要求修改**：“通过”只把任务标为完成，不合并、不推送、不删目录。“要求修改”写一条任务评论，以同一智能体、会话和目录排入后续运行并把任务置回进行中；会话无法续接时会提示改用新会话。批注点在 diff 行上，攒成一批一次发送，发送前只保存在内存里，刷新页面即丢失。
+- **追加要求**：运行记录里可“排到下一轮”；支持且正在运行时另有“立即引导”。排队项可撤回；来源运行最终失败或取消时不会自动执行，可“重新发送”。
+- **再次执行**：“立即执行”会附带上一次成功交付之后你发表的评论（最多约 8000 字，超出保留最新）。
+- 改动读取只认源仓库里登记的 worktree git 目录，并关闭外部 diff、textconv 和 fsmonitor；被改写过 `.git` 指针的目录按不可读处理。仓库自身配置的 clean/smudge filter（如 Git LFS）照常运行。
+- 模型工具与 Bridge 协议没有新增动作；`multica_run steer` 生成的后续运行触发类型由 `comment` 改为 `follow_up`。
+- 验收：`npm run test:e2e:review`（真实 DSH Web + Chrome + 假 Claude CLI，不调用模型）。
+
+### 找到需要处理的工作
+
+- 任务列表默认分为“需要你”（待审、阻塞、最近一次运行失败且未完结）、“进行中”（有排队或运行中的运行）、“其他”和默认折叠的“已完结”。分组与计数覆盖全部匹配任务，不只当前页；可关闭分组，按工作区记忆。
+- 列表行在运行中显示耗时和最近一次工具调用，完成后显示改动文件数与增删行。
+- 顶栏的运行时状态同时显示运行中与排队数量，展开可打开任务、查看记录或停止运行。
+- `⌘K` / `Ctrl+K` 快速打开任务、智能体、小队和页面，`C` 新建任务。只在焦点位于工作台内时生效，输入框、下拉、菜单和弹窗里不触发，输入法组合期间忽略。
+
+### 评论唤起负责人
+
+- 负责人是智能体且评论没有提及任何智能体时，评论框提供“唤起”开关，**默认关闭**（回复智能体评论时同样关闭）。提及智能体照旧唤起。
+- 打开开关提交后排入一次运行（触发类型 `comment_wake`），沿用同一工作目录和会话；智能体正忙时排在当前运行之后。**待审任务会回到进行中。**
+- 任务已完结或阻塞、负责人已归档时评论照常保存并说明原因；需要自主写入或原目录授权时先弹确认框。
+- 提及智能体时，若任务已完结或阻塞会在提交前说明不会启动运行；该智能体已在运行时会提示评论未送入那次运行。
+
+### 任务详情与操作收敛
+
+- 详情页按处理顺序排列：标题与状态、审查与执行日志、描述、活动与评论；属性、子任务、阻塞、附件和订阅在宽屏进右侧栏。
+- 描述默认只读，点“编辑”后修改；界面不再显示内部修订号。
+- **位置变化**：删除任务、智能体的复制与归档、收件箱的批量操作与通知设置移入“更多”菜单。
+
+### 工作目录清理
+
+- 团队 → 运行时页的“工作目录”列出插件管理的 worktree：任务、智能体、分支、大小、最后使用时间和是否有未提交改动。大小在限时内统计不完时显示为未知。
+- 删除需确认；有未提交改动或无法判断时需明确选择丢弃。正被排队或运行中的运行使用、或上一个进程未确认退出的目录不能删。只能删本工作区记录过、且位于插件受管根下的目录；分支和运行记录保留。
+- 删除后该任务的下一次运行需要勾选“从头开始”；删除对话用过的目录后，该对话无法继续，需开始新对话。
+- 子模块里有内容、或索引里有 `assume-unchanged` / `skip-worktree` 标记时，状态显示为“改动无法确定”，需明确选择丢弃才能删除。
+
+### 多个 DSH 实例
+
+- 运行记录认领它的 Host 进程。启动恢复和周期复查（15 秒）只结算归属进程已确认退出的运行，第二个实例启动不再把第一个实例正在执行的运行判为失败。
+- 停止另一个实例的运行会返回 `run_owned_elsewhere`。并发上限仍按共享数据库里的活跃运行计数。
+- **升级时请先退出所有加载本插件的 DSH**：旧版本认领的运行没有归属记录，会在新版本启动时按旧规则结算。
+
+### 数据与回滚
+
+- 迁移 `0007_run_continuity.sql` 只新增列和一张 `host_instances` 表，升级前自动备份数据库；旧 worktree 记录的源仓库在启动时回填，链路不完整的保持为空。
+- 回滚到旧版本前先停止所有运行、取消排队的追加要求。回滚后后续运行恢复为每次新建目录。
+
+## 0.12.0 版本说明（0.x MINOR）
+
+- 团队「智能体 / 运行时」详情与对话弹窗的对话界面改由 SimpleChat 呈现（仓库 `libs/simplechat/` 的 vendor 构建，以自有标签 `multica-agent-chat` 注册）。对话仍由本机智能体经 Host 执行，不需要也不展示 Base URL、API Key、Model 等配置；`chat.*` 接口、数据库与模型工具不变。
+- 界面变化：最近会话从浮层改为面板内的会话抽屉；「新对话」「最近会话」为图标按钮；面板标题显示当前会话标题。
+- 智能体回复中的远程图片不会自动加载，图片语法按文字显示（旧版显示 alt 文字）。
+- 弹窗的 Tab 循环现在能进入 Shadow DOM 内的控件（公共库 `libs/ui/focus.ts`）。
+
+## 0.11.1 版本说明（PATCH）
+
+- 弹窗焦点、按钮、下拉、分段控件、提示条、空状态与样式注入改用仓库公共代码 `libs/`，外观与功能不变。
+- 弹窗在输入法组合中按 Escape 不再关闭。
 
 ## 0.11.0 版本说明（0.x MINOR）
 
@@ -35,7 +105,7 @@ MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.11.0`）是面向 
 
 - Bundle 干净安装到全新 `multica-dev` profile（独立临时 `DSH_HOME`）、主面板与 DSH 侧栏入口、返回对话、Host 重启和应用重启恢复。
 - 顶部一级导航（`收件箱 / 任务 / 团队`，英文 `Inbox / Issues / Team`）取代插件内部一级侧栏；顶栏以 Workspace 下拉与新建入口、Runtime 状态、三态语言选择和“返回 DSH 对话”为主，不显示重复的品牌标题、图标或“关于”入口。DSH 侧栏保留 Multica 产品入口，版权/归属信息常驻显示在「团队 → 成员」页面底部。全局 footer 已移除。1280px 单行、窄屏换行、375px 单列布局无页面横向溢出。
-- MyCreator 风格三层设计令牌（`--dsw-alias-*`（含 fallback）→ `--multica-*` → 组件令牌）与共享 Button、Select、Badge、Notice、EmptyState、Modal、SVG 图标状态；样式集中注入 `src/client/styles.css`，Select 支持 compact 密度和错误关联，Modal 统一 body/footer、busy 关闭门禁、嵌套 Escape 与焦点归还。深浅主题切换即时生效（桌面实测插件背景 `rgb(255,255,255)` ↔ `rgb(21,21,23)`）。
+- MyCreator 风格三层设计令牌（`--dsw-alias-*`（含 fallback）→ `--multica-*` → 组件令牌）与共享 Button、Select、Badge、Notice、EmptyState、Modal、SVG 图标状态；样式按区域放在 `src/client/styles/*.css`，构建时按文件名顺序拼接注入，Select 支持 compact 密度和错误关联，Modal 统一 body/footer、busy 关闭门禁、嵌套 Escape 与焦点归还。深浅主题切换即时生效（桌面实测插件背景 `rgb(255,255,255)` ↔ `rgb(21,21,23)`）。
 - 默认 Workspace、本地 owner、独立计数器、切换与偏好隔离；Issue 创建、列表/看板、组合过滤、详情属性、Markdown 描述/评论/回复、父子关系、blocker、附件和确认删除。任务列表的可用面板宽度达到 720px 时展示“标题 / 状态 / 优先级 / 负责人 / 最新运行”五列表格；不足 720px 时展示可换行的紧凑行，仍可改状态、打开任务或最新运行，无需横向滚动。latestRun 由当前页 Issue IDs 的批量 SQL 投影提供，旧 DTO 缺少字段时明确显示状态未知而非“从未运行”。
 - 创建与分派完整消费 `IssueMutationResult.runOutcome`：未分配、queued、coalesced、blocked/unavailable 及 reason 均有可见反馈；连续创建保留上一条 identifier/runId，手动执行使用当前标题与描述，权限确认通过统一 Modal，重复分派直接打开既有 Run。
 - Inbox 按 Issue 聚合、打开即读、归档/恢复、Snooze/恢复、批量操作、撤销、通知偏好与键盘 triage；基于 `nextCursor` 的加载更多支持 50+ 项跨页连续选择、后续页失败重试和事件刷新去重。通知偏好在统一 Modal 内提供加载/保存错误与逐项回滚重试；“完成并归档”由 Host 在单事务内更新 Issue 与通知，并通过 `issue_done_archive` undo 联合恢复，revision 冲突不会覆盖后续独立修改。活动流类型标签已本地化（如“分派运行 / Run queued”、“状态变更 / Status changed”）。
@@ -65,7 +135,7 @@ MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.11.0`）是面向 
   - Props（全部向后兼容）：`label?: ReactNode`、`hideLabel?: boolean`、`options?: SelectOption[]`、`hint?: ReactNode`、`error?: ReactNode`、`children?: ReactNode`、`density?: 'default' | 'compact'`（默认 `'default'`）、`fieldClassName?: string`（加到外层 `<div>`，供容器宽度或 grid 占位使用）、`prefix?: ReactNode`（渲染在 `.multica-select-prefix[aria-hidden="true"]` 内，作框内左侧装饰图标，仅放图标如 `StatusGlyph` 或 `<PriorityIndicator showLabel={false} />`，避免与框内文字重复表达同一值；传入时给 `<select>` 加 `multica-select-has-prefix` 预留左 padding）。`className` **仍合并到 `<select>` 元素上**（而非外层 `<div>`），以保持 `.multica-workspace`、`.multica-language-select` 等测试与脚本定位兼容；其余原生 `SelectHTMLAttributes`（含 `required`）原样透传到 `<select>`，label 不单独加 `*` 星号（与 `TextField` 一致）。不新增平行 `size` prop，密度单轨使用 `density`。
   - 高度与字号档位（由 `height` + `padding-block: 0` 精确达成，不靠 `min-height` 压行高）：桌面非粗指针下 `default` 为 **32px**（`--multica-control-h`，padding `0 32px 0 12px`）、`compact` 为 **28px**（`--multica-control-h-sm`，padding `0 28px 0 8px`），两档文字均为 **14px**（`--multica-text-sm`，compact 通过高度与水平内边距区分，不缩成 12px）；带 `prefix` 时左 padding 为 `32px`（compact 为 `28px`）。`narrow`/`compact` 布局下各档统一 **40px** 高、**16px** 文字（`--multica-text-base`，与 compact 文本输入一致以避免聚焦缩放）；`@media (pointer: coarse)` 下所有档位 `height`/`min-height` 均为 `--multica-control-h-touch`（**≥44px**）。
   - 状态、配色与场景分工：颜色只引用 `--multica-*` 令牌。普通语境为 `--multica-input-border` / `--multica-input-bg`，顶栏 `.multica-header` 内 Workspace 与语言下拉统一为 `--multica-button-border` / `--multica-button-bg`、hover `--multica-button-bg-hover`、字重 400；禁用由 `.multica-select-control:has(> select:disabled)` 统一 `opacity: 0.48`（文字、边框与 chevron 同步变淡，`<select>` 不再叠第二层 opacity）加 `cursor: not-allowed`；`[aria-invalid="true"]` 使用 `--multica-danger` 边框；`.multica-select option` 使用 `--multica-text` / `--multica-input-bg` 并继承 `color-scheme`。场景分工：顶栏、Issues/Inbox 过滤、Agents 可用性、表单、属性栏与 `ModelPicker` 推理档位使用 `default` 档；`compact` 档用于表格行内 `StatusSelect`（配外侧 `StatusGlyph`）与评论 `@` 提及等紧凑内联场景；Issue 详情属性栏的状态与优先级用「文字 `label` + 图标 `prefix`」同构结构。
-- 弹窗与浮层：增强 `Modal`（`size: confirm/default/wide/full`、`bodyLayout: scroll/fixed`、`description`、`headerExtra`、`initialFocusRef`，继续导出 `useModalOwner`/`focusNextModalControl` 并共享唯一 `modalStack`）用于工作区、Team 表单、转录、运行记录和偏好弹窗；`ConfirmDialog`（失败/返回 false 留窗、busy 门禁、默认聚焦取消）用于任务删除、归档、批量归档、停止运行和权限确认；`Popover`（portal、owner、视口夹紧翻转、外点/Escape、menu 键盘）被 `MultiSelect`、`ModelPicker`、Inbox Snooze 和 Chat 最近会话复用。
+- 弹窗与浮层：增强 `Modal`（`size: confirm/default/wide/full`、`bodyLayout: scroll/fixed`、`description`、`headerExtra`、`initialFocusRef`，继续导出 `useModalOwner`/`focusNextModalControl` 并共享唯一 `modalStack`）用于工作区、Team 表单、转录、运行记录和偏好弹窗；`ConfirmDialog`（失败/返回 false 留窗、busy 门禁、默认聚焦取消）用于任务删除、归档、批量归档、停止运行和权限确认；`Popover`（portal、owner、视口夹紧翻转、外点/Escape、menu 键盘）被 `MultiSelect`、`ModelPicker` 和 Inbox Snooze 复用。
 - 表单、布局与列表：`FormField`、`TextField`、`TextAreaField`、`SearchInput`、`SegmentedControl`、`PageHeader`、`Section`/`PropertyGrid`、`MasterDetail`/`SelectableList`、`PriorityIndicator` 已迁移到 Workspace 创建、任务列表/详情/看板、Inbox、Team 四分区、Squad 与运行时绑定智能体列表。优先级以图标+文字表达，胶囊只承载状态或计数。
 
 ### 团队智能体与运行时详情直接对话
@@ -75,7 +145,7 @@ MulticaPlugin（包名 `dsh-multica-plugin`，当前版本 `0.11.0`）是面向 
 - 对话绑定真实 `agentId` 和 `runtimeId`，以 `runs.issue_id=NULL`、`trigger_type='chat'`、`trigger_id=conversationId` 持久化，无需数据库迁移。Host 提供 `chat.send`/`chat.history`/`chat.threads`（仅插件 UI HTTP action，不加入 `multica_*` 模型工具枚举）。会话首轮绑定 Agent/Runtime，换目标复用同一 `conversationId` 会被拒绝。
 - 权限与队列：`in_place`（固定选择或“自动”策略在非 Git 目录选中）要求全局 `allowInPlace`（默认 `true`）且每轮执行前先弹确认（全局 `allowInPlace=false` 时后端返回 `in_place_disabled`，界面直接提示开启 `allowInPlace` 或改用 `worktree`，不弹无效的单次确认框；`allowInPlace=true` 但未确认时返回 `in_place_confirmation_required` 才弹确认框），后端无授权预检不写 Run、不占幂等键；`isolated-autonomous` 在宿主未全局放开时确认一次。网络结果未知的「重试」沿用同一 `requestId`，失败轮「重新发送」以原用户文本排入队尾且不清输入框草稿。离线 Runtime 允许入队并提示排队，queued 轮和 running 轮可分别取消/停止；归档智能体只读历史并可恢复。
 - 执行连续性：同会话 FIFO 串行、同会话最多一个活跃轮；认领时按最新可用 `provider_session_id` 与运行时 `resume` 能力解析续跑，不支持时降级新会话并显示 `fresh-fallback` 提示。历史 `process_cleanup_confirmed=0` 在进程检查确认死亡前阻止下一轮启动。worktree 会话后续轮复用首轮 worktree 并重新校验 `stateDir/worktrees` 边界，保留未提交修改；`diff_summary` 是相对首轮基准的会话累计变更（Chat 面板不将其显示成单轮增量）。无 Issue Run 不写 Issue 评论/活动/状态或失败 Inbox，不启动 Issue Bridge；Chat 不自动重试。
-- 数据刷新与消息展示：Chat hooks 复用 Shell 唯一全局事件源，按 `run.*` outbox 失效 `['runs']` 根查询缓存，不创建 per-run EventSource 或 `events.pull` 轮询器。`chat.history` 每轮默认最多 500 条事件并提供 `omittedEvents`，可在界面「加载完整过程」按需分页补齐。`ChatView`/`ChatComposer` 支持 delta+final 去重、工具 `callId` 配对、思考折叠、Markdown、底部跟随/回到底部及中文输入法组合保护。
+- 数据刷新与消息展示：Chat hooks 复用 Shell 唯一全局事件源，按 `run.*` outbox 失效 `['runs']` 根查询缓存，不创建 per-run EventSource 或 `events.pull` 轮询器。`chat.history` 每轮默认最多 500 条事件并提供 `omittedEvents`，可在界面「加载完整过程」按需分页补齐。delta+final 去重与工具 `callId` 配对由插件的 `chat-model.ts` 完成；呈现（思考与工具折叠、Markdown、底部跟随/回到底部、输入法组合保护）由 SimpleChat 外部后端模式完成，适配层是 `ui/SimpleChatSurface.tsx` 与 `app/chat-state.ts`。更新 SimpleChat：在其仓库执行 `yarn build:min --copy-to ../SimpleDSHPlugins/libs/simplechat` 后重建本插件；`npm run check:vendor` 校验产物与记录的 SHA-256 一致。
 - **回滚前置要求**：回滚到不含本变更的旧版本前，必须先取消所有 `trigger_type='chat'` 的 `queued`/`dispatched`/`running` Run 并确认进入终态（清理未确认时也要确认子进程已退出），否则旧版 `finalize` 会在无 Issue Run 上触发 `issue_not_found`。详见 OpenSpec 变更的 `Migration Plan`。
 
 复现命令：
@@ -188,6 +258,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 - 任务描述的未保存草稿不会被后台刷新或无关属性更新覆盖；关闭详情或选择另一任务时可继续编辑或放弃。若描述已被并发修改，保存不会静默覆盖远端内容；可对照已保存文本与草稿，或显式放弃草稿恢复服务端版本。
 - ModelPicker：按 provider 分组（无 provider 的模型保持扁平不分组），支持搜索框输入过滤、`ArrowUp`/`ArrowDown` 移动、`Enter` 选中、`Escape` 关闭并归还焦点、点击外部关闭；选中值保留完整模型 ID（Kimi `modelId`、DSH `provider/model`）。模型旁提供“刷新模型目录”触发 `runtime.models` 有界发现；推理等级下拉只列出所选模型实际广告支持的等级。
 - Inbox 快捷键：`J/K` 切换、`E` 归档、`H` Snooze、`U` 未读、`Z` 撤销。Archived 可恢复，Snoozed 可提前恢复，窄屏返回保留原列表上下文。Agent 表单离开未保存内容时需确认；环境值只显示遮蔽状态。
+- 全局快捷键（焦点在工作台内）：`⌘K` / `Ctrl+K` 快速打开，`C` 新建任务。
 - 中英文术语与翻译边界：Issue → “任务”、Run → “运行”、Agent → “智能体”、Runtime → “运行时”、Inbox → “收件箱”；品牌名 Multica、模型 ID、Issue ID（如 `MUL-123`）、命令、路径、工具标识（如 `multica_issue`）和用户标题/评论内容不翻译。语言优先级：用户显式选择 → 插件配置 `locale`（非 `followDSH`）→ DSH active locale → 浏览器语言。所有 UI 文案来自 `ctx.locale` 注册的 `multica` namespace（`locale/zh-CN.json`、`locale/en.json` 键与插值严格一一对应）。
 
 ### 模型目录与 Run 模型快照

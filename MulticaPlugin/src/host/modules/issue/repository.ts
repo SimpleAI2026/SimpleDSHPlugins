@@ -1,12 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Issue, IssuePriority, IssueStatus, RunStatus } from '../../../shared/contracts/index.ts';
 import { mapRun, type RunRow } from '../run/repository.ts';
+import { runActivities, runChangeTotals, type ChangeTotals } from '../run/summaries.ts';
+import { ATTENTION_GROUPS, ATTENTION_SQL, type AttentionGroup } from './attention.ts';
 
 export interface LatestRunSummary {
   id: string;
   status: RunStatus;
   createdAt: string;
   updatedAt: string;
+  startedAt: string | null;
+  /** What an active Run is doing right now. */
+  activity?: string;
+  changes?: ChangeTotals;
 }
 
 export interface IssueRow {
@@ -44,6 +50,8 @@ export interface IssueListFilter {
   memberId?: string;
   limit?: number;
   cursor?: number;
+  /** `attention` puts what needs the user first and reports the size of every group. */
+  sort?: 'updated' | 'attention';
 }
 
 export function mapIssue(row: IssueRow): Issue & { position: number; stage: number | null } {
@@ -114,14 +122,37 @@ export class IssueRepository {
     const latest = new Map<string, LatestRunSummary>();
     if (!issueIds.length) return latest;
     const placeholders = issueIds.map(() => '?').join(',');
-    const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND issue_id IN (${placeholders}) ORDER BY created_at DESC,id DESC`)
+    const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND issue_id IN (${placeholders})
+      AND COALESCE(failure_reason,'')<>'source_run_failed' ORDER BY created_at DESC,id DESC`)
       .all(workspaceId, ...issueIds) as unknown as RunRow[];
+    const chosen = new Map<string, RunRow>();
     for (const row of rows) {
-      if (!row.issue_id || latest.has(row.issue_id)) continue;
+      if (!row.issue_id) continue;
+      const current = chosen.get(row.issue_id);
+      // A newer queued Run does not hide the one that is executing.
+      if (!current || (current.status === 'queued' && (row.status === 'running' || row.status === 'dispatched'))) chosen.set(row.issue_id, row);
+    }
+    const running = [...chosen.values()].filter((row) => row.status === 'running' || row.status === 'dispatched').map((row) => row.id);
+    const activities = runActivities(this.db, running);
+    const totals = runChangeTotals(this.db, [...chosen.values()].map((row) => row.id));
+    for (const [issueId, row] of chosen) {
       const run = mapRun(row);
-      latest.set(row.issue_id, { id: run.id, status: run.status, createdAt: run.createdAt, updatedAt: run.updatedAt });
+      const activity = activities.get(run.id);
+      const changes = totals.get(run.id);
+      latest.set(issueId, {
+        id: run.id, status: run.status, createdAt: run.createdAt, updatedAt: run.updatedAt, startedAt: run.startedAt,
+        ...(activity ? { activity } : {}), ...(changes ? { changes } : {}),
+      });
     }
     return latest;
+  }
+
+  private groupSizes(clause: string, values: Array<string | number>): Record<AttentionGroup, number> {
+    const sizes: Record<AttentionGroup, number> = { needs_you: 0, active: 0, other: 0, closed: 0 };
+    const rows = this.db.prepare(`SELECT attention, count(*) AS count FROM (SELECT ${ATTENTION_SQL} AS attention FROM issues i WHERE ${clause}) GROUP BY attention`)
+      .all(...values) as Array<{ attention: number; count: number }>;
+    for (const row of rows) sizes[ATTENTION_GROUPS[row.attention]!] = row.count;
+    return sizes;
   }
 
   list(workspaceId: string, filter: IssueListFilter = {}) {
@@ -177,13 +208,21 @@ export class IssueRepository {
     const totalRow = this.db.prepare(`SELECT count(*) AS count FROM issues i WHERE ${clause}`).get(...values) as { count: number };
     const limit = Math.max(1, Math.min(200, Math.trunc(filter.limit ?? 100)));
     const offset = Math.max(0, Math.trunc(filter.cursor ?? 0));
-    const rows = this.db.prepare(`SELECT i.* FROM issues i WHERE ${clause} ORDER BY i.updated_at DESC, i.id DESC LIMIT ? OFFSET ?`)
-      .all(...values, limit, offset) as unknown as IssueRow[];
+    const byAttention = filter.sort === 'attention';
+    // Searching for an identifier puts that exact issue first.
+    const exact = filter.query?.trim() ?? '';
+    const order = [...(exact ? ['(i.identifier = ? COLLATE NOCASE) DESC'] : []), ...(byAttention ? ['attention ASC'] : []), 'i.updated_at DESC', 'i.id DESC'];
+    const rows = this.db.prepare(`SELECT i.*${byAttention ? `, ${ATTENTION_SQL} AS attention` : ''} FROM issues i WHERE ${clause} ORDER BY ${order.join(', ')} LIMIT ? OFFSET ?`)
+      .all(...values, ...(exact ? [exact] : []), limit, offset) as unknown as Array<IssueRow & { attention?: number }>;
     const latest = this.latestRuns(workspaceId, rows.map((row) => row.id));
     return {
-      items: rows.map((row) => this.withDetails(mapIssue(row), latest.get(row.id) ?? null)),
+      items: rows.map((row) => ({
+        ...this.withDetails(mapIssue(row), latest.get(row.id) ?? null),
+        ...(row.attention === undefined ? {} : { attentionGroup: ATTENTION_GROUPS[row.attention]! }),
+      })),
       total: totalRow.count,
       nextCursor: offset + rows.length < totalRow.count ? offset + rows.length : null,
+      ...(byAttention ? { groups: this.groupSizes(clause, values) } : {}),
     };
   }
 }

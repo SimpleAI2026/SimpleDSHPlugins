@@ -190,14 +190,14 @@ export async function renderArticleOnHost(
         mimeType: 'text/vnd.mermaid',
         bytes: 0,
         status: 'requires-client-render',
-        reason: 'Host 端不执行 Mermaid 渲染；请在 DSH 公众号排版面板中渲染图表',
+        reason: 'Host 端不执行 Mermaid 渲染；请在 DSH 文章排版面板中渲染图表',
       });
     }
     diagnostics.push({
       code: 'MERMAID_REQUIRES_CLIENT_RENDER',
       severity: 'info',
       message: `检测到 ${mermaidCount} 个 Mermaid 图表：Host 批处理保留源码，请在文章面板中渲染成图`,
-      suggestion: '打开 DSH「公众号排版」面板载入本文即可逐块渲染 Mermaid 图表并复制 PNG',
+      suggestion: '打开 DSH「文章排版」面板载入本文即可逐块渲染 Mermaid 图表并复制 PNG',
     });
   }
 

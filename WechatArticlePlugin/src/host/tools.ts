@@ -60,7 +60,7 @@ export function registerWechatTools(ctx: Context, config: WechatArticleConfig): 
     const outputFile = typeof exec.args?.outputFileName === 'string' ? exec.args.outputFileName : '(auto-named .html)';
     return {
       kind: 'ask' as const,
-      reason: `WeChat Article tool "wechat_article_convert" will write a new HTML file ("${outputFile}"). Existing files are never overwritten.`,
+      reason: `Article tool "wechat_article_convert" will write a new HTML file ("${outputFile}"). Existing files are never overwritten.`,
       displayReason: {
         en: `Allow wechat_article_convert to write new HTML output file "${outputFile}"?`,
         'zh-CN': `是否允许 wechat_article_convert 生成新的公众号 HTML 文件「${outputFile}」？（不会覆盖已有文件）`,
@@ -71,7 +71,7 @@ export function registerWechatTools(ctx: Context, config: WechatArticleConfig): 
 
   const getLocalWorkdir = (exec: { host?: unknown; workingDirectory?: string }): string | null => {
     if (exec.host !== undefined && exec.host !== null) {
-      throw new WxError('HOST_UNSUPPORTED', 'Remote execution host cannot map local WeChat Article paths');
+      throw new WxError('HOST_UNSUPPORTED', 'Remote execution host cannot map local article paths');
     }
     if (typeof exec.workingDirectory === 'string' && exec.workingDirectory.trim()) {
       return path.resolve(exec.workingDirectory.trim());
@@ -112,8 +112,8 @@ export function registerWechatTools(ctx: Context, config: WechatArticleConfig): 
     description: 'List available audited WeChat Official Account themes and supported theme parameters.',
     parameters: {},
     output: { schema: genericOutputSchema, render: renderJson },
-    presentCall: () => presentCallView('查看公众号排版主题'),
-    presentResult: (_args, result) => presentResultView('查看公众号排版主题', result),
+    presentCall: () => presentCallView('查看文章排版主题'),
+    presentResult: (_args, result) => presentResultView('查看文章排版主题', result),
     execute: async () => {
       return toJsonResult({
         ok: true,
@@ -135,8 +135,8 @@ export function registerWechatTools(ctx: Context, config: WechatArticleConfig): 
       linkToFootnote: { type: 'boolean', description: 'Convert external links to footnotes (default true)' },
     },
     output: { schema: genericOutputSchema, render: renderJson },
-    presentCall: (args) => presentCallView(`公众号排版检查${args?.sourcePath ? ` · ${String(args.sourcePath)}` : ''}`),
-    presentResult: (_args, result) => presentResultView('公众号排版检查', result),
+    presentCall: (args) => presentCallView(`文章排版检查${args?.sourcePath ? ` · ${String(args.sourcePath)}` : ''}`),
+    presentResult: (_args, result) => presentResultView('文章排版检查', result),
     execute: async (args, exec) => {
       const input = await resolveInputMarkdown(args, exec as { host?: unknown; workingDirectory?: string });
       const themeId = validateThemeId(typeof args.themeId === 'string' ? args.themeId : config.defaultTheme);

@@ -17,12 +17,25 @@ interface DirectoryListing {
 
 interface Props {
   t: (key: string) => string;
-  call: (action: string, payload?: Record<string, unknown>) => Promise<any>;
+  call: (action: string, payload?: Record<string, unknown>, signal?: AbortSignal) => Promise<any>;
   onClose: () => void;
   onSelect: (path: string) => Promise<void>;
+  initialPath?: string;
+  hideHidden?: boolean;
 }
 
-function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props & { inline?: boolean }) {
+function pickerErrorText(t: (key: string) => string, cause: any, fallbackKey: string): string {
+  const code = cause?.code;
+  if (code === 'directory-unreadable') return t('directoryLoadFailed');
+  if (code === 'directory-exists') return t('directoryExists');
+  if (code === 'directory-create-failed') return t('directoryCreateFailed');
+  return cause?.message || t(fallbackKey);
+}
+
+const isAbort = (signal: AbortSignal, cause: unknown) =>
+  signal.aborted || (cause as { name?: string } | null)?.name === 'AbortError';
+
+function DirectoryPicker({ t, call, onClose, onSelect, inline = false, initialPath, hideHidden = false }: Props & { inline?: boolean }) {
   const [listing, setListing] = useState<DirectoryListing | null>(null);
   const [folderName, setFolderName] = useState('');
   const [busy, setBusy] = useState(true);
@@ -30,50 +43,76 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
   const [error, setError] = useState('');
   const [failedListing, setFailedListing] = useState<{ path?: string } | null>(null);
   const requestId = useRef(0);
+  const listController = useRef<AbortController | null>(null);
+  const createController = useRef<AbortController | null>(null);
+  const initialPathRef = useRef(initialPath);
   const close = () => { if (!selecting) onClose(); };
   const dialogRef = useDialogFocus(!inline, close);
   const heading = useId();
   const inlineHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { if (inline) inlineHeading.current?.focus(); }, [inline]);
 
-  const load = useCallback(async (path?: string) => {
+  const load = useCallback(async (path?: string): Promise<'loaded' | 'failed' | 'aborted'> => {
     const id = ++requestId.current;
+    listController.current?.abort();
+    const controller = new AbortController();
+    listController.current = controller;
     setBusy(true);
     setError('');
     setFailedListing(null);
     try {
-      const result = await call('list_output_directory', path ? { path } : {});
-      if (id === requestId.current) setListing(result);
-    } catch (cause: any) {
-      if (id === requestId.current) {
-        setError(cause?.message || t('directoryLoadFailed'));
-        setFailedListing({ path });
+      const result = await call('list_output_directory', path ? { path } : {}, controller.signal);
+      if (id === requestId.current && !controller.signal.aborted) {
+        setListing(result);
+        return 'loaded';
       }
+      return 'aborted';
+    } catch (cause: any) {
+      if (isAbort(controller.signal, cause)) return 'aborted';
+      if (id === requestId.current) {
+        setError(pickerErrorText(t, cause, 'directoryLoadFailed'));
+        setFailedListing({ path });
+        setBusy(false);
+        return 'failed';
+      }
+      return 'aborted';
     } finally {
-      if (id === requestId.current) setBusy(false);
+      if (id === requestId.current && !controller.signal.aborted) setBusy(false);
     }
   }, [call, t]);
 
   useEffect(() => {
-    void load();
-    return () => { requestId.current++; };
+    void (async () => {
+      const initial = initialPathRef.current;
+      if (initial && (await load(initial)) !== 'failed') return;
+      await load(undefined);
+    })();
+    return () => {
+      requestId.current++;
+      listController.current?.abort();
+      createController.current?.abort();
+    };
   }, [load]);
 
   const createFolder = async () => {
     const name = folderName.trim();
     if (!listing || !name || failedListing) return;
     const id = ++requestId.current;
+    createController.current?.abort();
+    const controller = new AbortController();
+    createController.current = controller;
     setBusy(true);
     setError('');
     setFailedListing(null);
     try {
-      const result = await call('create_output_directory', { path: listing.path, name });
-      if (id !== requestId.current) return;
+      const result = await call('create_output_directory', { path: listing.path, name }, controller.signal);
+      if (id !== requestId.current || controller.signal.aborted) return;
       setFolderName('');
       await load(result.path);
     } catch (cause: any) {
+      if (isAbort(controller.signal, cause)) return;
       if (id !== requestId.current) return;
-      setError(cause?.message || t('directoryCreateFailed'));
+      setError(pickerErrorText(t, cause, 'directoryCreateFailed'));
       setBusy(false);
     }
   };
@@ -86,11 +125,12 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
     try {
       await onSelect(listing.path);
     } catch (cause: any) {
-      setError(cause?.message || t('saveFailed'));
+      if (cause?.name !== 'AbortError') setError(cause?.message || t('saveFailed'));
       setSelecting(false);
     }
   };
 
+  const visibleEntries = listing ? (hideHidden ? listing.entries.filter((entry) => !entry.hidden) : listing.entries) : [];
   const contents = (
     <>
         <div className="mc-modal-head">
@@ -112,13 +152,13 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }: Props &
           </div>
           {listing ? <div className="mc-directory-current" title={listing.path}>{listing.path}</div> : null}
           <div className="mc-directory-list" aria-busy={busy}>
-            {listing?.entries.map((entry) => (
+            {visibleEntries.map((entry) => (
               <button key={entry.path} type="button" className="mc-directory-entry" disabled={busy} onClick={() => void load(entry.path)}>
                 <span aria-hidden="true">▸</span>
                 <span>{entry.name}</span>
               </button>
             ))}
-            {!busy && listing?.entries.length === 0 ? <div className="mc-empty-inline">{t('directoryEmpty')}</div> : null}
+            {!busy && listing && !failedListing && visibleEntries.length === 0 ? <div className="mc-empty-inline">{t('directoryEmpty')}</div> : null}
             {!busy && failedListing ? <div className="mc-empty-inline">{t('directoryLoadFailed')}</div> : null}
             {busy ? <div className="mc-empty-inline">{t('workspaceLoading')}</div> : null}
           </div>

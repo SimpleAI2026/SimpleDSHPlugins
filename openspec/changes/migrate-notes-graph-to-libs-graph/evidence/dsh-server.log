@@ -1,0 +1,2 @@
+=== isolated dsh server start 2026-12-29T08:32:44.132Z DSH_HOME=/tmp/dsh-e2e-home.fGzZBw profile=notes-graph-e2e-test port=57655 ===
+dsh web: http://127.0.0.1:57655/?token=FJaTqHVfTZ_2mljyufUB9NJIByHtq52SicUOkFI0jOE

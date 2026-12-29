@@ -1,0 +1,43 @@
+/* Modal and forms */
+.multica-modal-backdrop { box-sizing: border-box; position: fixed; inset: 0; z-index: var(--multica-z-modal); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: var(--multica-space-4); background: var(--multica-mask); }
+.multica-modal { display: flex; flex-direction: column; width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: hidden; border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text); background: var(--multica-popover); box-shadow: var(--multica-shadow-modal); }
+.multica-modal-confirm { width: min(460px, calc(100vw - 32px)); }
+.multica-modal-default { width: min(680px, calc(100vw - 32px)); }
+.multica-modal-wide { width: min(960px, calc(100vw - 32px)); }
+.multica-modal-full { width: min(1120px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); }
+.multica-modal-header { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: var(--multica-space-3); padding: var(--multica-space-4) var(--multica-modal-inset-x); border-bottom: 1px solid var(--multica-border); background: var(--multica-popover); }
+.multica-modal-heading { min-width: 0; flex: 1; }
+.multica-modal-header h2, .multica-modal-title { min-width: 0; margin: 0; font-size: var(--multica-text-lg); overflow-wrap: anywhere; }
+.multica-modal-desc { margin-top: var(--multica-space-1); color: var(--multica-text-muted); font-size: var(--multica-text-sm); }
+.multica-modal-header-actions { display: flex; flex-shrink: 0; align-items: center; gap: var(--multica-space-2); }
+.multica-modal-body { flex: 1 1 auto; min-height: 0; padding: var(--multica-space-4) var(--multica-modal-inset-x); overflow-y: auto; }
+.multica-modal-body > * + * { margin-top: var(--multica-space-4); }
+.multica-modal-body.multica-modal-body-fixed { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.multica-modal-body.multica-modal-body-fixed > * { margin-top: 0; }
+.multica-modal-footer { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); padding: var(--multica-space-3) var(--multica-modal-inset-x); border-top: 1px solid var(--multica-border); background: var(--multica-popover); }
+.multica-form-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); padding: var(--multica-space-2) var(--multica-space-4); border-top: 1px solid var(--multica-border); background: var(--multica-popover); }
+.multica-form, .multica-agent-form { display: grid; gap: var(--multica-space-4); padding: var(--multica-space-4); }
+.multica-modal-body > .multica-form, .multica-modal-body > .multica-agent-form, .multica-modal-body form.multica-workspace-create-form { padding: 0; }
+.multica-workspace-create-form { display: grid; gap: var(--multica-space-3); margin: 0; }
+.multica-modal-body .multica-team-section { margin: 0; padding: 0; border-bottom: 0; }
+.multica-create-fields { display: grid; gap: var(--multica-space-4); min-inline-size: 0; margin: 0; border: 0; padding: 0; }
+.multica-form .multica-checkbox, .multica-form .multica-checkbox-label, .multica-form .multica-label-field > label { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-width: 0; color: var(--multica-text-muted); font-size: var(--multica-text-xs); }
+.multica-form input, .multica-form textarea, .multica-form select { width: 100%; color: var(--multica-text); font-size: var(--multica-text-sm); }
+.multica-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--multica-space-3) var(--multica-space-4); align-items: start; }
+.multica-create-core-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.multica-agent-form .multica-form-grid > .multica-field { display: flex; flex-direction: column; align-items: stretch; gap: var(--multica-space-1); min-width: 0; }
+.multica-agent-form .multica-form-grid > .multica-field :is(input, textarea) { width: 100%; min-width: 0; color: var(--multica-text); }
+.multica-form .multica-form-grid input:not([type="checkbox"]):not([type="radio"]), .multica-agent-form .multica-form-grid input:not([type="checkbox"]):not([type="radio"]) { padding-inline-start: 12px; }
+.multica-form .multica-form-grid .multica-select-control:not(.multica-select-control-has-prefix) > .multica-select-default, .multica-agent-form .multica-form-grid .multica-select-control:not(.multica-select-control-has-prefix) > .multica-select-default { padding-inline-start: 12px; }
+.multica-form-wide { grid-column: 1 / -1; min-width: 0; }
+.multica-label-field { display: flex; flex-wrap: wrap; gap: var(--multica-space-2); border: 0; padding: 0; }
+.multica-label-field label, .multica-checkbox, .multica-checkbox-label { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-height: 24px; }
+.multica-label-field input, .multica-checkbox input, .multica-checkbox-label input { width: auto; min-height: 0; }
+.multica-confirm-error, .multica-confirm-error .multica-notice { margin: 0; }
+.multica-snooze-menu { display: grid; gap: var(--multica-space-1); padding: var(--multica-space-1); }
+.multica-snooze-custom { display: grid; gap: var(--multica-space-2); border-top: 1px solid var(--multica-border); margin-top: var(--multica-space-1); padding: var(--multica-space-2); }
+.multica-snooze-custom .multica-btn { justify-self: end; }
+.multica-preferences { display: grid; gap: var(--multica-space-2); padding: 0; }
+.multica-preferences label { display: flex; align-items: center; gap: var(--multica-space-2); }
+.multica-preference-row small { margin-left: auto; color: var(--multica-text-muted); }
+

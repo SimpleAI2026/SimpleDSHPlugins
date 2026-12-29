@@ -1,6 +1,6 @@
 export type UiIconName =
   | 'inbox' | 'issues' | 'team' | 'plus' | 'close' | 'back' | 'search' | 'refresh' | 'check' | 'chevron' | 'info'
-  | 'chevron-down' | 'send' | 'stop' | 'thinking' | 'tool' | 'copy' | 'expand'
+  | 'chevron-down' | 'send' | 'stop' | 'thinking' | 'tool' | 'copy' | 'expand' | 'more'
   | 'priority-urgent' | 'priority-high' | 'priority-medium' | 'priority-low' | 'priority-none';
 
 export function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number }) {
@@ -22,6 +22,7 @@ export function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number })
   if (name === 'tool') return <svg {...common}><path d="M12.5 4a4 4 0 0 0-5 5l-4 4 2.5 2.5 4-4a4 4 0 0 0 5-5l-2.5 2.5-2.5-2.5L12.5 4Z" /></svg>;
   if (name === 'copy') return <svg {...common}><rect x="6.5" y="6.5" width="9" height="10" rx="1.5" /><path d="M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H5" /></svg>;
   if (name === 'expand') return <svg {...common}><path d="M11 4h5v5M16 4l-5 5M9 16H4v-5M4 16l5-5" /></svg>;
+  if (name === 'more') return <svg {...common}><path d="M4.5 10h.2M10 10h.2M15.5 10h.2" strokeWidth="2.4" /></svg>;
   if (name === 'priority-urgent') return <svg {...common}><path d="M10 3.5 17 16H3L10 3.5Z" /><path d="M10 8v3.5M10 14v.2" /></svg>;
   if (name === 'priority-high') return <svg {...common}><path d="M5 15V10M10 15V5M15 15V3" /></svg>;
   if (name === 'priority-medium') return <svg {...common}><path d="M5 15v-3M10 15V7M15 15V3" /></svg>;

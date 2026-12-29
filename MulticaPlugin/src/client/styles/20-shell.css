@@ -1,0 +1,62 @@
+/* Shell */
+.multica-header {
+  position: relative;
+  z-index: var(--multica-z-sticky);
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--multica-space-2);
+  min-height: 54px;
+  padding: var(--multica-space-2) var(--multica-space-4);
+  border-bottom: 1px solid var(--multica-border);
+  background: var(--multica-surface);
+}
+.multica-workspace-controls { display: flex; flex: none; align-items: center; gap: var(--multica-space-1); min-width: 0; }
+.multica-workspace-controls .multica-btn-icon { flex: none; }
+.multica-workspace { width: 100%; min-width: 0; max-width: 100%; }
+.multica-header .multica-workspace-field { flex: 0 1 200px; width: 200px; min-width: 0; max-width: 100%; }
+.multica-header .multica-language-select-field { flex: 0 0 auto; width: auto; min-width: 108px; max-width: 100%; }
+.multica-workspace-controls { max-width: 100%; }
+.multica-header .multica-select { border-color: var(--multica-button-border); background-color: var(--multica-button-bg); color: var(--multica-text); font-weight: 400; }
+.multica-header .multica-select:hover:not(:disabled) { background-color: var(--multica-button-bg-hover); }
+.multica-top-nav { display: flex; align-items: center; gap: var(--multica-space-1); max-width: 100%; overflow-x: auto; padding: 0; border: 0; background: transparent; scrollbar-width: none; }
+.multica-top-nav::-webkit-scrollbar { display: none; }
+.multica-top-nav-item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--multica-space-2);
+  height: var(--multica-control-h);
+  min-height: var(--multica-control-h);
+  border: 1px solid transparent;
+  border-radius: var(--multica-radius-1);
+  padding: var(--multica-space-1) var(--multica-space-3);
+  color: var(--multica-text);
+  background: transparent;
+  font-size: var(--multica-text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.multica-top-nav-item:hover { background: var(--multica-button-bg-hover); }
+.multica-top-nav-item[aria-pressed="true"], .multica-top-nav-item[aria-current="page"] { background: var(--multica-active); }
+.multica-top-nav-count, .multica-unread-badge { min-width: 18px; padding: 0 var(--multica-space-1); border-radius: var(--multica-radius-pill); color: var(--multica-on-accent); background: var(--multica-accent); font-size: var(--multica-text-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.multica-header-actions { display: flex; align-items: center; gap: var(--multica-space-2); margin-left: auto; }
+.multica-header .multica-language-select { width: 100%; max-width: 100%; }
+.multica-header .multica-btn-quiet, .multica-header .multica-btn-primary { min-height: var(--multica-control-h); }
+.multica-status-pill { display: inline-flex; align-items: center; gap: var(--multica-space-2); min-height: var(--multica-control-h); padding: 0 var(--multica-space-2); border: 1px solid var(--multica-border); border-radius: var(--multica-radius-1); color: var(--multica-text-muted); background: var(--multica-surface); font-size: var(--multica-text-xs); white-space: nowrap; }
+.multica-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--multica-text-muted); }
+.multica-status-dot[data-state="ok"] { background: var(--multica-success-text); }
+
+.multica-body { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.multica-main { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; }
+.multica-team-tabs { display: flex; flex: none; align-items: center; gap: var(--multica-space-1); margin: var(--multica-space-3) var(--multica-page-inset) 0; padding: 0; overflow-x: auto; border: 0; background: transparent; scrollbar-width: none; }
+.multica-team-tab { flex: none; height: var(--multica-control-h); min-height: var(--multica-control-h); border: 1px solid transparent; border-radius: var(--multica-radius-1); padding: var(--multica-space-1) var(--multica-space-3); color: var(--multica-text); background: transparent; font-size: var(--multica-text-xs); font-weight: 500; white-space: nowrap; }
+.multica-team-tab:hover { background: var(--multica-button-bg-hover); }
+.multica-team-tab[aria-selected="true"] { background: var(--multica-active); }
+
+.multica-main > .multica-issue-surface, .multica-main > .multica-inbox-page, .multica-team-panel { flex: 1; min-height: 0; }
+.multica-team-panel:not([hidden]) { display: flex; flex-direction: column; }
+.multica-team-panel > .multica-team-page { flex: 1; }
+

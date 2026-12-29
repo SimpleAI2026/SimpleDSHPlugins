@@ -1,6 +1,6 @@
 {
   "name": "dsh-multica-plugin",
-  "version": "0.11.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "description": "Multica workspace, issues, inbox, teams, and managed coding-agent runs for DeepSeek Harness.",
@@ -37,12 +37,14 @@
     "upstream/manifest.schema.json",
     "README.md",
     "LICENSE",
-    "NOTICE"
+    "NOTICE",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "check:build": "node scripts/build.mjs --check",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "check:vendor": "node scripts/check-vendor.mjs",
     "upstream:check": "node scripts/upstream-check.mjs",
     "upstream:sync": "node scripts/upstream-sync.mjs",
     "typecheck": "tsc --noEmit",
@@ -70,11 +72,12 @@
     "smoke:codex": "node scripts/real-agent-smoke.mjs --provider codex",
     "smoke:antigravity": "node scripts/real-agent-smoke.mjs --provider antigravity",
     "smoke:parallel": "node scripts/real-parallel-smoke.mjs",
-    "verify": "npm run typecheck && npm run upstream:check && npm run check:build && npm run check:bundle && npm test",
+    "verify": "npm run typecheck && npm run upstream:check && npm run check:build && npm run check:bundle && npm run check:vendor && npm test",
     "prepare": "npm run build",
     "smoke:kimi": "node scripts/real-kimi-smoke.mjs",
     "smoke:dsh": "node scripts/real-dsh-smoke.mjs",
     "test:e2e:p8": "node scripts/e2e-p8-workflow.mjs",
+    "test:e2e:review": "node scripts/e2e-review-loop.mjs",
     "test:process-audit": "node scripts/audit-test-processes.mjs",
     "test:e2e:alignment": "node scripts/alignment-check.mjs",
     "smoke:kimi:team": "node scripts/real-kimi-team-e2e.mjs"

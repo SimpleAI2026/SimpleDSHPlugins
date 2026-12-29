@@ -12,7 +12,7 @@ const requireFromNode = createRequire(import.meta.url);
 const data = JSON.parse(await readFile(join(root, 'src/data/curated.json'), 'utf8'));
 const installData = JSON.parse(await readFile(join(root, 'src/data/install-commands.json'), 'utf8'));
 
-async function mount({ pluginManager, observeNetwork = false, setupWindow } = {}) {
+async function mount({ pluginManager, observeNetwork = false, setupWindow, skillCatalog } = {}) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="app"></div></body></html>', {
     url: 'http://127.0.0.1/',
     pretendToBeVisual: true, runScripts: 'outside-only',
@@ -53,12 +53,16 @@ async function mount({ pluginManager, observeNetwork = false, setupWindow } = {}
       return () => {};
     },
   };
+  const contextGets = [];
   const ctx = {
     slots,
     effect: (fn) => fn(),
+    remote: { ...(pluginManager ? { pluginManager } : {}), ...(skillCatalog ? { skills: skillCatalog } : {}) },
     get: (name) => {
+      contextGets.push(name);
       if (name === 'layout') return { selectPanel: (id) => selected.push(id) };
       if (name === 'remote.pluginManager') return pluginManager;
+      if (name === 'remote.skills') return skillCatalog;
       return undefined;
     },
   };
@@ -74,7 +78,7 @@ async function mount({ pluginManager, observeNetwork = false, setupWindow } = {}
   });
   const rerender = () => act(async () => rootHandle.render(React.createElement(panel.component, {})));
   const unmount = () => act(async () => rootHandle.unmount());
-  return { window, document: window.document, registrations, selected, act, React, network, rerender, unmount };
+  return { window, document: window.document, registrations, selected, act, React, network, rerender, unmount, contextGets };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -221,6 +225,7 @@ test('all Star500 controls share visible focus rules and coarse-pointer touch ta
       curated.querySelector('.s500-view-switch button'),
       curated.querySelector('.s500-chip'),
       curated.querySelector('.s500-install'),
+      curated.querySelector('.s500-prompt-copy'),
       curated.querySelector('.s500-card-foot a'),
     ];
     for (const control of controls) {
@@ -309,7 +314,7 @@ test('all three markets outline card tags without changing list tags, detail tag
   }
 });
 
-test('Skill repository card, list and details show snapshot fields but never install controls', async () => {
+test('Skill repository card, list and details show snapshot fields with bottom prompt buttons and no native install controls', async () => {
   const { window, document, act, unmount } = await mount();
   try {
     await act(async () => { marketTab(document, 'Skill 市场').click(); });
@@ -323,6 +328,11 @@ test('Skill repository card, list and details show snapshot fields but never ins
     assert.equal(window.getComputedStyle(card.querySelector('.s500-desc')).whiteSpace, 'pre-wrap');
     assert.equal(card.querySelector('.s500-stars').getAttribute('aria-label'), 'GitHub Stars 396612');
     assert.match(card.textContent, /117 个 Skill/);
+    assert.equal(card.querySelector('.s500-card-head button'), null, 'no buttons in Skill card header');
+    assert.equal(card.querySelector('.s500-card-foot').nextElementSibling, card.querySelector('.s500-card-actions'));
+    assert.deepEqual([...card.querySelectorAll('.s500-card-actions > button')].map((b) => b.textContent), ['使用提示词', '安装']);
+    assert.ok(card.querySelector('.s500-card-actions > button:first-child').classList.contains('s500-prompt-copy'));
+    assert.ok(card.querySelector('.s500-card-actions > button:last-child').classList.contains('s500-skill-prompt-install'));
     const link = card.querySelector('a');
     assert.equal(link.getAttribute('href'), 'https://github.com/openclaw/openclaw');
     assert.equal(link.target, '_blank');
@@ -332,6 +342,7 @@ test('Skill repository card, list and details show snapshot fields but never ins
     assert.equal(market.querySelector('[role="dialog"]'), null);
     await act(async () => { viewButton(market, 'list').click(); });
     assert.equal(window.getComputedStyle(card.querySelector('.s500-desc')).textOverflow, 'ellipsis');
+    assert.deepEqual([...card.querySelectorAll('.s500-card-actions > button')].map((b) => b.textContent), ['使用提示词', '安装']);
     await act(async () => { card.focus(); card.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     const detail = market.querySelector('[role="dialog"]');
     assert.equal(detail.querySelector('.s500-modal-desc').textContent, description);
@@ -339,6 +350,8 @@ test('Skill repository card, list and details show snapshot fields but never ins
     assert.deepEqual([...detail.querySelectorAll('.s500-tag')].map((item) => item.textContent),
       ['ai', 'assistant', 'own-your-data', 'personal', 'crustacean', 'molty', 'openclaw']);
     assert.equal(detail.querySelector('a').getAttribute('href'), link.getAttribute('href'));
+    assert.equal(detail.querySelector('.s500-card-actions, .s500-prompt-copy, .s500-skill-prompt-install'), null);
+    assert.ok([...detail.querySelectorAll('button')].every((b) => !/安装|使用提示词/.test(`${b.textContent} ${b.getAttribute('aria-label')}`)));
     assert.equal(document.activeElement, detail.querySelector('.s500-modal-close'));
     await act(async () => { detail.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     assert.equal(market.querySelector('[role="dialog"]'), null);
@@ -347,8 +360,9 @@ test('Skill repository card, list and details show snapshot fields but never ins
     const absent = market.querySelector('.s500-card[data-rank="110"]');
     assert.equal(absent.querySelector('.s500-desc').textContent, '暂无简介');
     assert.match(absent.textContent, /无标签/);
-    assert.doesNotMatch(market.textContent, /安装|已安装/);
-    assert.equal(market.querySelector('.s500-install, .s500-install-cmds'), null);
+    assert.doesNotMatch(market.textContent, /已安装/);
+    assert.equal(market.querySelector('.s500-install, .s500-install-panel, .s500-install-cmds'), null);
+    assert.equal(absent.querySelectorAll('.s500-card-actions > button').length, 2);
   } finally {
     await unmount();
   }
@@ -864,11 +878,19 @@ test('panel shows title, update time and 204 cards with rank, name, category, pl
     assert.equal(card.querySelector('.s500-label'), null);
     assert.equal(card.querySelector('.s500-desc').textContent, p.description);
     assert.equal(card.textContent.includes('功能'), p.description.includes('功能') || p.name.includes('功能') || p.category.includes('功能'));
-    // 「安装」按钮与名称在同一行（卡片头部右侧）。
-    const install = card.querySelector('.s500-card-head > button.s500-install');
-    assert.ok(install, 'install button in card header');
-    assert.equal(install.textContent, '安装');
-    assert.equal(card.querySelector('.s500-card-head').lastElementChild, install);
+    // 「安装」按钮移到底部独立操作行右侧，左侧为「使用提示词」，头部不再放按钮。
+    assert.equal(card.querySelector('.s500-card-head button'), null);
+    assert.equal(foot.nextElementSibling, card.querySelector('.s500-card-actions'));
+    const actionRow = card.querySelector('.s500-card-actions');
+    assert.equal(actionRow.getAttribute('role'), 'group');
+    assert.equal(actionRow.getAttribute('aria-label'), `${p.name} 的操作`);
+    const actionButtons = [...actionRow.children];
+    assert.deepEqual(actionButtons.map((el) => el.tagName), ['BUTTON', 'BUTTON']);
+    assert.ok(actionButtons[0].classList.contains('s500-prompt-copy'));
+    assert.equal(actionButtons[0].textContent, '使用提示词');
+    assert.equal(actionButtons[0].getAttribute('aria-label'), null);
+    assert.ok(actionButtons[1].classList.contains('s500-install'));
+    assert.equal(actionButtons[1].textContent, '安装');
     // 不再展示「市场页面」链接；底部右侧只有「GitHub 仓库」跳转。
     const links = [...card.querySelectorAll('a')];
     assert.deepEqual(links.map((a) => a.getAttribute('href')), [p.repoUrl]);
@@ -892,6 +914,7 @@ test('panel has no images, comments, recent additions or added date; no 功能 l
   }
   assert.equal(rootEl.querySelectorAll('textarea, form').length, 0);
   assert.equal(rootEl.querySelectorAll('button.s500-install').length, 204);
+  assert.equal(rootEl.querySelectorAll('button.s500-prompt-copy').length, 204);
 });
 
 test('without pluginManager, clicking 安装 shows the market install commands and never claims installation', async () => {
@@ -1528,4 +1551,574 @@ test('the longest bundled description is shown inline without a card clamp; only
   assert.equal(computed.whiteSpace, 'nowrap');
   assert.equal(computed.textOverflow, 'ellipsis');
   await unmount();
+});
+
+
+const RANK1_EXPECTED_PROMPT = '当前插件：https://github.com/nexu-io/open-design/tree/main/packages/dsh-runtime，安装方式：dsh plugin --profile web add github:nexu-io/open-design#path:/packages/dsh-runtime，介绍其功能以及如何使用';
+
+function setPromptClipboard(win, value) {
+  Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value });
+}
+
+function installPromptTimers(win) {
+  const realSet = win.setTimeout.bind(win);
+  const realClear = win.clearTimeout.bind(win);
+  let nextId = 1;
+  const timers = new Map();
+  const setDelays = [];
+  const clearCalls = [];
+  win.setTimeout = (fn, delay, ...args) => {
+    setDelays.push(delay);
+    if (delay !== 2000) return realSet(fn, delay, ...args);
+    const id = 900000 + nextId++;
+    timers.set(id, { remaining: 2000, fn: () => fn(...args) });
+    return id;
+  };
+  win.clearTimeout = (id) => {
+    clearCalls.push(id);
+    if (typeof id === 'number' && id >= 900000) {
+      timers.delete(id);
+      return;
+    }
+    realClear(id);
+  };
+  return {
+    setDelays,
+    clearCalls,
+    activeCount: () => timers.size,
+    advance(ms) {
+      for (const [id, timer] of [...timers.entries()]) {
+        timer.remaining -= ms;
+        if (timer.remaining <= 0) {
+          timers.delete(id);
+          timer.fn();
+        }
+      }
+    },
+  };
+}
+
+test('curated bottom action row stays below footer and above expanded install panel in card and list views', async () => {
+  const calls = [];
+  const pluginManager = { installBundle: async (spec) => { calls.push(spec); return { ok: true, value: { application: 'applied' } }; } };
+  const { document, act, unmount } = await mount({ pluginManager });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    const actions = card.querySelector('.s500-card-actions');
+    assert.ok(actions, 'bottom action row exists');
+    assert.equal(card.querySelector('.s500-card-foot').nextElementSibling, actions);
+    assert.deepEqual([...actions.children].map((b) => b.textContent), ['使用提示词', '安装']);
+
+    await act(async () => { card.querySelector('.s500-install').click(); });
+    const panel = card.querySelector('.s500-install-panel');
+    assert.ok(panel, 'install panel expanded');
+    assert.equal(panel.previousElementSibling, actions, 'install panel expands directly below bottom action row');
+    assert.equal(actions.previousElementSibling, card.querySelector('.s500-card-foot'));
+    assert.equal(calls.length, 0, 'opening confirm panel does not install');
+    await act(async () => { card.querySelector('.s500-install-cancel').click(); });
+
+    await act(async () => { viewButton(document, 'list').click(); });
+    const row = document.querySelector('.s500-grid[data-view="list"] .s500-card');
+    assert.equal(row.querySelector('.s500-card-head button'), null);
+    assert.deepEqual([...row.querySelectorAll('.s500-card-actions > button')].map((b) => b.textContent), ['使用提示词', '安装']);
+  } finally {
+    await unmount();
+  }
+});
+
+test('rank 1 使用提示词 copies exact sample prompt without install, detail dialog or chat switch', async () => {
+  const written = [];
+  const installCalls = [];
+  const pluginManager = { installBundle: async (...args) => { installCalls.push(args); } };
+  const { document, selected, network, act, unmount } = await mount({
+    pluginManager,
+    observeNetwork: true,
+    setupWindow: (win) => setPromptClipboard(win, { writeText: async (text) => { written.push(text); } }),
+  });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    const promptButton = card.querySelector('.s500-card-actions .s500-prompt-copy');
+    await act(async () => { promptButton.click(); await tick(); });
+    assert.deepEqual(written, [RANK1_EXPECTED_PROMPT]);
+    assert.equal(promptButton.textContent, '已复制');
+    assert.equal(card.querySelector('.s500-install').textContent, '安装', 'real install button is unaffected by prompt copy');
+    assert.equal(document.querySelector('.s500-modal'), null);
+    assert.equal(selected.length, 0, 'does not switch back to chat panel');
+    assert.equal(installCalls.length, 0);
+    assert.equal(network.length, 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test('npm-preferred subdirectory plugin 使用提示词 keeps githubCommand #path instead of npm spec', async () => {
+  const target = data.plugins.find((p) => p.id === 'tt-a1i/archify--integrations-deepseek-harness');
+  const info = installData.commands[target.id];
+  assert.equal(info.installSource, 'npm');
+  const written = [];
+  const { document, act, unmount } = await mount({
+    setupWindow: (win) => setPromptClipboard(win, { writeText: async (text) => { written.push(text); } }),
+  });
+  try {
+    const card = document.querySelector(`.s500-card[data-rank="${target.rank}"]`);
+    await act(async () => { card.querySelector('.s500-prompt-copy').click(); await tick(); });
+    assert.equal(written.length, 1);
+    assert.equal(written[0], `当前插件：${target.repoUrl}，安装方式：${info.githubCommand}，介绍其功能以及如何使用`);
+    assert.ok(written[0].includes('#path:/integrations/deepseek-harness'));
+    assert.ok(!written[0].includes(`安装方式：${info.installSpec}，`));
+  } finally {
+    await unmount();
+  }
+});
+
+test('prompt copy 已复制 reverts after 2000ms and repeat click resets timer via VM window timers', async () => {
+  let timers;
+  const { document, act, unmount } = await mount({
+    setupWindow: (win) => { timers = installPromptTimers(win); setPromptClipboard(win, { writeText: async () => {} }); },
+  });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    const promptButton = card.querySelector('.s500-prompt-copy');
+    const installButton = card.querySelector('.s500-install');
+    await act(async () => { promptButton.click(); await tick(); });
+    assert.equal(promptButton.textContent, '已复制');
+    assert.ok(timers.setDelays.includes(2000), 'hook timer is scheduled on VM window.setTimeout with 2000ms');
+
+    await act(async () => { timers.advance(1000); });
+    assert.equal(promptButton.textContent, '已复制');
+    await act(async () => { promptButton.click(); await tick(); });
+    assert.equal(timers.clearCalls.length, 1, 'previous timer cleared before scheduling new one');
+    assert.equal(timers.activeCount(), 1, 'only one active revert timer');
+
+    await act(async () => { timers.advance(1000); });
+    assert.equal(promptButton.textContent, '已复制', 'first timer deadline does not revert early');
+    await act(async () => { timers.advance(999); });
+    assert.equal(promptButton.textContent, '已复制');
+    assert.equal(installButton.textContent, '安装');
+    await act(async () => { timers.advance(1); });
+    assert.equal(promptButton.textContent, '使用提示词');
+    assert.equal(timers.activeCount(), 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test('unmount clears pending revert timer and ignores late clipboard completion', async () => {
+  let timers;
+  let releaseLate;
+  const { document, act, unmount } = await mount({
+    setupWindow: (win) => {
+      timers = installPromptTimers(win);
+      setPromptClipboard(win, {
+        writeText: () => new Promise((resolve) => { releaseLate = resolve; }),
+      });
+    },
+  });
+  const card = document.querySelector('.s500-card[data-rank="1"]');
+  const promptButton = card.querySelector('.s500-prompt-copy');
+
+  await act(async () => { promptButton.click(); releaseLate(); await tick(); });
+  assert.equal(promptButton.textContent, '已复制');
+  assert.equal(timers.activeCount(), 1);
+
+  await unmount();
+  assert.equal(timers.activeCount(), 0, 'unmount clears scheduled timer');
+  assert.equal(timers.clearCalls.length, 1);
+  await act(async () => { timers.advance(10000); });
+
+  const late = await mount({
+    setupWindow: (win) => {
+      setPromptClipboard(win, { writeText: () => new Promise((resolve) => { releaseLate = resolve; }) });
+    },
+  });
+  try {
+    const lateButton = late.document.querySelector('.s500-card[data-rank="1"] .s500-prompt-copy');
+    await late.act(async () => { lateButton.click(); });
+    await late.unmount();
+    await late.act(async () => { releaseLate(); await tick(); });
+  } catch (err) {
+    await late.unmount().catch(() => {});
+    throw err;
+  }
+});
+
+test('out-of-order clipboard rejection cannot overwrite newer 已复制 feedback', async () => {
+  let rejectFirst;
+  let call = 0;
+  const { document, act, unmount } = await mount({
+    setupWindow: (win) => setPromptClipboard(win, {
+      writeText: () => {
+        call += 1;
+        if (call === 1) return new Promise((_, reject) => { rejectFirst = reject; });
+        return Promise.resolve();
+      },
+    }),
+  });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    const promptButton = card.querySelector('.s500-prompt-copy');
+    await act(async () => { promptButton.click(); });
+    await act(async () => { promptButton.click(); await tick(); });
+    assert.equal(promptButton.textContent, '已复制');
+
+    await act(async () => { rejectFirst(new Error('late denial')); await tick(); });
+    assert.equal(promptButton.textContent, '已复制', 'stale rejection ignored');
+    assert.equal(card.querySelector('.s500-prompt-feedback'), null);
+  } finally {
+    await unmount();
+  }
+});
+
+test('prompt copy failure shows selectable prompt with status semantics and recovers on retry', async () => {
+  let attempts = 0;
+  const unhandled = [];
+  const onUnhandled = (err) => unhandled.push(err);
+  process.on('unhandledRejection', onUnhandled);
+  const { document, window, act, unmount } = await mount({
+    setupWindow: (win) => setPromptClipboard(win, {
+      writeText: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('clipboard denied');
+      },
+    }),
+  });
+  try {
+    const card = document.querySelector('.s500-card[data-rank="1"]');
+    const promptButton = card.querySelector('.s500-prompt-copy');
+    await act(async () => { promptButton.click(); await tick(); });
+
+    assert.equal(promptButton.textContent, '使用提示词');
+    const feedback = card.querySelector('.s500-prompt-feedback');
+    assert.ok(feedback, 'prompt feedback shown on failure');
+    const status = feedback.querySelector('[role="status"]');
+    assert.equal(status.textContent, '复制失败，请手动选择提示词');
+    assert.equal(promptButton.getAttribute('aria-describedby'), status.id);
+    const code = feedback.querySelector('code.s500-prompt-text');
+    assert.equal(code.textContent, RANK1_EXPECTED_PROMPT);
+    assert.equal(window.getComputedStyle(code).userSelect, 'all');
+
+    await act(async () => { code.click(); });
+    assert.equal(document.querySelector('.s500-modal'), null, 'clicking prompt feedback text does not open detail');
+    const range = window.document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    await act(async () => { code.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true })); });
+    assert.equal(document.querySelector('.s500-modal'), null);
+    selection.removeAllRanges();
+
+    await act(async () => { promptButton.click(); await tick(); });
+    assert.equal(attempts, 2);
+    assert.equal(card.querySelector('.s500-prompt-feedback'), null, 'success clears failure prompt and text');
+    assert.equal(promptButton.getAttribute('aria-describedby'), null);
+    assert.equal(promptButton.textContent, '已复制');
+    assert.deepEqual(unhandled, [], 'no unhandled rejections escape');
+  } finally {
+    process.removeListener('unhandledRejection', onUnhandled);
+    await unmount();
+  }
+});
+
+test('missing or non-function clipboard writeText degrades to selectable prompt without throwing', async () => {
+  for (const clipboardValue of [undefined, { writeText: 'not-a-function' }]) {
+    const { document, act, unmount } = await mount({
+      setupWindow: (win) => setPromptClipboard(win, clipboardValue),
+    });
+    try {
+      const card = document.querySelector('.s500-card[data-rank="1"]');
+      await act(async () => { card.querySelector('.s500-prompt-copy').click(); await tick(); });
+      assert.equal(card.querySelector('.s500-prompt-feedback [role="status"]')?.textContent, '复制失败，请手动选择提示词');
+      assert.equal(card.querySelector('.s500-prompt-text')?.textContent, RANK1_EXPECTED_PROMPT);
+      assert.equal(card.querySelector('.s500-install').textContent, '安装');
+    } finally {
+      await unmount();
+    }
+  }
+});
+
+test('bottom action buttons share tag sizing rules and retain 44px coarse-pointer targets', async () => {
+  const { document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const sheet = document.getElementById('dsh-star500-plugin-style').sheet;
+    const topRules = [...sheet.cssRules];
+    const ruleFor = (selector) => topRules.find((r) => r.selectorText === selector);
+    const btnRule = ruleFor('.s500-panel-host .s500-card-action-btn');
+    const tagRule = ruleFor('.s500-tag');
+    const installRule = ruleFor('.s500-install');
+    assert.ok(btnRule && tagRule && installRule);
+
+    for (const prop of ['font-size', 'line-height', 'padding', 'border-radius']) {
+      assert.equal(btnRule.style.getPropertyValue(prop), tagRule.style.getPropertyValue(prop), `${prop} matches .s500-tag`);
+    }
+    for (const prop of ['padding-top', 'padding-bottom', 'padding-left', 'padding-right']) {
+      assert.equal(btnRule.style.getPropertyValue(prop), tagRule.style.getPropertyValue(prop), `${prop} matches .s500-tag`);
+    }
+    assert.equal(btnRule.style.getPropertyValue('border-width'), '1px');
+    assert.equal(btnRule.style.getPropertyValue('border-style'), 'solid');
+    assert.equal(btnRule.style.getPropertyValue('height'), '');
+    assert.notEqual(btnRule.style.getPropertyValue('min-height'), '32px');
+    assert.equal(installRule.style.getPropertyValue('min-height'), '', '.s500-install has no min-height declaration');
+    assert.doesNotMatch(installRule.cssText, /min-height:\s*32px/);
+
+    const sampleButtons = [...document.querySelectorAll('.s500-prompt-copy, .s500-card-action-btn')].slice(0, 2);
+    for (const b of sampleButtons) assert.equal(b.querySelector('svg'), null, 'buttons are text-only without icons');
+
+    const coarseRule = topRules.find((r) => r.media?.mediaText?.includes('pointer: coarse'));
+    assert.ok(coarseRule, 'coarse media block exists');
+    const coarseInner = [...coarseRule.cssRules];
+    const hostBtn = coarseInner.find((r) => r.selectorText === '.s500-panel-host button');
+    assert.equal(hostBtn?.style.getPropertyValue('min-width'), '44px');
+    assert.equal(hostBtn?.style.getPropertyValue('min-height'), '44px');
+
+    const probeButtons = [
+      document.querySelector('.s500-prompt-copy'),
+      document.querySelector('.s500-install'),
+      document.querySelector('.s500-skill-prompt-install'),
+    ];
+    for (const btn of probeButtons) {
+      for (const prop of ['min-height', 'min-width']) {
+        const values = coarseInner
+          .filter((r) => r.selectorText && r.selectorText.split(',').some((sel) => btn.matches(sel.trim())))
+          .map((r) => r.style.getPropertyValue(prop))
+          .filter(Boolean)
+          .map((v) => parseFloat(v));
+        assert.ok(values.length > 0 && Math.max(...values) >= 44, `${btn.className} gets ${prop} >= 44px in coarse mode`);
+      }
+    }
+  } finally {
+    await unmount();
+  }
+});
+
+
+const SKILL_INSTALL_TEMPLATE = (href) => `当前 Skill 仓库：${href}，请阅读仓库 README 和其中的 SKILL.md，将适合的 Skill 安装到 DSH 可识别的 skills 目录（用户级 ~/.dsh/skills/<skill-name>/ 或当前项目 .dsh/skills/<skill-name>/，保留 SKILL.md 及所需附属文件），安装后介绍其功能以及如何使用`;
+
+test('Skill 使用提示词 and 安装 copy exact prompts without installBundle, remote.skills or network calls', async () => {
+  const written = [];
+  const installCalls = [];
+  const skillAccess = [];
+  const skillCatalog = new Proxy({}, {
+    get: (_t, key) => { skillAccess.push(['get', key]); return async () => { skillAccess.push(['call', key]); }; },
+  });
+  const pluginManager = {
+    installBundle: async (...args) => { installCalls.push(args); return { ok: true, value: { application: 'applied' } }; },
+  };
+  const { document, network, contextGets, act, unmount } = await mount({
+    pluginManager,
+    skillCatalog,
+    observeNetwork: true,
+    setupWindow: (win) => setPromptClipboard(win, { writeText: async (text) => { written.push(text); } }),
+  });
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const market = marketPage(document, 'Skill 市场');
+    const pmReadsBefore = contextGets.filter((n) => n === 'remote.pluginManager').length;
+
+    await act(async () => { setSearch(market, 'mattpocock/skills'); });
+    const mattCard = market.querySelector('.s500-card');
+    assert.equal(mattCard.querySelector('.s500-name').textContent, 'mattpocock/skills');
+    const usageBtn = mattCard.querySelector('.s500-prompt-copy');
+    await act(async () => { usageBtn.click(); await tick(); });
+    assert.deepEqual(written, ['当前 Skill 仓库：https://github.com/mattpocock/skills，介绍其中的 Skill 功能以及如何在 DSH 中使用']);
+    assert.equal(usageBtn.textContent, '已复制');
+    assert.equal(mattCard.querySelector('.s500-skill-prompt-install').textContent, '安装');
+    assert.equal(document.querySelector('.s500-modal'), null);
+
+    await act(async () => { setSearch(market, ''); });
+    const openclawCard = market.querySelector('.s500-card[data-rank="2"]');
+    const installBtn = openclawCard.querySelector('.s500-skill-prompt-install');
+    await act(async () => { installBtn.click(); await tick(); });
+    assert.equal(written.length, 2);
+    assert.equal(written[1], SKILL_INSTALL_TEMPLATE('https://github.com/openclaw/openclaw'));
+    assert.ok(written[1].includes('README') && written[1].includes('SKILL.md'));
+    assert.ok(written[1].includes('~/.dsh/skills/<skill-name>/') && written[1].includes('.dsh/skills/<skill-name>/'));
+    assert.ok(written[1].includes('<skill-name>'), 'placeholder not replaced by repository name');
+    assert.equal(installBtn.textContent, '已复制');
+    assert.ok(!installBtn.classList.contains('s500-install') && !installBtn.classList.contains('is-installed'));
+    assert.ok(!openclawCard.textContent.includes('已安装'), 'never claims Skill installed');
+
+    assert.equal(installCalls.length, 0, 'installBundle never invoked');
+    assert.equal(contextGets.filter((n) => n === 'remote.pluginManager').length, pmReadsBefore, 'pluginManager never looked up again for Skill actions');
+    assert.deepEqual(skillAccess, [], 'remote.skills never read or called');
+    assert.equal(contextGets.includes('remote.skills'), false);
+    assert.deepEqual(network, [], 'zero network traffic');
+  } finally {
+    await unmount();
+  }
+});
+
+test('Skill install prompt copy denial shows full text then recovers to 已复制 and reverts after 2s without 已安装', async () => {
+  let attempts = 0;
+  let timers;
+  const expected = SKILL_INSTALL_TEMPLATE('https://github.com/openclaw/openclaw');
+  const { document, act, unmount } = await mount({
+    setupWindow: (win) => {
+      timers = installPromptTimers(win);
+      setPromptClipboard(win, {
+        writeText: async () => { attempts += 1; if (attempts === 1) throw new Error('denied'); },
+      });
+    },
+  });
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const card = marketPage(document, 'Skill 市场').querySelector('.s500-card[data-rank="2"]');
+    const installBtn = card.querySelector('.s500-skill-prompt-install');
+    await act(async () => { installBtn.click(); await tick(); });
+
+    assert.equal(installBtn.textContent, '安装');
+    const feedback = card.querySelector('.s500-prompt-feedback');
+    assert.ok(feedback);
+    assert.equal(feedback.querySelector('[role="status"]')?.textContent, '复制失败，请手动选择提示词');
+    assert.equal(installBtn.getAttribute('aria-describedby'), feedback.querySelector('[role="status"]').id);
+    assert.equal(feedback.querySelector('.s500-prompt-text')?.textContent, expected);
+    assert.ok(!card.textContent.includes('已安装'));
+
+    await act(async () => { feedback.querySelector('code').click(); });
+    assert.equal(document.querySelector('.s500-modal'), null, 'clicking Skill failure prompt text does not open detail');
+
+    await act(async () => { installBtn.click(); await tick(); });
+    assert.equal(attempts, 2);
+    assert.equal(card.querySelector('.s500-prompt-feedback'), null);
+    assert.equal(installBtn.getAttribute('aria-describedby'), null);
+    assert.equal(installBtn.textContent, '已复制');
+    assert.ok(!card.textContent.includes('已安装'));
+
+    await act(async () => { timers.advance(2000); });
+    assert.equal(installBtn.textContent, '安装');
+  } finally {
+    await unmount();
+  }
+});
+
+test('Skill browsing without network or pluginManager stays offline and GitHub link never copies or opens detail', async () => {
+  const written = [];
+  const { window, document, network, act, unmount } = await mount({
+    observeNetwork: true,
+    setupWindow: (win) => setPromptClipboard(win, { writeText: async (text) => { written.push(text); } }),
+  });
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    await act(async () => { setSearch(skill, 'Claude'); });
+    await act(async () => { buttonText(skill, '下一页').click(); });
+    assert.match(skill.querySelector('.s500-page-range').textContent, /第 2 \//);
+
+    const card = skill.querySelector('.s500-card');
+    await act(async () => { card.click(); });
+    const dialog = skill.querySelector('[role="dialog"]');
+    assert.ok(dialog, 'detail opened');
+    await act(async () => { dialog.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    assert.equal(skill.querySelector('[role="dialog"]'), null);
+    assert.equal(document.activeElement, card, 'focus returns to card after Escape');
+
+    await act(async () => { setSearch(skill, 'mattpocock/skills'); });
+    const mattCard = skill.querySelector('.s500-card');
+    const link = mattCard.querySelector('a');
+    assert.equal(link.getAttribute('href'), 'https://github.com/mattpocock/skills');
+    assert.equal(link.getAttribute('target'), '_blank');
+    assert.equal(link.getAttribute('rel'), 'noopener noreferrer');
+    link.addEventListener('click', (e) => e.preventDefault());
+    await act(async () => { link.click(); });
+    assert.equal(skill.querySelector('[role="dialog"]'), null, 'GitHub link does not open detail');
+    assert.deepEqual(written, [], 'GitHub link does not copy prompt');
+    assert.deepEqual(network, [], 'zero network requests');
+  } finally {
+    await unmount();
+  }
+});
+
+test('MCP and model markets have no bottom prompt action bars or install buttons in card, list or detail', async () => {
+  const { document, act, unmount } = await mount();
+  try {
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    const mcp = marketPage(document, 'MCP 市场');
+    for (const mode of ['card', 'list']) {
+      await act(async () => { viewButton(mcp, mode).click(); });
+      assert.equal(mcp.querySelector('.s500-card-actions, .s500-prompt-copy, .s500-skill-prompt-install, .s500-install'), null);
+      assert.ok([...mcp.querySelectorAll('button')].every((b) => !/使用提示词|安装/.test(`${b.textContent} ${b.getAttribute('aria-label')}`)));
+    }
+    await act(async () => { mcp.querySelector('.s500-card').click(); });
+    const dialog = mcp.querySelector('[role="dialog"]');
+    assert.ok(dialog);
+    assert.equal(dialog.querySelector('.s500-card-actions, .s500-prompt-copy, .s500-skill-prompt-install, .s500-install'), null);
+    assert.ok([...dialog.querySelectorAll('button')].every((b) => !/使用提示词|安装/.test(`${b.textContent} ${b.getAttribute('aria-label')}`)));
+    await act(async () => { dialog.querySelector('.s500-modal-close').click(); });
+
+    await act(async () => { marketTab(document, '模型排行').click(); });
+    const models = marketPage(document, '模型排行');
+    assert.equal(models.querySelector('.s500-prompt-copy, .s500-skill-prompt-install'), null);
+  } finally {
+    await unmount();
+  }
+});
+
+test('Skill prompt feedback stays isolated across market switches while plugin install finishes once', async () => {
+  let timers;
+  let finishInstall;
+  const installCalls = [];
+  const pluginManager = {
+    installBundle: (spec) => new Promise((resolve) => { installCalls.push(spec); finishInstall = resolve; }),
+  };
+  const { document, act, unmount } = await mount({
+    pluginManager,
+    setupWindow: (win) => {
+      timers = installPromptTimers(win);
+      setPromptClipboard(win, { writeText: async () => {} });
+    },
+  });
+  try {
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    const skill = marketPage(document, 'Skill 市场');
+    await act(async () => { setSearch(skill, 'Claude'); });
+    await act(async () => { buttonText(skill, '下一页').click(); });
+    const skillRange = skill.querySelector('.s500-page-range').textContent;
+    const skillViewport = skill.querySelector('.s500-root');
+    const skillGrid = skill.querySelector('.s500-grid');
+    const rect = (top, height) => new document.defaultView.DOMRect(0, top, 280, height);
+    skillViewport.getBoundingClientRect = () => rect(0, 240);
+    skill.querySelector('.s500-toolbar').getBoundingClientRect = () => rect(0, 40);
+    skillGrid.getBoundingClientRect = () => rect(80 - skillViewport.scrollTop, 5000);
+    Object.defineProperties(skillViewport, { scrollHeight: { value: 5000 }, clientHeight: { value: 240 } });
+    [...skillGrid.children].forEach((card, i) => { card.getBoundingClientRect = () => rect(80 + i * 100 - skillViewport.scrollTop, 100); });
+    skillViewport.scrollTop = 260;
+    await act(async () => { skill.querySelector('.s500-card .s500-prompt-copy').click(); await tick(); });
+    assert.equal(skill.querySelector('.s500-card .s500-prompt-copy').textContent, '已复制');
+
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    const mcp = marketPage(document, 'MCP 市场');
+    assert.equal(mcp.querySelector('.s500-prompt-feedback, .s500-prompt-copy'), null);
+
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    const curated = marketPage(document, '精选插件');
+    const firstCuratedPrompt = curated.querySelector('.s500-card .s500-prompt-copy');
+    assert.equal(firstCuratedPrompt.textContent, '使用提示词', 'Skill copied state does not leak into curated cards');
+    assert.equal(curated.querySelector('.s500-prompt-feedback'), null);
+
+    const curatedCard = curated.querySelector('.s500-card[data-rank="1"]');
+    await act(async () => { curatedCard.querySelector('.s500-install').click(); });
+    await act(async () => { curatedCard.querySelector('.s500-install-confirm').click(); });
+    assert.equal(installCalls.length, 1);
+    assert.equal(curatedCard.querySelector('.s500-install').textContent, '安装中…');
+
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    await act(async () => { marketTab(document, 'MCP 市场').click(); });
+    await act(async () => { marketTab(document, '精选插件').click(); });
+    assert.equal(installCalls.length, 1, 'install count unchanged by market switches');
+    assert.equal(curatedCard.querySelector('.s500-install').textContent, '安装中…');
+
+    await act(async () => { timers.advance(2000); });
+    await act(async () => { finishInstall({ ok: true, value: { application: 'applied', changed: true } }); await tick(); });
+    assert.equal(curatedCard.querySelector('.s500-install').textContent, '已安装');
+
+    await act(async () => { marketTab(document, 'Skill 市场').click(); });
+    assert.equal(skill.querySelector('.s500-search').value, 'Claude');
+    assert.equal(skill.querySelector('.s500-page-range').textContent, skillRange);
+    assert.equal(skill.querySelector('.s500-root').scrollTop, 260, 'Skill reading position preserved');
+    assert.equal(skill.querySelector('.s500-card .s500-prompt-copy').textContent, '使用提示词', 'timer elapsed cleanly while hidden');
+    assert.ok(!skill.textContent.includes('已安装'), 'Skill tab never shows plugin installed state');
+  } finally {
+    await unmount();
+  }
 });

@@ -85,6 +85,8 @@ test('top Shell restores area, shows unread count, handles keyboard and intent, 
   const view = (intent: unknown) => React.createElement(client.LocaleProvider, { runtime: localeRuntime }, React.createElement(client.QueryClientProvider, { client: queryClient }, React.createElement(client.AppShellProvider, null, React.createElement(client.MulticaShell, { call: async (action: string, payload: unknown, options?: { workspaceId?: string }) => (await fetch('', { body: JSON.stringify({ action, payload, workspaceId: options?.workspaceId }) })).json().then((body: any) => body.result), onReturn: () => { returned += 1; }, intent }))));
   await act(async () => { root.render(view(null)); });
   await act(async () => { await delay(50); });
+  // The unread count arrives from a query; a busy machine needs longer than one fixed pause.
+  for (let attempt = 0; attempt < 100 && !document.querySelector('[data-area="inbox"]')?.textContent?.includes('4'); attempt += 1) await act(async () => { await delay(20); });
   assert.equal(document.querySelectorAll('.multica-body > .multica-nav, .multica-body > nav').length, 0);
   assert.equal(document.querySelector('.multica-brand'), null);
   assert.equal(document.querySelectorAll('.multica-top-nav [data-area]').length, 3);

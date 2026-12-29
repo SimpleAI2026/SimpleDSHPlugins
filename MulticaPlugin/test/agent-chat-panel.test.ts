@@ -10,28 +10,28 @@ import type { AgentView, RuntimeView } from '../src/client/api/team-data.ts';
 import type { RunView } from '../src/host/modules/run/repository.ts';
 import type { RunEvent } from '../src/shared/runtime-protocol/index.ts';
 
+import { chatGlobals, chatShadow, chatTextarea, deepAll, deepText, typeInChat } from './support/chat-dom.ts';
+
 const require = createRequire(import.meta.url);
-let cachedComponents: Promise<any> | null = null;
-function loadComponents() {
-  if (!cachedComponents) cachedComponents = (async () => {
-    const result = await build({
-      stdin: {
-        resolveDir: new URL('..', import.meta.url).pathname,
-        contents: [
-          "export { AgentChatPanel } from './src/client/app/AgentChatPanel.tsx';",
-          "export { useChatDraftStore } from './src/client/app/chat-drafts.ts';",
-          "export { LocaleProvider, MulticaLocaleRuntime } from './src/client/app/locale.ts';",
-          "export { QueryClient, QueryClientProvider } from '@tanstack/react-query';",
-        ].join('\n'),
-      },
-      bundle: true, write: false, format: 'cjs', platform: 'node',
-      external: ['react', 'react-dom', '@tanstack/react-query', 'zustand'],
-    });
-    const module = { exports: {} as Record<string, unknown> };
-    new Function('require', 'module', 'exports', result.outputFiles[0]!.text)(require, module, module.exports);
-    return module.exports;
-  })();
-  return cachedComponents;
+let cachedBundle: Promise<string> | null = null;
+/** 每次挂载重新求值产物：自定义元素类必须继承当前 JSDOM 的 HTMLElement。 */
+async function loadComponents(): Promise<any> {
+  cachedBundle ??= build({
+    stdin: {
+      resolveDir: new URL('..', import.meta.url).pathname,
+      contents: [
+        "export { AgentChatPanel } from './src/client/app/AgentChatPanel.tsx';",
+        "export { useChatDraftStore } from './src/client/app/chat-drafts.ts';",
+        "export { LocaleProvider, MulticaLocaleRuntime } from './src/client/app/locale.ts';",
+        "export { QueryClient, QueryClientProvider } from '@tanstack/react-query';",
+      ].join('\n'),
+    },
+    bundle: true, write: false, format: 'cjs', platform: 'node', define: { 'import.meta.env': '{}' },
+    external: ['react', 'react-dom', '@tanstack/react-query', 'zustand'],
+  }).then((result) => result.outputFiles[0]!.text);
+  const module = { exports: {} as Record<string, unknown> };
+  new Function('require', 'module', 'exports', await cachedBundle)(require, module, module.exports);
+  return module.exports;
 }
 
 function makeAgent(id = crypto.randomUUID()): AgentView {
@@ -160,7 +160,7 @@ async function mountPanel(t: TestContext, agentInput: AgentView, runtimeInput: R
 
   const dom = new JSDOM('<html><body><div class="multica-plugin" data-layout="wide" id="host-root"><div id="root"></div></div></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
   const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, PointerEvent: dom.window.Event, getComputedStyle: dom.window.getComputedStyle.bind(dom.window) })) {
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, PointerEvent: dom.window.Event, getComputedStyle: dom.window.getComputedStyle.bind(dom.window), ...chatGlobals(dom.window) })) {
     previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
@@ -192,27 +192,21 @@ async function mountPanel(t: TestContext, agentInput: AgentView, runtimeInput: R
       if (predicate()) return;
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     }
-    assert.ok(predicate(), `Timed out waiting for ${label}; body=${document.body.textContent}`);
+    assert.ok(predicate(), `Timed out waiting for ${label}; body=${deepText()}`);
   };
   const click = async (element: Element) => { await act(async () => { element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true })); }); };
-  const buttons = (text: string, rootNode: ParentNode = document) => [...rootNode.querySelectorAll('button')].filter((button) => button.textContent?.trim() === text);
-  const textarea = () => document.querySelector('textarea') as HTMLTextAreaElement;
-  const setTextarea = async (value: string) => {
-    const field = textarea();
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
-      const propsKey = Object.keys(field).find((key) => key.startsWith('__reactProps$'))!;
-      (field as unknown as Record<string, { onChange: (event: { target: HTMLTextAreaElement }) => void }>)[propsKey]!.onChange({ target: field });
-    });
-  };
-  return { mock, calls, waitFor, click, buttons, textarea, setTextarea, document };
+  const buttons = (text: string, rootNode: ParentNode = document) => deepAll<HTMLButtonElement>('button', rootNode).filter((button) => button.textContent?.trim() === text);
+  const textarea = () => chatTextarea()!;
+  const ready = () => waitFor(() => Boolean(chatTextarea() && !chatTextarea()!.disabled), 'chat composer ready');
+  const setTextarea = async (value: string) => { await ready(); await typeInChat(value); };
+  return { mock, calls, waitFor, click, buttons, textarea, setTextarea, ready, document };
 }
 
 test('AgentChatPanel drives in_place preflight confirmation twice with same requestIds and separate runs', async (t) => {
   const agent = makeAgent();
   agent.workdirMode = 'in_place';
   const view = await mountPanel(t, agent, makeRuntime());
-  await view.waitFor(() => view.calls.some((call) => call.action === 'chat.history'), 'initial conversation selected');
+  await view.ready();
 
   await view.setTextarea('第一轮问题');
   await view.click(view.buttons('发送')[0]!);
@@ -238,7 +232,7 @@ test('AgentChatPanel drives in_place preflight confirmation twice with same requ
   assert.equal(sends[3]!.payload.inPlaceAuthorized, true);
   assert.equal(view.mock.state.runs[0]!.triggerId, view.mock.state.runs[1]!.triggerId);
   assert.notEqual(view.mock.state.runs[0]!.id, view.mock.state.runs[1]!.id);
-  await view.waitFor(() => document.body.textContent?.includes('第二轮问题') === true, 'history shows second turn');
+  await view.waitFor(() => deepText().includes('第二轮问题') === true, 'history shows second turn');
   assert.equal(view.calls.filter((call) => call.action === 'events.pull').length, 0);
 });
 
@@ -246,7 +240,7 @@ test('AgentChatPanel cancel keeps draft and globally disabled in_place explains 
   const agent = makeAgent();
   agent.workdirMode = 'in_place';
   const view = await mountPanel(t, agent, makeRuntime());
-  await view.waitFor(() => view.calls.some((call) => call.action === 'chat.history'), 'conversation selected');
+  await view.ready();
   await view.setTextarea('Keep draft');
   await view.click(view.buttons('发送')[0]!);
   await view.waitFor(() => document.querySelector('[role="dialog"]') !== null, 'permission dialog');
@@ -259,7 +253,7 @@ test('AgentChatPanel cancel keeps draft and globally disabled in_place explains 
 
   view.mock.state.allowInPlace = false;
   await view.click(view.buttons('发送')[0]!);
-  await view.waitFor(() => document.body.textContent?.includes('原目录执行已被全局配置禁用') === true, 'disabled in-place reason shown without dialog');
+  await view.waitFor(() => deepText().includes('原目录执行已被全局配置禁用') === true, 'disabled in-place reason shown without dialog');
   assert.equal(document.querySelector('[role="dialog"]'), null, 'disabled global allowInPlace must not open per-run confirm dialog');
   assert.equal(view.mock.state.runs.length, 0);
   assert.equal(view.textarea().value, 'Keep draft');
@@ -277,10 +271,10 @@ test('AgentChatPanel isolated-autonomous preflight confirms once with same reque
   const agent = makeAgent();
   agent.permissionMode = 'isolated-autonomous';
   const view = await mountPanel(t, agent, makeRuntime());
-  await view.waitFor(() => view.calls.some((call) => call.action === 'chat.history'), 'conversation selected');
+  await view.ready();
   await view.setTextarea('Autonomy request');
   await view.click(view.buttons('发送')[0]!);
-  await view.waitFor(() => document.body.textContent?.includes('确认自主执行权限') === true, 'autonomy prompt');
+  await view.waitFor(() => deepText().includes('确认自主执行权限') === true, 'autonomy prompt');
   await view.click(view.buttons('确认并发送', document.querySelector('[role="dialog"]')!)[0]!);
   await view.waitFor(() => view.mock.state.runs.length === 1 && !document.querySelector('[role="dialog"]'), 'autonomy run queued');
   const sends = view.calls.filter((call) => call.action === 'chat.send');
@@ -296,7 +290,7 @@ test('AgentChatPanel failed resend uses turn text without clearing draft and net
   const view = await mountPanel(t, agent, makeRuntime(), (state) => {
     state.runs.push(makeRun(agent, failedConversation, 'Original failed question', { status: 'failed', failureReason: 'provider_network', error: 'network down' }));
   });
-  await view.waitFor(() => Boolean(document.querySelector('.multica-chat-turn[data-status="failed"]')), 'failed turn loaded');
+  await view.waitFor(() => Boolean(chatShadow()?.querySelector('[data-turn-status="error"]')), 'failed turn loaded');
   await view.setTextarea('Draft to keep');
   await view.click(view.buttons('重新发送')[0]!);
   await view.waitFor(() => view.mock.state.runs.length === 2, 'resend run queued');
@@ -319,14 +313,14 @@ test('AgentChatPanel failed resend uses turn text without clearing draft and net
 test('AgentChatPanel shows offline queue state and cancels queued run without per-panel polling', async (t) => {
   const agent = makeAgent();
   const view = await mountPanel(t, agent, makeRuntime('runtime', 'offline'));
-  await view.waitFor(() => view.calls.some((call) => call.action === 'chat.history'), 'conversation selected');
-  assert.match(document.body.textContent ?? '', /当前运行时不在线/);
+  await view.ready();
+  assert.match(deepText(), /当前运行时不在线/);
   await view.setTextarea('Queue offline message');
   await view.click(view.buttons('发送')[0]!);
-  await view.waitFor(() => document.querySelector('.multica-chat-turn[data-status="queued"]') !== null, 'queued turn visible');
-  const queuedTurn = document.querySelector('.multica-chat-turn[data-status="queued"]')!;
+  await view.waitFor(() => Boolean(chatShadow()?.querySelector('[data-turn-status="pending"]')), 'queued turn visible');
+  const queuedTurn = chatShadow()!.querySelector('[data-turn-status="pending"]')!.closest('.sc-ext-turn')!;
   await view.click(view.buttons('取消', queuedTurn)[0]!);
-  await view.waitFor(() => view.mock.state.runs[0]?.status === 'cancelled' && document.querySelector('.multica-chat-turn[data-status="cancelled"]') !== null, 'cancelled state visible');
+  await view.waitFor(() => view.mock.state.runs[0]?.status === 'cancelled' && Boolean(chatShadow()?.querySelector('[data-turn-status="cancelled"]')), 'cancelled state visible');
   assert.equal(view.calls.filter((call) => call.action === 'run.cancel').length, 1);
   assert.equal(view.calls.filter((call) => call.action === 'events.pull').length, 0);
 });
@@ -336,7 +330,7 @@ test('AgentChatPanel disables unbound runtime with edit guidance and restores ar
   unbound.runtimeId = null;
   let editCalls = 0;
   const unboundView = await mountPanel(t, unbound, makeRuntime(), undefined, { onEditAgent: () => { editCalls += 1; } });
-  await unboundView.waitFor(() => unboundView.textarea().disabled, 'unbound composer disabled');
+  await unboundView.waitFor(() => chatTextarea()?.disabled === true, 'unbound composer disabled');
   await unboundView.click(unboundView.buttons('编辑智能体')[0]!);
   assert.equal(editCalls, 1);
 });
@@ -348,11 +342,11 @@ test('AgentChatPanel archived agent can browse history and unlock after restore'
   const view = await mountPanel(t, archived, makeRuntime(), (state) => {
     state.runs.push(makeRun(agentForSeed(state), archivedConversation, 'Archived history prompt', { status: 'completed', output: 'Old answer' }));
   });
-  await view.waitFor(() => document.body.textContent?.includes('Archived history prompt') === true, 'archived history visible');
+  await view.waitFor(() => deepText().includes('Archived history prompt') && Boolean(chatTextarea()), 'archived history visible');
   assert.equal(view.textarea().disabled, true);
   await view.click(view.buttons('恢复智能体')[0]!);
   await view.waitFor(() => !view.textarea().disabled, 'composer enabled after restore');
-  assert.doesNotMatch(document.body.textContent ?? '', /恢复后才能继续发送/);
+  assert.doesNotMatch(deepText(), /恢复后才能继续发送/);
 });
 
 function agentForSeed(state: ReturnType<typeof createMock>['state']): AgentView {
@@ -369,23 +363,28 @@ test('AgentChatPanel isolates conversation drafts and shares inline/dialog draft
       makeRun(state.agent, c2, 'C2 history message', { createdAt: '2026-02-01T00:00:00.000Z', updatedAt: '2026-02-01T00:01:00.000Z', status: 'completed' }),
     );
   });
-  await view.waitFor(() => document.body.textContent?.includes('C1 history message') === true, 'default latest thread C1');
+  await view.waitFor(() => deepText().includes('C1 history message') === true, 'default latest thread C1');
   await view.setTextarea('draft-C1');
 
-  await view.click(view.buttons('新对话')[0]!);
+  const newChat = () => chatShadow()!.querySelector('.sc-header [data-act="new"]')!;
+  const drawer = () => chatShadow()?.querySelector<HTMLElement>('.sc-thread-drawer');
+  assert.equal(newChat().getAttribute('aria-label'), '新对话');
+  await view.click(newChat());
+  await view.ready();
   assert.equal(view.textarea().value, '', 'new local conversation starts with empty draft');
   await view.setTextarea('draft-new');
 
   const openRecent = async (needle: string) => {
-    await view.click(view.buttons('最近会话')[0]!);
-    await view.waitFor(() => document.querySelector('[role="menu"]') !== null, 'recent menu open');
-    const item = [...document.querySelectorAll('[role="menuitem"]')].find((entry) => entry.textContent?.includes(needle)) as HTMLButtonElement;
+    await view.ready();
+    await view.click(chatShadow()!.querySelector('.sc-header [data-act="threads"]')!);
+    await view.waitFor(() => drawer()?.hidden === false, 'recent drawer open');
+    const item = [...chatShadow()!.querySelectorAll('.sc-ext-thread-item')].find((entry) => entry.textContent?.includes(needle));
     assert.ok(item, `recent item ${needle} exists`);
     await view.click(item);
-    await view.waitFor(() => document.querySelector('[role="menu"]') === null, 'recent menu closed');
+    await view.waitFor(() => drawer()?.hidden === true, 'recent drawer closed');
   };
   await openRecent('C2 history message');
-  await view.waitFor(() => document.body.textContent?.includes('C2 history message') === true, 'C2 selected');
+  await view.waitFor(() => deepText().includes('C2 history message') === true, 'C2 selected');
   assert.equal(view.textarea().value, '');
   await view.setTextarea('draft-C2');
 
@@ -396,7 +395,8 @@ test('AgentChatPanel isolates conversation drafts and shares inline/dialog draft
 
   await view.click(view.buttons('在弹窗中打开')[0]!);
   await view.waitFor(() => document.querySelectorAll('[role="dialog"]').length === 1, 'chat dialog opened');
-  assert.equal(document.querySelectorAll('textarea').length, 1, 'only one conversation surface mounted');
+  await view.ready();
+  assert.equal(deepAll('textarea').length, 1, 'only one conversation surface mounted');
   assert.equal(view.textarea().value, 'draft-C2');
   await view.click(document.querySelector('[role="dialog"] [aria-label="关闭对话框"]')!);
   await view.waitFor(() => document.querySelector('[role="dialog"]') === null, 'dialog closed');
@@ -407,9 +407,9 @@ test('AgentChatPanel isolates conversation drafts and shares inline/dialog draft
   view.mock.state.autoComplete = true;
   await view.setTextarea('sent from dialog');
   await view.click(view.buttons('发送', document.querySelector('[role="dialog"]')!)[0]!);
-  await view.waitFor(() => Boolean(document.querySelector('[role="dialog"]')?.textContent?.includes('Reply to sent from dialog')), 'assistant reply visible in dialog');
+  await view.waitFor(() => Boolean(document.querySelector('[role="dialog"]') && deepText(document.querySelector<HTMLElement>('[role="dialog"]')!).includes('Reply to sent from dialog')), 'assistant reply visible in dialog');
   await view.click(document.querySelector('[role="dialog"] [aria-label="关闭对话框"]')!);
-  await view.waitFor(() => !document.querySelector('[role="dialog"]') && Boolean(document.body.textContent?.includes('sent from dialog')), 'sent message visible inline after close');
+  await view.waitFor(() => !document.querySelector('[role="dialog"]') && deepText().includes('sent from dialog') && Boolean(chatTextarea()), 'sent message visible inline after close');
   assert.equal(view.textarea().value, '');
   assert.equal(view.mock.state.runs.at(-1)!.triggerId, c2, 'message sent to current C2 conversation');
   assert.equal(view.calls.filter((call) => call.action === 'events.pull').length, 0);

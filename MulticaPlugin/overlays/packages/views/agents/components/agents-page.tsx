@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateTeam, useAgents, useRuntimes, type AgentView } from '@multica/dsh/api/team-data';
 import type { HostCall } from '@multica/dsh/types';
@@ -13,7 +13,7 @@ import { Select } from '@multica/dsh/ui/Select';
 import { AgentDetailPage } from './agent-detail-page';
 import { ManualCreateAgentPage } from '../create/manual-create-agent-page';
 
-export function AgentsPage({ call, workspaceId, locale }: { call: HostCall; workspaceId: string; locale: TeamLocale }) {
+export function AgentsPage({ call, workspaceId, locale, focusId = null, onFocusConsumed }: { call: HostCall; workspaceId: string; locale: TeamLocale; focusId?: string | null; onFocusConsumed?: () => void }) {
   const t = useTeamCopy();
   const localeRuntime = useMulticaLocale();
   const queryClient = useQueryClient();
@@ -24,6 +24,15 @@ export function AgentsPage({ call, workspaceId, locale }: { call: HostCall; work
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<'detail' | 'create' | 'edit'>('detail');
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  useEffect(() => {
+    if (!focusId) return;
+    setSearch('');
+    setFilter('active');
+    setSelectedId(focusId);
+    setMode('detail');
+    setMobileDetailOpen(true);
+    onFocusConsumed?.();
+  }, [focusId]);
   const [blockedArgs, setBlockedArgs] = useState<string[]>([]);
   const visible = (agents.data ?? []).filter((agent) => {
     if (filter === 'active' && agent.archivedAt) return false;

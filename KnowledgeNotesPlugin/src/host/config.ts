@@ -6,6 +6,9 @@ export interface KnowledgeNotesConfig {
   maxNoteBytes: number;
   autoSaveDelayMs: number;
   pollIntervalMs: number;
+  persistentIndexCache: boolean;
+  graphPrelayoutEnabled: boolean;
+  graphPrelayoutTimeoutMs: number;
 }
 
 export const DEFAULT_IGNORE_GLOBS = [
@@ -21,6 +24,9 @@ export const DEFAULT_CONFIG: KnowledgeNotesConfig = {
   maxNoteBytes: 2 * 1024 * 1024,
   autoSaveDelayMs: 800,
   pollIntervalMs: 1500,
+  persistentIndexCache: true,
+  graphPrelayoutEnabled: true,
+  graphPrelayoutTimeoutMs: 15000,
 };
 
 export const Config = Schema.object({
@@ -29,6 +35,9 @@ export const Config = Schema.object({
   maxNoteBytes: Schema.number().min(1024).max(64 * 1024 * 1024).default(DEFAULT_CONFIG.maxNoteBytes).description('Maximum note size in bytes for indexing and editing'),
   autoSaveDelayMs: Schema.number().min(200).max(30000).default(DEFAULT_CONFIG.autoSaveDelayMs).description('Debounce delay in ms before auto-saving notes'),
   pollIntervalMs: Schema.number().min(500).max(60000).default(DEFAULT_CONFIG.pollIntervalMs).description('Revision polling interval in ms while panel is focused'),
+  persistentIndexCache: Schema.boolean().default(DEFAULT_CONFIG.persistentIndexCache).description('Persist derived index snapshot and graph layout cache under .foam/cache'),
+  graphPrelayoutEnabled: Schema.boolean().default(DEFAULT_CONFIG.graphPrelayoutEnabled).description('Precompute full graph layout in a background Worker thread'),
+  graphPrelayoutTimeoutMs: Schema.number().min(1000).max(60000).default(DEFAULT_CONFIG.graphPrelayoutTimeoutMs).description('Timeout in ms before falling back to chunked main-thread graph layout'),
 });
 
 export function normalizeConfig(raw?: Partial<KnowledgeNotesConfig>): KnowledgeNotesConfig {
@@ -38,7 +47,19 @@ export function normalizeConfig(raw?: Partial<KnowledgeNotesConfig>): KnowledgeN
     maxNoteBytes: typeof raw?.maxNoteBytes === 'number' && Number.isFinite(raw.maxNoteBytes) ? raw.maxNoteBytes : DEFAULT_CONFIG.maxNoteBytes,
     autoSaveDelayMs: typeof raw?.autoSaveDelayMs === 'number' && Number.isFinite(raw.autoSaveDelayMs) ? raw.autoSaveDelayMs : DEFAULT_CONFIG.autoSaveDelayMs,
     pollIntervalMs: typeof raw?.pollIntervalMs === 'number' && Number.isFinite(raw.pollIntervalMs) ? raw.pollIntervalMs : DEFAULT_CONFIG.pollIntervalMs,
+    persistentIndexCache: raw?.persistentIndexCache !== undefined ? raw.persistentIndexCache : DEFAULT_CONFIG.persistentIndexCache,
+    graphPrelayoutEnabled: raw?.graphPrelayoutEnabled !== undefined ? raw.graphPrelayoutEnabled : DEFAULT_CONFIG.graphPrelayoutEnabled,
+    graphPrelayoutTimeoutMs: raw?.graphPrelayoutTimeoutMs !== undefined ? raw.graphPrelayoutTimeoutMs : DEFAULT_CONFIG.graphPrelayoutTimeoutMs,
   };
+  if (typeof merged.persistentIndexCache !== 'boolean') {
+    throw new Error('config.persistentIndexCache must be a boolean (true or false)');
+  }
+  if (typeof merged.graphPrelayoutEnabled !== 'boolean') {
+    throw new Error('config.graphPrelayoutEnabled must be a boolean (true or false)');
+  }
+  if (typeof merged.graphPrelayoutTimeoutMs !== 'number' || !Number.isFinite(merged.graphPrelayoutTimeoutMs) || merged.graphPrelayoutTimeoutMs < 1000 || merged.graphPrelayoutTimeoutMs > 60000) {
+    throw new Error('config.graphPrelayoutTimeoutMs must be a number between 1000 and 60000 (ms)');
+  }
   if (merged.maxNoteBytes < 1024 || merged.maxNoteBytes > 64 * 1024 * 1024) {
     throw new Error('config.maxNoteBytes must be between 1024 and 67108864');
   }

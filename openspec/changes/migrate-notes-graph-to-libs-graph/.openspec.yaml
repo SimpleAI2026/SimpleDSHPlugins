@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-29
+goal: KnowledgeNotesPlugin 全库与局部图谱均由 libs/graph ForceGraphView 渲染，Host 建图与
+  Client 筛选/邻域/非画布读取共用 libs/graph 纯模型与规范契约，WechatArticlePlugin 与其他插件不受影响

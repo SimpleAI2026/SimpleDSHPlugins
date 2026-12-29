@@ -64,7 +64,7 @@ export function registerKnowledgeTools(ctx: Context, service: KnowledgeService):
     const vaultId = typeof exec.args?.vaultId === 'string' ? exec.args.vaultId : '(default)';
     return {
       kind: 'ask' as const,
-      reason: `Knowledge Notes write tool "${exec.name}" wants to modify "${targetPath}" in vault "${vaultId}".`,
+      reason: `Notes write tool "${exec.name}" wants to modify "${targetPath}" in vault "${vaultId}".`,
       displayReason: {
         en: `Allow ${exec.name} to write "${targetPath}" in vault "${vaultId}"?`,
         'zh-CN': `是否允许 ${exec.name} 写入知识库「${vaultId}」中的笔记「${targetPath}」？`,
@@ -74,6 +74,7 @@ export function registerKnowledgeTools(ctx: Context, service: KnowledgeService):
   disposers.push(disposeGate);
 
   const resolveVaultId = async (requested?: unknown): Promise<string> => {
+    await service.ready();
     const { vaults, preferences } = await service.listVaults();
     if (typeof requested === 'string' && requested.trim()) {
       const found = vaults.find((v) => v.id === requested.trim());
@@ -82,12 +83,12 @@ export function registerKnowledgeTools(ctx: Context, service: KnowledgeService):
     }
     if (preferences.activeVaultId) return preferences.activeVaultId;
     if (vaults[0]) return vaults[0].id;
-    throw new Error('No knowledge vault is registered. Add a vault in the Knowledge Notes panel first.');
+    throw new Error('No knowledge vault is registered. Add a vault in the Notes panel first.');
   };
 
   register(defineTool({
     name: 'kb_list',
-    description: 'List notes and folders inside a registered local Knowledge Notes vault. Never accepts absolute paths.',
+    description: 'List notes and folders inside a registered local Notes vault. Never accepts absolute paths.',
     parameters: {
       vaultId: { type: 'string', description: 'Registered vault ID (optional; defaults to active vault)' },
       directory: { type: 'string', description: 'Optional vault-relative folder prefix' },
@@ -98,7 +99,7 @@ export function registerKnowledgeTools(ctx: Context, service: KnowledgeService):
     presentResult: (_args, result) => presentResultView('知识库列出笔记', result),
     execute: async (args, exec) => {
       const vaultId = await resolveVaultId(args.vaultId);
-      const { tree, revision } = await service.getTree(vaultId, exec.signal);
+      const { tree, revision } = await service.getTree(vaultId, exec.signal, { fullMetadata: true });
       const prefix = typeof args.directory === 'string' ? args.directory.replace(/^\/+|\/+$/g, '') : '';
       const maxDepth = typeof args.maxDepth === 'number' ? Math.min(Math.max(1, args.maxDepth), 10) : 3;
       const entries = flattenTree(tree, prefix, maxDepth);
@@ -108,7 +109,7 @@ export function registerKnowledgeTools(ctx: Context, service: KnowledgeService):
 
   register(defineTool({
     name: 'kb_search',
-    description: 'Full-text and tag search across notes in a registered Knowledge Notes vault.',
+    description: 'Full-text and tag search across notes in a registered Notes vault.',
     parameters: {
       vaultId: { type: 'string', description: 'Registered vault ID (optional)' },
       query: { type: 'string', description: 'Search query (optional if tags provided)' },

@@ -7892,6 +7892,54 @@ test('传输错误文案不含端点路径与动作名', async () => {
   });
 });
 
+test('host-client 透传错误 details，小说只读预检/查询可传输重试而放弃操作不重试', async () => {
+  const { createHostClient } = await import(pathToFileURL(new URL('../src/client/api/host-client.ts', import.meta.url).pathname).href);
+  const base = { getBaseURI: () => '', getOrigin: () => 'http://localhost' };
+  const jsonResponse = (body) => new Response(JSON.stringify(body), { status: 200 });
+
+  const overlapClient = createHostClient({
+    ...base,
+    fetchRequest: async () => jsonResponse({ ok: false, error: { code: 'novel_directory_overlap', message: '重叠', details: { conflictKind: 'pending' } } }),
+  });
+  await assert.rejects(overlapClient.call('novel_library_create', {}), (error) => {
+    assert.equal(error.code, 'novel_directory_overlap');
+    assert.deepEqual(error.details, { conflictKind: 'pending' });
+    return true;
+  });
+  const plainClient = createHostClient({
+    ...base,
+    fetchRequest: async () => jsonResponse({ ok: false, error: { code: 'novel_not_found', message: '不存在' } }),
+  });
+  await assert.rejects(plainClient.call('novel_library_create', {}), (error) => {
+    assert.equal(error.code, 'novel_not_found');
+    assert.equal(Object.hasOwn(error, 'details'), false, '无 details 时错误对象不带该键');
+    return true;
+  });
+
+  for (const action of ['novel_library_pending', 'novel_library_validate_directory']) {
+    let calls = 0;
+    const client = createHostClient({
+      ...base,
+      fetchRequest: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('network down');
+        return jsonResponse({ ok: true, value: action });
+      },
+    });
+    const result = await client.call(action, {});
+    assert.equal(result.value, action);
+    assert.equal(calls, 2, `${action} 只读接口在传输失败后重试下一端点`);
+  }
+
+  let discardCalls = 0;
+  const discardClient = createHostClient({
+    ...base,
+    fetchRequest: async () => { discardCalls += 1; throw new Error('network down'); },
+  });
+  await assert.rejects(discardClient.call('novel_library_discard_pending', { novelId: 'x', confirm: true }));
+  assert.equal(discardCalls, 1, '放弃操作非只读，不在传输不确定时自动重试');
+});
+
 test('目录读取失败显示空态', async (t) => {
   const items = [{
     id: 'browse-save', type: 'image', status: 'succeeded', prompt: '浏览保存', model: 'image-01', createdAt: 1,

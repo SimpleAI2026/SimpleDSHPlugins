@@ -210,6 +210,36 @@
 .mc-novel-target-option > span { display: grid; min-width: 0; }
 .mc-novel-target-option:focus-within { outline: 2px solid var(--mc-focus); outline-offset: -2px; }
 .mc-novel-library-path { color: var(--mc-text); overflow-wrap: anywhere; }
+.mc-novel-pending-list {
+  display: grid;
+  min-width: 0;
+  gap: var(--mc-space-2);
+  padding: var(--mc-space-3);
+  border: 1px dashed var(--mc-border);
+  border-radius: var(--mc-radius-md);
+  overflow-wrap: anywhere;
+}
+.mc-novel-pending-list h3,
+.mc-novel-pending-list p { margin: 0; }
+.mc-novel-pending-list h3 { font-size: 13px; }
+.mc-novel-pending-items { display: grid; min-width: 0; gap: var(--mc-space-2); }
+.mc-novel-pending-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mc-space-2);
+  min-width: 0;
+}
+.mc-novel-pending-item-info { display: grid; flex: 1 1 180px; min-width: 0; gap: 2px; }
+.mc-novel-pending-item-info .mc-novel-template-tag { justify-self: start; }
+.mc-novel-pending-item-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--mc-space-2); }
+.mc-novel-restart-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mc-space-2);
+}
 .mc-novel-library-cover-settings { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--mc-space-4); align-items: start; }
 @media (max-width: 520px) {
   .mc-novel-library-cover-settings { grid-template-columns: minmax(0, 1fr); }
@@ -257,36 +287,17 @@
   .mc-novel-library-card { transition: none; }
 }
 
-/* 作品卡删除入口 */
+/* 作品卡删除入口：与图片/视频 .mc-tile-remove 共用外观 */
 .mc-novel-library-card { position: relative; }
-.mc-novel-library-delete {
-  position: absolute;
-  top: var(--mc-space-2);
-  inset-inline-end: var(--mc-space-2);
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--mc-border);
-  border-radius: var(--mc-radius-md);
-  background: var(--mc-surface);
-  color: var(--mc-muted);
-  cursor: pointer;
-  opacity: 1;
-  transition: opacity 140ms ease, color 140ms ease, border-color 140ms ease, background 140ms ease;
-}
-.mc-novel-library-delete:hover { color: var(--mc-danger); border-color: var(--mc-danger); background: var(--mc-hover); }
-.mc-novel-library-delete:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; opacity: 1; color: var(--mc-danger); }
-@media (hover: hover) and (pointer: fine) and (min-width: 641px) {
-  .mc-novel-library-delete { opacity: 0.45; }
-  .mc-novel-library-card:hover .mc-novel-library-delete,
-  .mc-novel-library-card:focus-within .mc-novel-library-delete { opacity: 1; }
+.mc-novel-library-card:hover .mc-tile-remove,
+.mc-novel-library-card:focus-within .mc-tile-remove { opacity: 1; }
+@media (hover: none) {
+  .mc-novel-library-card .mc-tile-remove { opacity: 1; }
 }
 .mc-novel-delete-title { overflow-wrap: anywhere; }
 .mc-novel-library-announce:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .mc-novel-library-card, .mc-novel-library-delete { transition: none; }
+  .mc-novel-library-card { transition: none; }
 }
 
 /* 模板清单 */

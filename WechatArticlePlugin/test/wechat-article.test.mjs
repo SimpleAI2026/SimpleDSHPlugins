@@ -13,6 +13,27 @@ function createMockContext() {
   const effects = [];
 
   const ctx = {
+    // 内存版存储域（global + tables）；真实宿主行为由 boot.test.mjs 覆盖。
+    storageDomain: {
+      async open(spec) {
+        let value = spec.global.initial;
+        const tables = new Map(Object.keys(spec.tables).map((name) => [name, new Map()]));
+        return {
+          global: { get: () => value, set: async (next) => { value = next; } },
+          table(name) {
+            const records = tables.get(name);
+            return {
+              get: (key) => records.get(key),
+              keys: () => records.keys(),
+              entries: () => records.entries(),
+              put: async (key, record) => { records.set(key, record); },
+              delete: async (key) => records.delete(key),
+            };
+          },
+          close: async () => {},
+        };
+      },
+    },
     tools: {
       register(tool) {
         registeredTools.set(tool.name, tool);
@@ -62,7 +83,7 @@ async function callApi(route, action, payload = {}) {
   const req = new Request('http://localhost/api/wechat-article', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ contractVersion: 1, action, payload }),
+    body: JSON.stringify({ contractVersion: 2, action, payload }),
   });
   const res = await route.fetch(req);
   const body = await res.json();
@@ -159,14 +180,19 @@ describe('WechatArticlePlugin Host integration', () => {
         ['default', 'orangeheart', 'lapis'],
       );
 
-      // 2. Draft optimistic conflict check
-      const d1 = await callApi(route, 'draft.get');
-      const rev1 = d1.body.result.revision;
-      const d2 = await callApi(route, 'draft.save', { markdown: '# New', themeId: 'orangeheart', expectedRevision: rev1 });
+      // 2. Draft library create + optimistic conflict check
+      const created = await callApi(route, 'draft.create');
+      assert.equal(created.status, 200);
+      const draft = created.body.result.draft;
+      const rev1 = draft.revision;
+      const d2 = await callApi(route, 'draft.save', { id: draft.id, patch: { markdown: '# New', themeId: 'orangeheart' }, expectedRevision: rev1 });
       assert.equal(d2.status, 200);
-      const dConflict = await callApi(route, 'draft.save', { markdown: '# Stale', themeId: 'orangeheart', expectedRevision: rev1 });
+      const dConflict = await callApi(route, 'draft.save', { id: draft.id, patch: { markdown: '# Stale' }, expectedRevision: rev1 });
       assert.equal(dConflict.status, 409);
       assert.equal(dConflict.body.error.code, 'DRAFT_CONFLICT');
+      const list = await callApi(route, 'draft.list');
+      assert.equal(list.body.result.drafts.length, 1);
+      assert.equal(list.body.result.drafts[0].title, 'New');
 
       // 3. Unknown theme rejected
       const badTheme = await callApi(route, 'article.check', { markdown: '# hi', themeId: 'nonexistent' });

@@ -1,6 +1,10 @@
 {
+  "meta": {
+    "title": "Article Layout",
+    "description": "Format Markdown articles with themes and copy them to WeChat."
+  },
   "panel": {
-    "title": "WeChat Article",
+    "title": "Article Layout",
     "returnToChat": "Back to Chat"
   },
   "toolbar": {

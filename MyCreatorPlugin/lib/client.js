@@ -59,7 +59,9 @@ var READ_ONLY_ACTIONS = /* @__PURE__ */ new Set([
   "novel_file_read",
   "novel_committed_summary",
   "novel_run_status",
-  "novel_session_choices"
+  "novel_session_choices",
+  "novel_library_pending",
+  "novel_library_validate_directory"
 ]);
 function transportMessage(prefix, detail, action) {
   const cleaned = detail.replace(/https?:\/\/[^\s·]+/gi, "").replace(/\/?api\/mycreator[^\s·]*/gi, "").split(action).join("").replace(/\s*·\s*/g, " · ").replace(/(^|\s)·\s*|\s*·(\s|$)/g, " ").replace(/\s{2,}/g, " ").trim();
@@ -136,7 +138,8 @@ function createHostClient({
         throw Object.assign(new Error(data.error?.message || "request failed"), {
           code: data.error?.code,
           httpStatus: response.status,
-          submissionUnknown: paid && data.error?.submissionUnknown === true
+          submissionUnknown: paid && data.error?.submissionUnknown === true,
+          ...data.error?.details === void 0 ? {} : { details: data.error.details }
         });
       }
       return data;
@@ -147,7 +150,7 @@ function createHostClient({
 }
 
 // src/client/app/ConsoleShell.tsx
-var import_react20 = require("react");
+var import_react21 = require("react");
 
 // src/shared/media-preferences.ts
 var SCENES = ["text", "reference", "first", "last", "pair", "mixed"];
@@ -1814,63 +1817,124 @@ function createConsoleStore({ call, storage, t }) {
   };
 }
 
-// src/client/ui/useDialogFocus.ts
+// ../libs/ui/focus.ts
 var import_react2 = require("react");
-var FOCUSABLE = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
-var openDialogs = [];
-function useDialogFocus(open, onClose, restoreFallback) {
+var dialogStack = [];
+var FOCUSABLE = "button, input, textarea, select, summary, a[href], [tabindex]";
+function composedParent(node) {
+  if (node.assignedSlot) return node.assignedSlot;
+  if (node.parentElement) return node.parentElement;
+  const parent = node.parentNode;
+  return parent && parent.nodeType === 11 ? parent.host ?? null : null;
+}
+function collectFocusable(node, found) {
+  const element = node;
+  const assigned = element.localName === "slot" ? element.assignedElements() : [];
+  const children = element.shadowRoot ? element.shadowRoot.children : assigned.length ? assigned : node.children;
+  for (const child of Array.from(children)) {
+    if (child.matches(FOCUSABLE)) found.push(child);
+    collectFocusable(child, found);
+  }
+}
+function isReachable(item, root) {
+  if (item.tabIndex < 0 || item.matches(':disabled, input[type="hidden"]')) return false;
+  const view = item.ownerDocument.defaultView;
+  let inside = true;
+  for (let node = item; node; node = composedParent(node)) {
+    if (node.matches('[hidden], [inert], [aria-hidden="true"]')) return false;
+    if (node === root) inside = false;
+    if (!inside) continue;
+    const style = view?.getComputedStyle(node);
+    if (style && (style.display === "none" || style.visibility === "hidden")) return false;
+  }
+  return true;
+}
+function focusableIn(root) {
+  if (!root) return [];
+  const found = [];
+  collectFocusable(root, found);
+  return found.filter((item) => isReachable(item, root));
+}
+function deepActiveElement(doc) {
+  let active2 = doc.activeElement;
+  while (active2?.shadowRoot?.activeElement) active2 = active2.shadowRoot.activeElement;
+  return active2;
+}
+function useDialogFocus(options) {
   const ref = (0, import_react2.useRef)(null);
-  const closeRef = (0, import_react2.useRef)(onClose);
-  const restoreFallbackRef = (0, import_react2.useRef)(restoreFallback);
-  closeRef.current = onClose;
-  restoreFallbackRef.current = restoreFallback;
+  const tokenRef = (0, import_react2.useRef)(Symbol("dialog"));
+  const optionsRef = (0, import_react2.useRef)(options);
+  optionsRef.current = options;
+  const open = options.open ?? true;
   (0, import_react2.useEffect)(() => {
     if (!open) return void 0;
-    const node = ref.current;
-    const restore = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const focusables = () => Array.from(ref.current?.querySelectorAll(FOCUSABLE) ?? []).filter((el) => el.tabIndex >= 0 && !el.hidden);
-    if (node) {
-      const current = openDialogs.indexOf(node);
-      if (current >= 0) openDialogs.splice(current, 1);
-      openDialogs.push(node);
-    }
-    focusables()[0]?.focus();
-    const onKeyDown = (e) => {
-      if (!node || e.defaultPrevented || e.isComposing || e.keyCode === 229 || openDialogs[openDialogs.length - 1] !== node) return;
-      if (e.key === "Escape") {
-        if (node.querySelector('.mc-select-trigger[aria-expanded="true"]')) return;
-        e.preventDefault();
-        closeRef.current();
+    const token = tokenRef.current;
+    const dialog = ref.current;
+    if (!dialog) return void 0;
+    const doc = dialog.ownerDocument;
+    const view = doc.defaultView ?? window;
+    const previous = deepActiveElement(doc);
+    dialogStack.push(token);
+    const preferred = optionsRef.current.initialFocus?.(dialog);
+    const usable = preferred && doc.contains(preferred) && !preferred.matches(":disabled") ? preferred : null;
+    (usable ?? focusableIn(dialog)[0] ?? dialog).focus();
+    const onKeyDown = (event) => {
+      const key = event;
+      if (key.defaultPrevented || key.isComposing || key.keyCode === 229 || dialogStack[dialogStack.length - 1] !== token) return;
+      const current = optionsRef.current;
+      if (key.key === "Escape") {
+        if (current.keepOpenOnEscape?.(dialog)) return;
+        key.preventDefault();
+        if (!current.busy) current.onClose();
         return;
       }
-      if (e.key !== "Tab") return;
-      const list = focusables();
-      const first = list[0];
-      const last = list[list.length - 1];
-      const active2 = document.activeElement;
-      if (!first || !last || active2 === node || !node.contains(active2) || active2 === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last ?? node : first ?? node).focus();
+      if (key.key !== "Tab") return;
+      const items = [...focusableIn(dialog), ...(current.extraRoots?.() ?? []).flatMap((root) => focusableIn(root))];
+      const active2 = deepActiveElement(doc);
+      const index = active2 ? items.indexOf(active2) : -1;
+      const last = items.length - 1;
+      let next;
+      if (current.manualTab) {
+        next = index < 0 ? key.shiftKey ? last : 0 : (index + (key.shiftKey ? -1 : 1) + items.length) % items.length;
+      } else if (index < 0) {
+        next = key.shiftKey ? last : 0;
+      } else if (index === (key.shiftKey ? 0 : last)) {
+        next = key.shiftKey ? last : 0;
+      } else {
+        return;
       }
+      key.preventDefault();
+      (items[next] ?? dialog).focus();
     };
-    window.addEventListener("keydown", onKeyDown);
+    const target = optionsRef.current.listenOn === "document" ? doc : view;
+    target.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      if (node) {
-        const index = openDialogs.lastIndexOf(node);
-        if (index >= 0) openDialogs.splice(index, 1);
-      }
-      if (restore?.isConnected && !restore.matches(":disabled")) restore.focus();
-      else restoreFallbackRef.current?.()?.focus();
+      target.removeEventListener("keydown", onKeyDown);
+      const index = dialogStack.lastIndexOf(token);
+      if (index >= 0) dialogStack.splice(index, 1);
+      const usableTarget = (element) => element?.isConnected && !element.matches(":disabled") && !element.closest("[hidden]") ? element : null;
+      const target_ = usableTarget(optionsRef.current.restoreTarget?.()) ?? usableTarget(previous) ?? optionsRef.current.restoreFallback?.();
+      target_?.focus({ preventScroll: true });
     };
   }, [open]);
+  return { ref, isTop: () => dialogStack[dialogStack.length - 1] === tokenRef.current };
+}
+
+// src/client/ui/useDialogFocus.ts
+function useDialogFocus2(open, onClose, restoreFallback) {
+  const { ref } = useDialogFocus({
+    open,
+    onClose,
+    restoreFallback,
+    keepOpenOnEscape: (dialog) => Boolean(dialog.querySelector('.mc-select-trigger[aria-expanded="true"]'))
+  });
   return ref;
 }
 
 // src/client/ui/Modal.tsx
 var import_jsx_runtime = require("react/jsx-runtime");
 function Modal({ label, onClose, className = "", dismissOnBackdrop = true, inert = false, restoreFocus, onKeyDown, children }) {
-  const ref = useDialogFocus(true, onClose, restoreFocus);
+  const ref = useDialogFocus2(true, onClose, restoreFocus);
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
     "div",
     {
@@ -2367,6 +2431,16 @@ var ZH = {
   novelLibraryChooseFolder: "选择小说目录",
   novelLibraryUseFolder: "选定此目录",
   novelLibraryEmptyFolder: "请选择一个专用于这部小说、可写的空文件夹。",
+  novelLibraryFolderChecking: "正在检查目录…",
+  novelDirectoryPendingHint: "可在下方「未完成的创建记录」中清理对应记录后再试，或另选空目录。",
+  novelPendingTitle: "未完成的创建记录",
+  novelPendingHint: "放弃只会清除插件中的未完成登记，不会删除磁盘文件夹、文件或会话；仅当对应 DSH 空间无会话且目录一致时才一并注销该空间登记。",
+  novelPendingDiscard: "放弃",
+  novelPendingConfirmDiscard: "确认放弃",
+  novelPendingDiscardFailed: "无法放弃这条未完成记录，请重试。",
+  novelPendingWorkspaceKept: "未完成登记已清除；对应的 DSH 空间因含会话、目录不一致或环境不支持而保留。",
+  novelTemplateDiscardAndRestart: "放弃并重新创建",
+  novelTemplateUseOriginal: "填入原书名和原目录",
   novelLibraryFolderUse: "该文件夹仅用于这部小说，将保存章节正文、大纲、人物设定和创作记录。确认后会创建独立的 DeepSeek Harness 空间。",
   novelLibraryPicking: "正在打开目录选择器…",
   novelLibraryConfirmCreate: "确认创建",
@@ -2575,6 +2649,7 @@ var ZH = {
   folderNamePlaceholder: "新文件夹名称",
   createFolder: "新建",
   directoryLoadFailed: "目录读取失败",
+  directoryExists: "同名文件夹已存在",
   directoryCreateFailed: "文件夹创建失败",
   directoryEmpty: "此目录没有子文件夹",
   directoryTruncated: "子文件夹较多，仅显示前 1000 个",
@@ -3242,6 +3317,16 @@ var EN = {
   novelLibraryChooseFolder: "Choose Novel Folder",
   novelLibraryUseFolder: "Select This Directory",
   novelLibraryEmptyFolder: "Choose an empty, writable folder reserved for this novel.",
+  novelLibraryFolderChecking: "Checking folder…",
+  novelDirectoryPendingHint: "Remove the conflicting record under Unfinished creations below, or choose another empty folder.",
+  novelPendingTitle: "Unfinished creations",
+  novelPendingHint: "Discarding only removes the plugin record. It never deletes folder files or sessions, and unregisters its DSH workspace only when the workspace has no sessions and still matches the folder.",
+  novelPendingDiscard: "Discard",
+  novelPendingConfirmDiscard: "Confirm discard",
+  novelPendingDiscardFailed: "Could not discard this unfinished record. Try again.",
+  novelPendingWorkspaceKept: "The unfinished record was cleared. Its DSH workspace was kept because it has sessions, points elsewhere, or cannot be unregistered here.",
+  novelTemplateDiscardAndRestart: "Discard and start over",
+  novelTemplateUseOriginal: "Restore original title and folder",
   novelLibraryFolderUse: "This folder is only for this novel and will store chapters, outlines, character notes, and writing records. Confirming creates a dedicated DeepSeek Harness workspace.",
   novelLibraryPicking: "Opening the folder picker…",
   novelLibraryConfirmCreate: "Confirm Creation",
@@ -3450,6 +3535,7 @@ var EN = {
   folderNamePlaceholder: "New folder name",
   createFolder: "Create",
   directoryLoadFailed: "Failed to read directory",
+  directoryExists: "A folder with this name already exists",
   directoryCreateFailed: "Failed to create folder",
   directoryEmpty: "No subfolders in this directory",
   directoryTruncated: "Only the first 1,000 subfolders are shown",
@@ -4271,7 +4357,15 @@ function JimengSelect({
 // src/client/features/media/DirectoryPickerDialog.tsx
 var import_react4 = require("react");
 var import_jsx_runtime4 = require("react/jsx-runtime");
-function DirectoryPicker({ t, call, onClose, onSelect, inline = false }) {
+function pickerErrorText(t, cause, fallbackKey) {
+  const code = cause?.code;
+  if (code === "directory-unreadable") return t("directoryLoadFailed");
+  if (code === "directory-exists") return t("directoryExists");
+  if (code === "directory-create-failed") return t("directoryCreateFailed");
+  return cause?.message || t(fallbackKey);
+}
+var isAbort = (signal, cause) => signal.aborted || cause?.name === "AbortError";
+function DirectoryPicker({ t, call, onClose, onSelect, inline = false, initialPath, hideHidden = false }) {
   const [listing, setListing] = (0, import_react4.useState)(null);
   const [folderName, setFolderName] = (0, import_react4.useState)("");
   const [busy, setBusy] = (0, import_react4.useState)(true);
@@ -4279,10 +4373,13 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }) {
   const [error, setError] = (0, import_react4.useState)("");
   const [failedListing, setFailedListing] = (0, import_react4.useState)(null);
   const requestId = (0, import_react4.useRef)(0);
+  const listController = (0, import_react4.useRef)(null);
+  const createController = (0, import_react4.useRef)(null);
+  const initialPathRef = (0, import_react4.useRef)(initialPath);
   const close = () => {
     if (!selecting) onClose();
   };
-  const dialogRef = useDialogFocus(!inline, close);
+  const dialogRef = useDialogFocus2(!inline, close);
   const heading = (0, import_react4.useId)();
   const inlineHeading = (0, import_react4.useRef)(null);
   (0, import_react4.useLayoutEffect)(() => {
@@ -4290,42 +4387,63 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }) {
   }, [inline]);
   const load = (0, import_react4.useCallback)(async (path) => {
     const id = ++requestId.current;
+    listController.current?.abort();
+    const controller = new AbortController();
+    listController.current = controller;
     setBusy(true);
     setError("");
     setFailedListing(null);
     try {
-      const result = await call("list_output_directory", path ? { path } : {});
-      if (id === requestId.current) setListing(result);
-    } catch (cause) {
-      if (id === requestId.current) {
-        setError(cause?.message || t("directoryLoadFailed"));
-        setFailedListing({ path });
+      const result = await call("list_output_directory", path ? { path } : {}, controller.signal);
+      if (id === requestId.current && !controller.signal.aborted) {
+        setListing(result);
+        return "loaded";
       }
+      return "aborted";
+    } catch (cause) {
+      if (isAbort(controller.signal, cause)) return "aborted";
+      if (id === requestId.current) {
+        setError(pickerErrorText(t, cause, "directoryLoadFailed"));
+        setFailedListing({ path });
+        setBusy(false);
+        return "failed";
+      }
+      return "aborted";
     } finally {
-      if (id === requestId.current) setBusy(false);
+      if (id === requestId.current && !controller.signal.aborted) setBusy(false);
     }
   }, [call, t]);
   (0, import_react4.useEffect)(() => {
-    void load();
+    void (async () => {
+      const initial2 = initialPathRef.current;
+      if (initial2 && await load(initial2) !== "failed") return;
+      await load(void 0);
+    })();
     return () => {
       requestId.current++;
+      listController.current?.abort();
+      createController.current?.abort();
     };
   }, [load]);
   const createFolder = async () => {
     const name2 = folderName.trim();
     if (!listing || !name2 || failedListing) return;
     const id = ++requestId.current;
+    createController.current?.abort();
+    const controller = new AbortController();
+    createController.current = controller;
     setBusy(true);
     setError("");
     setFailedListing(null);
     try {
-      const result = await call("create_output_directory", { path: listing.path, name: name2 });
-      if (id !== requestId.current) return;
+      const result = await call("create_output_directory", { path: listing.path, name: name2 }, controller.signal);
+      if (id !== requestId.current || controller.signal.aborted) return;
       setFolderName("");
       await load(result.path);
     } catch (cause) {
+      if (isAbort(controller.signal, cause)) return;
       if (id !== requestId.current) return;
-      setError(cause?.message || t("directoryCreateFailed"));
+      setError(pickerErrorText(t, cause, "directoryCreateFailed"));
       setBusy(false);
     }
   };
@@ -4337,10 +4455,11 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }) {
     try {
       await onSelect(listing.path);
     } catch (cause) {
-      setError(cause?.message || t("saveFailed"));
+      if (cause?.name !== "AbortError") setError(cause?.message || t("saveFailed"));
       setSelecting(false);
     }
   };
+  const visibleEntries = listing ? hideHidden ? listing.entries.filter((entry) => !entry.hidden) : listing.entries : [];
   const contents = /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
     /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-modal-head", children: [
       inline ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("h3", { id: heading, ref: inlineHeading, tabIndex: -1, children: t("chooseSaveDirectory") }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: t("chooseSaveDirectory") }),
@@ -4357,11 +4476,11 @@ function DirectoryPicker({ t, call, onClose, onSelect, inline = false }) {
       ] }, crumb.path)) }),
       listing ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-directory-current", title: listing.path, children: listing.path }) : null,
       /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "mc-directory-list", "aria-busy": busy, children: [
-        listing?.entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mc-directory-entry", disabled: busy, onClick: () => void load(entry.path), children: [
+        visibleEntries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "mc-directory-entry", disabled: busy, onClick: () => void load(entry.path), children: [
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { "aria-hidden": "true", children: "▸" }),
           /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: entry.name })
         ] }, entry.path)),
-        !busy && listing?.entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-empty-inline", children: t("directoryEmpty") }) : null,
+        !busy && listing && !failedListing && visibleEntries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-empty-inline", children: t("directoryEmpty") }) : null,
         !busy && failedListing ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-empty-inline", children: t("directoryLoadFailed") }) : null,
         busy ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "mc-empty-inline", children: t("workspaceLoading") }) : null
       ] }),
@@ -4553,7 +4672,7 @@ function SettingsDialog({ t, state, loadError = "", onReload, call, modeVisibili
     invalidateProbe();
     onClose();
   };
-  const dialogRef = useDialogFocus(true, handleClose);
+  const dialogRef = useDialogFocus2(true, handleClose);
   (0, import_react5.useEffect)(() => () => {
     probeGeneration.current += 1;
     probeController.current?.abort();
@@ -6479,7 +6598,7 @@ function InspirationView({ t, call, storage, onUsePrompt, browse }) {
     }
     return [...map.values()];
   }, [catalog]);
-  const lightboxRef = useDialogFocus(lightbox !== null, () => setLightbox(null));
+  const lightboxRef = useDialogFocus2(lightbox !== null, () => setLightbox(null));
   (0, import_react7.useEffect)(() => {
     const panel = inspectorRef.current;
     const scroller = panel?.closest(".mc-scroll");
@@ -6963,14 +7082,6 @@ function RatioBoxIcon({ ratio }) {
       style: { width: `${w}px`, height: `${h}px` }
     }
   );
-}
-function TrashIcon({ size = 15 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M4 7h16" }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M9 7V4.5h6V7" }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M6.5 7l.8 12.2a1 1 0 0 0 1 .8h7.4a1 1 0 0 0 1-.8L17.5 7" }),
-    /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("path", { d: "M10 11v5M14 11v5" })
-  ] });
 }
 
 // src/client/features/media/ImagePickerDialog.tsx
@@ -8494,7 +8605,7 @@ ${original}`,
 }
 
 // src/client/features/narrative/NovelLibrary.tsx
-var import_react14 = require("react");
+var import_react15 = require("react");
 
 // src/shared/novel-script.ts
 function makeScriptBookProfile(input) {
@@ -8785,6 +8896,11 @@ function stripMarkdownComments(source) {
 }
 
 // src/client/features/narrative/novel-library-model.ts
+function isNovelPendingItem(value) {
+  if (!value || typeof value !== "object") return false;
+  const item = value;
+  return typeof item.novelId === "string" && typeof item.title === "string" && typeof item.path === "string" && typeof item.createdAt === "string";
+}
 function errorMessage(error, fallback) {
   const message = error?.message;
   return typeof message === "string" && message ? message : fallback;
@@ -9084,7 +9200,90 @@ function filterNovelTemplatesByTab(templates, tab) {
 }
 
 // src/client/features/narrative/NovelCreateForm.tsx
+var import_react12 = require("react");
+
+// src/client/features/narrative/NovelPendingList.tsx
 var import_react11 = require("react");
+var import_jsx_runtime14 = require("react/jsx-runtime");
+function PendingCreationsList({ t, call, items, templateLabel, onDiscarded }) {
+  const [confirmingId, setConfirmingId] = (0, import_react11.useState)(null);
+  const [busyId, setBusyId] = (0, import_react11.useState)(null);
+  const [error, setError] = (0, import_react11.useState)("");
+  const [keptNote, setKeptNote] = (0, import_react11.useState)("");
+  const writing = (0, import_react11.useRef)(false);
+  if (!items.length) return null;
+  const discard = async (item) => {
+    if (writing.current) return;
+    writing.current = true;
+    setBusyId(item.novelId);
+    setError("");
+    try {
+      const result = await call("novel_library_discard_pending", { novelId: item.novelId, confirm: true });
+      if (result?.novelId !== item.novelId) throw new Error(t("novelPendingDiscardFailed"));
+      setConfirmingId(null);
+      if (result.workspaceRemoved === false && result.workspaceKeptReason && result.workspaceKeptReason !== "not_found") {
+        setKeptNote(t("novelPendingWorkspaceKept"));
+      }
+      onDiscarded(item.novelId, result);
+    } catch (cause) {
+      setError(errorMessage(cause, t("novelPendingDiscardFailed")));
+    } finally {
+      writing.current = false;
+      setBusyId(null);
+    }
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("section", { className: "mc-novel-pending-list", "aria-label": t("novelPendingTitle"), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h3", { children: t("novelPendingTitle") }),
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "mc-meta", children: t("novelPendingHint") }),
+    keptNote ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "mc-meta", children: keptNote }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "mc-novel-pending-items", children: items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "mc-novel-pending-item", "data-novel-id": item.novelId, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "mc-novel-pending-item-info", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("strong", { children: item.title }),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "mc-meta", children: item.path }),
+        templateLabel?.(item) || item.templateId ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "mc-novel-template-tag", children: templateLabel?.(item) || item.templateId }) : null
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "mc-novel-pending-item-actions", children: confirmingId === item.novelId ? /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "mc-btn danger mini",
+            disabled: busyId !== null,
+            "aria-busy": busyId === item.novelId,
+            onClick: () => void discard(item),
+            children: busyId === item.novelId ? t("novelLibraryDeleting") : t("novelPendingConfirmDiscard")
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "mc-btn mini",
+            disabled: busyId !== null,
+            onClick: () => {
+              setConfirmingId(null);
+              setError("");
+            },
+            children: t("cancel")
+          }
+        )
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "mc-btn mini",
+          disabled: busyId !== null,
+          onClick: () => {
+            setConfirmingId(item.novelId);
+            setError("");
+          },
+          children: t("novelPendingDiscard")
+        }
+      ) })
+    ] }, item.novelId)) }),
+    error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { role: "alert", className: "mc-notice error", children: error }) : null
+  ] });
+}
 
 // src/client/features/narrative/novel-create-receipt.ts
 var STORAGE_KEY = "mycreator.novel.create-receipts.v1";
@@ -9144,45 +9343,98 @@ function isTemplateWork(value, templateId) {
 }
 
 // src/client/features/narrative/NovelCreateForm.tsx
-var import_jsx_runtime14 = require("react/jsx-runtime");
+var import_jsx_runtime15 = require("react/jsx-runtime");
 function NovelCreateForm(props) {
   const { t, call, attempts } = props;
   const inline = props.mode === "template";
   const template = inline ? props.template : void 0;
   const pending2 = inline && props.pending;
-  const [title, setTitle] = (0, import_react11.useState)("");
-  const [path, setPath] = (0, import_react11.useState)("");
-  const [browse, setBrowse] = (0, import_react11.useState)(false);
-  const [picking, setPicking] = (0, import_react11.useState)(false);
-  const [submitting, setSubmitting] = (0, import_react11.useState)(false);
-  const [error, setError] = (0, import_react11.useState)("");
-  const [canRecheck, setCanRecheck] = (0, import_react11.useState)(false);
-  const pickingRequest = (0, import_react11.useRef)(null);
-  const browseRequest = (0, import_react11.useRef)(null);
-  const browseOpen = (0, import_react11.useRef)(false);
-  const restorePicker = (0, import_react11.useRef)(null);
-  const pickerButton = (0, import_react11.useRef)(null);
-  const submittingRef = (0, import_react11.useRef)(false);
-  const mounted = (0, import_react11.useRef)(false);
-  const setupHeading = (0, import_react11.useId)();
-  (0, import_react11.useEffect)(() => {
+  const targetPending = pending2 ? props.pendingItems?.[0] : void 0;
+  const [title, setTitle] = (0, import_react12.useState)(() => targetPending?.title ?? "");
+  const [path, setPath] = (0, import_react12.useState)(() => targetPending?.path ?? "");
+  const [pathCheck, setPathCheck] = (0, import_react12.useState)({ status: "idle" });
+  const [blankPending, setBlankPending] = (0, import_react12.useState)([]);
+  const [browse, setBrowse] = (0, import_react12.useState)(false);
+  const [picking, setPicking] = (0, import_react12.useState)(false);
+  const [submitting, setSubmitting] = (0, import_react12.useState)(false);
+  const [error, setError] = (0, import_react12.useState)("");
+  const [canRecheck, setCanRecheck] = (0, import_react12.useState)(false);
+  const [confirmRestart, setConfirmRestart] = (0, import_react12.useState)(false);
+  const [discarding, setDiscarding] = (0, import_react12.useState)(false);
+  const pickingRequest = (0, import_react12.useRef)(null);
+  const browseRequest = (0, import_react12.useRef)(null);
+  const browseOpen = (0, import_react12.useRef)(false);
+  const restorePicker = (0, import_react12.useRef)(null);
+  const pickerButton = (0, import_react12.useRef)(null);
+  const submittingRef = (0, import_react12.useRef)(false);
+  const discardWriting = (0, import_react12.useRef)(false);
+  const validateSeq = (0, import_react12.useRef)(0);
+  const validateAbort = (0, import_react12.useRef)(null);
+  const mounted = (0, import_react12.useRef)(false);
+  const setupHeading = (0, import_react12.useId)();
+  (0, import_react12.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       browseOpen.current = false;
       pickingRequest.current?.abort();
       browseRequest.current?.abort();
+      validateSeq.current++;
+      validateAbort.current?.abort();
     };
   }, []);
-  (0, import_react11.useEffect)(() => {
+  (0, import_react12.useEffect)(() => {
+    if (props.mode !== "blank") return void 0;
+    const controller = new AbortController();
+    void call("novel_library_pending", void 0, controller.signal).then((response) => {
+      if (controller.signal.aborted || !mounted.current || !Array.isArray(response?.pending)) return;
+      setBlankPending(response.pending.filter(isNovelPendingItem));
+    }).catch(() => {
+    });
+    return () => controller.abort();
+  }, [call, props.mode]);
+  (0, import_react12.useEffect)(() => {
     if (browse || picking || !restorePicker.current) return;
     const from = restorePicker.current;
     restorePicker.current = null;
     const active2 = document.activeElement;
     if (from === "browse" || !active2 || active2 === document.body || active2 === pickerButton.current) pickerButton.current?.focus();
   }, [browse, picking]);
+  const runPreflight = async (targetPath, extraNovelId) => {
+    const id = ++validateSeq.current;
+    validateAbort.current?.abort();
+    const controller = new AbortController();
+    validateAbort.current = controller;
+    if (mounted.current) setPathCheck({ status: "checking" });
+    try {
+      const result = await call("novel_library_validate_directory", {
+        path: targetPath,
+        ...extraNovelId ? { novelId: extraNovelId } : {}
+      }, controller.signal);
+      if (id !== validateSeq.current || controller.signal.aborted || !mounted.current) return { valid: false, aborted: true };
+      if (result?.valid === true) {
+        const canonicalPath = typeof result.canonicalPath === "string" && result.canonicalPath ? result.canonicalPath : targetPath;
+        setPathCheck({ status: "valid" });
+        return { valid: true, canonicalPath };
+      }
+      const message = typeof result?.message === "string" && result.message ? result.message : t("novelLibraryCreateFailed");
+      const code = typeof result?.code === "string" ? result.code : void 0;
+      const conflictKind = typeof result?.conflictKind === "string" ? result.conflictKind : void 0;
+      setPathCheck({ status: "invalid", code, conflictKind, message });
+      return { valid: false, message };
+    } catch (cause) {
+      if (id !== validateSeq.current || controller.signal.aborted || !mounted.current || cause?.name === "AbortError") return { valid: false, aborted: true };
+      const message = errorMessage(cause, t("novelLibraryCreateFailed"));
+      setPathCheck({ status: "invalid", message });
+      return { valid: false, message };
+    }
+  };
+  const resumeKey = targetPending ? `${targetPending.novelId}:${targetPending.path}:${targetPending.title}` : "";
+  (0, import_react12.useEffect)(() => {
+    if (targetPending) void runPreflight(targetPending.path, targetPending.novelId);
+  }, [resumeKey]);
   const pick = async () => {
-    if (pickingRequest.current || submittingRef.current) return;
+    if (pickingRequest.current || submittingRef.current || discarding) return;
     const controller = new AbortController();
     pickingRequest.current = controller;
     let restoreNative = document.activeElement === pickerButton.current || document.activeElement === document.body;
@@ -9195,8 +9447,10 @@ function NovelCreateForm(props) {
         restoreNative = false;
         browseOpen.current = true;
         setBrowse(true);
-      } else if (result?.kind === "native" && typeof result.path === "string" && result.path) setPath(result.path);
-      else throw new Error(t("directoryPickerUnavailable"));
+      } else if (result?.kind === "native" && typeof result.path === "string" && result.path) {
+        setPath(result.path);
+        await runPreflight(result.path);
+      } else throw new Error(t("directoryPickerUnavailable"));
     } catch (cause) {
       if (!controller.signal.aborted) setError(errorMessage(cause, t("directoryPickerUnavailable")));
     } finally {
@@ -9214,21 +9468,37 @@ function NovelCreateForm(props) {
     browseRequest.current = null;
     setBrowse(false);
   };
-  const callBrowse = (0, import_react11.useCallback)((action, payload) => {
+  const callBrowse = (0, import_react12.useCallback)((action, payload, externalSignal) => {
     if (!browseOpen.current) return Promise.reject(new DOMException("Directory picker closed", "AbortError"));
-    if (action !== "list_output_directory") return call(action, payload);
-    browseRequest.current?.abort();
-    const controller = new AbortController();
-    browseRequest.current = controller;
-    return call(action, payload, controller.signal);
+    const forwardTo = (controller) => {
+      const forward = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener("abort", forward, { once: true });
+      }
+      return () => externalSignal?.removeEventListener("abort", forward);
+    };
+    if (action === "list_output_directory") {
+      browseRequest.current?.abort();
+      const controller = new AbortController();
+      browseRequest.current = controller;
+      const disposeForward2 = forwardTo(controller);
+      return call(action, payload, controller.signal).finally(() => {
+        disposeForward2();
+        if (browseRequest.current === controller) browseRequest.current = null;
+      });
+    }
+    const local = new AbortController();
+    const disposeForward = forwardTo(local);
+    return call(action, payload, local.signal).finally(disposeForward);
   }, [call]);
-  const browseT = (0, import_react11.useCallback)((key) => t(
+  const browseT = (0, import_react12.useCallback)((key) => t(
     key === "chooseSaveDirectory" ? "novelLibraryChooseFolder" : key === "chooseSaveDirectoryHint" ? pending2 ? "novelTemplateRetryOriginal" : "novelLibraryEmptyFolder" : key === "selectThisDirectory" ? "novelLibraryUseFolder" : key
   ), [t, pending2]);
   const submit = async (event) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
-    if (!trimmedTitle || !path || browseOpen.current || pickingRequest.current || submittingRef.current) return;
+    if (!trimmedTitle || !path || browseOpen.current || pickingRequest.current || submittingRef.current || discarding || pathCheck.status !== "valid") return;
     submittingRef.current = true;
     setSubmitting(true);
     setError("");
@@ -9263,13 +9533,45 @@ function NovelCreateForm(props) {
       if (mounted.current) setSubmitting(false);
     }
   };
-  const form = /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("form", { "aria-labelledby": inline ? setupHeading : void 0, inert: inline && browse || void 0, onSubmit: (event) => void submit(event), children: [
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: inline ? "mc-novel-create-fields" : "mc-modal-body", children: [
-      inline ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("h2", { id: setupHeading, children: t("novelTemplateSetupTitle") }) : null,
-      pending2 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "mc-notice info", children: t("novelTemplateRetryOriginal") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("label", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: t("novelLibraryBookTitle") }),
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(
+  const useOriginal = () => {
+    if (!targetPending || submitting || discarding) return;
+    setTitle(targetPending.title);
+    setPath(targetPending.path);
+    setError("");
+    void runPreflight(targetPending.path, targetPending.novelId);
+  };
+  const discardAndRestart = async () => {
+    if (!targetPending || discarding || discardWriting.current || props.mode !== "template") return;
+    discardWriting.current = true;
+    setDiscarding(true);
+    setError("");
+    try {
+      const result = await call("novel_library_discard_pending", { novelId: targetPending.novelId, confirm: true });
+      if (result?.novelId !== targetPending.novelId) throw new Error(t("novelPendingDiscardFailed"));
+      if (mounted.current) {
+        setConfirmRestart(false);
+        props.onRecheck();
+      }
+    } catch (cause) {
+      if (mounted.current) setError(errorMessage(cause, t("novelPendingDiscardFailed")));
+    } finally {
+      discardWriting.current = false;
+      if (mounted.current) setDiscarding(false);
+    }
+  };
+  if (pending2 && props.mode === "template" && props.pendingItems !== void 0 && !targetPending) {
+    return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "mc-novel-create-inline", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "mc-meta", children: t("novelTemplateRetryOriginal") }),
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "mc-row", children: /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", onClick: props.onRecheck, children: t("retry") }) })
+    ] });
+  }
+  const form = /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("form", { "aria-labelledby": inline ? setupHeading : void 0, inert: inline && browse || void 0, onSubmit: (event) => void submit(event), children: [
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: inline ? "mc-novel-create-fields" : "mc-modal-body", children: [
+      inline ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("h2", { id: setupHeading, children: t("novelTemplateSetupTitle") }) : null,
+      pending2 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "mc-notice info", children: t("novelTemplateRetryOriginal") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("label", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: t("novelLibraryBookTitle") }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(
           "input",
           {
             className: "mc-input wide",
@@ -9277,49 +9579,76 @@ function NovelCreateForm(props) {
             onChange: (event) => setTitle(event.currentTarget.value),
             placeholder: t("novelLibraryTitlePlaceholder"),
             required: true,
-            disabled: submitting
+            readOnly: Boolean(pending2),
+            disabled: submitting || discarding
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { children: t("novelLibraryFolder") }),
-        path ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("output", { className: "mc-novel-library-path", children: path }) : !pending2 ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("span", { className: "mc-meta", children: t("novelLibraryEmptyFolder") }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "mc-btn", ref: pickerButton, onClick: () => void pick(), disabled: picking || browse || submitting, "aria-busy": picking, children: picking ? t("novelLibraryPicking") : t("novelLibraryChooseFolder") })
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: t("novelLibraryFolder") }),
+        path ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("output", { className: "mc-novel-library-path", children: path }) : !pending2 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "mc-meta", children: t("novelLibraryEmptyFolder") }) : null,
+        pending2 ? null : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", ref: pickerButton, onClick: () => void pick(), disabled: picking || browse || submitting || discarding, "aria-busy": picking, children: picking ? t("novelLibraryPicking") : t("novelLibraryChooseFolder") }),
+        pathCheck.status === "checking" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "mc-meta", role: "status", children: t("novelLibraryFolderChecking") }) : null
       ] }),
-      !pending2 && (inline || path) ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("p", { className: "mc-notice", children: t("novelLibraryFolderUse") }) : null,
-      error ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { role: "alert", className: "mc-notice error", children: error }) : null
+      pathCheck.status === "invalid" && pathCheck.message && pathCheck.message !== error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { role: "alert", className: "mc-notice error", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: pathCheck.message }),
+        pathCheck.conflictKind === "pending" ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { children: ` ${t("novelDirectoryPendingHint")}` }) : null
+      ] }) : null,
+      !pending2 && (inline || path) ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("p", { className: "mc-notice", children: t("novelLibraryFolderUse") }) : null,
+      error ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { role: "alert", className: "mc-notice error", children: error }) : null,
+      inline && pending2 && targetPending ? confirmRestart ? /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "mc-novel-restart-confirm", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("span", { className: "mc-meta", children: t("novelPendingHint") }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn danger", disabled: discarding || submitting, "aria-busy": discarding, onClick: () => void discardAndRestart(), children: discarding ? t("novelLibraryDeleting") : t("novelPendingConfirmDiscard") }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", disabled: discarding, onClick: () => setConfirmRestart(false), children: t("cancel") })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: "mc-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", onClick: useOriginal, disabled: submitting || discarding, children: t("novelTemplateUseOriginal") }),
+        /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", onClick: () => {
+          setConfirmRestart(true);
+          setError("");
+        }, disabled: submitting || discarding, children: t("novelTemplateDiscardAndRestart") })
+      ] }) : null,
+      !inline && blankPending.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(PendingCreationsList, { t, call, items: blankPending, onDiscarded: (novelId) => {
+        setBlankPending((current) => current.filter((item) => item.novelId !== novelId));
+        setError("");
+        if (path) void runPreflight(path);
+      } }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)("div", { className: inline ? "mc-row" : "mc-modal-foot mc-novel-library-dialog-actions", children: [
-      !inline ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "mc-btn", onClick: props.onClose, disabled: submitting, children: t("cancel") }) : null,
-      inline && (canRecheck || pending2) ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "button", className: "mc-btn", onClick: props.onRecheck, disabled: browse || submitting || picking, children: t("retry") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("button", { type: "submit", className: "mc-btn primary", disabled: !title.trim() || !path || browse || submitting || picking, "aria-busy": submitting, children: submitting ? t("novelLibraryCreating") : t("novelLibraryConfirmCreate") })
+    /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)("div", { className: inline ? "mc-row" : "mc-modal-foot mc-novel-library-dialog-actions", children: [
+      !inline ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", onClick: props.onClose, disabled: submitting || discarding, children: t("cancel") }) : null,
+      inline && (canRecheck || pending2 && !targetPending) ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "button", className: "mc-btn", onClick: props.onRecheck, disabled: browse || submitting || picking || discarding, children: t("retry") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("button", { type: "submit", className: "mc-btn primary", disabled: !title.trim() || !path || browse || submitting || picking || discarding || pathCheck.status !== "valid", "aria-busy": submitting, children: submitting ? t("novelLibraryCreating") : t("novelLibraryConfirmCreate") })
     ] })
   ] });
   const Picker = inline ? InlineDirectoryPicker : DirectoryPickerDialog;
-  return /* @__PURE__ */ (0, import_jsx_runtime14.jsxs)(import_jsx_runtime14.Fragment, { children: [
-    inline ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)("div", { className: "mc-novel-create-inline", children: form }) : /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(NovelLibraryDialog, { dismissOnBackdrop: false, title: t("novelLibraryCreate"), closeLabel: t("close"), onClose: props.onClose, busy: submitting, inert: browse, children: form }),
-    browse ? /* @__PURE__ */ (0, import_jsx_runtime14.jsx)(Picker, { t: browseT, call: callBrowse, onClose: closeBrowse, onSelect: async (selected) => {
-      setPath(selected);
+  return /* @__PURE__ */ (0, import_jsx_runtime15.jsxs)(import_jsx_runtime15.Fragment, { children: [
+    inline ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)("div", { className: "mc-novel-create-inline", children: form }) : /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(NovelLibraryDialog, { dismissOnBackdrop: false, title: t("novelLibraryCreate"), closeLabel: t("close"), onClose: props.onClose, busy: submitting, inert: browse, children: form }),
+    browse ? /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(Picker, { t: browseT, call: callBrowse, initialPath: path || void 0, hideHidden: true, onClose: closeBrowse, onSelect: async (selected) => {
+      const check = await runPreflight(selected);
+      if (!check.valid) {
+        if (check.aborted) throw new DOMException("Folder check aborted", "AbortError");
+        throw new Error(check.message || t("novelLibraryCreateFailed"));
+      }
+      setPath(check.canonicalPath || selected);
       closeBrowse();
     } }) : null
   ] });
 }
 
 // src/client/features/narrative/NovelCreateDialog.tsx
-var import_jsx_runtime15 = require("react/jsx-runtime");
+var import_jsx_runtime16 = require("react/jsx-runtime");
 function NovelCreateDialog(props) {
-  return /* @__PURE__ */ (0, import_jsx_runtime15.jsx)(NovelCreateForm, { ...props, mode: "blank" });
+  return /* @__PURE__ */ (0, import_jsx_runtime16.jsx)(NovelCreateForm, { ...props, mode: "blank" });
 }
 
 // src/client/features/narrative/NovelDeleteDialog.tsx
-var import_react12 = require("react");
-var import_jsx_runtime16 = require("react/jsx-runtime");
+var import_react13 = require("react");
+var import_jsx_runtime17 = require("react/jsx-runtime");
 function NovelDeleteDialog({ t, call, work, onClose, onDeleted }) {
-  const [busy, setBusy] = (0, import_react12.useState)(false);
-  const [error, setError] = (0, import_react12.useState)("");
-  const writing = (0, import_react12.useRef)(false);
-  const mounted = (0, import_react12.useRef)(false);
-  (0, import_react12.useEffect)(() => {
+  const [busy, setBusy] = (0, import_react13.useState)(false);
+  const [error, setError] = (0, import_react13.useState)("");
+  const writing = (0, import_react13.useRef)(false);
+  const mounted = (0, import_react13.useRef)(false);
+  (0, import_react13.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -9341,37 +9670,41 @@ function NovelDeleteDialog({ t, call, work, onClose, onDeleted }) {
       if (mounted.current) setBusy(false);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)(NovelLibraryDialog, { className: "mc-confirm-modal", title: formatNovelText(t("novelLibraryDeleteFor"), { title: work.title }), closeLabel: t("close"), busy, onClose, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "mc-modal-body", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("strong", { className: "mc-novel-delete-title", children: work.title }),
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("p", { children: t("novelLibraryDeleteScope") }),
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("p", { className: "mc-meta", children: t("novelLibraryDeleteCleans") }),
-        /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("p", { className: "mc-meta", children: t("novelLibraryDeleteKeepFolder") })
+  const title = t("removeRecordTitle");
+  return /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)(Modal, { className: "mc-confirm-modal", label: title, dismissOnBackdrop: !busy, onClose: () => {
+    if (!busy) onClose();
+  }, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("span", { children: title }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "mc-modal-body", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("strong", { className: "mc-novel-delete-title", children: work.title }),
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { className: "mc-hint", children: t("novelLibraryDeleteScope") }),
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { className: "mc-hint", children: t("novelLibraryDeleteCleans") }),
+        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { className: "mc-hint", children: t("novelLibraryDeleteKeepFolder") })
       ] }),
-      error ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { role: "alert", className: "mc-notice error", children: error }) : null
+      error ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("div", { role: "alert", className: "mc-notice error", children: error }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "mc-modal-foot", children: /* @__PURE__ */ (0, import_jsx_runtime16.jsxs)("div", { className: "mc-row mc-novel-library-dialog-actions", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("button", { type: "button", className: "mc-btn", disabled: busy, onClick: onClose, children: t("cancel") }),
-      /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("button", { type: "button", className: "mc-btn danger", disabled: busy, "aria-busy": busy, onClick: () => void confirm(), children: t(busy ? "novelLibraryDeleting" : error ? "retry" : "novelLibraryDeleteConfirm") })
-    ] }) })
+    /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("div", { className: "mc-modal-foot", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: "mc-btn", disabled: busy, onClick: onClose, children: t("cancel") }),
+      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("button", { type: "button", className: "mc-btn danger", disabled: busy, "aria-busy": busy, onClick: () => void confirm(), children: t(busy ? "novelLibraryDeleting" : error ? "retry" : "removeRecordConfirm") })
+    ] })
   ] });
 }
 
 // src/client/features/narrative/NovelLibraryReader.tsx
-var import_react13 = require("react");
+var import_react14 = require("react");
 
 // src/client/ui/MarkdownReader.tsx
-var import_jsx_runtime17 = require("react/jsx-runtime");
+var import_jsx_runtime18 = require("react/jsx-runtime");
 function renderInline(text) {
   const parts = [];
   let last = 0;
   let key = 0;
   for (const token of markdownInlineTokens(text)) {
     if (token.start > last) parts.push(text.slice(last, token.start));
-    if (token.kind === "strong") parts.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("strong", { children: token.text }, key++));
-    else if (token.kind === "code") parts.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("code", { children: token.text }, key++));
-    else parts.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("em", { children: token.text }, key++));
+    if (token.kind === "strong") parts.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("strong", { children: token.text }, key++));
+    else if (token.kind === "code") parts.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("code", { children: token.text }, key++));
+    else parts.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("em", { children: token.text }, key++));
     last = token.end;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -9391,27 +9724,27 @@ function MarkdownReader({ content, commentsFiltered = false }) {
     const rows = tableRows.map((row) => row.replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|")));
     tableRows = [];
     if (rows.length < 2 || !rows[1].every((cell) => /^:?-+:?$/.test(cell))) {
-      for (const row of rows) blocks.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { children: renderInline(`| ${row.join(" | ")} |`) }, key++));
+      for (const row of rows) blocks.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("p", { children: renderInline(`| ${row.join(" | ")} |`) }, key++));
       return;
     }
     blocks.push(
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsxs)("table", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("tr", { children: rows[0].map((cell, idx) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("th", { children: renderInline(cell) }, idx)) }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("tbody", { children: rows.slice(2).map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("tr", { children: row.map((cell, idx) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("td", { children: renderInline(cell) }, idx)) }, r)) })
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("table", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("tr", { children: rows[0].map((cell, idx) => /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("th", { children: renderInline(cell) }, idx)) }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("tbody", { children: rows.slice(2).map((row, r) => /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("tr", { children: row.map((cell, idx) => /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("td", { children: renderInline(cell) }, idx)) }, r)) })
       ] }, key++)
     );
   };
   const flushList = () => {
     flushTable();
     if (listItems.length === 0) return;
-    const items = listItems.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("li", { children: renderInline(item) }, idx));
-    blocks.push(listStart === null ? /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("ul", { children: items }, key++) : /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("ol", { start: listStart === 1 ? void 0 : listStart, children: items }, key++));
+    const items = listItems.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("li", { children: renderInline(item) }, idx));
+    blocks.push(listStart === null ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("ul", { children: items }, key++) : /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("ol", { start: listStart === 1 ? void 0 : listStart, children: items }, key++));
     listItems = [];
   };
   const flushCode = () => {
     if (codeLines === null) return;
     blocks.push(
-      /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("pre", { className: "mc-markdown-code", "data-language": fence?.language || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("code", { children: codeLines.join("\n") }) }, key++)
+      /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("pre", { className: "mc-markdown-code", "data-language": fence?.language || void 0, children: /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("code", { children: codeLines.join("\n") }) }, key++)
     );
     codeLines = null;
     fence = null;
@@ -9435,7 +9768,7 @@ function MarkdownReader({ content, commentsFiltered = false }) {
     }
     if (/^[-*_]{3,}$/.test(trimmed)) {
       flushList();
-      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("hr", {}, key++));
+      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("hr", {}, key++));
       continue;
     }
     if (trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.length > 1) {
@@ -9450,12 +9783,12 @@ function MarkdownReader({ content, commentsFiltered = false }) {
       const level = hMatch[1].length;
       const body = renderInline(hMatch[2]);
       const Heading = `h${level}`;
-      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)(Heading, { children: body }, key++));
+      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)(Heading, { children: body }, key++));
       continue;
     }
     if (trimmed.startsWith("> ")) {
       flushList();
-      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("blockquote", { children: renderInline(trimmed.slice(2)) }, key++));
+      blocks.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("blockquote", { children: renderInline(trimmed.slice(2)) }, key++));
       continue;
     }
     const bullet = /^[-*+]\s+(.+)$/.exec(trimmed);
@@ -9468,27 +9801,27 @@ function MarkdownReader({ content, commentsFiltered = false }) {
       continue;
     }
     flushList();
-    blocks.push(/* @__PURE__ */ (0, import_jsx_runtime17.jsx)("p", { children: renderInline(trimmed) }, key++));
+    blocks.push(/* @__PURE__ */ (0, import_jsx_runtime18.jsx)("p", { children: renderInline(trimmed) }, key++));
   }
   if (codeLines !== null) flushCode();
   else flushList();
-  return /* @__PURE__ */ (0, import_jsx_runtime17.jsx)("article", { className: "mc-novel-reader", children: blocks });
+  return /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("article", { className: "mc-novel-reader", children: blocks });
 }
 
 // src/client/features/narrative/NovelLibraryReader.tsx
-var import_jsx_runtime18 = require("react/jsx-runtime");
+var import_jsx_runtime19 = require("react/jsx-runtime");
 var startsWithHeading = (text) => /^(?:\s|<!--[\s\S]*?-->)*#\s+\S/.test(text ?? "");
 function NovelLibraryReader({ t, call, work, onClose }) {
-  const [manifest, setManifest] = (0, import_react13.useState)({ state: "loading" });
-  const [chapter, setChapter] = (0, import_react13.useState)({ state: "loading" });
-  const [chapterIndex, setChapterIndex] = (0, import_react13.useState)(0);
-  const [page, setPage] = (0, import_react13.useState)(0);
-  const [manifestRevision, setManifestRevision] = (0, import_react13.useState)(0);
-  const [chapterRevision, setChapterRevision] = (0, import_react13.useState)(0);
-  const scrollRef = (0, import_react13.useRef)(null);
-  const previousRef = (0, import_react13.useRef)(null);
-  const nextRef = (0, import_react13.useRef)(null);
-  (0, import_react13.useEffect)(() => {
+  const [manifest, setManifest] = (0, import_react14.useState)({ state: "loading" });
+  const [chapter, setChapter] = (0, import_react14.useState)({ state: "loading" });
+  const [chapterIndex, setChapterIndex] = (0, import_react14.useState)(0);
+  const [page, setPage] = (0, import_react14.useState)(0);
+  const [manifestRevision, setManifestRevision] = (0, import_react14.useState)(0);
+  const [chapterRevision, setChapterRevision] = (0, import_react14.useState)(0);
+  const scrollRef = (0, import_react14.useRef)(null);
+  const previousRef = (0, import_react14.useRef)(null);
+  const nextRef = (0, import_react14.useRef)(null);
+  (0, import_react14.useEffect)(() => {
     const controller = new AbortController();
     void call("novel_library_read", { novelId: work.novelId }, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
@@ -9500,7 +9833,7 @@ function NovelLibraryReader({ t, call, work, onClose }) {
   }, [call, t, work.novelId, manifestRevision]);
   const summaries = manifest.state === "ready" ? manifest.data : null;
   const selectedChapter = summaries?.[chapterIndex]?.chapter;
-  (0, import_react13.useEffect)(() => {
+  (0, import_react14.useEffect)(() => {
     if (selectedChapter === void 0) return;
     const controller = new AbortController();
     void call("novel_library_read", { novelId: work.novelId, chapter: selectedChapter }, controller.signal).then((response) => {
@@ -9519,7 +9852,7 @@ function NovelLibraryReader({ t, call, work, onClose }) {
   const currentText = content?.pages[pageIndex];
   const hasPrevious = !!content && (pageIndex > 0 || chapterIndex > 0);
   const hasNext = !!content && (pageIndex + 1 < content.pages.length || chapterIndex + 1 < (summaries?.length ?? 0));
-  (0, import_react13.useLayoutEffect)(() => {
+  (0, import_react14.useLayoutEffect)(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [selectedChapter, pageIndex, currentText]);
   const navigateChapter = (index, startAt) => {
@@ -9562,7 +9895,7 @@ function NovelLibraryReader({ t, call, work, onClose }) {
       setChapterRevision((current) => current + 1);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
     NovelLibraryDialog,
     {
       title: formatNovelText(t("novelLibraryReadFor"), { title: work.title }),
@@ -9571,10 +9904,10 @@ function NovelLibraryReader({ t, call, work, onClose }) {
       className: "mc-novel-library-reader",
       onKeyDown,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "mc-novel-library-reader-toolbar", children: [
-          summaries?.length ? /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "mc-novel-library-chapter-select", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: chapterSelectText }),
-            /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-reader-toolbar", children: [
+          summaries?.length ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-chapter-select", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: chapterSelectText }),
+            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
               JimengSelect,
               {
                 value: String(chapterIndex),
@@ -9585,9 +9918,9 @@ function NovelLibraryReader({ t, call, work, onClose }) {
               }
             )
           ] }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { role: "status", className: "mc-meta", children: content ? formatNovelText(t("novelLibraryPage"), { page: pageIndex + 1, total: content.pages.length }) : "" })
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { role: "status", className: "mc-meta", children: content ? formatNovelText(t("novelLibraryPage"), { page: pageIndex + 1, total: content.pages.length }) : "" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
           "div",
           {
             className: "mc-modal-body mc-novel-library-reader-scroll",
@@ -9597,22 +9930,22 @@ function NovelLibraryReader({ t, call, work, onClose }) {
             role: content ? "region" : void 0,
             "aria-label": content ? chapterLabel(content) : void 0,
             children: [
-              loading ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryReadingLoading") }) : null,
-              failure ? /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("span", { children: failure }),
-                /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("button", { type: "button", className: "mc-btn", onClick: retry, children: t("retry") })
+              loading ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryReadingLoading") }) : null,
+              failure ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: failure }),
+                /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("button", { type: "button", className: "mc-btn", onClick: retry, children: t("retry") })
               ] }) : null,
-              summaries?.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("p", { className: "mc-empty-inline", children: t("novelLibraryNoChapters") }) : null,
-              content ? /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "mc-novel-library-reader-page", children: [
-                !startsWithHeading(content.pages[0]) ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("h2", { children: chapterLabel(content) }) : null,
-                currentText?.trim() ? /* @__PURE__ */ (0, import_jsx_runtime18.jsx)(MarkdownReader, { content: currentText, commentsFiltered: true }) : /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("p", { className: "mc-meta", children: t("novelLibraryEmptyChapter") })
+              summaries?.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { className: "mc-empty-inline", children: t("novelLibraryNoChapters") }) : null,
+              content ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-reader-page", children: [
+                !startsWithHeading(content.pages[0]) ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("h2", { children: chapterLabel(content) }) : null,
+                currentText?.trim() ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(MarkdownReader, { content: currentText, commentsFiltered: true }) : /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { className: "mc-meta", children: t("novelLibraryEmptyChapter") })
               ] }, `${content.chapter}-${pageIndex}`) : null
             ]
           }
         ),
-        /* @__PURE__ */ (0, import_jsx_runtime18.jsxs)("div", { className: "mc-modal-foot mc-novel-library-reader-actions", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("button", { type: "button", className: "mc-btn", ref: previousRef, disabled: !hasPrevious, onClick: () => turnPage(-1), children: t("novelLibraryPreviousPage") }),
-          /* @__PURE__ */ (0, import_jsx_runtime18.jsx)("button", { type: "button", className: "mc-btn", ref: nextRef, disabled: !hasNext, onClick: () => turnPage(1), children: t("novelLibraryNextPage") })
+        /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-modal-foot mc-novel-library-reader-actions", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("button", { type: "button", className: "mc-btn", ref: previousRef, disabled: !hasPrevious, onClick: () => turnPage(-1), children: t("novelLibraryPreviousPage") }),
+          /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("button", { type: "button", className: "mc-btn", ref: nextRef, disabled: !hasNext, onClick: () => turnPage(1), children: t("novelLibraryNextPage") })
         ] })
       ]
     }
@@ -9620,18 +9953,18 @@ function NovelLibraryReader({ t, call, work, onClose }) {
 }
 
 // src/client/features/narrative/novel-library.css
-var novel_library_default = ".mc-novel-library > h1 {\n  margin: 0;\n  color: var(--mc-text);\n  font-size: clamp(22px, 3vw, 30px);\n  line-height: 1.2;\n}\n\n.mc-novel-library-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr));\n  gap: var(--mc-space-4);\n}\n\n.mc-novel-library-card {\n  background: var(--mc-surface);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  color: var(--mc-text);\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  overflow: hidden;\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.mc-novel-library-card:focus-within,\n.mc-novel-library-card:hover { border-color: var(--mc-focus); }\n\n.mc-novel-library-create {\n  align-items: center;\n  justify-content: center;\n  min-height: 220px;\n  gap: var(--mc-space-3);\n  border-style: dashed;\n  cursor: pointer;\n  font: inherit;\n}\n\n.mc-novel-library-create:hover,\n.mc-novel-template-card:hover,\n.mc-novel-library-open:hover:not(:disabled) { background: var(--mc-hover); }\n\n.mc-novel-library-plus {\n  display: grid;\n  place-items: center;\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-active);\n  border-radius: var(--mc-radius-md);\n  font-size: 26px;\n  line-height: 1;\n}\n\n.mc-novel-library-open {\n  display: grid;\n  width: 100%;\n  border: 0;\n  padding: 0;\n  color: inherit;\n  background: transparent;\n  text-align: start;\n  font: inherit;\n  cursor: pointer;\n}\n\n.mc-novel-library-open:disabled { cursor: default; }\n.mc-novel-library-open:focus-visible,\n.mc-novel-template-card:focus-visible,\n.mc-novel-library-create:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: -3px; }\n\n.mc-novel-library-cover {\n  position: relative;\n  display: grid;\n  place-items: center;\n  aspect-ratio: 4 / 3;\n  width: 100%;\n  background: radial-gradient(ellipse at 50% 65%, var(--mc-active), var(--mc-stage-bg));\n  color: var(--mc-muted);\n  overflow: hidden;\n}\n\n.mc-novel-library-cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }\n.mc-novel-library-book-title {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n  margin: var(--mc-space-3) var(--mc-space-3) var(--mc-space-2);\n  max-height: 2.6em;\n  font-size: 15px;\n  font-weight: 650;\n  line-height: 1.3;\n  overflow-wrap: anywhere;\n}\n\n.mc-novel-library-open-hint {\n  padding: 0 var(--mc-space-3) var(--mc-space-2);\n  color: var(--mc-muted);\n  font-size: 12px;\n}\n.mc-novel-library-open-hint > span { margin-inline-start: var(--mc-space-1); }\n\n.mc-novel-library-summary,\n.mc-novel-library-card-actions { display: flex; gap: var(--mc-space-2); flex-wrap: wrap; padding: 0 var(--mc-space-3) var(--mc-space-3); }\n.mc-novel-library-card-actions { margin-top: auto; }\n\n.mc-novel-library-warning {\n  display: grid;\n  justify-items: start;\n  gap: var(--mc-space-1);\n  color: var(--mc-muted);\n  padding: 0 var(--mc-space-3) var(--mc-space-3);\n  overflow-wrap: anywhere;\n}\n\n.mc-novel-library-card-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--mc-space-3); flex-wrap: wrap; overflow-wrap: anywhere; }\n.mc-novel-library-dialog { width: min(580px, 100%); }\n.mc-novel-library-dialog .mc-modal-head { gap: var(--mc-space-3); flex-shrink: 0; }\n.mc-novel-library-dialog .mc-modal-head > span { overflow-wrap: anywhere; }\n.mc-novel-library-dialog form { display: flex; flex-direction: column; min-height: 0; }\n.mc-novel-library-dialog .mc-modal-foot { flex-shrink: 0; }\n.mc-novel-library-dialog-actions { justify-content: flex-end; margin-inline-start: auto; }\n.mc-novel-library-field { display: grid; min-width: 0; justify-items: start; gap: var(--mc-space-2); }\n.mc-novel-library-field > .mc-input { width: 100%; }\n.mc-novel-library-field p { margin: 0; }\n.mc-novel-template-shelf,\n.mc-novel-create-fields { display: grid; min-width: 0; gap: var(--mc-space-3); }\n.mc-novel-template-shelf > h2,\n.mc-novel-create-fields > h2 { margin: 0; font-size: 16px; }\n.mc-novel-template-shelf > p { margin: 0; }\n.mc-novel-template-tabs {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: var(--mc-space-2);\n  min-width: 0;\n}\n.mc-novel-template-tab {\n  display: inline-flex;\n  align-items: center;\n  gap: var(--mc-space-2);\n  min-height: 34px;\n  padding: var(--mc-space-1) var(--mc-space-3);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  font-size: 13px;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease;\n}\n.mc-novel-template-tab:hover { background: var(--mc-hover); }\n.mc-novel-template-tab:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; }\n.mc-novel-template-tab.active {\n  background: var(--mc-active);\n  border-color: var(--mc-focus);\n  font-weight: 600;\n}\n.mc-novel-template-tab-count { color: var(--mc-muted); font-variant-numeric: tabular-nums; }\n@media (max-width: 640px) {\n  .mc-novel-template-tab { min-height: 38px; padding-inline: var(--mc-space-2); }\n}\n.mc-novel-template-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));\n  gap: var(--mc-space-4);\n}\n.mc-novel-template-card {\n  border-color: var(--mc-border);\n  text-align: start;\n  font: inherit;\n  cursor: pointer;\n  gap: var(--mc-space-2);\n  padding: var(--mc-space-4);\n  overflow-wrap: anywhere;\n}\n.mc-novel-template-card .mc-novel-library-open-hint { margin-block-start: auto; padding: 0; }\n.mc-novel-create-inline,\n.mc-novel-directory-picker {\n  box-sizing: border-box;\n  width: min(100%, 680px);\n  min-width: 0;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  background: var(--mc-surface);\n  overflow-wrap: anywhere;\n}\n.mc-novel-create-inline,\n.mc-novel-create-inline > form { display: grid; gap: var(--mc-space-3); }\n.mc-novel-create-inline { padding: var(--mc-space-4); }\n.mc-novel-create-inline .mc-input { box-sizing: border-box; width: 100%; min-width: 0; }\n.mc-novel-directory-picker h3 { margin: 0; font-size: inherit; }\n.mc-novel-directory-picker .mc-modal-head { gap: var(--mc-space-2); flex-wrap: wrap; }\n.mc-novel-directory-picker .mc-directory-entry > :last-child { min-width: 0; }\n.mc-novel-directory-picker .mc-input { min-width: 0; }\n.mc-novel-target-choices { display: grid; gap: var(--mc-space-2); border: 0; padding: 0; margin: 0; min-inline-size: 0; }\n.mc-novel-target-choices legend { padding: 0; font-weight: 650; }\n.mc-novel-target-choices p { margin: 0; }\n.mc-novel-target-option {\n  display: flex;\n  gap: var(--mc-space-2);\n  align-items: flex-start;\n  color: var(--mc-text);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  padding: var(--mc-space-2) var(--mc-space-3);\n}\n.mc-novel-target-option > span { display: grid; min-width: 0; }\n.mc-novel-target-option:focus-within { outline: 2px solid var(--mc-focus); outline-offset: -2px; }\n.mc-novel-library-path { color: var(--mc-text); overflow-wrap: anywhere; }\n.mc-novel-library-cover-settings { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--mc-space-4); align-items: start; }\n@media (max-width: 520px) {\n  .mc-novel-library-cover-settings { grid-template-columns: minmax(0, 1fr); }\n}\n.mc-novel-library-preview { display: grid; gap: var(--mc-space-2); width: min(100%, 160px); }\n.mc-novel-library-preview .mc-novel-library-cover { aspect-ratio: 3 / 4; border-radius: var(--mc-radius-md); }\n\n.mc-novel-library-reader { width: min(820px, 100%); height: min(760px, 85vh); }\n.mc-novel-library-reader .mc-modal-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-novel-library-reader .mc-modal-head > button { flex-shrink: 0; }\n.mc-novel-library-reader-toolbar {\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: var(--mc-space-2) var(--mc-space-3);\n  padding: var(--mc-space-2) var(--mc-space-4);\n  border-bottom: 1px solid var(--mc-border);\n  flex-wrap: wrap;\n}\n\n.mc-novel-library-chapter-select { display: flex; align-items: center; gap: var(--mc-space-2); min-width: 0; max-width: 100%; }\n.mc-novel-library-chapter-select > span { flex-shrink: 0; }\n.mc-novel-library-chapter-select .mc-select-wrap,\n.mc-novel-library-chapter-select .mc-select-trigger { min-width: 0; max-width: 100%; }\n.mc-novel-library-reader-scroll { flex: 1; min-height: 0; overscroll-behavior: contain; }\n.mc-novel-library-reader-scroll:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: -2px; }\n.mc-novel-library-reader-page {\n  width: min(100%, 65ch);\n  margin-inline: auto;\n  overflow-wrap: anywhere;\n  animation: mc-novel-library-page-turn 160ms ease-out both;\n}\n.mc-novel-library-reader-page > h2 { margin: 0 0 var(--mc-space-4); font-size: 20px; }\n.mc-novel-library-reader-page .mc-novel-reader { padding: 0; max-height: none; overflow: visible; }\n.mc-novel-library-reader-actions { flex-wrap: nowrap; }\n\n@keyframes mc-novel-library-page-turn {\n  from { opacity: 0; transform: translateX(4px); }\n  to { opacity: 1; transform: none; }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .mc-novel-library-reader-page { animation: none; }\n  .mc-novel-library-card { transition: none; }\n}\n\n/* 作品卡删除入口 */\n.mc-novel-library-card { position: relative; }\n.mc-novel-library-delete {\n  position: absolute;\n  top: var(--mc-space-2);\n  inset-inline-end: var(--mc-space-2);\n  display: grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  color: var(--mc-muted);\n  cursor: pointer;\n  opacity: 1;\n  transition: opacity 140ms ease, color 140ms ease, border-color 140ms ease, background 140ms ease;\n}\n.mc-novel-library-delete:hover { color: var(--mc-danger); border-color: var(--mc-danger); background: var(--mc-hover); }\n.mc-novel-library-delete:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; opacity: 1; color: var(--mc-danger); }\n@media (hover: hover) and (pointer: fine) and (min-width: 641px) {\n  .mc-novel-library-delete { opacity: 0.45; }\n  .mc-novel-library-card:hover .mc-novel-library-delete,\n  .mc-novel-library-card:focus-within .mc-novel-library-delete { opacity: 1; }\n}\n.mc-novel-delete-title { overflow-wrap: anywhere; }\n.mc-novel-library-announce:empty { display: none; }\n@media (prefers-reduced-motion: reduce) {\n  .mc-novel-library-card, .mc-novel-library-delete { transition: none; }\n}\n\n/* 模板清单 */\n.mc-novel-template-body {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));\n  align-items: start;\n  gap: var(--mc-space-4);\n}\n.mc-novel-template-preview { display: grid; min-width: 0; gap: var(--mc-space-2); }\n.mc-novel-template-preview > h2 { margin: 0; font-size: 16px; }\n.mc-novel-template-preview-body {\n  max-height: min(60vh, 560px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  background: var(--mc-surface);\n  overflow-wrap: anywhere;\n}\n.mc-novel-template-preview-body:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: -2px; }\n.mc-novel-template-preview-body .mc-novel-reader { max-height: none; overflow: visible; padding: var(--mc-space-3) var(--mc-space-4); }\n.mc-novel-template-tag {\n  align-self: start;\n  max-width: 100%;\n  padding: 1px var(--mc-space-2);\n  border: 1px solid var(--mc-border);\n  border-radius: 999px;\n  background: var(--mc-active);\n  color: var(--mc-text);\n  font-size: 12px;\n  line-height: 1.6;\n  overflow-wrap: anywhere;\n}\n.mc-novel-template-card strong { font-size: 15px; line-height: 1.3; }\n.mc-novel-template-card { transition: background 140ms ease, border-color 140ms ease, transform 140ms ease; }\n.mc-novel-template-card:hover { border-color: var(--mc-focus); }\n@media (max-width: 640px) {\n  .mc-novel-library-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--mc-space-3); }\n  .mc-novel-template-grid { grid-template-columns: 1fr; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .mc-novel-template-card { transition: none; }\n}\n";
+var novel_library_default = ".mc-novel-library > h1 {\n  margin: 0;\n  color: var(--mc-text);\n  font-size: clamp(22px, 3vw, 30px);\n  line-height: 1.2;\n}\n\n.mc-novel-library-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(min(100%, 184px), 1fr));\n  gap: var(--mc-space-4);\n}\n\n.mc-novel-library-card {\n  background: var(--mc-surface);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  color: var(--mc-text);\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n  overflow: hidden;\n  transition: background 140ms ease, border-color 140ms ease;\n}\n\n.mc-novel-library-card:focus-within,\n.mc-novel-library-card:hover { border-color: var(--mc-focus); }\n\n.mc-novel-library-create {\n  align-items: center;\n  justify-content: center;\n  min-height: 220px;\n  gap: var(--mc-space-3);\n  border-style: dashed;\n  cursor: pointer;\n  font: inherit;\n}\n\n.mc-novel-library-create:hover,\n.mc-novel-template-card:hover,\n.mc-novel-library-open:hover:not(:disabled) { background: var(--mc-hover); }\n\n.mc-novel-library-plus {\n  display: grid;\n  place-items: center;\n  width: 44px;\n  height: 44px;\n  border: 1px solid var(--mc-border);\n  background: var(--mc-active);\n  border-radius: var(--mc-radius-md);\n  font-size: 26px;\n  line-height: 1;\n}\n\n.mc-novel-library-open {\n  display: grid;\n  width: 100%;\n  border: 0;\n  padding: 0;\n  color: inherit;\n  background: transparent;\n  text-align: start;\n  font: inherit;\n  cursor: pointer;\n}\n\n.mc-novel-library-open:disabled { cursor: default; }\n.mc-novel-library-open:focus-visible,\n.mc-novel-template-card:focus-visible,\n.mc-novel-library-create:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: -3px; }\n\n.mc-novel-library-cover {\n  position: relative;\n  display: grid;\n  place-items: center;\n  aspect-ratio: 4 / 3;\n  width: 100%;\n  background: radial-gradient(ellipse at 50% 65%, var(--mc-active), var(--mc-stage-bg));\n  color: var(--mc-muted);\n  overflow: hidden;\n}\n\n.mc-novel-library-cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }\n.mc-novel-library-book-title {\n  display: -webkit-box;\n  -webkit-box-orient: vertical;\n  -webkit-line-clamp: 2;\n  overflow: hidden;\n  margin: var(--mc-space-3) var(--mc-space-3) var(--mc-space-2);\n  max-height: 2.6em;\n  font-size: 15px;\n  font-weight: 650;\n  line-height: 1.3;\n  overflow-wrap: anywhere;\n}\n\n.mc-novel-library-open-hint {\n  padding: 0 var(--mc-space-3) var(--mc-space-2);\n  color: var(--mc-muted);\n  font-size: 12px;\n}\n.mc-novel-library-open-hint > span { margin-inline-start: var(--mc-space-1); }\n\n.mc-novel-library-summary,\n.mc-novel-library-card-actions { display: flex; gap: var(--mc-space-2); flex-wrap: wrap; padding: 0 var(--mc-space-3) var(--mc-space-3); }\n.mc-novel-library-card-actions { margin-top: auto; }\n\n.mc-novel-library-warning {\n  display: grid;\n  justify-items: start;\n  gap: var(--mc-space-1);\n  color: var(--mc-muted);\n  padding: 0 var(--mc-space-3) var(--mc-space-3);\n  overflow-wrap: anywhere;\n}\n\n.mc-novel-library-card-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--mc-space-3); flex-wrap: wrap; overflow-wrap: anywhere; }\n.mc-novel-library-dialog { width: min(580px, 100%); }\n.mc-novel-library-dialog .mc-modal-head { gap: var(--mc-space-3); flex-shrink: 0; }\n.mc-novel-library-dialog .mc-modal-head > span { overflow-wrap: anywhere; }\n.mc-novel-library-dialog form { display: flex; flex-direction: column; min-height: 0; }\n.mc-novel-library-dialog .mc-modal-foot { flex-shrink: 0; }\n.mc-novel-library-dialog-actions { justify-content: flex-end; margin-inline-start: auto; }\n.mc-novel-library-field { display: grid; min-width: 0; justify-items: start; gap: var(--mc-space-2); }\n.mc-novel-library-field > .mc-input { width: 100%; }\n.mc-novel-library-field p { margin: 0; }\n.mc-novel-template-shelf,\n.mc-novel-create-fields { display: grid; min-width: 0; gap: var(--mc-space-3); }\n.mc-novel-template-shelf > h2,\n.mc-novel-create-fields > h2 { margin: 0; font-size: 16px; }\n.mc-novel-template-shelf > p { margin: 0; }\n.mc-novel-template-tabs {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: var(--mc-space-2);\n  min-width: 0;\n}\n.mc-novel-template-tab {\n  display: inline-flex;\n  align-items: center;\n  gap: var(--mc-space-2);\n  min-height: 34px;\n  padding: var(--mc-space-1) var(--mc-space-3);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  background: var(--mc-surface);\n  color: var(--mc-text);\n  font: inherit;\n  font-size: 13px;\n  cursor: pointer;\n  transition: background 140ms ease, border-color 140ms ease;\n}\n.mc-novel-template-tab:hover { background: var(--mc-hover); }\n.mc-novel-template-tab:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: 2px; }\n.mc-novel-template-tab.active {\n  background: var(--mc-active);\n  border-color: var(--mc-focus);\n  font-weight: 600;\n}\n.mc-novel-template-tab-count { color: var(--mc-muted); font-variant-numeric: tabular-nums; }\n@media (max-width: 640px) {\n  .mc-novel-template-tab { min-height: 38px; padding-inline: var(--mc-space-2); }\n}\n.mc-novel-template-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr));\n  gap: var(--mc-space-4);\n}\n.mc-novel-template-card {\n  border-color: var(--mc-border);\n  text-align: start;\n  font: inherit;\n  cursor: pointer;\n  gap: var(--mc-space-2);\n  padding: var(--mc-space-4);\n  overflow-wrap: anywhere;\n}\n.mc-novel-template-card .mc-novel-library-open-hint { margin-block-start: auto; padding: 0; }\n.mc-novel-create-inline,\n.mc-novel-directory-picker {\n  box-sizing: border-box;\n  width: min(100%, 680px);\n  min-width: 0;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  background: var(--mc-surface);\n  overflow-wrap: anywhere;\n}\n.mc-novel-create-inline,\n.mc-novel-create-inline > form { display: grid; gap: var(--mc-space-3); }\n.mc-novel-create-inline { padding: var(--mc-space-4); }\n.mc-novel-create-inline .mc-input { box-sizing: border-box; width: 100%; min-width: 0; }\n.mc-novel-directory-picker h3 { margin: 0; font-size: inherit; }\n.mc-novel-directory-picker .mc-modal-head { gap: var(--mc-space-2); flex-wrap: wrap; }\n.mc-novel-directory-picker .mc-directory-entry > :last-child { min-width: 0; }\n.mc-novel-directory-picker .mc-input { min-width: 0; }\n.mc-novel-target-choices { display: grid; gap: var(--mc-space-2); border: 0; padding: 0; margin: 0; min-inline-size: 0; }\n.mc-novel-target-choices legend { padding: 0; font-weight: 650; }\n.mc-novel-target-choices p { margin: 0; }\n.mc-novel-target-option {\n  display: flex;\n  gap: var(--mc-space-2);\n  align-items: flex-start;\n  color: var(--mc-text);\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  padding: var(--mc-space-2) var(--mc-space-3);\n}\n.mc-novel-target-option > span { display: grid; min-width: 0; }\n.mc-novel-target-option:focus-within { outline: 2px solid var(--mc-focus); outline-offset: -2px; }\n.mc-novel-library-path { color: var(--mc-text); overflow-wrap: anywhere; }\n.mc-novel-pending-list {\n  display: grid;\n  min-width: 0;\n  gap: var(--mc-space-2);\n  padding: var(--mc-space-3);\n  border: 1px dashed var(--mc-border);\n  border-radius: var(--mc-radius-md);\n  overflow-wrap: anywhere;\n}\n.mc-novel-pending-list h3,\n.mc-novel-pending-list p { margin: 0; }\n.mc-novel-pending-list h3 { font-size: 13px; }\n.mc-novel-pending-items { display: grid; min-width: 0; gap: var(--mc-space-2); }\n.mc-novel-pending-item {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: var(--mc-space-2);\n  min-width: 0;\n}\n.mc-novel-pending-item-info { display: grid; flex: 1 1 180px; min-width: 0; gap: 2px; }\n.mc-novel-pending-item-info .mc-novel-template-tag { justify-self: start; }\n.mc-novel-pending-item-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--mc-space-2); }\n.mc-novel-restart-confirm {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: var(--mc-space-2);\n}\n.mc-novel-library-cover-settings { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--mc-space-4); align-items: start; }\n@media (max-width: 520px) {\n  .mc-novel-library-cover-settings { grid-template-columns: minmax(0, 1fr); }\n}\n.mc-novel-library-preview { display: grid; gap: var(--mc-space-2); width: min(100%, 160px); }\n.mc-novel-library-preview .mc-novel-library-cover { aspect-ratio: 3 / 4; border-radius: var(--mc-radius-md); }\n\n.mc-novel-library-reader { width: min(820px, 100%); height: min(760px, 85vh); }\n.mc-novel-library-reader .mc-modal-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mc-novel-library-reader .mc-modal-head > button { flex-shrink: 0; }\n.mc-novel-library-reader-toolbar {\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: var(--mc-space-2) var(--mc-space-3);\n  padding: var(--mc-space-2) var(--mc-space-4);\n  border-bottom: 1px solid var(--mc-border);\n  flex-wrap: wrap;\n}\n\n.mc-novel-library-chapter-select { display: flex; align-items: center; gap: var(--mc-space-2); min-width: 0; max-width: 100%; }\n.mc-novel-library-chapter-select > span { flex-shrink: 0; }\n.mc-novel-library-chapter-select .mc-select-wrap,\n.mc-novel-library-chapter-select .mc-select-trigger { min-width: 0; max-width: 100%; }\n.mc-novel-library-reader-scroll { flex: 1; min-height: 0; overscroll-behavior: contain; }\n.mc-novel-library-reader-scroll:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: -2px; }\n.mc-novel-library-reader-page {\n  width: min(100%, 65ch);\n  margin-inline: auto;\n  overflow-wrap: anywhere;\n  animation: mc-novel-library-page-turn 160ms ease-out both;\n}\n.mc-novel-library-reader-page > h2 { margin: 0 0 var(--mc-space-4); font-size: 20px; }\n.mc-novel-library-reader-page .mc-novel-reader { padding: 0; max-height: none; overflow: visible; }\n.mc-novel-library-reader-actions { flex-wrap: nowrap; }\n\n@keyframes mc-novel-library-page-turn {\n  from { opacity: 0; transform: translateX(4px); }\n  to { opacity: 1; transform: none; }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .mc-novel-library-reader-page { animation: none; }\n  .mc-novel-library-card { transition: none; }\n}\n\n/* 作品卡删除入口：与图片/视频 .mc-tile-remove 共用外观 */\n.mc-novel-library-card { position: relative; }\n.mc-novel-library-card:hover .mc-tile-remove,\n.mc-novel-library-card:focus-within .mc-tile-remove { opacity: 1; }\n@media (hover: none) {\n  .mc-novel-library-card .mc-tile-remove { opacity: 1; }\n}\n.mc-novel-delete-title { overflow-wrap: anywhere; }\n.mc-novel-library-announce:empty { display: none; }\n@media (prefers-reduced-motion: reduce) {\n  .mc-novel-library-card { transition: none; }\n}\n\n/* 模板清单 */\n.mc-novel-template-body {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));\n  align-items: start;\n  gap: var(--mc-space-4);\n}\n.mc-novel-template-preview { display: grid; min-width: 0; gap: var(--mc-space-2); }\n.mc-novel-template-preview > h2 { margin: 0; font-size: 16px; }\n.mc-novel-template-preview-body {\n  max-height: min(60vh, 560px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  border: 1px solid var(--mc-border);\n  border-radius: var(--mc-radius-lg);\n  background: var(--mc-surface);\n  overflow-wrap: anywhere;\n}\n.mc-novel-template-preview-body:focus-visible { outline: 2px solid var(--mc-focus); outline-offset: -2px; }\n.mc-novel-template-preview-body .mc-novel-reader { max-height: none; overflow: visible; padding: var(--mc-space-3) var(--mc-space-4); }\n.mc-novel-template-tag {\n  align-self: start;\n  max-width: 100%;\n  padding: 1px var(--mc-space-2);\n  border: 1px solid var(--mc-border);\n  border-radius: 999px;\n  background: var(--mc-active);\n  color: var(--mc-text);\n  font-size: 12px;\n  line-height: 1.6;\n  overflow-wrap: anywhere;\n}\n.mc-novel-template-card strong { font-size: 15px; line-height: 1.3; }\n.mc-novel-template-card { transition: background 140ms ease, border-color 140ms ease, transform 140ms ease; }\n.mc-novel-template-card:hover { border-color: var(--mc-focus); }\n@media (max-width: 640px) {\n  .mc-novel-library-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--mc-space-3); }\n  .mc-novel-template-grid { grid-template-columns: 1fr; }\n}\n@media (prefers-reduced-motion: reduce) {\n  .mc-novel-template-card { transition: none; }\n}\n";
 
 // src/client/features/narrative/NovelLibrary.tsx
-var import_jsx_runtime19 = require("react/jsx-runtime");
+var import_jsx_runtime20 = require("react/jsx-runtime");
 function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onOpen, onRead, onSettings, onDelete, onRetry }) {
-  const cardRef = (0, import_react14.useRef)(null);
-  const [visibleRevision, setVisibleRevision] = (0, import_react14.useState)(null);
-  const [loadedCover, setLoadedCover] = (0, import_react14.useState)();
+  const cardRef = (0, import_react15.useRef)(null);
+  const [visibleRevision, setVisibleRevision] = (0, import_react15.useState)(null);
+  const [loadedCover, setLoadedCover] = (0, import_react15.useState)();
   const visible = visibleRevision === revision;
   const cover = savedCover !== void 0 ? savedCover : loadedCover?.revision === revision ? loadedCover.data : null;
   const coverLoaded = savedCover !== void 0 || loadedCover?.revision === revision;
-  (0, import_react14.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (!work.hasCover || !work.available || coverLoaded) return;
     const card = cardRef.current;
     if (!card || typeof IntersectionObserver !== "function") {
@@ -9642,7 +9975,7 @@ function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onO
     observer.observe(card);
     return () => observer.disconnect();
   }, [work.hasCover, work.available, coverLoaded, revision]);
-  (0, import_react14.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     if (!visible || !work.hasCover || !work.available || coverLoaded) return;
     const controller = new AbortController();
     void call("novel_library_cover", { novelId: work.novelId }, controller.signal).then((response) => {
@@ -9655,42 +9988,42 @@ function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onO
   const hasStats = work.available && typeof work.chapterCount === "number" && Number.isSafeInteger(work.chapterCount) && work.chapterCount >= 0 && typeof work.totalWords === "number" && Number.isSafeInteger(work.totalWords) && work.totalWords >= 0;
   const warning = !work.available ? "novelLibraryUnavailable" : !hasStats ? "novelLibraryStatsUnavailable" : "";
   const coverData = work.hasCover && work.available ? cover : null;
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("article", { className: "mc-novel-library-card", "aria-label": work.title, ref: cardRef, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("button", { type: "button", className: "mc-novel-library-open", "aria-label": work.title, disabled: !work.available, onClick: onOpen, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(NovelCoverArt, { data: coverData }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "mc-novel-library-book-title", title: work.title, children: work.title }),
-      work.available ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { className: "mc-novel-library-open-hint", "aria-hidden": "true", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("article", { className: "mc-novel-library-card", "aria-label": work.title, ref: cardRef, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("button", { type: "button", className: "mc-novel-library-open", "aria-label": work.title, disabled: !work.available, onClick: onOpen, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelCoverArt, { data: coverData }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-novel-library-book-title", title: work.title, children: work.title }),
+      work.available ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("span", { className: "mc-novel-library-open-hint", "aria-hidden": "true", children: [
         t("novelLibraryContinueWriting"),
         " ",
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: "→" })
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: "→" })
       ] }) : null
     ] }),
-    hasStats ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-meta mc-novel-library-summary", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: formatNovelText(t(isScriptNovelTemplate(work.templateId) ? "novelLibraryCountEpisodes" : "novelLibraryCountChapters"), { n: work.chapterCount }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { "aria-hidden": "true", children: "·" }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: formatNovelText(t("novelLibraryCountWords"), { n: work.totalWords }) })
+    hasStats ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-meta mc-novel-library-summary", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: formatNovelText(t(isScriptNovelTemplate(work.templateId) ? "novelLibraryCountEpisodes" : "novelLibraryCountChapters"), { n: work.chapterCount }) }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { "aria-hidden": "true", children: "·" }),
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: formatNovelText(t("novelLibraryCountWords"), { n: work.totalWords }) })
     ] }) : null,
-    warning ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-warning", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("strong", { children: t(warning) }),
-      work.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: work.error.message }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onRetry, disabled: refreshing, children: t("retry") })
+    warning ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-warning", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: t(warning) }),
+      work.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: work.error.message }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onRetry, disabled: refreshing, children: t("retry") })
     ] }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
       "button",
       {
         type: "button",
-        className: "mc-novel-library-delete",
+        className: "mc-tile-remove",
         onClick: (event) => {
           event.currentTarget.focus();
           onDelete();
         },
         "aria-label": formatNovelText(t("novelLibraryDeleteFor"), { title: work.title }),
-        title: t("novelLibraryDeleteAction"),
-        children: /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(TrashIcon, { size: 15 })
+        title: t("delete"),
+        children: "×"
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-card-actions", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-card-actions", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         "button",
         {
           type: "button",
@@ -9704,7 +10037,7 @@ function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onO
           children: t("novelLibraryReadMode")
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         "button",
         {
           type: "button",
@@ -9722,11 +10055,11 @@ function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onO
   ] });
 }
 function NovelTemplateShelf({ t, call, works, onOpenTemplate }) {
-  const heading = (0, import_react14.useId)();
-  const [catalog, setCatalog] = (0, import_react14.useState)({ state: "loading" });
-  const [revision, setRevision] = (0, import_react14.useState)(0);
-  const [tab, setTab] = (0, import_react14.useState)("all");
-  (0, import_react14.useEffect)(() => {
+  const heading = (0, import_react15.useId)();
+  const [catalog, setCatalog] = (0, import_react15.useState)({ state: "loading" });
+  const [revision, setRevision] = (0, import_react15.useState)(0);
+  const [tab, setTab] = (0, import_react15.useState)("all");
+  (0, import_react15.useEffect)(() => {
     const controller = new AbortController();
     void call("novel_library_templates", void 0, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
@@ -9741,23 +10074,23 @@ function NovelTemplateShelf({ t, call, works, onOpenTemplate }) {
   }, [call, t, revision]);
   if (catalog.state === "ready" && catalog.templates.length === 0) return null;
   const used = new Set(works.map((work) => work.templateId));
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("section", { className: "mc-novel-template-shelf", "aria-labelledby": heading, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("h2", { id: heading, children: t("novelLibraryTemplate") }),
-    catalog.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryTemplatesLoading") }) : null,
-    catalog.state === "error" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("strong", { children: t("novelLibraryTemplatesUnavailable") }),
-        catalog.error !== t("novelLibraryTemplatesUnavailable") ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: catalog.error }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "mc-novel-template-shelf", "aria-labelledby": heading, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h2", { id: heading, children: t("novelLibraryTemplate") }),
+    catalog.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryTemplatesLoading") }) : null,
+    catalog.state === "error" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: t("novelLibraryTemplatesUnavailable") }),
+        catalog.error !== t("novelLibraryTemplatesUnavailable") ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: catalog.error }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("button", { type: "button", className: "mc-btn", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: "mc-btn", onClick: () => {
         setCatalog({ state: "loading" });
         setRevision((current) => current + 1);
       }, children: t("retry") })
     ] }) : null,
-    catalog.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(import_jsx_runtime19.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "mc-novel-template-tabs", role: "group", "aria-label": t("novelTemplateFilterGroup"), children: NOVEL_TEMPLATE_SHELF_TABS.map((item) => {
+    catalog.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "mc-novel-template-tabs", role: "group", "aria-label": t("novelTemplateFilterGroup"), children: NOVEL_TEMPLATE_SHELF_TABS.map((item) => {
         const active2 = tab === item;
-        return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
           "button",
           {
             type: "button",
@@ -9766,14 +10099,14 @@ function NovelTemplateShelf({ t, call, works, onOpenTemplate }) {
             className: active2 ? "mc-novel-template-tab active" : "mc-novel-template-tab",
             onClick: () => setTab(item),
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: t(templateTabLabelKey(item)) }),
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "mc-novel-template-tab-count", children: filterNovelTemplatesByTab(catalog.templates, item).length })
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: t(templateTabLabelKey(item)) }),
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-novel-template-tab-count", children: filterNovelTemplatesByTab(catalog.templates, item).length })
             ]
           },
           item
         );
       }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("div", { className: "mc-novel-template-grid", children: filterNovelTemplatesByTab(catalog.templates, tab).map((template) => /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "mc-novel-template-grid", children: filterNovelTemplatesByTab(catalog.templates, tab).map((template) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
         "button",
         {
           type: "button",
@@ -9782,13 +10115,13 @@ function NovelTemplateShelf({ t, call, works, onOpenTemplate }) {
           "aria-describedby": `${heading}-${template.id}`,
           onClick: () => onOpenTemplate(template),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("strong", { children: t(template.labelKey) }),
-            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "mc-novel-template-tag", children: t(template.structureKey) }),
-            /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { id: `${heading}-${template.id}`, className: "mc-meta", children: t(template.descriptionKey) }),
-            /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("span", { className: "mc-novel-library-open-hint", "aria-hidden": "true", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: t(template.labelKey) }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-novel-template-tag", children: t(template.structureKey) }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { id: `${heading}-${template.id}`, className: "mc-meta", children: t(template.descriptionKey) }),
+            /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("span", { className: "mc-novel-library-open-hint", "aria-hidden": "true", children: [
               t(used.has(template.id) ? "novelLibraryContinueWriting" : "novelLibraryUseTemplate"),
               " ",
-              /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: "→" })
+              /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: "→" })
             ] })
           ]
         },
@@ -9798,21 +10131,21 @@ function NovelTemplateShelf({ t, call, works, onOpenTemplate }) {
   ] });
 }
 function NovelLibrary({ t, call, onOpenWork, onOpenTemplate, focusOnMount = false }) {
-  const heading = (0, import_react14.useId)();
-  const headingRef = (0, import_react14.useRef)(null);
-  const [works, setWorks] = (0, import_react14.useState)([]);
-  const [error, setError] = (0, import_react14.useState)("");
-  const [loading, setLoading] = (0, import_react14.useState)(true);
-  const [revision, setRevision] = (0, import_react14.useState)(0);
-  const [listedRevision, setListedRevision] = (0, import_react14.useState)(0);
-  const [modal, setModal] = (0, import_react14.useState)(null);
-  const [savedCovers, setSavedCovers] = (0, import_react14.useState)(/* @__PURE__ */ new Map());
-  const [attempts] = (0, import_react14.useState)(() => /* @__PURE__ */ new Map());
-  const [announcement, setAnnouncement] = (0, import_react14.useState)("");
-  (0, import_react14.useLayoutEffect)(() => {
+  const heading = (0, import_react15.useId)();
+  const headingRef = (0, import_react15.useRef)(null);
+  const [works, setWorks] = (0, import_react15.useState)([]);
+  const [error, setError] = (0, import_react15.useState)("");
+  const [loading, setLoading] = (0, import_react15.useState)(true);
+  const [revision, setRevision] = (0, import_react15.useState)(0);
+  const [listedRevision, setListedRevision] = (0, import_react15.useState)(0);
+  const [modal, setModal] = (0, import_react15.useState)(null);
+  const [savedCovers, setSavedCovers] = (0, import_react15.useState)(/* @__PURE__ */ new Map());
+  const [attempts] = (0, import_react15.useState)(() => /* @__PURE__ */ new Map());
+  const [announcement, setAnnouncement] = (0, import_react15.useState)("");
+  (0, import_react15.useLayoutEffect)(() => {
     if (focusOnMount) headingRef.current?.focus();
   }, [focusOnMount]);
-  (0, import_react14.useEffect)(() => {
+  (0, import_react15.useEffect)(() => {
     const controller = new AbortController();
     void call("novel_library_list", void 0, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
@@ -9833,27 +10166,27 @@ function NovelLibrary({ t, call, onOpenWork, onOpenTemplate, focusOnMount = fals
     setRevision((current) => current + 1);
   };
   const close = () => setModal(null);
-  return /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("section", { className: "mc-wrap mc-novel-library", "aria-labelledby": heading, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("style", { "data-plugin": "dsh-mycreator-novel-library", children: novel_library_default }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("h1", { id: heading, ref: headingRef, tabIndex: -1, children: t("novelLibraryTitle") }),
-    error ? /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("strong", { children: t("novelLibraryLoadFailed") }),
-        error !== t("novelLibraryLoadFailed") ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { children: error }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "mc-wrap mc-novel-library", "aria-labelledby": heading, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("style", { "data-plugin": "dsh-mycreator-novel-library", children: novel_library_default }),
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h1", { id: heading, ref: headingRef, tabIndex: -1, children: t("novelLibraryTitle") }),
+    error ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: t("novelLibraryLoadFailed") }),
+        error !== t("novelLibraryLoadFailed") ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: error }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("button", { type: "button", className: "mc-btn", onClick: refresh, children: t("retry") })
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: "mc-btn", onClick: refresh, children: t("retry") })
     ] }) : null,
-    loading ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryLoading") }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("p", { role: "status", className: "mc-meta mc-novel-library-announce", children: announcement }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("div", { className: "mc-novel-library-grid", "aria-busy": loading, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime19.jsxs)("button", { type: "button", className: "mc-novel-library-card mc-novel-library-create", onClick: (event) => {
+    loading ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryLoading") }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", className: "mc-meta mc-novel-library-announce", children: announcement }),
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-grid", "aria-busy": loading, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("button", { type: "button", className: "mc-novel-library-card mc-novel-library-create", onClick: (event) => {
         event.currentTarget.focus();
         setModal({ mode: "create" });
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("span", { className: "mc-novel-library-plus", "aria-hidden": "true", children: "+" }),
-        /* @__PURE__ */ (0, import_jsx_runtime19.jsx)("strong", { children: t("novelLibraryCreate") })
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-novel-library-plus", "aria-hidden": "true", children: "+" }),
+        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: t("novelLibraryCreate") })
       ] }),
-      works.map((work) => /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(
+      works.map((work) => /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
         NovelLibraryCard,
         {
           t,
@@ -9871,12 +10204,12 @@ function NovelLibrary({ t, call, onOpenWork, onOpenTemplate, focusOnMount = fals
         work.novelId
       ))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(NovelTemplateShelf, { t, call, works, onOpenTemplate }),
-    modal?.mode === "create" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(NovelCreateDialog, { t, call, attempts, onClose: close, onCreated: () => {
+    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelTemplateShelf, { t, call, works, onOpenTemplate }),
+    modal?.mode === "create" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelCreateDialog, { t, call, attempts, onClose: close, onCreated: () => {
       close();
       refresh();
     } }) : null,
-    modal?.mode === "delete" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(NovelDeleteDialog, { t, call, work: modal.work, onClose: close, onDeleted: () => {
+    modal?.mode === "delete" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelDeleteDialog, { t, call, work: modal.work, onClose: close, onDeleted: () => {
       const { novelId, title } = modal.work;
       setWorks((current) => current.filter((work) => work.novelId !== novelId));
       setSavedCovers((current) => {
@@ -9889,8 +10222,8 @@ function NovelLibrary({ t, call, onOpenWork, onOpenTemplate, focusOnMount = fals
       headingRef.current?.focus();
       refresh();
     } }, modal.work.novelId) : null,
-    modal?.mode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(NovelLibraryReader, { t, call, work: modal.work, onClose: close }, modal.work.novelId) : null,
-    modal?.mode === "settings" ? /* @__PURE__ */ (0, import_jsx_runtime19.jsx)(NovelCoverSettings, { t, call, work: modal.work, onClose: close, onSaved: (cover) => {
+    modal?.mode === "read" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelLibraryReader, { t, call, work: modal.work, onClose: close }, modal.work.novelId) : null,
+    modal?.mode === "settings" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelCoverSettings, { t, call, work: modal.work, onClose: close, onSaved: (cover) => {
       const { novelId } = modal.work;
       setWorks((current) => current.map((work) => work.novelId === novelId ? { ...work, hasCover: cover !== null } : work));
       setSavedCovers((current) => new Map(current).set(novelId, cover));
@@ -9900,14 +10233,14 @@ function NovelLibrary({ t, call, onOpenWork, onOpenTemplate, focusOnMount = fals
 }
 
 // src/client/features/narrative/NovelTemplateLaunch.tsx
-var import_react15 = require("react");
-var import_jsx_runtime20 = require("react/jsx-runtime");
+var import_react16 = require("react");
+var import_jsx_runtime21 = require("react/jsx-runtime");
 function NovelTemplatePreview({ t, call, templateId }) {
-  const heading = (0, import_react15.useId)();
-  const [preview, setPreview] = (0, import_react15.useState)({ state: "loading" });
-  const [revision, setRevision] = (0, import_react15.useState)(0);
+  const heading = (0, import_react16.useId)();
+  const [preview, setPreview] = (0, import_react16.useState)({ state: "loading" });
+  const [revision, setRevision] = (0, import_react16.useState)(0);
   const failed = t("novelTemplatePreviewFailed");
-  (0, import_react15.useEffect)(() => {
+  (0, import_react16.useEffect)(() => {
     const controller = new AbortController();
     void call("novel_template_preview", { templateId }, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
@@ -9918,41 +10251,42 @@ function NovelTemplatePreview({ t, call, templateId }) {
     });
     return () => controller.abort();
   }, [call, templateId, failed, revision]);
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "mc-novel-template-preview", "aria-labelledby": heading, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("h2", { id: heading, children: t("novelTemplatePreviewTitle") }),
-    preview.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", className: "mc-meta", children: t("novelTemplatePreviewLoading") }) : null,
-    preview.state === "error" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: failed }),
-        preview.message !== failed ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: preview.message }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "mc-novel-template-preview", "aria-labelledby": heading, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h2", { id: heading, children: t("novelTemplatePreviewTitle") }),
+    preview.state === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { role: "status", className: "mc-meta", children: t("novelTemplatePreviewLoading") }) : null,
+    preview.state === "error" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("strong", { children: failed }),
+        preview.message !== failed ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: preview.message }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: "mc-btn", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn", onClick: () => {
         setPreview({ state: "loading" });
         setRevision((current) => current + 1);
       }, children: t("retry") })
     ] }) : null,
-    preview.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "mc-novel-template-preview-body", tabIndex: 0, role: "region", "aria-labelledby": heading, children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(MarkdownReader, { content: preview.outline }) }) : null
+    preview.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-novel-template-preview-body", tabIndex: 0, role: "region", "aria-labelledby": heading, children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(MarkdownReader, { content: preview.outline }) }) : null
   ] });
 }
 function NovelTemplateLaunch({ t, call, template, onOpenWork }) {
-  const [state, setState] = (0, import_react15.useState)({ kind: "loading" });
-  const [revision, setRevision] = (0, import_react15.useState)(0);
-  const [attempts] = (0, import_react15.useState)(() => /* @__PURE__ */ new Map());
-  const [selected, setSelected] = (0, import_react15.useState)("");
-  const [choiceBusy, setChoiceBusy] = (0, import_react15.useState)(false);
-  const [choiceError, setChoiceError] = (0, import_react15.useState)("");
-  const choiceRequest = (0, import_react15.useRef)(null);
-  const launchSection = (0, import_react15.useRef)(null);
-  const choicesId = (0, import_react15.useId)();
-  const choicesHint = (0, import_react15.useId)();
+  const [state, setState] = (0, import_react16.useState)({ kind: "loading" });
+  const [revision, setRevision] = (0, import_react16.useState)(0);
+  const [attempts] = (0, import_react16.useState)(() => /* @__PURE__ */ new Map());
+  const [selected, setSelected] = (0, import_react16.useState)("");
+  const [choiceBusy, setChoiceBusy] = (0, import_react16.useState)(false);
+  const [choiceError, setChoiceError] = (0, import_react16.useState)("");
+  const [pendingItems, setPendingItems] = (0, import_react16.useState)(null);
+  const choiceRequest = (0, import_react16.useRef)(null);
+  const launchSection = (0, import_react16.useRef)(null);
+  const choicesId = (0, import_react16.useId)();
+  const choicesHint = (0, import_react16.useId)();
   const { id: templateId } = template;
   const failed = t("novelTemplateTargetFailed");
   const unavailable = t("novelTemplateTargetUnavailable");
-  const acceptWork = (0, import_react15.useCallback)((work) => {
+  const acceptWork = (0, import_react16.useCallback)((work) => {
     if (work.available) onOpenWork(work);
     else setState({ kind: "unavailable", work });
   }, [onOpenWork]);
-  (0, import_react15.useEffect)(() => {
+  (0, import_react16.useEffect)(() => {
     const controller = new AbortController();
     void call("novel_template_target", { templateId }, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
@@ -9966,11 +10300,31 @@ function NovelTemplateLaunch({ t, call, template, onOpenWork }) {
         throw new Error(failed);
       }
     }).catch((cause) => {
-      if (!controller.signal.aborted) setState({ kind: "error", message: errorMessage(cause, failed) });
+      if (!controller.signal.aborted) setState({
+        kind: "error",
+        message: errorMessage(cause, failed),
+        code: cause?.code
+      });
     });
     return () => controller.abort();
   }, [call, templateId, acceptWork, revision, failed]);
-  (0, import_react15.useEffect)(() => () => choiceRequest.current?.abort(), []);
+  const pendingLookupKey = state.kind === "empty" && state.pending ? "pending-empty" : state.kind === "error" && state.code === "novel_template_initialization_pending" ? "pending-error" : "";
+  (0, import_react16.useEffect)(() => {
+    if (!pendingLookupKey) {
+      setPendingItems(null);
+      return void 0;
+    }
+    const controller = new AbortController();
+    setPendingItems(null);
+    void call("novel_library_pending", void 0, controller.signal).then((response) => {
+      if (controller.signal.aborted || !Array.isArray(response?.pending)) return;
+      setPendingItems(response.pending.filter(isNovelPendingItem).filter((item) => item.templateId === templateId));
+    }).catch(() => {
+      if (!controller.signal.aborted) setPendingItems([]);
+    });
+    return () => controller.abort();
+  }, [call, templateId, pendingLookupKey, revision]);
+  (0, import_react16.useEffect)(() => () => choiceRequest.current?.abort(), []);
   const recheck = () => {
     if (choiceRequest.current) return;
     launchSection.current?.focus({ preventScroll: true });
@@ -9998,35 +10352,51 @@ function NovelTemplateLaunch({ t, call, template, onOpenWork }) {
       if (!controller.signal.aborted) setChoiceBusy(false);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("section", { className: "mc-wrap mc-novel-template-launch", "aria-label": t(template.labelKey), ref: launchSection, tabIndex: -1, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("style", { "data-plugin": "dsh-mycreator-novel-library", children: novel_library_default }),
-    state.kind === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { role: "status", className: "mc-meta", children: t("novelTemplateTargetLoading") }) : null,
-    state.kind === "error" || state.kind === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-field", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: state.kind === "unavailable" ? unavailable : failed }),
-        state.kind === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: state.work.title }) : null,
-        state.kind === "unavailable" && state.work.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: state.work.error.message }) : null,
-        state.kind === "error" && state.message !== failed ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: state.message }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "mc-wrap mc-novel-template-launch", "aria-label": t(template.labelKey), ref: launchSection, tabIndex: -1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("style", { "data-plugin": "dsh-mycreator-novel-library", children: novel_library_default }),
+    state.kind === "loading" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { role: "status", className: "mc-meta", children: t("novelTemplateTargetLoading") }) : null,
+    state.kind === "error" || state.kind === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { role: "alert", className: "mc-notice error mc-novel-library-card-notice", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-library-field", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("strong", { children: state.kind === "unavailable" ? unavailable : failed }),
+        state.kind === "unavailable" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: state.work.title }) : null,
+        state.kind === "unavailable" && state.work.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: state.work.error.message }) : null,
+        state.kind === "error" && state.message !== failed ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: state.message }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: "mc-btn", onClick: recheck, children: t("retry") })
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn", onClick: recheck, children: t("retry") })
     ] }) : null,
-    state.kind === "empty" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(import_jsx_runtime20.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-library-field mc-meta", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-novel-template-tag", children: formatNovelText(t("novelLibraryTemplateStructure"), { structure: t(template.structureKey) }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: t(template.descriptionKey) }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { children: t("novelLibraryTemplatePrefill") })
+    state.kind === "empty" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(import_jsx_runtime21.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-library-field mc-meta", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-novel-template-tag", children: formatNovelText(t("novelLibraryTemplateStructure"), { structure: t(template.structureKey) }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { children: t(template.descriptionKey) }),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { children: t("novelLibraryTemplatePrefill") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("div", { className: "mc-novel-template-body", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelCreateForm, { mode: "template", t, call, attempts, template, pending: state.pending, onRecheck: recheck, onCreated: acceptWork }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(NovelTemplatePreview, { t, call, templateId })
+      state.pending && pendingItems === null ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { role: "status", className: "mc-meta", children: t("novelLibraryLoading") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-template-body", children: [
+        !state.pending || pendingItems !== null ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          NovelCreateForm,
+          {
+            mode: "template",
+            t,
+            call,
+            attempts,
+            template,
+            pending: state.pending,
+            pendingItems: pendingItems ?? void 0,
+            onRecheck: recheck,
+            onCreated: acceptWork
+          },
+          state.pending && pendingItems?.[0] ? `pending-${pendingItems[0].novelId}` : `fresh-${revision}`
+        ) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(NovelTemplatePreview, { t, call, templateId })
       ] })
     ] }) : null,
-    state.kind === "choose" ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("form", { className: "mc-novel-create-inline", onSubmit: (event) => void confirmChoice(event), children: [
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("fieldset", { className: "mc-novel-target-choices", "aria-describedby": choicesHint, disabled: choiceBusy, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("legend", { children: t("novelTemplateTargetChoose") }),
-        /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("p", { id: choicesHint, className: "mc-meta", children: t("novelTemplateTargetChooseHint") }),
-        state.works.map((work) => /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("label", { className: "mc-novel-target-option", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsx)(
+    state.kind === "error" && state.code === "novel_template_initialization_pending" && pendingItems !== null ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(PendingCreationsList, { t, call, items: pendingItems, templateLabel: () => t(template.labelKey), onDiscarded: () => recheck() }) : null,
+    state.kind === "choose" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("form", { className: "mc-novel-create-inline", onSubmit: (event) => void confirmChoice(event), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("fieldset", { className: "mc-novel-target-choices", "aria-describedby": choicesHint, disabled: choiceBusy, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("legend", { children: t("novelTemplateTargetChoose") }),
+        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { id: choicesHint, className: "mc-meta", children: t("novelTemplateTargetChooseHint") }),
+        state.works.map((work) => /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("label", { className: "mc-novel-target-option", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
             "input",
             {
               type: "radio",
@@ -10040,34 +10410,34 @@ function NovelTemplateLaunch({ t, call, template, onOpenWork }) {
               }
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)("span", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("strong", { children: work.title }),
-            state.works.some((other) => other !== work && other.title === work.title) ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-meta", children: work.workspaceId }) : null,
-            !work.available ? /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { className: "mc-meta", children: errorMessage(work.error, t("novelLibraryUnavailable")) }) : null
+          /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("strong", { children: work.title }),
+            state.works.some((other) => other !== work && other.title === work.title) ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-meta", children: work.workspaceId }) : null,
+            !work.available ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-meta", children: errorMessage(work.error, t("novelLibraryUnavailable")) }) : null
           ] })
         ] }, work.novelId))
       ] }),
-      choiceError || state.works.some((work) => !work.available) ? /* @__PURE__ */ (0, import_jsx_runtime20.jsxs)(
+      choiceError || state.works.some((work) => !work.available) ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
         "div",
         {
           role: choiceError ? "alert" : void 0,
           className: `mc-notice ${choiceError ? "error" : "warning"} mc-novel-library-card-notice`,
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("span", { children: choiceError || t("novelLibraryUnavailable") }),
-            /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "button", className: "mc-btn", disabled: choiceBusy, onClick: recheck, children: t("retry") })
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: choiceError || t("novelLibraryUnavailable") }),
+            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn", disabled: choiceBusy, onClick: recheck, children: t("retry") })
           ]
         }
       ) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("div", { className: "mc-row", children: /* @__PURE__ */ (0, import_jsx_runtime20.jsx)("button", { type: "submit", className: "mc-btn primary", disabled: !selected || choiceBusy, "aria-busy": choiceBusy, children: t("novelTemplateTargetUse") }) })
+      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-row", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "submit", className: "mc-btn primary", disabled: !selected || choiceBusy, "aria-busy": choiceBusy, children: t("novelTemplateTargetUse") }) })
     ] }) : null
   ] });
 }
 
 // src/client/features/narrative/NovelWorkbench.tsx
-var import_react19 = require("react");
+var import_react20 = require("react");
 
 // src/client/features/narrative/NovelRunPanel.tsx
-var import_react16 = require("react");
+var import_react17 = require("react");
 
 // src/client/features/narrative/novel-session-message.ts
 function novelSessionMessage(t, error) {
@@ -10078,7 +10448,7 @@ function novelSessionMessage(t, error) {
 }
 
 // src/client/features/narrative/NovelRunPanel.tsx
-var import_jsx_runtime21 = require("react/jsx-runtime");
+var import_jsx_runtime22 = require("react/jsx-runtime");
 var STAGES = ["brief", "context_pack", "draft", "checks", "review", "commit", "projection"];
 var STAGE_LABEL_KEYS = {
   brief: "novelStageBrief",
@@ -10156,7 +10526,7 @@ function highlightDraft(text, findings) {
   let key = 0;
   for (const range of merged) {
     if (range.start > cursor) nodes.push(text.slice(cursor, range.start));
-    nodes.push(/* @__PURE__ */ (0, import_jsx_runtime21.jsx)("mark", { children: text.slice(range.start, range.end) }, `hl-${key++}`));
+    nodes.push(/* @__PURE__ */ (0, import_jsx_runtime22.jsx)("mark", { children: text.slice(range.start, range.end) }, `hl-${key++}`));
     cursor = range.end;
   }
   if (cursor < text.length) nodes.push(text.slice(cursor));
@@ -10180,21 +10550,21 @@ function NovelRunPanel({
   say,
   quickStart = false
 }) {
-  const [review, setReview] = (0, import_react16.useState)(null);
-  const [checks, setChecks] = (0, import_react16.useState)(null);
-  const [checksRevision, setChecksRevision] = (0, import_react16.useState)(null);
-  const [revisionNotes, setRevisionNotes] = (0, import_react16.useState)(null);
-  const [draftText, setDraftText] = (0, import_react16.useState)("");
-  const [loadError, setLoadError] = (0, import_react16.useState)("");
-  const [acceptedArtifact, setAcceptedArtifact] = (0, import_react16.useState)("draft.md");
-  const [discardedRevision, setDiscardedRevision] = (0, import_react16.useState)(false);
-  const [waivers, setWaivers] = (0, import_react16.useState)({});
-  const [submitting, setSubmitting] = (0, import_react16.useState)(false);
-  const [commitError, setCommitError] = (0, import_react16.useState)("");
-  const judged = (0, import_react16.useRef)({ runId: "", manuscript: "" });
+  const [review, setReview] = (0, import_react17.useState)(null);
+  const [checks, setChecks] = (0, import_react17.useState)(null);
+  const [checksRevision, setChecksRevision] = (0, import_react17.useState)(null);
+  const [revisionNotes, setRevisionNotes] = (0, import_react17.useState)(null);
+  const [draftText, setDraftText] = (0, import_react17.useState)("");
+  const [loadError, setLoadError] = (0, import_react17.useState)("");
+  const [acceptedArtifact, setAcceptedArtifact] = (0, import_react17.useState)("draft.md");
+  const [discardedRevision, setDiscardedRevision] = (0, import_react17.useState)(false);
+  const [waivers, setWaivers] = (0, import_react17.useState)({});
+  const [submitting, setSubmitting] = (0, import_react17.useState)(false);
+  const [commitError, setCommitError] = (0, import_react17.useState)("");
+  const judged = (0, import_react17.useRef)({ runId: "", manuscript: "" });
   const runId = run?.runId || "";
   const runStatus = run?.status || "";
-  (0, import_react16.useEffect)(() => {
+  (0, import_react17.useEffect)(() => {
     if (!run || run.status !== "awaiting_commit") {
       setReview(null);
       setChecks(null);
@@ -10259,7 +10629,7 @@ function NovelRunPanel({
   }, [novelId, call, runId, runStatus, run?.acceptedArtifact, t, run]);
   const findings = Array.isArray(review?.findings) ? review.findings : [];
   const hasRevision = Array.isArray(run?.artifacts) && run.artifacts.includes("revision.md");
-  const notesMap = (0, import_react16.useMemo)(() => {
+  const notesMap = (0, import_react17.useMemo)(() => {
     const map = /* @__PURE__ */ new Map();
     for (const note of Array.isArray(revisionNotes?.notes) ? revisionNotes.notes : []) map.set(note.findingId, note);
     return map;
@@ -10310,19 +10680,19 @@ function NovelRunPanel({
   const currentStage = stageOf(run);
   const waiting = run?.status === "running" && run?.stages?.[currentStage]?.status === "running";
   const history = (Array.isArray(runs) ? runs : []).filter((item) => item?.runId && item.runId !== run?.runId).slice(0, 6);
-  return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("section", { className: "mc-gallery mc-novel-run-panel", "aria-label": t("novelPipelineTitle"), children: [
-    run ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: `mc-novel-run-card status-${run.status}`, "data-run-id": run.runId, "data-run-status": run.status, "data-current-stage": run.currentStage, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-gallery-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h2", { children: t("novelPipelineHeading").replace("{chapter}", String(run.chapter)).replace("{action}", t(ACTION_LABEL_KEYS[run.action] || "novelActionWriteNext")) }),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: `mc-status-badge ${run.status}`, "data-run-status-badge": true, children: t(RUN_STATUS_KEYS[run.status] || run.status) }),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-spacer" }),
-        run.status === "queued" || run.status === "running" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn", disabled: Boolean(pending2), "aria-busy": pending2 === "cancel", onClick: onCancel, children: t(pending2 === "cancel" ? "novelCancelling" : "novelCancelRun") }) : null,
-        run.status === "failed" || run.status === "cancelled" || (run.status === "queued" || run.status === "running") && run.active === false ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn primary", disabled: Boolean(pending2), "aria-busy": pending2 === "resume", onClick: onResume, children: t(pending2 === "resume" ? "novelResuming" : "novelRetryFromFailed") }) : null,
-        run.status === "projection_pending" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn primary", disabled: Boolean(pending2), "aria-busy": pending2 === "rebuild", onClick: onRebuild, children: t(pending2 === "rebuild" ? "novelRebuilding" : "novelRebuildProjection") }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("section", { className: "mc-gallery mc-novel-run-panel", "aria-label": t("novelPipelineTitle"), children: [
+    run ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: `mc-novel-run-card status-${run.status}`, "data-run-id": run.runId, "data-run-status": run.status, "data-current-stage": run.currentStage, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-gallery-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("h2", { children: t("novelPipelineHeading").replace("{chapter}", String(run.chapter)).replace("{action}", t(ACTION_LABEL_KEYS[run.action] || "novelActionWriteNext")) }),
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: `mc-status-badge ${run.status}`, "data-run-status-badge": true, children: t(RUN_STATUS_KEYS[run.status] || run.status) }),
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-spacer" }),
+        run.status === "queued" || run.status === "running" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("button", { type: "button", className: "mc-btn", disabled: Boolean(pending2), "aria-busy": pending2 === "cancel", onClick: onCancel, children: t(pending2 === "cancel" ? "novelCancelling" : "novelCancelRun") }) : null,
+        run.status === "failed" || run.status === "cancelled" || (run.status === "queued" || run.status === "running") && run.active === false ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("button", { type: "button", className: "mc-btn primary", disabled: Boolean(pending2), "aria-busy": pending2 === "resume", onClick: onResume, children: t(pending2 === "resume" ? "novelResuming" : "novelRetryFromFailed") }) : null,
+        run.status === "projection_pending" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("button", { type: "button", className: "mc-btn primary", disabled: Boolean(pending2), "aria-busy": pending2 === "rebuild", onClick: onRebuild, children: t(pending2 === "rebuild" ? "novelRebuilding" : "novelRebuildProjection") }) : null
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-novel-stages", role: "list", "aria-label": t("novelStagesLabel"), children: STAGES.map((stage, index) => {
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-novel-stages", role: "list", "aria-label": t("novelStagesLabel"), children: STAGES.map((stage, index) => {
         const record2 = run.stages?.[stage] || { status: "pending" };
-        return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+        return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
           "div",
           {
             role: "listitem",
@@ -10330,22 +10700,22 @@ function NovelRunPanel({
             "data-stage": stage,
             "data-stage-status": record2.status,
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-novel-stage-index", children: index + 1 }),
-              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-novel-stage-label", children: t(STAGE_LABEL_KEYS[stage] || stage) }),
-              /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: `mc-novel-stage-state ${record2.status}`, children: t(STAGE_STATUS_KEYS[record2.status] || record2.status) }),
-              record2.summary ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-novel-stage-summary", children: record2.summary }) : null
+              /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-novel-stage-index", children: index + 1 }),
+              /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-novel-stage-label", children: t(STAGE_LABEL_KEYS[stage] || stage) }),
+              /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: `mc-novel-stage-state ${record2.status}`, children: t(STAGE_STATUS_KEYS[record2.status] || record2.status) }),
+              record2.summary ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-novel-stage-summary", children: record2.summary }) : null
             ]
           },
           stage
         );
       }) }),
-      run.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-notice error mc-row", role: "alert", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: novelSessionMessage(t, run.error) }),
-        run.sessionId && !waiting && (Boolean(run.quickRequest) || String(run.error.code || "").startsWith("novel_session_") || run.error.code === "novel_outline_session_busy") ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => onOpenConversation(run.sessionId), children: t("novelViewConversation") }) : null
+      run.error?.message ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-notice error mc-row", role: "alert", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: novelSessionMessage(t, run.error) }),
+        run.sessionId && !waiting && (Boolean(run.quickRequest) || String(run.error.code || "").startsWith("novel_session_") || run.error.code === "novel_outline_session_busy") ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => onOpenConversation(run.sessionId), children: t("novelViewConversation") }) : null
       ] }) : null,
-      Array.isArray(run.artifacts) && run.artifacts.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-artifacts", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-section-label", children: t("novelArtifactsLabel") }),
-        run.artifacts.map((name2) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+      Array.isArray(run.artifacts) && run.artifacts.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-artifacts", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-section-label", children: t("novelArtifactsLabel") }),
+        run.artifacts.map((name2) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
           "button",
           {
             type: "button",
@@ -10357,37 +10727,37 @@ function NovelRunPanel({
           name2
         ))
       ] }) : null,
-      waiting ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-waiting", role: "status", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-spinner", "aria-hidden": "true" }),
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("span", { children: [
+      waiting ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-waiting", role: "status", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-spinner", "aria-hidden": "true" }),
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("span", { children: [
           t("novelWaitingAi").replace("{stage}", t(STAGE_LABEL_KEYS[currentStage] || "novelStageDraft")),
           run.sessionId ? ` · ${sessionLabel2(run.sessionId)}` : ""
         ] }),
-        run.sessionId ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => onOpenConversation(run.sessionId), children: t("novelViewConversation") }) : null
+        run.sessionId ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => onOpenConversation(run.sessionId), children: t("novelViewConversation") }) : null
       ] }) : null,
-      run.status === "awaiting_commit" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-review", "data-novel-review": true, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-gallery-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("h3", { children: t("novelReviewTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-meta", children: t("novelReviewSummary").replace("{n}", String(findings.length)).replace("{errors}", String(checkErrors.length)).replace("{warnings}", String(checkWarnings.length)) })
+      run.status === "awaiting_commit" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-review", "data-novel-review": true, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-gallery-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("h3", { children: t("novelReviewTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-meta", children: t("novelReviewSummary").replace("{n}", String(findings.length)).replace("{errors}", String(checkErrors.length)).replace("{warnings}", String(checkWarnings.length)) })
         ] }),
-        loadError ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-notice error", children: loadError }) : null,
-        activeChecks ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-checks", "data-check-summary": true, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("strong", { children: t("novelChecksTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-meta", children: t("novelChecksCount").replace("{errors}", String(checkErrors.length)).replace("{warnings}", String(checkWarnings.length)) }),
-          checkErrors.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("ul", { className: "mc-novel-check-list", children: checkErrors.map((issue, index) => /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("li", { className: "error", "data-check-rule": issue.rule, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("code", { children: issue.rule }),
+        loadError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-notice error", children: loadError }) : null,
+        activeChecks ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-checks", "data-check-summary": true, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("strong", { children: t("novelChecksTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-meta", children: t("novelChecksCount").replace("{errors}", String(checkErrors.length)).replace("{warnings}", String(checkWarnings.length)) }),
+          checkErrors.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("ul", { className: "mc-novel-check-list", children: checkErrors.map((issue, index) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("li", { className: "error", "data-check-rule": issue.rule, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("code", { children: issue.rule }),
             " ",
             issue.message
           ] }, `err-${index}`)) }) : null,
-          checkWarnings.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("ul", { className: "mc-novel-check-list", children: checkWarnings.map((issue, index) => /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("li", { className: "warning", "data-check-rule": issue.rule, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("code", { children: issue.rule }),
+          checkWarnings.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("ul", { className: "mc-novel-check-list", children: checkWarnings.map((issue, index) => /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("li", { className: "warning", "data-check-rule": issue.rule, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("code", { children: issue.rule }),
             " ",
             issue.message
           ] }, `warn-${index}`)) }) : null
         ] }) : null,
-        hasRevision ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-artifact-choice", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-section-label", children: t("novelAcceptedArtifact") }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        hasRevision ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-artifact-choice", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-section-label", children: t("novelAcceptedArtifact") }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             "button",
             {
               type: "button",
@@ -10397,7 +10767,7 @@ function NovelRunPanel({
               children: t("novelArtifactDraft")
             }
           ),
-          !discardedRevision ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          !discardedRevision ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             "button",
             {
               type: "button",
@@ -10407,7 +10777,7 @@ function NovelRunPanel({
               children: t("novelArtifactRevision")
             }
           ) : null,
-          !discardedRevision && acceptedArtifact === "revision.md" ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+          !discardedRevision && acceptedArtifact === "revision.md" ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             "button",
             {
               type: "button",
@@ -10421,14 +10791,14 @@ function NovelRunPanel({
             }
           ) : null
         ] }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-findings", children: [
-          findings.length === 0 && review ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { className: "mc-meta", children: t("novelReviewNoFindings") }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-findings", children: [
+          findings.length === 0 && review ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { className: "mc-meta", children: t("novelReviewNoFindings") }) : null,
           findings.map((finding) => {
             const mismatch = Boolean(finding.source_mismatch);
             const resolved = acceptedArtifact === "revision.md" && notesMap.get(finding.id)?.disposition === "applied";
             const waiver = waivers[finding.id] || { enabled: false, reason: "", note: "" };
             const showWaiver = finding.severity === "blocker" || finding.severity === "major";
-            return /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)(
+            return /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)(
               "article",
               {
                 className: `mc-novel-finding ${finding.severity}${mismatch ? " source-mismatch" : ""}`,
@@ -10436,19 +10806,19 @@ function NovelRunPanel({
                 "data-severity": finding.severity,
                 "data-source-mismatch": mismatch ? "true" : "false",
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("header", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: `mc-finding-severity ${finding.severity}`, children: t(SEVERITY_KEYS[finding.severity] || finding.severity) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-finding-category", children: t(CATEGORY_KEYS[finding.category] || finding.category) }),
-                    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("code", { className: "mc-finding-id", children: finding.id }),
-                    mismatch ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-finding-flag", children: t("novelSourceMismatch") }) : null,
-                    resolved ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-finding-flag good", children: t("novelResolvedByRevision") }) : null
+                  /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("header", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: `mc-finding-severity ${finding.severity}`, children: t(SEVERITY_KEYS[finding.severity] || finding.severity) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-finding-category", children: t(CATEGORY_KEYS[finding.category] || finding.category) }),
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("code", { className: "mc-finding-id", children: finding.id }),
+                    mismatch ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-finding-flag", children: t("novelSourceMismatch") }) : null,
+                    resolved ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-finding-flag good", children: t("novelResolvedByRevision") }) : null
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("blockquote", { className: "mc-finding-quote", children: finding.evidence?.quote }),
-                  /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { className: "mc-finding-message", children: finding.message }),
-                  finding.suggestion ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("p", { className: "mc-finding-suggestion", children: finding.suggestion }) : null,
-                  showWaiver ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-finding-waiver", children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("label", { className: "mc-check-line", children: [
-                      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+                  /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("blockquote", { className: "mc-finding-quote", children: finding.evidence?.quote }),
+                  /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { className: "mc-finding-message", children: finding.message }),
+                  finding.suggestion ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("p", { className: "mc-finding-suggestion", children: finding.suggestion }) : null,
+                  showWaiver ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-finding-waiver", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("label", { className: "mc-check-line", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
                         "input",
                         {
                           type: "checkbox",
@@ -10457,9 +10827,9 @@ function NovelRunPanel({
                           onChange: (event) => setWaiver(finding.id, { enabled: event.target.checked })
                         }
                       ),
-                      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: t("novelWaiveFinding") })
+                      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: t("novelWaiveFinding") })
                     ] }),
-                    /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+                    /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
                       "input",
                       {
                         className: "mc-input",
@@ -10469,7 +10839,7 @@ function NovelRunPanel({
                         onChange: (event) => setWaiver(finding.id, { reason: event.target.value })
                       }
                     ),
-                    waiver.enabled ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+                    waiver.enabled ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
                       "input",
                       {
                         className: "mc-input",
@@ -10486,15 +10856,15 @@ function NovelRunPanel({
             );
           })
         ] }),
-        draftText ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-draft-preview-wrap", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-section-label", children: t("novelDraftPreview") }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-novel-draft-preview", children: highlightDraft(draftText, findings) })
+        draftText ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-draft-preview-wrap", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-section-label", children: t("novelDraftPreview") }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-novel-draft-preview", children: highlightDraft(draftText, findings) })
         ] }) : null,
-        commitError ? /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-notice error", role: "alert", children: commitError }) : null,
-        /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-commit-bar", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-meta", children: canCommit ? t("novelCommitReady") : commitBlockReason }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-spacer" }),
-          /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+        commitError ? /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-notice error", role: "alert", children: commitError }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-commit-bar", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-meta", children: canCommit ? t("novelCommitReady") : commitBlockReason }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-spacer" }),
+          /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
             "button",
             {
               type: "button",
@@ -10507,10 +10877,10 @@ function NovelRunPanel({
           )
         ] })
       ] }) : null
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { children: t(quickStart ? "novelNoRunsTemplate" : "novelNoRuns") }) }),
-    history.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime21.jsxs)("div", { className: "mc-novel-run-history", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime21.jsx)("span", { className: "mc-section-label", children: t("novelRunHistory") }),
-      history.map((item) => /* @__PURE__ */ (0, import_jsx_runtime21.jsx)(
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { children: t(quickStart ? "novelNoRunsTemplate" : "novelNoRuns") }) }),
+    history.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime22.jsxs)("div", { className: "mc-novel-run-history", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("span", { className: "mc-section-label", children: t("novelRunHistory") }),
+      history.map((item) => /* @__PURE__ */ (0, import_jsx_runtime22.jsx)(
         "button",
         {
           type: "button",
@@ -10535,16 +10905,16 @@ function stageOf(run) {
 }
 
 // src/client/features/narrative/NovelQuickGenerate.tsx
-var import_react17 = require("react");
+var import_react18 = require("react");
 
 // src/client/features/narrative/NovelPromptField.tsx
-var import_jsx_runtime22 = require("react/jsx-runtime");
+var import_jsx_runtime23 = require("react/jsx-runtime");
 function NovelPromptField(props) {
-  return /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("div", { className: "mc-ai-input mc-novel-prompt-field", children: /* @__PURE__ */ (0, import_jsx_runtime22.jsx)("textarea", { ...props, className: "mc-textarea", maxLength: 1500 }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("div", { className: "mc-ai-input mc-novel-prompt-field", children: /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("textarea", { ...props, className: "mc-textarea", maxLength: 1500 }) });
 }
 
 // src/client/features/narrative/NovelQuickGenerate.tsx
-var import_jsx_runtime23 = require("react/jsx-runtime");
+var import_jsx_runtime24 = require("react/jsx-runtime");
 var SESSION_ERRORS = /* @__PURE__ */ new Set(["novel_session_mismatch", "novel_session_required", "novel_session_unavailable", "session/not-found"]);
 function quickKey(novelId, kind) {
   return `mycreator.novel.quick.${kind}.v1:${novelId}`;
@@ -10585,29 +10955,29 @@ function storeReceipt(novelId, receipt) {
   }
 }
 function NovelQuickGenerate({ novelId, templateLabel, t, call, status, editorBusy = false, editorDirty = false, scriptMode = false, onPickSession, onStarted, onRefresh }) {
-  const [session, setSession] = (0, import_react17.useState)(() => rememberedSession(novelId));
-  const [busy, setBusy] = (0, import_react17.useState)(false);
-  const [error, setError] = (0, import_react17.useState)("");
-  const box = (0, import_react17.useRef)(null);
-  const generateButton = (0, import_react17.useRef)(null);
-  const changeButton = (0, import_react17.useRef)(null);
-  const restoreFocus = (0, import_react17.useRef)(null);
-  const input = (0, import_react17.useRef)(null);
-  const inFlight = (0, import_react17.useRef)(null);
-  const receipt = (0, import_react17.useRef)(null);
-  const editorGate = (0, import_react17.useRef)("");
+  const [session, setSession] = (0, import_react18.useState)(() => rememberedSession(novelId));
+  const [busy, setBusy] = (0, import_react18.useState)(false);
+  const [error, setError] = (0, import_react18.useState)("");
+  const box = (0, import_react18.useRef)(null);
+  const generateButton = (0, import_react18.useRef)(null);
+  const changeButton = (0, import_react18.useRef)(null);
+  const restoreFocus = (0, import_react18.useRef)(null);
+  const input = (0, import_react18.useRef)(null);
+  const inFlight = (0, import_react18.useRef)(null);
+  const receipt = (0, import_react18.useRef)(null);
+  const editorGate = (0, import_react18.useRef)("");
   editorGate.current = editorBusy ? "novelQuickSavingFile" : editorDirty ? "novelQuickUnsavedFile" : "";
-  const [initialInstruction] = (0, import_react17.useState)(() => {
+  const [initialInstruction] = (0, import_react18.useState)(() => {
     try {
       return window.sessionStorage.getItem(quickKey(novelId, "draft")) || "";
     } catch {
       return "";
     }
   });
-  (0, import_react17.useEffect)(() => () => {
+  (0, import_react18.useEffect)(() => () => {
     inFlight.current?.abort();
   }, [novelId]);
-  (0, import_react17.useEffect)(() => {
+  (0, import_react18.useEffect)(() => {
     if (busy || !restoreFocus.current) return;
     const active2 = window.document.activeElement;
     const button = restoreFocus.current === "choose" ? changeButton.current : generateButton.current;
@@ -10686,21 +11056,21 @@ function NovelQuickGenerate({ novelId, templateLabel, t, call, status, editorBus
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("section", { className: "mc-workbench-bar mc-novel-quick", ref: box, tabIndex: -1, "aria-label": t("novelQuickLabel"), "aria-busy": busy, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "mc-stack", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("strong", { children: templateLabel }),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { className: "mc-meta", children: t(scriptMode ? "novelQuickHintEpisode" : "novelQuickHint") }),
-      chapterLabel && missing ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { className: "mc-meta", children: t("novelQuickWillPrepareOutline") }) : null,
-      block ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { className: "mc-meta", children: t(block) }) : null
+  return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: "mc-workbench-bar mc-novel-quick", ref: box, tabIndex: -1, "aria-label": t("novelQuickLabel"), "aria-busy": busy, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-stack", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("strong", { children: templateLabel }),
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta", children: t(scriptMode ? "novelQuickHintEpisode" : "novelQuickHint") }),
+      chapterLabel && missing ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta", children: t("novelQuickWillPrepareOutline") }) : null,
+      block ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta", children: t(block) }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("span", { className: "mc-spacer" }),
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("div", { className: "mc-row", children: [
-      session ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("button", { type: "button", ref: changeButton, className: "mc-btn", onClick: () => void submit(true), disabled: busy, children: t("novelQuickChangeSession") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("button", { type: "button", ref: generateButton, className: "mc-btn primary", onClick: () => void submit(false), disabled: Boolean(block) || busy, children: busy ? t("novelSubmitting") : chapter === 1 ? t(scriptMode ? "novelQuickGenerateFirstEpisode" : "novelQuickGenerateFirst") : chapterLabel ? formatNovelText(t(scriptMode ? "novelQuickGenerateNextEpisode" : "novelQuickGenerateNext"), { chapter }) : t("novelQuickLabel") })
+    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-spacer" }),
+    /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-row", children: [
+      session ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", ref: changeButton, className: "mc-btn", onClick: () => void submit(true), disabled: busy, children: t("novelQuickChangeSession") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", ref: generateButton, className: "mc-btn primary", onClick: () => void submit(false), disabled: Boolean(block) || busy, children: busy ? t("novelSubmitting") : chapter === 1 ? t(scriptMode ? "novelQuickGenerateFirstEpisode" : "novelQuickGenerateFirst") : chapterLabel ? formatNovelText(t(scriptMode ? "novelQuickGenerateNextEpisode" : "novelQuickGenerateNext"), { chapter }) : t("novelQuickLabel") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime23.jsxs)("details", { className: "mc-novel-quick-instruction", open: initialInstruction ? true : void 0, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("summary", { children: t("novelQuickInstruction") }),
-      /* @__PURE__ */ (0, import_jsx_runtime23.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("details", { className: "mc-novel-quick-instruction", open: initialInstruction ? true : void 0, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("summary", { children: t("novelQuickInstruction") }),
+      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
         NovelPromptField,
         {
           ref: input,
@@ -10717,12 +11087,12 @@ function NovelQuickGenerate({ novelId, templateLabel, t, call, status, editorBus
         }
       )
     ] }),
-    error ? /* @__PURE__ */ (0, import_jsx_runtime23.jsx)("div", { role: "alert", className: "mc-notice error mc-bar", children: error }) : null
+    error ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { role: "alert", className: "mc-notice error mc-bar", children: error }) : null
   ] });
 }
 
 // src/client/features/narrative/useNovelFileBuffer.ts
-var import_react18 = require("react");
+var import_react19 = require("react");
 var DRAFT_PREFIX = "mycreator.novel.draft.v1";
 function draftKey(workspace, rel) {
   return `${DRAFT_PREFIX}:${workspace}:${rel}`;
@@ -10760,43 +11130,43 @@ function isReadonlyFile(file) {
   return rel.startsWith(".novel/") || rel === "追踪/state.json" || ["追踪/上下文.md", "追踪/伏笔.md", "追踪/时间线.md"].includes(rel);
 }
 function useNovelFileBuffer({ workspace, t, call, scan, say, setError, onRegisterGuard, onSaved }) {
-  const [selectedPath, setSelectedPath] = (0, import_react18.useState)("");
-  const [content, setContent] = (0, import_react18.useState)("");
-  const [savedContent, setSavedContent] = (0, import_react18.useState)("");
-  const [viewMode, setViewMode] = (0, import_react18.useState)("read");
-  const [fileLoading, setFileLoading] = (0, import_react18.useState)(false);
-  const [busy, setBusy] = (0, import_react18.useState)(false);
-  const [guardPrompt, setGuardPrompt] = (0, import_react18.useState)(null);
-  const [draftPrompt, setDraftPrompt] = (0, import_react18.useState)(null);
-  const [conflict, setConflict] = (0, import_react18.useState)(null);
-  const mounted = (0, import_react18.useRef)(true);
-  const readGen = (0, import_react18.useRef)(0);
-  const readAbort = (0, import_react18.useRef)(null);
-  const writeAbort = (0, import_react18.useRef)(null);
-  const reloadAbort = (0, import_react18.useRef)(null);
-  const guardResolver = (0, import_react18.useRef)(null);
-  const pendingDraft = (0, import_react18.useRef)(null);
-  const editorRef = (0, import_react18.useRef)(null);
-  const autoPreviewDone = (0, import_react18.useRef)(false);
-  const pathRef = (0, import_react18.useRef)(selectedPath);
-  const contentRef = (0, import_react18.useRef)(content);
-  const savedRef = (0, import_react18.useRef)(savedContent);
+  const [selectedPath, setSelectedPath] = (0, import_react19.useState)("");
+  const [content, setContent] = (0, import_react19.useState)("");
+  const [savedContent, setSavedContent] = (0, import_react19.useState)("");
+  const [viewMode, setViewMode] = (0, import_react19.useState)("read");
+  const [fileLoading, setFileLoading] = (0, import_react19.useState)(false);
+  const [busy, setBusy] = (0, import_react19.useState)(false);
+  const [guardPrompt, setGuardPrompt] = (0, import_react19.useState)(null);
+  const [draftPrompt, setDraftPrompt] = (0, import_react19.useState)(null);
+  const [conflict, setConflict] = (0, import_react19.useState)(null);
+  const mounted = (0, import_react19.useRef)(true);
+  const readGen = (0, import_react19.useRef)(0);
+  const readAbort = (0, import_react19.useRef)(null);
+  const writeAbort = (0, import_react19.useRef)(null);
+  const reloadAbort = (0, import_react19.useRef)(null);
+  const guardResolver = (0, import_react19.useRef)(null);
+  const pendingDraft = (0, import_react19.useRef)(null);
+  const editorRef = (0, import_react19.useRef)(null);
+  const autoPreviewDone = (0, import_react19.useRef)(false);
+  const pathRef = (0, import_react19.useRef)(selectedPath);
+  const contentRef = (0, import_react19.useRef)(content);
+  const savedRef = (0, import_react19.useRef)(savedContent);
   const dirty = content !== savedContent;
-  const updateContent = (0, import_react18.useCallback)((text) => {
+  const updateContent = (0, import_react19.useCallback)((text) => {
     contentRef.current = text;
     setContent(text);
   }, []);
-  const updateSavedContent = (0, import_react18.useCallback)((text) => {
+  const updateSavedContent = (0, import_react19.useCallback)((text) => {
     savedRef.current = text;
     setSavedContent(text);
   }, []);
-  const flushDraft = (0, import_react18.useCallback)(() => {
+  const flushDraft = (0, import_react19.useCallback)(() => {
     const pending2 = pendingDraft.current;
     if (!pending2) return;
     writeDraftByKey(pending2.key, pending2.content);
     pendingDraft.current = null;
   }, []);
-  (0, import_react18.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -10808,14 +11178,14 @@ function useNovelFileBuffer({ workspace, t, call, scan, say, setError, onRegiste
       flushDraft();
     };
   }, [flushDraft]);
-  (0, import_react18.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     const onVisibility = () => {
       if (typeof document !== "undefined" && document.hidden) flushDraft();
     };
     window.addEventListener("visibilitychange", onVisibility);
     return () => window.removeEventListener("visibilitychange", onVisibility);
   }, [flushDraft]);
-  (0, import_react18.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     if (!selectedPath || content === savedContent) return;
     const record2 = { key: draftKey(workspace, selectedPath), content };
     pendingDraft.current = record2;
@@ -10833,27 +11203,27 @@ function useNovelFileBuffer({ workspace, t, call, scan, say, setError, onRegiste
     updateContent(text);
     updateSavedContent(text);
   };
-  const requestGuard = (0, import_react18.useCallback)((reason) => new Promise((resolve) => {
+  const requestGuard = (0, import_react19.useCallback)((reason) => new Promise((resolve) => {
     guardResolver.current?.(false);
     guardResolver.current = resolve;
     setGuardPrompt({ reason });
   }), []);
-  const settleGuard = (0, import_react18.useCallback)((value) => {
+  const settleGuard = (0, import_react19.useCallback)((value) => {
     setGuardPrompt(null);
     const resolve = guardResolver.current;
     guardResolver.current = null;
     resolve?.(value);
   }, []);
-  const guardFn = (0, import_react18.useRef)(() => true);
+  const guardFn = (0, import_react19.useRef)(() => true);
   guardFn.current = (reason) => {
     if (!pathRef.current || contentRef.current === savedRef.current) return true;
     return requestGuard(reason);
   };
-  (0, import_react18.useEffect)(() => {
+  (0, import_react19.useEffect)(() => {
     onRegisterGuard?.((reason) => guardFn.current(reason));
     return () => onRegisterGuard?.(null);
   }, [onRegisterGuard]);
-  const reloadOpenFile = (0, import_react18.useCallback)(async () => {
+  const reloadOpenFile = (0, import_react19.useCallback)(async () => {
     const path = pathRef.current;
     const baseline = savedRef.current;
     if (!mounted.current || !path || contentRef.current !== baseline || writeAbort.current) return;
@@ -10871,7 +11241,7 @@ function useNovelFileBuffer({ workspace, t, call, scan, say, setError, onRegiste
     } catch {
     }
   }, [workspace, call, updateContent, updateSavedContent]);
-  const openFile = (0, import_react18.useCallback)(async (relPath, opts = {}) => {
+  const openFile = (0, import_react19.useCallback)(async (relPath, opts = {}) => {
     if (!workspace || !relPath) return;
     autoPreviewDone.current = true;
     const gen = ++readGen.current;
@@ -11027,7 +11397,7 @@ function useNovelFileBuffer({ workspace, t, call, scan, say, setError, onRegiste
 }
 
 // src/client/features/narrative/NovelWorkbench.tsx
-var import_jsx_runtime24 = require("react/jsx-runtime");
+var import_jsx_runtime25 = require("react/jsx-runtime");
 var GROUP_LABELS = [
   { view: "settings", titleKey: "novelGroupSettings" },
   { view: "outline", titleKey: "novelGroupOutline" },
@@ -11084,10 +11454,10 @@ function readonlyNoteKey(file) {
   return "novelReadonly";
 }
 function PromptDialog({ title, description, actions, onDismiss }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(Modal, { className: "mc-confirm-modal", label: title, onClose: onDismiss, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: title }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { className: "mc-hint", children: description }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-modal-foot", children: actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(Modal, { className: "mc-confirm-modal", label: title, onClose: onDismiss, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-modal-head", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: title }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-modal-body", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "mc-hint", children: description }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-modal-foot", children: actions.map((action) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
       "button",
       {
         type: "button",
@@ -11102,7 +11472,7 @@ function PromptDialog({ title, description, actions, onDismiss }) {
   ] });
 }
 function NovelWorkbench(props) {
-  return /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(NovelWorkDetail, { ...props }, props.novelId);
+  return /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(NovelWorkDetail, { ...props }, props.novelId);
 }
 function NovelWorkDetail({
   t,
@@ -11115,35 +11485,35 @@ function NovelWorkDetail({
   onRegisterGuard,
   sessionLabel: sessionLabel2
 }) {
-  const [scan, setScan] = (0, import_react19.useState)(null);
-  const [scanReason, setScanReason] = (0, import_react19.useState)("");
-  const [scanLoading, setScanLoading] = (0, import_react19.useState)(false);
-  const [status, setStatus] = (0, import_react19.useState)(null);
-  const [statusLoading, setStatusLoading] = (0, import_react19.useState)(true);
-  const [committed, setCommitted] = (0, import_react19.useState)({ state: "loading" });
-  const [filePanelOpen, setFilePanelOpen] = (0, import_react19.useState)(true);
-  const [submitBusy, setSubmitBusy] = (0, import_react19.useState)(false);
-  const [error, setError] = (0, import_react19.useState)("");
-  const [prompt, setPrompt] = (0, import_react19.useState)(() => readLocalPrompt(workspace));
-  const [action, setAction] = (0, import_react19.useState)("write_next");
-  const [chapter, setChapter] = (0, import_react19.useState)(1);
-  const [selectedRunId, setSelectedRunId] = (0, import_react19.useState)("");
-  const mounted = (0, import_react19.useRef)(true);
-  const scanGen = (0, import_react19.useRef)(0);
-  const statusGen = (0, import_react19.useRef)(0);
-  const scanAbort = (0, import_react19.useRef)(null);
-  const statusAbort = (0, import_react19.useRef)(null);
-  const summaryAbort = (0, import_react19.useRef)(null);
-  const submittingRef = (0, import_react19.useRef)(false);
-  const surfacedOutline = (0, import_react19.useRef)("");
-  const [runOp, setRunOp] = (0, import_react19.useState)("");
-  const runOpRef = (0, import_react19.useRef)(false);
-  const [confirmCancel, setConfirmCancel] = (0, import_react19.useState)("");
-  const [reveal, setReveal] = (0, import_react19.useState)(0);
-  const viewerRef = (0, import_react19.useRef)(null);
-  const [replacedPrompt, setReplacedPrompt] = (0, import_react19.useState)(null);
-  const filePanelId = (0, import_react19.useId)();
-  (0, import_react19.useEffect)(() => {
+  const [scan, setScan] = (0, import_react20.useState)(null);
+  const [scanReason, setScanReason] = (0, import_react20.useState)("");
+  const [scanLoading, setScanLoading] = (0, import_react20.useState)(false);
+  const [status, setStatus] = (0, import_react20.useState)(null);
+  const [statusLoading, setStatusLoading] = (0, import_react20.useState)(true);
+  const [committed, setCommitted] = (0, import_react20.useState)({ state: "loading" });
+  const [filePanelOpen, setFilePanelOpen] = (0, import_react20.useState)(true);
+  const [submitBusy, setSubmitBusy] = (0, import_react20.useState)(false);
+  const [error, setError] = (0, import_react20.useState)("");
+  const [prompt, setPrompt] = (0, import_react20.useState)(() => readLocalPrompt(workspace));
+  const [action, setAction] = (0, import_react20.useState)("write_next");
+  const [chapter, setChapter] = (0, import_react20.useState)(1);
+  const [selectedRunId, setSelectedRunId] = (0, import_react20.useState)("");
+  const mounted = (0, import_react20.useRef)(true);
+  const scanGen = (0, import_react20.useRef)(0);
+  const statusGen = (0, import_react20.useRef)(0);
+  const scanAbort = (0, import_react20.useRef)(null);
+  const statusAbort = (0, import_react20.useRef)(null);
+  const summaryAbort = (0, import_react20.useRef)(null);
+  const submittingRef = (0, import_react20.useRef)(false);
+  const surfacedOutline = (0, import_react20.useRef)("");
+  const [runOp, setRunOp] = (0, import_react20.useState)("");
+  const runOpRef = (0, import_react20.useRef)(false);
+  const [confirmCancel, setConfirmCancel] = (0, import_react20.useState)("");
+  const [reveal, setReveal] = (0, import_react20.useState)(0);
+  const viewerRef = (0, import_react20.useRef)(null);
+  const [replacedPrompt, setReplacedPrompt] = (0, import_react20.useState)(null);
+  const filePanelId = (0, import_react20.useId)();
+  (0, import_react20.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -11152,11 +11522,11 @@ function NovelWorkDetail({
       summaryAbort.current?.abort();
     };
   }, []);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (!workspace) return;
     writeLocalPrompt(workspace, prompt);
   }, [prompt, workspace]);
-  const savedHandler = (0, import_react19.useRef)(() => {
+  const savedHandler = (0, import_react20.useRef)(() => {
   });
   const {
     selectedPath,
@@ -11184,7 +11554,7 @@ function NovelWorkDetail({
     cancelOpen,
     handleSave
   } = useNovelFileBuffer({ workspace, t, call, scan, say, setError, onRegisterGuard, onSaved: savedHandler });
-  const loadScan = (0, import_react19.useCallback)(async () => {
+  const loadScan = (0, import_react20.useCallback)(async () => {
     if (!workspace || !mounted.current) return;
     const gen = ++scanGen.current;
     scanAbort.current?.abort();
@@ -11204,7 +11574,7 @@ function NovelWorkDetail({
       if (mounted.current && gen === scanGen.current) setScanLoading(false);
     }
   }, [workspace, call, t]);
-  const loadStatus = (0, import_react19.useCallback)(async () => {
+  const loadStatus = (0, import_react20.useCallback)(async () => {
     if (!workspace || !mounted.current) return;
     const gen = ++statusGen.current;
     statusAbort.current?.abort();
@@ -11223,10 +11593,10 @@ function NovelWorkDetail({
       if (mounted.current && gen === statusGen.current) setStatusLoading(false);
     }
   }, [workspace, call, t]);
-  const refreshRunWorkspace = (0, import_react19.useCallback)(async () => {
+  const refreshRunWorkspace = (0, import_react20.useCallback)(async () => {
     await Promise.all([loadStatus(), loadScan()]);
   }, [loadScan, loadStatus]);
-  const loadCommitted = (0, import_react19.useCallback)(async () => {
+  const loadCommitted = (0, import_react20.useCallback)(async () => {
     if (!workspace || !mounted.current) return;
     summaryAbort.current?.abort();
     const ctrl = new AbortController();
@@ -11247,13 +11617,13 @@ function NovelWorkDetail({
       setCommitted({ state: "failed", message: errorMessage(cause, unavailable) });
     }
   }, [workspace, call, t]);
-  const refreshAll = (0, import_react19.useCallback)(async () => {
+  const refreshAll = (0, import_react20.useCallback)(async () => {
     await Promise.all([refreshRunWorkspace(), loadCommitted(), reloadOpenFile()]);
   }, [refreshRunWorkspace, loadCommitted, reloadOpenFile]);
   savedHandler.current = () => {
     void refreshAll();
   };
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     void refreshAll();
   }, [refreshAll]);
   const toggleFilePanel = () => {
@@ -11261,14 +11631,14 @@ function NovelWorkDetail({
     setFilePanelOpen(!filePanelOpen);
   };
   const runs = Array.isArray(status?.runs) ? status.runs : [];
-  const activeRun = (0, import_react19.useMemo)(() => {
+  const activeRun = (0, import_react20.useMemo)(() => {
     if (selectedRunId) {
       const picked = runs.find((item) => item.runId === selectedRunId);
       if (picked) return picked;
     }
     return status?.currentRun || runs[0] || null;
   }, [runs, status, selectedRunId]);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (!activeRun || !workspace) return void 0;
     if (activeRun.status !== "queued" && activeRun.status !== "running") return void 0;
     let cancelled = false;
@@ -11323,7 +11693,7 @@ function NovelWorkDetail({
       window.clearTimeout(timer);
     };
   }, [workspace, activeRun?.runId, activeRun?.status, call, refreshAll, refreshRunWorkspace, loadScan]);
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (!status?.initialized) return;
     setChapter(action === "write_next" ? status.nextChapter || 1 : Math.max(1, status.lastChapter || 1));
   }, [workspace, action, status?.initialized, status?.nextChapter, status?.lastChapter]);
@@ -11402,7 +11772,7 @@ function NovelWorkDetail({
     setReveal((current) => current + 1);
     void openFile(path);
   };
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (reveal) viewerRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }, [reveal]);
   const handleOpenArtifact = (runId, name2) => {
@@ -11411,26 +11781,26 @@ function NovelWorkDetail({
   const handleSelectRun = (runId) => {
     setSelectedRunId(runId);
   };
-  const files = (0, import_react19.useMemo)(() => Array.isArray(scan?.files) ? scan.files : [], [scan]);
-  const sortedFiles = (0, import_react19.useMemo)(
+  const files = (0, import_react20.useMemo)(() => Array.isArray(scan?.files) ? scan.files : [], [scan]);
+  const sortedFiles = (0, import_react20.useMemo)(
     () => files.slice().sort((a, b) => NATURAL.compare(String(a.path), String(b.path))),
     [files]
   );
-  const grouped = (0, import_react19.useMemo)(() => {
+  const grouped = (0, import_react20.useMemo)(() => {
     return GROUP_LABELS.map((g) => ({
       ...g,
       items: sortedFiles.filter((f) => inferView(f) === g.view)
     })).filter((g) => g.items.length > 0);
   }, [sortedFiles]);
   const committedChapters = committed.state === "ready" ? committed.chapters : [];
-  const committedPaths = (0, import_react19.useMemo)(() => new Set(committed.state === "ready" ? committed.chapters.map((item) => item.path) : []), [committed]);
+  const committedPaths = (0, import_react20.useMemo)(() => new Set(committed.state === "ready" ? committed.chapters.map((item) => item.path) : []), [committed]);
   const chapterIndex = committedChapters.findIndex((item) => item.path === selectedPath);
   const prevChapter = chapterIndex > 0 ? committedChapters[chapterIndex - 1] : null;
   const nextChapter = chapterIndex >= 0 && chapterIndex < committedChapters.length - 1 ? committedChapters[chapterIndex + 1] : null;
-  const currentWords = (0, import_react19.useMemo)(() => content.replace(/\s+/g, "").length, [content]);
+  const currentWords = (0, import_react20.useMemo)(() => content.replace(/\s+/g, "").length, [content]);
   const selectedFile = files.find((f) => f.path === selectedPath);
   const selectedReadonly = isReadonlyFile(selectedFile || { path: selectedPath });
-  (0, import_react19.useEffect)(() => {
+  (0, import_react20.useEffect)(() => {
     if (!filePanelOpen || !scan || scanReason || scanLoading || statusLoading || committed.state === "loading" || autoPreviewDone.current || pathRef.current) return;
     const readable = sortedFiles.filter((file) => /\.(?:md|txt)$/i.test(file.path) && !isReadonlyFile(file) && !(typeof file.size === "number" && file.size > 512 * 1024));
     const outlines = readable.filter((file) => inferView(file) === "outline");
@@ -11485,9 +11855,9 @@ function NovelWorkDetail({
       setFilePanelOpen(true);
     }
   };
-  const filePanel = /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: "mc-novel-files", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-gallery-head mc-novel-files-toolbar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+  const filePanel = /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "mc-novel-files", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-gallery-head mc-novel-files-toolbar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
         "button",
         {
           type: "button",
@@ -11498,34 +11868,34 @@ function NovelWorkDetail({
           children: filePanelOpen ? t("novelCollapseFiles") : t("novelExpandFiles")
         }
       ),
-      committed.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(import_jsx_runtime24.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-status-pill", children: [
+      committed.state === "ready" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(import_jsx_runtime25.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-status-pill", children: [
           t("novelTotalWords"),
           " ",
           committed.counts.totalWords
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-status-pill", children: scriptWork ? formatNovelText(t("novelLibraryCountEpisodes"), { n: committed.counts.chapterCount }) : `${t("novelChapterCount")} ${committed.counts.chapterCount}` })
-      ] }) : committed.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-meta mc-novel-summary-error", role: "status", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-status-pill", children: scriptWork ? formatNovelText(t("novelLibraryCountEpisodes"), { n: committed.counts.chapterCount }) : `${t("novelChapterCount")} ${committed.counts.chapterCount}` })
+      ] }) : committed.state === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-meta mc-novel-summary-error", role: "status", children: [
         t("novelCommittedSummaryFailed"),
         committed.message !== t("novelCommittedSummaryFailed") ? ` · ${committed.message}` : ""
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta", role: "status", children: t("workspaceLoading") }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void refreshAll(), children: t("refresh") }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta mc-novel-files-hint", children: t("novelFilesHint") })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-meta", role: "status", children: t("workspaceLoading") }),
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void refreshAll(), children: t("refresh") }),
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-meta mc-novel-files-hint", children: t("novelFilesHint") })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { id: filePanelId, hidden: !filePanelOpen, children: filePanelOpen ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-split files-first", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-pane", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-pane-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: t("novelTreeTitle") }),
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta", children: files.length })
+    /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { id: filePanelId, hidden: !filePanelOpen, children: filePanelOpen ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-split files-first", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-pane", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-pane-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: t("novelTreeTitle") }),
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-meta", children: files.length })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-pane-body tight", children: [
-          !files.length ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { className: "mc-empty-inline", children: scanLoading ? t("workspaceLoading") : t("novelFilesEmpty") }) : null,
-          grouped.map((g) => /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-file-group", "data-view": g.view, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-group-head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: t(g.titleKey) }),
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: g.items.length })
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-pane-body tight", children: [
+          !files.length ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "mc-empty-inline", children: scanLoading ? t("workspaceLoading") : t("novelFilesEmpty") }) : null,
+          grouped.map((g) => /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-file-group", "data-view": g.view, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-group-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: t(g.titleKey) }),
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: g.items.length })
             ] }),
-            g.items.map((f) => /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
+            g.items.map((f) => /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
               "button",
               {
                 type: "button",
@@ -11533,11 +11903,11 @@ function NovelWorkDetail({
                 "aria-current": selectedPath === f.path ? "true" : void 0,
                 onClick: () => void openFile(f.path),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-ellipsis", title: f.path, children: f.name }),
-                  /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-file-meta", children: [
-                    isReadonlyFile(f) ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-readonly-tag", children: t("novelReadonly") }) : null,
-                    g.view === "body" && committed.state === "ready" && !committedPaths.has(f.path) ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-readonly-tag", children: t("novelUncommittedFile") }) : null,
-                    /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: typeof f.words === "number" ? `${f.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((f.size || 0) / 1024))} KB` })
+                  /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-ellipsis", title: f.path, children: f.name }),
+                  /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-file-meta", children: [
+                    isReadonlyFile(f) ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-readonly-tag", children: t("novelReadonly") }) : null,
+                    g.view === "body" && committed.state === "ready" && !committedPaths.has(f.path) ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-readonly-tag", children: t("novelUncommittedFile") }) : null,
+                    /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: typeof f.words === "number" ? `${f.words} ${t("novelWordsUnit")}` : `${Math.max(1, Math.round((f.size || 0) / 1024))} KB` })
                   ] })
                 ]
               },
@@ -11546,25 +11916,25 @@ function NovelWorkDetail({
           ] }, g.view))
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-pane", ref: viewerRef, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-pane-head wrap", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-row", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-novel-file-path", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-pane", ref: viewerRef, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-pane-head wrap", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-row", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-novel-file-path", children: [
               selectedPath || t("novelNoFile"),
               dirty ? " *" : ""
             ] }),
-            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-meta", children: [
+            selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-meta", children: [
               "(",
               currentWords,
               " ",
               t("novelWordsUnit"),
               ")"
             ] }) : null,
-            selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-readonly-tag", children: t(readonlyNoteKey(selectedFile || { path: selectedPath })) }) : null
+            selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-readonly-tag", children: t(readonlyNoteKey(selectedFile || { path: selectedPath })) }) : null
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-row gap-6", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: `mc-btn${viewMode === "read" ? " active" : ""}`, "aria-pressed": viewMode === "read", onClick: () => setViewMode("read"), children: t("novelReadView") }),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-row gap-6", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: `mc-btn${viewMode === "read" ? " active" : ""}`, "aria-pressed": viewMode === "read", onClick: () => setViewMode("read"), children: t("novelReadView") }),
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               "button",
               {
                 type: "button",
@@ -11578,7 +11948,7 @@ function NovelWorkDetail({
                 children: t("novelEditView")
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               "button",
               {
                 type: "button",
@@ -11588,7 +11958,7 @@ function NovelWorkDetail({
                 children: t(scriptWork ? "novelPrevEpisode" : "novelPrevChapter")
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               "button",
               {
                 type: "button",
@@ -11598,12 +11968,12 @@ function NovelWorkDetail({
                 children: t(scriptWork ? "novelNextEpisode" : "novelNextChapter")
               }
             ),
-            selectedPath && viewMode === "edit" && !selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || !dirty, onClick: () => void handleSave(), children: t("novelSave") }) : null
+            selectedPath && viewMode === "edit" && !selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn primary", disabled: busy || !dirty, onClick: () => void handleSave(), children: t("novelSave") }) : null
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-pane-body", children: [
-          selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-notice info", children: t(readonlyNoteKey(selectedFile || { path: selectedPath })) }) : null,
-          !selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { className: "mc-empty-inline", role: "status", children: fileLoading ? t("workspaceLoading") : t("novelNoFile") }) : viewMode === "read" || selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(MarkdownReader, { content }) : /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-pane-body", children: [
+          selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-notice info", children: t(readonlyNoteKey(selectedFile || { path: selectedPath })) }) : null,
+          !selectedPath ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { className: "mc-empty-inline", role: "status", children: fileLoading ? t("workspaceLoading") : t("novelNoFile") }) : viewMode === "read" || selectedReadonly ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(MarkdownReader, { content }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
             "textarea",
             {
               ref: editorRef,
@@ -11623,30 +11993,30 @@ function NovelWorkDetail({
       ] })
     ] }) : null })
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-wrap mc-novel-workbench", children: [
-    error ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-notice error", role: "alert", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-wrap mc-novel-workbench", children: [
+    error ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-notice error", role: "alert", children: [
       error,
       " ",
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => {
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => {
         setError("");
         void refreshAll();
       }, children: t("refresh") })
     ] }) : null,
-    workspace && scanReason ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("strong", { children: scanReason === "permission" ? t("workspaceNoPermission") : t("workspaceNotFound") }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void refreshAll(), children: t("refresh") })
+    workspace && scanReason ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("strong", { children: scanReason === "permission" ? t("workspaceNoPermission") : t("workspaceNotFound") }),
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void refreshAll(), children: t("refresh") })
     ] }) : null,
-    workspace && !scanReason && !status && (scanLoading || statusLoading) ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: t("workspaceLoading") }) }) : null,
-    workspace && !scanReason && status && !initialized ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(import_jsx_runtime24.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-empty mc-novel-init", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("strong", { children: status.stateError || t("novelLibraryUnavailable") }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void refreshAll(), children: t("refresh") })
+    workspace && !scanReason && !status && (scanLoading || statusLoading) ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-empty", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: t("workspaceLoading") }) }) : null,
+    workspace && !scanReason && status && !initialized ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(import_jsx_runtime25.Fragment, { children: /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-empty mc-novel-init", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("strong", { children: status.stateError || t("novelLibraryUnavailable") }),
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn", onClick: () => void refreshAll(), children: t("refresh") })
     ] }) }) : null,
-    workspace && !scanReason && initialized ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(import_jsx_runtime24.Fragment, { children: [
-      !isNovelTemplateId(status?.templateId) ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: "mc-hero compact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("h1", { children: t("novelGreeting") }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("p", { children: t("novelGreetingSubtitle") })
+    workspace && !scanReason && initialized ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(import_jsx_runtime25.Fragment, { children: [
+      !isNovelTemplateId(status?.templateId) ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "mc-hero compact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("h1", { children: t("novelGreeting") }),
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("p", { children: t("novelGreetingSubtitle") })
       ] }) : null,
-      isNovelTemplateId(status?.templateId) && initialized ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+      isNovelTemplateId(status?.templateId) && initialized ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
         NovelQuickGenerate,
         {
           novelId: workspace,
@@ -11671,43 +12041,43 @@ function NovelWorkDetail({
           onRefresh: refreshAll
         }
       ) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-novel-manual", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("details", { open: !isNovelTemplateId(status?.templateId), children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("summary", { hidden: !isNovelTemplateId(status?.templateId), children: t("novelManualWriting") }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: "mc-composer mc-novel-composer", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-composer-top", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-ref-strip mc-novel-context", "aria-label": t("novelContextLabel"), children: [
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-ref-chip", "data-chip": "book", title: bookTitle, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-novel-manual", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("details", { open: !isNovelTemplateId(status?.templateId), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("summary", { hidden: !isNovelTemplateId(status?.templateId), children: t("novelManualWriting") }),
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "mc-composer mc-novel-composer", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-composer-top", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-ref-strip mc-novel-context", "aria-label": t("novelContextLabel"), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-ref-chip", "data-chip": "book", title: bookTitle, children: [
                 t("novelContextBook"),
                 " · ",
                 bookTitle
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-ref-chip", "data-chip": "chapter", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-ref-chip", "data-chip": "chapter", children: [
                 t("novelContextChapter"),
                 " ",
                 String(chapter).padStart(3, "0")
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-ref-chip", "data-chip": "revision", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-ref-chip", "data-chip": "revision", children: [
                 "rev ",
                 stateRevision
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-ref-chip", "data-chip": "foreshadows", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-ref-chip", "data-chip": "foreshadows", children: [
                 t("novelContextForeshadows"),
                 " ",
                 status?.openForeshadows ?? 0
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: `mc-ref-chip ${outlineReady ? "good" : "warn"}`, "data-chip": "outline", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: `mc-ref-chip ${outlineReady ? "good" : "warn"}`, "data-chip": "outline", children: [
                 t("novelContextOutline"),
                 " ",
                 outlineReady ? outlineForChapter?.path || outlinePath : t("novelOutlineMissingShort"),
                 outlineReady ? " ✓" : " ✗"
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-ref-chip", "data-chip": "progress", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-ref-chip", "data-chip": "progress", children: [
                 t("novelContextProgress"),
                 " ",
                 lastChapter
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               NovelPromptField,
               {
                 value: prompt,
@@ -11727,19 +12097,19 @@ function NovelWorkDetail({
               }
             )
           ] }),
-          replacedPrompt && replacedPrompt.applied === prompt ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-notice mc-row", role: "status", "data-mc-undo": true, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: t("promptReplaced") }),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => {
+          replacedPrompt && replacedPrompt.applied === prompt ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-notice mc-row", role: "status", "data-mc-undo": true, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: t("promptReplaced") }),
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => {
               setPrompt(replacedPrompt.previous);
               setReplacedPrompt(null);
             }, children: t("undo") })
           ] }) : null,
-          !outlineReady ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-notice warning", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { children: t("novelOutlineMissing") }),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("button", { type: "button", className: "mc-btn compact", onClick: locateOutline, children: t("novelLocateOutline") })
+          !outlineReady ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-notice warning", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: t("novelOutlineMissing") }),
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn compact", onClick: locateOutline, children: t("novelLocateOutline") })
           ] }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("div", { className: "mc-composer-bar", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-composer-bar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               JimengSelect,
               {
                 label: t("novelActionLabel"),
@@ -11751,7 +12121,7 @@ function NovelWorkDetail({
                 ariaLabel: t("novelActionLabel")
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               JimengSelect,
               {
                 label: t(scriptWork ? "novelEpisodeLabel" : "novelChapterLabel"),
@@ -11763,8 +12133,8 @@ function NovelWorkDetail({
                 ariaLabel: t(scriptWork ? "novelEpisodeLabel" : "novelChapterLabel")
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-meta mc-novel-run-hint", "data-novel-submit-hint": true, children: canSubmit ? t("novelReadyHint") : errorReason }),
-            /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-meta mc-novel-run-hint", "data-novel-submit-hint": true, children: canSubmit ? t("novelReadyHint") : errorReason }),
+            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
               "button",
               {
                 type: "button",
@@ -11777,12 +12147,12 @@ function NovelWorkDetail({
             )
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: "mc-ideas", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-section-label", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "mc-ideas", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-section-label", children: [
             t("novelIdeasLabel"),
             ":"
           ] }),
-          PROMPT_IDEAS.map((idea) => /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+          PROMPT_IDEAS.map((idea) => /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
             "button",
             {
               type: "button",
@@ -11800,7 +12170,7 @@ function NovelWorkDetail({
           ))
         ] })
       ] }) }),
-      /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
         NovelRunPanel,
         {
           t,
@@ -11823,16 +12193,16 @@ function NovelWorkDetail({
           say
         }
       ),
-      committedChapters.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("section", { className: "mc-gallery mc-project-gallery", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-gallery-head", children: /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("h2", { children: [
+      committedChapters.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("section", { className: "mc-gallery mc-project-gallery", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-gallery-head", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("h2", { children: [
           t(scriptWork ? "novelScriptChaptersTitle" : "novelChaptersTitle"),
           " (",
           committedChapters.length,
           ")"
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("div", { className: "mc-project-grid", children: committedChapters.map((file) => {
+        /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-project-grid", children: committedChapters.map((file) => {
           const selected = file.path === selectedPath;
-          return /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)(
+          return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
             "button",
             {
               type: "button",
@@ -11840,11 +12210,11 @@ function NovelWorkDetail({
               "aria-pressed": selected,
               onClick: () => openAndReveal(file.path),
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("span", { className: "mc-novel-card-index", children: String(file.chapter).padStart(2, "0") }),
-                /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-project-body", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("strong", { className: "mc-ellipsis", title: file.title, children: file.title || file.path.split("/").pop() }),
-                  /* @__PURE__ */ (0, import_jsx_runtime24.jsx)("code", { className: "mc-project-path", title: file.path, children: file.path }),
-                  /* @__PURE__ */ (0, import_jsx_runtime24.jsxs)("span", { className: "mc-project-status ready", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-novel-card-index", children: String(file.chapter).padStart(2, "0") }),
+                /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-project-body", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("strong", { className: "mc-ellipsis", title: file.title, children: file.title || file.path.split("/").pop() }),
+                  /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("code", { className: "mc-project-path", title: file.path, children: file.path }),
+                  /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-project-status ready", children: [
                     file.words,
                     " ",
                     t("novelWordsUnit")
@@ -11858,7 +12228,7 @@ function NovelWorkDetail({
       ] }) : null
     ] }) : null,
     workspace && !scanReason && (scan || status || !scanLoading && error) ? filePanel : null,
-    confirmCancel ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+    confirmCancel ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
       PromptDialog,
       {
         title: t("novelCancelTitle"),
@@ -11879,7 +12249,7 @@ function NovelWorkDetail({
         ]
       }
     ) : null,
-    guardPrompt ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+    guardPrompt ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
       PromptDialog,
       {
         title: t("novelUnsavedTitle"),
@@ -11909,7 +12279,7 @@ function NovelWorkDetail({
         ]
       }
     ) : null,
-    draftPrompt?.visible ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+    draftPrompt?.visible ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
       PromptDialog,
       {
         title: t("novelDraftTitle"),
@@ -11934,7 +12304,7 @@ function NovelWorkDetail({
         ]
       }
     ) : null,
-    conflict ? /* @__PURE__ */ (0, import_jsx_runtime24.jsx)(
+    conflict ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
       PromptDialog,
       {
         title: t("novelConflictTitle"),
@@ -12002,80 +12372,80 @@ function resolveVisibleMode(raw, visibility) {
 }
 
 // src/client/app/ConsoleShell.tsx
-var import_jsx_runtime25 = require("react/jsx-runtime");
+var import_jsx_runtime26 = require("react/jsx-runtime");
 function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.call, storage: bridge.storage, t: bridge.t })) {
   function MyCreatorWorkbench(props) {
-    const rootRef = (0, import_react20.useRef)(null);
-    const [layoutSize, setLayoutSize] = (0, import_react20.useState)("wide");
-    const handoff = (0, import_react20.useMemo)(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
-    const [modeVisibility, setModeVisibility] = (0, import_react20.useState)(() => normalizeModeVisibility(
+    const rootRef = (0, import_react21.useRef)(null);
+    const [layoutSize, setLayoutSize] = (0, import_react21.useState)("wide");
+    const handoff = (0, import_react21.useMemo)(() => bridge.storage.loadHandoff?.() || null, [bridge.storage]);
+    const [modeVisibility, setModeVisibility] = (0, import_react21.useState)(() => normalizeModeVisibility(
       bridge.storage.loadModeVisibility?.() || DEFAULT_MODE_VISIBILITY
     ));
-    const [mode, setMode] = (0, import_react20.useState)(() => resolveVisibleMode(
+    const [mode, setMode] = (0, import_react21.useState)(() => resolveVisibleMode(
       handoff?.mode || bridge.storage.loadMode?.(),
       modeVisibility
     ));
     const initialWorkspace = () => (handoff?.mode === "novel" ? "" : handoff?.workspace) || bridge.storage.loadWorkspace?.() || "";
-    const [workspace, setWorkspace] = (0, import_react20.useState)(initialWorkspace);
-    const [workspaceInput, setWorkspaceInput] = (0, import_react20.useState)(initialWorkspace);
-    const [workspaceRevision, setWorkspaceRevision] = (0, import_react20.useState)(0);
-    const [novelPage, setNovelPage] = (0, import_react20.useState)(null);
+    const [workspace, setWorkspace] = (0, import_react21.useState)(initialWorkspace);
+    const [workspaceInput, setWorkspaceInput] = (0, import_react21.useState)(initialWorkspace);
+    const [workspaceRevision, setWorkspaceRevision] = (0, import_react21.useState)(0);
+    const [novelPage, setNovelPage] = (0, import_react21.useState)(null);
     const novelWork = novelPage?.kind === "work" ? novelPage.work : null;
-    const [focusNovelLibrary, setFocusNovelLibrary] = (0, import_react20.useState)(false);
-    const novelDetailHeading = (0, import_react20.useRef)(null);
-    const novelHandoffAbort = (0, import_react20.useRef)(null);
-    const pendingNovelHandoff = (0, import_react20.useRef)(void 0);
-    const [state, setState] = (0, import_react20.useState)(null);
-    const [stateError, setStateError] = (0, import_react20.useState)("");
-    const [models, setModels] = (0, import_react20.useState)({ image: [], video: [] });
-    const [catalogStatus, setCatalogStatus] = (0, import_react20.useState)({ image: "loading", video: "loading" });
-    const [preferences, setPreferences] = (0, import_react20.useState)(emptyMediaPreferences);
-    const [preferencesReady, setPreferencesReady] = (0, import_react20.useState)(false);
-    const [preferencesError, setPreferencesError] = (0, import_react20.useState)(false);
-    const preferenceWrites = (0, import_react20.useRef)(Promise.resolve());
-    const pendingPreferencePatches = (0, import_react20.useRef)([]);
-    const [settingsOpen, setSettingsOpen] = (0, import_react20.useState)(false);
-    const [handoffSessionId, setHandoffSessionId] = (0, import_react20.useState)(() => handoff?.sessionId || store.session.last);
+    const [focusNovelLibrary, setFocusNovelLibrary] = (0, import_react21.useState)(false);
+    const novelDetailHeading = (0, import_react21.useRef)(null);
+    const novelHandoffAbort = (0, import_react21.useRef)(null);
+    const pendingNovelHandoff = (0, import_react21.useRef)(void 0);
+    const [state, setState] = (0, import_react21.useState)(null);
+    const [stateError, setStateError] = (0, import_react21.useState)("");
+    const [models, setModels] = (0, import_react21.useState)({ image: [], video: [] });
+    const [catalogStatus, setCatalogStatus] = (0, import_react21.useState)({ image: "loading", video: "loading" });
+    const [preferences, setPreferences] = (0, import_react21.useState)(emptyMediaPreferences);
+    const [preferencesReady, setPreferencesReady] = (0, import_react21.useState)(false);
+    const [preferencesError, setPreferencesError] = (0, import_react21.useState)(false);
+    const preferenceWrites = (0, import_react21.useRef)(Promise.resolve());
+    const pendingPreferencePatches = (0, import_react21.useRef)([]);
+    const [settingsOpen, setSettingsOpen] = (0, import_react21.useState)(false);
+    const [handoffSessionId, setHandoffSessionId] = (0, import_react21.useState)(() => handoff?.sessionId || store.session.last);
     const aiState = useObservable(store.ai.state);
     const toast = useObservable(store.toast);
     const say = store.say;
-    const [novelPickerOpen, setNovelPickerOpen] = (0, import_react20.useState)(false);
-    const [novelPickerRequested, setNovelPickerRequested] = (0, import_react20.useState)("");
-    const [novelPickerBusy, setNovelPickerBusy] = (0, import_react20.useState)(false);
-    const [novelPickerError, setNovelPickerError] = (0, import_react20.useState)("");
-    const [novelPickerPurpose, setNovelPickerPurpose] = (0, import_react20.useState)();
-    const [novelPickerIds, setNovelPickerIds] = (0, import_react20.useState)([]);
-    const novelPickerAbort = (0, import_react20.useRef)(null);
-    const [layoutWarning, setLayoutWarning] = (0, import_react20.useState)("");
-    const mounted = (0, import_react20.useRef)(true);
-    const wsInputRef = (0, import_react20.useRef)(null);
-    const guardRef = (0, import_react20.useRef)(null);
-    const novelPickerResolveRef = (0, import_react20.useRef)(null);
-    (0, import_react20.useEffect)(() => {
+    const [novelPickerOpen, setNovelPickerOpen] = (0, import_react21.useState)(false);
+    const [novelPickerRequested, setNovelPickerRequested] = (0, import_react21.useState)("");
+    const [novelPickerBusy, setNovelPickerBusy] = (0, import_react21.useState)(false);
+    const [novelPickerError, setNovelPickerError] = (0, import_react21.useState)("");
+    const [novelPickerPurpose, setNovelPickerPurpose] = (0, import_react21.useState)();
+    const [novelPickerIds, setNovelPickerIds] = (0, import_react21.useState)([]);
+    const novelPickerAbort = (0, import_react21.useRef)(null);
+    const [layoutWarning, setLayoutWarning] = (0, import_react21.useState)("");
+    const mounted = (0, import_react21.useRef)(true);
+    const wsInputRef = (0, import_react21.useRef)(null);
+    const guardRef = (0, import_react21.useRef)(null);
+    const novelPickerResolveRef = (0, import_react21.useRef)(null);
+    (0, import_react21.useEffect)(() => {
       if (handoff) bridge.storage.clearHandoff?.();
     }, [handoff]);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       store.session.last = handoffSessionId;
     }, [handoffSessionId]);
     const admittedSessionId = aiState.pending?.session?.sessionId;
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       if (admittedSessionId || store.session.last) setHandoffSessionId(admittedSessionId || store.session.last);
     }, [admittedSessionId, aiState.success, aiState.incomplete]);
-    const visibleModes = (0, import_react20.useMemo)(() => CREATOR_MODES.filter((item) => item.id === "image" || item.id === "video" || item.id === "inspiration" || modeVisibility[item.id]), [modeVisibility]);
+    const visibleModes = (0, import_react21.useMemo)(() => CREATOR_MODES.filter((item) => item.id === "image" || item.id === "video" || item.id === "inspiration" || modeVisibility[item.id]), [modeVisibility]);
     const wsSnapshot = typeof props?.useWorkspaces === "function" ? props.useWorkspaces((s) => s) : null;
     const sessSnapshot = typeof props?.useSessions === "function" ? props.useSessions((s) => s) : null;
-    const workspaceChoices = (0, import_react20.useMemo)(() => {
+    const workspaceChoices = (0, import_react21.useMemo)(() => {
       const items = Array.isArray(wsSnapshot?.items) ? wsSnapshot.items : [];
       return items.map((w) => ({
         path: w?.cwd || w?.path || w?.root || "",
         name: w?.name || (w?.cwd || w?.path || "").split(/[\\/]/).pop() || ""
       })).filter((w) => w.path);
     }, [wsSnapshot]);
-    const workspaceOptions = (0, import_react20.useMemo)(
+    const workspaceOptions = (0, import_react21.useMemo)(
       () => workspaceChoices.map((w) => ({ value: w.path, label: w.name, description: w.path })),
       [workspaceChoices]
     );
-    const sessionList = (0, import_react20.useMemo)(() => {
+    const sessionList = (0, import_react21.useMemo)(() => {
       const byId = sessSnapshot?.byId && typeof sessSnapshot.byId === "object" ? sessSnapshot.byId : {};
       return Object.values(byId).map((s) => ({
         id: String(s?.id || ""),
@@ -12083,7 +12453,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         cwd: s?.cwd || s?.workingDirectory
       })).filter((s) => s.id);
     }, [sessSnapshot]);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       mounted.current = true;
       return () => {
         mounted.current = false;
@@ -12096,7 +12466,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         pendingPicker?.(null);
       };
     }, []);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       const controller = new AbortController();
       void bridge.call("media_preferences", void 0, controller.signal).then((result) => {
         if (!controller.signal.aborted) setPreferences(normalizeMediaPreferences(result.preferences));
@@ -12107,7 +12477,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
       });
       return () => controller.abort();
     }, []);
-    const saveMediaPreference = (0, import_react20.useCallback)((patch) => {
+    const saveMediaPreference = (0, import_react21.useCallback)((patch) => {
       setPreferences((current) => mergeMediaPreference(current, patch));
       pendingPreferencePatches.current.push(patch);
       preferenceWrites.current = preferenceWrites.current.then(async () => {
@@ -12126,7 +12496,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         if (mounted.current) setPreferencesError(false);
       });
     }, []);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       const el = rootRef.current;
       if (!el) return;
       const update = (w) => setLayoutSize(w < 500 ? "compact" : w < 780 ? "narrow" : w < 1140 ? "medium" : "wide");
@@ -12141,10 +12511,10 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
       }
       return void 0;
     }, []);
-    const catalogGen = (0, import_react20.useRef)(0);
-    const workspaceRef = (0, import_react20.useRef)(workspace);
+    const catalogGen = (0, import_react21.useRef)(0);
+    const workspaceRef = (0, import_react21.useRef)(workspace);
     workspaceRef.current = workspace;
-    const loadCatalog2 = (0, import_react20.useCallback)(async () => {
+    const loadCatalog2 = (0, import_react21.useCallback)(async () => {
       const gen = ++catalogGen.current;
       setCatalogStatus({ image: "loading", video: "loading" });
       try {
@@ -12178,29 +12548,29 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         setStateError(err?.message || bridge.t("hostStateFailed"));
       }
     }, []);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       void loadCatalog2();
     }, [loadCatalog2]);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       if (!workspace && workspaceChoices.length > 0) {
         setWorkspace(workspaceChoices[0].path);
         setWorkspaceInput(workspaceChoices[0].path);
       }
     }, [workspace, workspaceChoices]);
-    const handleModeVisibilityChange = (0, import_react20.useCallback)((next) => {
+    const handleModeVisibilityChange = (0, import_react21.useCallback)((next) => {
       const normalized = normalizeModeVisibility(next);
       bridge.storage.saveModeVisibility?.(normalized);
       setModeVisibility(normalized);
     }, []);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       setMode((current) => resolveVisibleMode(current, modeVisibility));
     }, [modeVisibility]);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       bridge.storage.saveMode?.(mode);
       bridge.storage.saveWorkspace?.(workspace);
       bridge.reportActiveState(mode, mode === "novel" ? "" : workspace, handoffSessionId);
     }, [mode, workspace, handoffSessionId]);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       if (mode !== "novel") return;
       if (pendingNovelHandoff.current === void 0) pendingNovelHandoff.current = bridge.storage.takeNovelHandoff?.() || null;
       const novelId = pendingNovelHandoff.current;
@@ -12217,13 +12587,13 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
       });
       return () => controller.abort();
     }, [mode]);
-    (0, import_react20.useLayoutEffect)(() => {
+    (0, import_react21.useLayoutEffect)(() => {
       if (mode === "novel" && novelPage) novelDetailHeading.current?.focus({ preventScroll: true });
     }, [mode, novelPage]);
-    const openTemplateWork = (0, import_react20.useCallback)((work) => {
+    const openTemplateWork = (0, import_react21.useCallback)((work) => {
       setNovelPage((current) => current?.kind === "template" && current.template.id === work.templateId ? { kind: "work", work } : current);
     }, []);
-    const attemptSwitch = (0, import_react20.useCallback)((reason, apply2) => {
+    const attemptSwitch = (0, import_react21.useCallback)((reason, apply2) => {
       const guard = guardRef.current;
       if (!guard) {
         apply2();
@@ -12239,11 +12609,11 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         if (ok) apply2();
       });
     }, []);
-    const handleUsePrompt = (0, import_react20.useCallback)((prompt, mediaType) => {
+    const handleUsePrompt = (0, import_react21.useCallback)((prompt, mediaType) => {
       store.replacePrompt(mediaType, prompt);
       attemptSwitch("mode", () => setMode(mediaType));
     }, [attemptSwitch]);
-    const applyWorkspace = (0, import_react20.useCallback)((rawPath) => {
+    const applyWorkspace = (0, import_react21.useCallback)((rawPath) => {
       const next = rawPath.trim();
       if (!next) {
         setLayoutWarning(bridge.t("workspacePathRequired"));
@@ -12264,14 +12634,14 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         say(`${bridge.t("workspaceSwitched")}: ${next}`);
       });
     }, [attemptSwitch, say]);
-    const registerGuard = (0, import_react20.useCallback)((guard) => {
+    const registerGuard = (0, import_react21.useCallback)((guard) => {
       guardRef.current = guard;
     }, []);
-    const handlePickWorkspace = (0, import_react20.useCallback)(() => {
+    const handlePickWorkspace = (0, import_react21.useCallback)(() => {
       setWorkspaceInput("");
       wsInputRef.current?.focus();
     }, []);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       return bridge.subscribeCommand((cmd) => {
         if (cmd.mode && CREATOR_MODES.some((m) => m.id === cmd.mode)) {
           const nextMode = resolveVisibleMode(cmd.mode, modeVisibility);
@@ -12308,7 +12678,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
       if (!persisted) bridge.notify(bridge.t("handoffSaveFailed"));
       else if (target.kind === "none") bridge.notify(bridge.t("returnNoSession"));
     });
-    const handleOpenConversation = (0, import_react20.useCallback)((sessionId) => {
+    const handleOpenConversation = (0, import_react21.useCallback)((sessionId) => {
       const status = bridge.openSession(sessionId);
       if (status === "opened") return;
       const key = status === "fallback" ? "aiDispatchOpenFallback" : "aiDispatchOpenUnavailable";
@@ -12321,7 +12691,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
       }
       handleOpenConversation(sessionId);
     });
-    const pickNovelSession = (0, import_react20.useCallback)((purpose) => {
+    const pickNovelSession = (0, import_react21.useCallback)((purpose) => {
       if (!novelWork) return Promise.resolve(null);
       if (novelPickerResolveRef.current || novelPickerAbort.current) {
         say(bridge.t("aiDispatchBusy"));
@@ -12347,7 +12717,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
         if (novelPickerAbort.current === controller) novelPickerAbort.current = null;
       });
     }, [novelWork, say]);
-    const cancelNovelSession = (0, import_react20.useCallback)(() => {
+    const cancelNovelSession = (0, import_react21.useCallback)(() => {
       novelPickerAbort.current?.abort();
       novelPickerAbort.current = null;
       const resolve = novelPickerResolveRef.current;
@@ -12358,10 +12728,10 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
       setNovelPickerError("");
       resolve?.(null);
     }, []);
-    (0, import_react20.useEffect)(() => {
+    (0, import_react21.useEffect)(() => {
       if (mode !== "novel" || !novelWork) cancelNovelSession();
     }, [mode, novelWork, cancelNovelSession]);
-    const confirmNovelSession = (0, import_react20.useCallback)(async () => {
+    const confirmNovelSession = (0, import_react21.useCallback)(async () => {
       if (!novelWork || !novelPickerRequested || novelPickerBusy) return;
       const pending2 = novelPickerResolveRef.current;
       if (!pending2) return;
@@ -12390,20 +12760,20 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
     }, [novelWork, novelPickerRequested, novelPickerBusy]);
     const showWorkspaceBar = mode === "game";
     const labelOf = (sessionId) => sessionList.find((session) => session.id === sessionId)?.title || sessionId.slice(0, 12);
-    return /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
+    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
       "div",
       {
         className: "mc-root",
         ref: rootRef,
         "data-layout": layoutSize,
         children: [
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("style", { "data-plugin": "dsh-mycreator-plugin", children: style_default }),
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("header", { className: "mc-header", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-brand", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-logo", children: "✦" }),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: bridge.t("brand") })
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("style", { "data-plugin": "dsh-mycreator-plugin", children: style_default }),
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("header", { className: "mc-header", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-brand", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { className: "mc-logo", children: "✦" }),
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: bridge.t("brand") })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("nav", { className: "mc-modes", "aria-label": bridge.t("modesAria"), children: visibleModes.map((m) => /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("nav", { className: "mc-modes", "aria-label": bridge.t("modesAria"), children: visibleModes.map((m) => /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(
               "button",
               {
                 type: "button",
@@ -12417,19 +12787,19 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                   });
                 },
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(ModeIcon, { mode: m.id, size: 13 }),
-                  /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: bridge.t(m.labelKey) })
+                  /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(ModeIcon, { mode: m.id, size: 13 }),
+                  /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: bridge.t(m.labelKey) })
                 ]
               },
               m.id
             )) }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-spacer" }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-header-actions", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { className: "mc-status-pill", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: `mc-dot ${state?.configured ? "ok" : "bad"}` }),
-                /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: state?.configured ? bridge.t("connected") : bridge.t("notConfigured") })
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { className: "mc-spacer" }),
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-header-actions", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { className: "mc-status-pill", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { className: `mc-dot ${state?.configured ? "ok" : "bad"}` }),
+                /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: state?.configured ? bridge.t("connected") : bridge.t("notConfigured") })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12440,7 +12810,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                   children: bridge.t("settings")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12451,28 +12821,28 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               )
             ] })
           ] }),
-          layoutWarning ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-banner", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { children: layoutWarning }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLayoutWarning(""), children: bridge.t("close") })
+          layoutWarning ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-banner", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: layoutWarning }),
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "mc-btn", onClick: () => setLayoutWarning(""), children: bridge.t("close") })
           ] }) : null,
-          stateError ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-banner error mc-state-error", role: "alert", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { children: [
+          stateError ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-banner error mc-state-error", role: "alert", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { children: [
               bridge.t("hostStateFailed"),
               ": ",
               stateError
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => void loadCatalog2(), children: bridge.t("retry") })
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "mc-btn compact", onClick: () => void loadCatalog2(), children: bridge.t("retry") })
           ] }) : null,
-          aiState.incomplete ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-banner mc-dispatch-incomplete", role: "status", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { children: [
+          aiState.incomplete ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-banner mc-dispatch-incomplete", role: "status", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { children: [
               bridge.t(
                 aiState.incomplete.reason === "input-required" ? "aiDispatchWaitInput" : aiState.incomplete.reason === "timeout" ? "aiDispatchWaitTimeout" : aiState.incomplete.reason === "empty" ? "aiDispatchWaitEmpty" : aiState.incomplete.reason === "stopped" ? "aiDispatchWaitStopped" : "aiDispatchWaitFailed"
               ),
               ": ",
               aiState.incomplete.label
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-row tight", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-row tight", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12481,7 +12851,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                   children: bridge.t("aiDispatchViewConversation")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12492,14 +12862,14 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               )
             ] })
           ] }) : null,
-          aiState.success ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-banner success mc-dispatch-success", role: "status", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("span", { children: [
+          aiState.success ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-banner success mc-dispatch-success", role: "status", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("span", { children: [
               bridge.t("aiDispatchSuccess"),
               ": ",
               aiState.success.label
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-row tight", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-row tight", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12508,7 +12878,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                   children: bridge.t("aiDispatchViewConversation")
                 }
               ),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
                 "button",
                 {
                   type: "button",
@@ -12519,9 +12889,9 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               )
             ] })
           ] }) : null,
-          showWorkspaceBar ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-banner workspace", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-workspace-bar", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("span", { className: "mc-workspace-label", children: bridge.t("workspaceLabel") }),
-            workspaceOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          showWorkspaceBar ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", { className: "mc-banner workspace", children: /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-workspace-bar", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { className: "mc-workspace-label", children: bridge.t("workspaceLabel") }),
+            workspaceOptions.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
               JimengSelect,
               {
                 value: workspace,
@@ -12532,7 +12902,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                 ariaLabel: bridge.t("workspaceLabel")
               }
             ) : null,
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
               "input",
               {
                 ref: wsInputRef,
@@ -12548,7 +12918,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                 placeholder: "/path/to/workspace"
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
               "button",
               {
                 type: "button",
@@ -12558,7 +12928,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               }
             )
           ] }) }) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-body-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("main", { className: "mc-scroll", children: mode === "image" || mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", { className: "mc-body-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("main", { className: "mc-scroll", children: mode === "image" || mode === "video" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
             MediaStudio,
             {
               t: bridge.t,
@@ -12581,7 +12951,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               say
             },
             workspace
-          ) : mode === "inspiration" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          ) : mode === "inspiration" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
             InspirationView,
             {
               t: bridge.t,
@@ -12590,7 +12960,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               onUsePrompt: handleUsePrompt,
               browse: store.inspiration
             }
-          ) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          ) : mode === "game" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
             GameWorkbench,
             {
               t: bridge.t,
@@ -12603,9 +12973,9 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               say,
               onPickWorkspace: handlePickWorkspace
             }
-          ) : novelPage ? /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)(import_jsx_runtime25.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("div", { className: "mc-wrap mc-novel-detail-head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsxs)("button", { type: "button", className: "mc-btn", onClick: () => attemptSwitch("works", () => {
+          ) : novelPage ? /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)(import_jsx_runtime26.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: "mc-wrap mc-novel-detail-head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("button", { type: "button", className: "mc-btn", onClick: () => attemptSwitch("works", () => {
                 cancelNovelSession();
                 novelHandoffAbort.current?.abort();
                 setFocusNovelLibrary(true);
@@ -12614,9 +12984,9 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                 "← ",
                 bridge.t("novelLibraryTitle")
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("h1", { ref: novelDetailHeading, tabIndex: -1, children: novelPage.kind === "work" ? novelPage.work.title : bridge.t(novelPage.template.labelKey) })
+              /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("h1", { ref: novelDetailHeading, tabIndex: -1, children: novelPage.kind === "work" ? novelPage.work.title : bridge.t(novelPage.template.labelKey) })
             ] }),
-            novelPage.kind === "work" ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+            novelPage.kind === "work" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
               NovelWorkbench,
               {
                 t: bridge.t,
@@ -12630,8 +13000,8 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
                 sessionLabel: labelOf
               },
               novelPage.work.novelId
-            ) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(NovelTemplateLaunch, { t: bridge.t, call: bridge.call, template: novelPage.template, onOpenWork: openTemplateWork }, novelPage.template.id)
-          ] }) : /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(NovelLibrary, { t: bridge.t, call: bridge.call, focusOnMount: focusNovelLibrary, onOpenWork: (work) => {
+            ) : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(NovelTemplateLaunch, { t: bridge.t, call: bridge.call, template: novelPage.template, onOpenWork: openTemplateWork }, novelPage.template.id)
+          ] }) : /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(NovelLibrary, { t: bridge.t, call: bridge.call, focusOnMount: focusNovelLibrary, onOpenWork: (work) => {
             novelHandoffAbort.current?.abort();
             setFocusNovelLibrary(false);
             setNovelPage({ kind: "work", work });
@@ -12640,7 +13010,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
             setFocusNovelLibrary(false);
             setNovelPage({ kind: "template", template });
           } }) }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
             SessionDispatchDialog,
             {
               t: bridge.t,
@@ -12654,7 +13024,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               onCancel: () => store.ai.cancel()
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
             SessionDispatchDialog,
             {
               t: bridge.t,
@@ -12677,7 +13047,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
               onCancel: cancelNovelSession
             }
           ),
-          settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)(
+          settingsOpen ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)(
             SettingsDialog,
             {
               t: bridge.t,
@@ -12695,7 +13065,7 @@ function createConsoleShell(bridge, store = createConsoleStore({ call: bridge.ca
             },
             state ? "loaded" : "pending"
           ) : null,
-          /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-toast-region", role: "status", "aria-live": "polite", children: toast ? /* @__PURE__ */ (0, import_jsx_runtime25.jsx)("div", { className: "mc-toast", children: toast }) : null })
+          /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", { className: "mc-toast-region", role: "status", "aria-live": "polite", children: toast ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("div", { className: "mc-toast", children: toast }) : null })
         ]
       }
     );
@@ -12730,33 +13100,33 @@ function createPageNotice() {
 }
 
 // src/client/features/chat/ToolViews.tsx
-var import_react21 = require("react");
+var import_react22 = require("react");
 
 // src/client/features/chat/tool-views.css
 var tool_views_default = "/* Chat tool cards render outside the workbench: no .mc-root tokens or styles exist there. */\n.mc-tool-row {\n  display: inline-flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  max-width: 100%;\n  padding: 6px 11px;\n  border-radius: 10px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.25));\n  background: var(--dsw-alias-bg-layer-1, rgba(148, 163, 184, 0.06));\n  color: var(--dsw-alias-label-primary, inherit);\n  font-size: 12px;\n  line-height: 1.5;\n}\n.mc-tool-row > span { min-width: 0; overflow-wrap: anywhere; }\n.mc-tool-row .mc-tool-thumb { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 5px; object-fit: cover; }\n.mc-tool-row .mc-btn {\n  padding: 2px 8px;\n  border-radius: 999px;\n  border: 1px solid var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.42));\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  font-size: 11px;\n  cursor: pointer;\n}\n.mc-tool-row .mc-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(148, 163, 184, 0.14)); }\n.mc-tool-row .mc-btn:focus-visible { outline: 2px solid var(--dsw-alias-interactive-border-focus, #38bdf8); outline-offset: 2px; }\n.mc-tool-row.mc-tool-row--error {\n  border-color: var(--dsw-alias-state-error-primary, #f87171);\n  background: rgba(248, 113, 113, 0.1);\n}\n";
 
 // src/client/features/chat/ToolViews.tsx
-var import_jsx_runtime26 = require("react/jsx-runtime");
+var import_jsx_runtime27 = require("react/jsx-runtime");
 function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
-  const styles = /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("style", { "data-plugin": "dsh-mycreator-tool-views", children: tool_views_default });
+  const styles = /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("style", { "data-plugin": "dsh-mycreator-tool-views", children: tool_views_default });
   function UiControlToolView(props) {
     const { phase, block, toolName } = props;
-    const firstPhase = (0, import_react21.useRef)(phase);
+    const firstPhase = (0, import_react22.useRef)(phase);
     const meta = phase === "result" ? block?.meta : void 0;
     const action = meta?.uiAction === "close" ? "close" : meta?.uiAction === "open" ? "open" : void 0;
     const mode = meta?.mode;
     const ok = meta?.ok === true;
     const seq = Number.isFinite(meta?.seq) ? meta.seq : void 0;
-    (0, import_react21.useEffect)(() => {
+    (0, import_react22.useEffect)(() => {
       if (phase !== "result" || firstPhase.current === "result" || !ok || !action) return;
       onLiveUiCommand(action, mode, seq);
     }, [phase, ok, action, mode, seq]);
     const label = toolName === "mycreator_close" ? phase === "result" ? ok ? t("toolCloseRequested") : t("toolCloseNoClient") : t("toolClosing") : phase === "result" ? ok ? `${t("toolOpenOk")}${mode ? ` (${mode})` : ""}` : t("toolOpenNoClient") : t("toolOpening");
-    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: `mc-tool-row${phase === "result" && !ok ? " mc-tool-row--error" : ""}`, "data-tool": toolName, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: `mc-tool-row${phase === "result" && !ok ? " mc-tool-row--error" : ""}`, "data-tool": toolName, children: [
       styles,
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: "✦" }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: label }),
-      toolName === "mycreator_open" ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") }) : null
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: "✦" }),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: label }),
+      toolName === "mycreator_open" ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") }) : null
     ] });
   }
   function MediaToolView(props) {
@@ -12766,12 +13136,12 @@ function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
     const artifacts = Array.isArray(meta?.task?.artifacts) ? meta.task.artifacts : [];
     const firstImg = artifacts.find((a) => a && a.kind !== "video" && a.url);
     const summary = meta?.summary || (failed ? t("toolGenerateFailed") : phase === "result" ? t("toolDone") : t("toolCalling"));
-    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: `mc-tool-row${failed ? " mc-tool-row--error" : ""}`, "data-tool": toolName, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: `mc-tool-row${failed ? " mc-tool-row--error" : ""}`, "data-tool": toolName, children: [
       styles,
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: toolName === "mycreator_video" ? "▶" : "◈" }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: summary }),
-      firstImg ? /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("img", { className: "mc-tool-thumb", src: firstImg.url, alt: t("toolPreviewAlt") }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolViewInConsole") })
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: toolName === "mycreator_video" ? "▶" : "◈" }),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: summary }),
+      firstImg ? /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("img", { className: "mc-tool-thumb", src: firstImg.url, alt: t("toolPreviewAlt") }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolViewInConsole") })
     ] });
   }
   function ProjectToolView(props) {
@@ -12779,11 +13149,11 @@ function createToolViewComponents({ t, onLiveUiCommand, onOpenPanel }) {
     const meta = phase === "result" ? block?.meta : void 0;
     const failed = phase === "result" && (block?.isError === true || meta?.ok === false);
     const label = phase !== "result" ? t("toolProjectRunning") : failed ? `${t("toolProjectFailed")}${meta?.error ? `: ${meta.error}` : ""}` : t("toolProjectDone");
-    return /* @__PURE__ */ (0, import_jsx_runtime26.jsxs)("div", { className: `mc-tool-row${failed ? " mc-tool-row--error" : ""}`, "data-tool": toolName, children: [
+    return /* @__PURE__ */ (0, import_jsx_runtime27.jsxs)("div", { className: `mc-tool-row${failed ? " mc-tool-row--error" : ""}`, "data-tool": toolName, children: [
       styles,
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: "⌘" }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("span", { children: label }),
-      /* @__PURE__ */ (0, import_jsx_runtime26.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") })
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: "⌘" }),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("span", { children: label }),
+      /* @__PURE__ */ (0, import_jsx_runtime27.jsx)("button", { type: "button", className: "mc-btn mini", onClick: onOpenPanel, children: t("toolOpenConsole") })
     ] });
   }
   return { UiControlToolView, MediaToolView, ProjectToolView };

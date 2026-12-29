@@ -77,7 +77,8 @@ try {
   await page.getByRole('button', { name: 'New issue', exact: true }).click();
   await page.getByLabel('Title').fill('Disposable E2E issue');
   await page.getByRole('button', { name: 'Create issue', exact: true }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'More issue actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
   await page.locator('.multica-issue-detail').waitFor({ state: 'detached' });
   if (await page.getByText('Disposable E2E issue', { exact: true }).count()) throw new Error('Deleted issue remains visible');

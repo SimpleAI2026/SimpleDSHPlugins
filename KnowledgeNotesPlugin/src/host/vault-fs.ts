@@ -22,9 +22,55 @@ export interface ReadNoteResult {
 
 export interface ScannedEntry {
   relPath: string;
-  kind: 'note' | 'abnormal';
+  kind: 'note' | 'abnormal' | 'folder';
   reason?: string;
   sizeBytes?: number;
+}
+
+/** [size, mtimeMs, ctimeMs, ino]，仅用于快速判断文件元数据是否变化。 */
+export type FileSig = [number, number, number, number];
+
+export function statToFileSig(st: { size: number; mtimeMs: number; ctimeMs: number; ino: number }): FileSig {
+  return [st.size, st.mtimeMs, st.ctimeMs, st.ino];
+}
+
+export function sameFileSig(a: FileSig | undefined, b: FileSig | undefined): boolean {
+  return Boolean(a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3]);
+}
+
+export interface ScanFilesResult {
+  entries: ScannedEntry[];
+  folders: string[];
+  notes: Array<{ relPath: string; sizeBytes: number }>;
+  abnormal: Array<{ path: string; reason: string }>;
+  sigMap: Map<string, FileSig>;
+}
+
+export interface ReadScannedNoteResult extends ReadNoteResult {
+  sig: FileSig;
+}
+
+export const scanCollator = new Intl.Collator();
+const compareNames = (a: string, b: string): number => scanCollator.compare(a, b);
+const DIR_SCAN_CONCURRENCY = 64;
+const STAT_BATCH = 32;
+
+export async function mapWithConcurrency<T>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<void>,
+): Promise<void> {
+  let cursor = 0;
+  const count = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(
+    Array.from({ length: count }, async () => {
+      while (true) {
+        const index = cursor++;
+        if (index >= items.length) return;
+        await worker(items[index]!, index);
+      }
+    }),
+  );
 }
 
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
@@ -88,6 +134,7 @@ export function computeContentVersion(stat: { mtimeMs: number; size: number; ino
 export class VaultFs {
   readonly rootPath: string;
   private canonicalRoot: string | null = null;
+  private dshResolvedRoot: string | null = null;
   private readonly dshFs?: DshFsLike;
   private readonly ignoreMatchers: RegExp[];
   readonly maxNoteBytes: number;
@@ -118,10 +165,7 @@ export class VaultFs {
 
   async ensureAvailable(): Promise<string> {
     try {
-      const stat = await fs.lstat(this.rootPath);
-      if (stat.isSymbolicLink()) {
-        // Resolve root symlink once, but still verify directory exists
-      }
+      await fs.lstat(this.rootPath);
       const real = await fs.realpath(this.rootPath);
       const realStat = await fs.stat(real);
       if (!realStat.isDirectory()) {
@@ -132,6 +176,22 @@ export class VaultFs {
     } catch (cause) {
       if (cause instanceof KbError) throw cause;
       throw new KbError('VAULT_UNAVAILABLE', 'Vault directory is unavailable or cannot be accessed');
+    }
+  }
+
+  async getCanonicalRoot(): Promise<string> {
+    return this.canonicalRoot ?? this.ensureAvailable();
+  }
+
+  async statFileSig(relPath: string): Promise<FileSig | null> {
+    try {
+      const clean = validateVaultRelativePath(relPath);
+      const abs = path.join(await this.getCanonicalRoot(), ...clean.split('/'));
+      const st = await fs.lstat(abs);
+      if (!st.isFile() || st.isSymbolicLink()) return null;
+      return statToFileSig(st);
+    } catch {
+      return null;
     }
   }
 
@@ -176,7 +236,8 @@ export class VaultFs {
     }
 
     if (this.dshFs?.resolve && this.dshFs?.contains) {
-      const rRoot = await this.dshFs.resolve(canonicalRoot);
+      this.dshResolvedRoot ??= await this.dshFs.resolve(canonicalRoot);
+      const rRoot = this.dshResolvedRoot;
       const rTarget = await this.dshFs.resolve(finalTarget);
       const ok = await this.dshFs.contains(rRoot, rTarget);
       if (!ok) {
@@ -198,6 +259,15 @@ export class VaultFs {
       }
       throw err;
     }
+  }
+
+  /** 返回磁盘真实大小写的库内相对路径；文件不存在时返回校验后的原相对路径。 */
+  async canonicalExistingRelPath(relPath: string, options: { forWrite?: boolean } = {}): Promise<string> {
+    const canonicalRoot = await this.getCanonicalRoot();
+    const resolved = await this.resolveContainedPath(relPath, { forWrite: options.forWrite ?? false });
+    const rel = path.relative(canonicalRoot, resolved).split(path.sep).join('/');
+    if (!rel || rel.startsWith('..')) throw new KbError('PATH_OUTSIDE_VAULT', 'Resolved path escapes vault root');
+    return validateVaultRelativePath(rel);
   }
 
   async readNote(relPath: string, signal?: AbortSignal): Promise<ReadNoteResult> {
@@ -337,6 +407,21 @@ export class VaultFs {
     return { version: computeContentVersion(st, bytes), sizeBytes: bytes.byteLength };
   }
 
+  async createFolder(relPath: string): Promise<void> {
+    if (this.isIgnored(relPath)) {
+      throw new KbError('INVALID_INPUT', `Folder is ignored by this vault: ${relPath}`);
+    }
+    const absPath = await this.resolveContainedPath(relPath, { forWrite: true });
+    try {
+      await fs.lstat(absPath);
+      throw new KbError('NAME_CONFLICT', `Already exists: ${relPath}`);
+    } catch (err: unknown) {
+      if (err instanceof KbError) throw err;
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err;
+    }
+    await fs.mkdir(absPath, { recursive: true });
+  }
+
   async movePath(oldRelPath: string, newRelPath: string): Promise<void> {
     const oldAbs = await this.resolveContainedPath(oldRelPath, { forWrite: true });
     const newAbs = await this.resolveContainedPath(newRelPath, { forWrite: true });
@@ -439,44 +524,142 @@ export class VaultFs {
   }
 
   async scanMarkdownFiles(signal?: AbortSignal): Promise<ScannedEntry[]> {
-    const canonicalRoot = this.canonicalRoot ?? await this.ensureAvailable();
-    const results: ScannedEntry[] = [];
+    return (await this.scanFileSignatures(signal)).entries;
+  }
 
-    const walk = async (dirAbs: string, dirRel: string) => {
+  async scanFileSignatures(signal?: AbortSignal): Promise<ScanFilesResult> {
+    const canonicalRoot = this.canonicalRoot ?? await this.ensureAvailable();
+    const dirTasks: Array<{ abs: string; rel: string }> = [{ abs: canonicalRoot, rel: '' }];
+    const folders: string[] = [];
+    const mdCandidates: Array<{ relPath: string; fullPath: string }> = [];
+    const entries: ScannedEntry[] = [];
+    const notes: Array<{ relPath: string; sizeBytes: number }> = [];
+    const abnormal: Array<{ path: string; reason: string }> = [];
+    const sigMap = new Map<string, FileSig>();
+
+    let cursor = 0;
+    const inFlight = new Set<Promise<void>>();
+    const runDir = async (task: { abs: string; rel: string }) => {
       if (signal?.aborted) throw new KbError('CANCELLED', 'Scan cancelled');
-      let entries;
+      let dirents;
       try {
-        entries = await fs.readdir(dirAbs, { withFileTypes: true });
+        dirents = await fs.readdir(task.abs, { withFileTypes: true });
       } catch {
         return;
       }
-      entries.sort((a, b) => a.name.localeCompare(b.name));
-      for (const entry of entries) {
+      dirents.sort((a, b) => compareNames(a.name, b.name));
+      const statsHere: Array<{ relPath: string; fullPath: string }> = [];
+      for (const entry of dirents) {
         if (signal?.aborted) throw new KbError('CANCELLED', 'Scan cancelled');
-        const relPath = dirRel ? `${dirRel}/${entry.name}` : entry.name;
+        if (entry.isSymbolicLink()) continue;
+        const relPath = task.rel ? `${task.rel}/${entry.name}` : entry.name;
         if (this.isIgnored(relPath)) continue;
-        const fullPath = path.join(dirAbs, entry.name);
-        let st;
-        try {
-          st = await fs.lstat(fullPath);
-        } catch {
-          continue;
+        if (entry.isDirectory()) {
+          folders.push(relPath);
+          dirTasks.push({ abs: `${task.abs}/${entry.name}`, rel: relPath });
+        } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
+          statsHere.push({ relPath, fullPath: `${task.abs}/${entry.name}` });
         }
-        // Skip all symlinks during scan to prevent escape or aliasing
-        if (st.isSymbolicLink()) continue;
-        if (st.isDirectory()) {
-          await walk(fullPath, relPath);
-        } else if (st.isFile() && entry.name.toLowerCase().endsWith('.md')) {
-          if (st.size > this.maxNoteBytes) {
-            results.push({ relPath, kind: 'abnormal', reason: `File exceeds maxNoteBytes (${st.size} bytes)`, sizeBytes: st.size });
-          } else {
-            results.push({ relPath, kind: 'note', sizeBytes: st.size });
-          }
-        }
+      }
+      for (let i = 0; i < statsHere.length; i += STAT_BATCH) {
+        if (signal?.aborted) throw new KbError('CANCELLED', 'Scan cancelled');
+        const batch = statsHere.slice(i, i + STAT_BATCH);
+        await Promise.all(
+          batch.map(async (item) => {
+            try {
+              const st = await fs.stat(item.fullPath);
+              sigMap.set(item.relPath, statToFileSig(st));
+              mdCandidates.push({ relPath: item.relPath, fullPath: item.fullPath });
+            } catch {
+              // 文件在扫描间隙消失则跳过
+            }
+          }),
+        );
       }
     };
 
-    await walk(canonicalRoot, '');
-    return results;
+    while (cursor < dirTasks.length || inFlight.size > 0) {
+      if (signal?.aborted) throw new KbError('CANCELLED', 'Scan cancelled');
+      while (cursor < dirTasks.length && inFlight.size < DIR_SCAN_CONCURRENCY) {
+        const task = dirTasks[cursor++]!;
+        const p: Promise<void> = runDir(task).finally(() => { inFlight.delete(p); });
+        inFlight.add(p);
+      }
+      if (inFlight.size > 0) await Promise.race(inFlight);
+    }
+
+    for (const item of mdCandidates) {
+      const sig = sigMap.get(item.relPath);
+      const sizeBytes = sig ? sig[0] : 0;
+      if (sizeBytes > this.maxNoteBytes) {
+        const reason = `File exceeds maxNoteBytes (${sizeBytes} bytes)`;
+        abnormal.push({ path: item.relPath, reason });
+        entries.push({ relPath: item.relPath, kind: 'abnormal', reason, sizeBytes });
+      } else {
+        notes.push({ relPath: item.relPath, sizeBytes });
+        entries.push({ relPath: item.relPath, kind: 'note', sizeBytes });
+      }
+    }
+
+    folders.sort(compareNames);
+    abnormal.sort((a, b) => compareNames(a.path, b.path));
+    notes.sort((a, b) => compareNames(a.relPath, b.relPath));
+    entries.sort((a, b) => compareNames(a.relPath, b.relPath) || compareNames(a.kind, b.kind));
+    return { entries, folders, notes, abnormal, sigMap };
+  }
+
+  /** 供已完成目录链扫描的批量索引用：O_NOFOLLOW 打开文件描述符，前后 fstat 双检，避免逐级路径 lstat/realpath。 */
+  async readScannedNoteFast(relPath: string, signal?: AbortSignal): Promise<ReadScannedNoteResult> {
+    validateVaultRelativePath(relPath);
+    if (this.isIgnored(relPath)) {
+      throw new KbError('PATH_OUTSIDE_VAULT', `Path is excluded by vault ignore rules: ${relPath}`);
+    }
+    const canonicalRoot = this.canonicalRoot ?? await this.ensureAvailable();
+    const absPath = path.resolve(canonicalRoot, ...relPath.split('/'));
+    if (!this.isInsideCanonicalRoot(canonicalRoot, absPath)) {
+      throw new KbError('PATH_OUTSIDE_VAULT', 'Resolved path escapes vault root');
+    }
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (signal?.aborted) throw new KbError('CANCELLED', 'Read cancelled');
+      let fh;
+      try {
+        fh = await fs.open(absPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+      } catch (err: unknown) {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if (code === 'ELOOP') throw new KbError('SYMLINK_FORBIDDEN', `Symbolic links are not allowed: ${relPath}`);
+        if (code === 'ENOENT') throw new KbError('NOT_FOUND', `Note not found: ${relPath}`);
+        throw err;
+      }
+      try {
+        const st1 = await fh.stat();
+        if (!st1.isFile()) throw new KbError('INVALID_INPUT', `Path is not a file: ${relPath}`);
+        if (st1.size > this.maxNoteBytes) {
+          throw new KbError('FILE_TOO_LARGE', `File exceeds maxNoteBytes (${this.maxNoteBytes} bytes)`, { sizeBytes: st1.size, maxNoteBytes: this.maxNoteBytes });
+        }
+        const bytes = await fh.readFile();
+        const st2 = await fh.stat();
+        if (st1.mtimeMs === st2.mtimeMs && st1.size === st2.size && st1.ino === st2.ino) {
+          if (bytes.includes(0)) {
+            throw new KbError('UNSUPPORTED_ENCODING', 'File contains NUL bytes and cannot be edited as UTF-8 Markdown');
+          }
+          let content: string;
+          try {
+            content = utf8Decoder.decode(bytes);
+          } catch {
+            throw new KbError('UNSUPPORTED_ENCODING', 'File is not valid UTF-8');
+          }
+          return {
+            content,
+            version: computeContentVersion(st2, bytes),
+            sizeBytes: bytes.byteLength,
+            sig: statToFileSig(st2),
+          };
+        }
+      } finally {
+        await fh.close().catch(() => {});
+      }
+    }
+    throw new KbError('STALE_VERSION', 'File changed concurrently during read; please retry');
   }
 }

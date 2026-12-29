@@ -46,9 +46,22 @@ export async function buildArtifacts({ write = true } = {}) {
     target: 'node22',
     charset: 'utf8',
     write: false,
-    external: ['@deepseek-ai/*', 'node:*', 'foam-core', 'minisearch'],
+    external: ['@deepseek-ai/*', 'node:*', 'foam-core', 'minisearch', 'zod'],
     logLevel: 'warning',
     banner: { js: '// Generated from src/host/index.ts. Do not edit; run npm run build.' },
+  });
+
+  const workerResult = await build({
+    absWorkingDir: root,
+    entryPoints: ['src/host/graph-layout-worker.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    charset: 'utf8',
+    write: false,
+    external: ['node:*'],
+    logLevel: 'warning',
   });
 
   const clientResult = await build({
@@ -61,6 +74,8 @@ export async function buildArtifacts({ write = true } = {}) {
     jsx: 'automatic',
     charset: 'utf8',
     write: false,
+    // Mermaid 打进客户端包，压缩以控制加载体积。
+    minify: true,
     define: { 'process.env.NODE_ENV': '"production"' },
     loader: { '.css': 'text', '.json': 'json' },
     plugins: [createClientPurityPlugin()],
@@ -84,13 +99,14 @@ export async function buildArtifacts({ write = true } = {}) {
     await mkdir(path.join(root, 'lib'), { recursive: true });
     await writeFile(path.join(root, 'lib/index.js'), hostCode, 'utf8');
     await writeFile(path.join(root, 'lib/client.js'), clientCode, 'utf8');
+    await writeFile(path.join(root, 'lib/graph-layout-worker.js'), workerResult.outputFiles[0].text, 'utf8');
   }
 
-  return { hostCode, clientCode };
+  return { hostCode, clientCode, workerCode: workerResult.outputFiles[0].text };
 }
 
 export async function checkArtifacts() {
-  const { hostCode, clientCode } = await buildArtifacts({ write: false });
+  const { hostCode, clientCode, workerCode } = await buildArtifacts({ write: false });
   const normalize = (s) => s.replaceAll(/\r\n/g, '\n');
   const [diskHost, diskClient] = await Promise.all([
     readFile(path.join(root, 'lib/index.js'), 'utf8').catch(() => ''),
@@ -98,6 +114,8 @@ export async function checkArtifacts() {
   ]);
   if (normalize(diskHost) !== normalize(hostCode)) throw new Error('lib/index.js is missing or out of date. Run npm run build.');
   if (normalize(diskClient) !== normalize(clientCode)) throw new Error('lib/client.js is missing or out of date. Run npm run build.');
+  const diskWorker = await readFile(path.join(root, 'lib/graph-layout-worker.js'), 'utf8').catch(() => '');
+  if (normalize(diskWorker) !== normalize(workerCode)) throw new Error('lib/graph-layout-worker.js is missing or out of date. Run npm run build.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

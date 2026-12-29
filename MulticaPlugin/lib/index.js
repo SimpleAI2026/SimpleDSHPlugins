@@ -830,10 +830,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj4, path20) {
-  if (!path20)
+function getElementAtPath(obj4, path24) {
+  if (!path24)
     return obj4;
-  return path20.reduce((acc, key) => acc?.[key], obj4);
+  return path24.reduce((acc, key) => acc?.[key], obj4);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1173,11 +1173,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path20, issues) {
+function prefixIssues(path24, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path20);
+    iss.path.unshift(path24);
     return iss;
   });
 }
@@ -1639,16 +1639,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path20 = []) => {
+  const processError = (error63, path24 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path20, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path24, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path24, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path24, ...issue2.path]);
       } else {
-        const fullpath = [...path20, ...issue2.path];
+        const fullpath = [...path24, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -1687,17 +1687,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path20 = []) => {
+  const processError = (error63, path24 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path20, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path24, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path24, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path20, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path24, ...issue2.path]);
       } else {
-        const fullpath = [...path20, ...issue2.path];
+        const fullpath = [...path24, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -1736,8 +1736,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path20 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path20) {
+  const path24 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path24) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -18875,13 +18875,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path20 = ref.slice(1).split("/").filter(Boolean);
-  if (path20.length === 0) {
+  const path24 = ref.slice(1).split("/").filter(Boolean);
+  if (path24.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path20[0] === defsKey) {
-    const key = path20[1] === void 0 ? void 0 : decodeJSONPointerSegment(path20[1]);
+  if (path24[0] === defsKey) {
+    const key = path24[1] === void 0 ? void 0 : decodeJSONPointerSegment(path24[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -20324,8 +20324,8 @@ function shouldAutoStart(status, blockedCount) {
 
 // src/host/agent/workdir.ts
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync2, mkdirSync as mkdirSync3, realpathSync as realpathSync2, statSync as statSync2 } from "node:fs";
-import path4 from "node:path";
+import { existsSync as existsSync3, mkdirSync as mkdirSync3, realpathSync as realpathSync4, statSync as statSync2 } from "node:fs";
+import path6 from "node:path";
 
 // src/host/agent/process.ts
 import { spawn as spawn2 } from "node:child_process";
@@ -20630,6 +20630,139 @@ async function endManagedStdin(managed) {
   })]);
 }
 
+// src/host/agent/git-safe.ts
+import { lstatSync, readFileSync as readFileSync2, realpathSync as realpathSync3 } from "node:fs";
+import path5 from "node:path";
+
+// src/host/agent/workdir-lineage.ts
+import { existsSync as existsSync2, realpathSync as realpathSync2 } from "node:fs";
+import path4 from "node:path";
+function isInside(root, candidate) {
+  const relative = path4.relative(root, candidate);
+  return Boolean(relative) && !relative.startsWith("..") && !path4.isAbsolute(relative);
+}
+function managedWorktreeRoot(stateDir) {
+  const root = path4.join(stateDir, "worktrees");
+  return existsSync2(root) ? realpathSync2(root) : root;
+}
+function listLineage(db, run) {
+  return db.prepare(`SELECT rw.actual_path AS actualPath,rw.source_root AS sourceRoot,rw.base_commit AS baseCommit,rw.branch AS branch
+    FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+    WHERE rw.workspace_id=? AND r.issue_id=? AND r.agent_id=? AND rw.mode='worktree' AND r.id<>?
+    ORDER BY r.created_at DESC,r.id DESC`).all(run.workspaceId, run.issueId, run.agentId, run.id);
+}
+var PINNED_TRIGGERS = /* @__PURE__ */ new Set(["review", "follow_up"]);
+function pinnedWorkdir(db, run) {
+  if (!PINNED_TRIGGERS.has(run.triggerType)) return null;
+  const workdir = db.prepare(`SELECT actual_path AS actualPath,source_root AS sourceRoot,base_commit AS baseCommit,branch
+    FROM run_workdirs WHERE workspace_id=? AND run_id=? AND mode='worktree'`);
+  const parent = db.prepare("SELECT retry_of AS retryOf FROM runs WHERE workspace_id=? AND id=?");
+  const seen = /* @__PURE__ */ new Set();
+  for (let id = run.retryOf; id && !seen.has(id); ) {
+    seen.add(id);
+    const found = workdir.get(run.workspaceId, id);
+    if (found) return found;
+    id = parent.get(run.workspaceId, id)?.retryOf ?? null;
+  }
+  return null;
+}
+function selectLineage(lineage, requestedRoot) {
+  const worktree = lineage.find((item) => item.actualPath === requestedRoot);
+  const sourceRoot = worktree ? worktree.sourceRoot : requestedRoot;
+  const match = lineage.find((item) => sourceRoot !== null && item.sourceRoot === sourceRoot) ?? (worktree && sourceRoot === null ? worktree : null);
+  return { match, sourceRoot };
+}
+function backfillSourceRoots(db, stateDir) {
+  const pending = db.prepare("SELECT run_id AS runId,original_path AS originalPath,mode FROM run_workdirs WHERE source_root IS NULL").all();
+  if (!pending.length) return;
+  const root = managedWorktreeRoot(stateDir);
+  const previous = db.prepare("SELECT original_path AS originalPath FROM run_workdirs WHERE actual_path=? AND original_path<>actual_path LIMIT 1");
+  const update = db.prepare("UPDATE run_workdirs SET source_root=? WHERE run_id=?");
+  for (const row of pending) {
+    let current = row.originalPath;
+    const seen = /* @__PURE__ */ new Set();
+    while (row.mode === "worktree" && current !== null && isInside(root, current)) {
+      if (seen.has(current)) {
+        current = null;
+        break;
+      }
+      seen.add(current);
+      current = previous.get(current)?.originalPath ?? null;
+    }
+    if (current !== null) update.run(current, row.runId);
+  }
+}
+
+// src/host/agent/git-safe.ts
+var DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
+async function readGit(args, options = {}) {
+  options.signal?.throwIfAborted();
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const managed = spawnManagedProcess({
+    executable: "git",
+    args: ["-c", "core.fsmonitor=false", "-c", "core.quotepath=false", ...args],
+    env: { GIT_OPTIONAL_LOCKS: "0", GIT_PAGER: "cat" },
+    signal: options.signal,
+    terminateGraceMs: 2e3,
+    cleanupConfirmMs: 1e4
+  });
+  const chunks = [];
+  let received = 0;
+  let truncated = false;
+  let stderr = "";
+  managed.child.stdout.on("data", (chunk) => {
+    if (truncated) return;
+    const room = maxBytes - received;
+    chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+    received += Math.min(chunk.length, room);
+    if (chunk.length > room) {
+      truncated = true;
+      void managed.stop();
+    }
+  });
+  managed.child.stderr.setEncoding("utf8");
+  managed.child.stderr.on("data", (chunk) => {
+    stderr = `${stderr}${chunk}`.slice(-8192);
+  });
+  await endManagedStdin(managed);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    void managed.stop();
+  }, options.timeoutMs ?? 3e4);
+  try {
+    await managed.ready;
+    const result = await managed.done;
+    options.signal?.throwIfAborted();
+    if (timedOut) throw new Error("git timed out");
+    if (result.error) throw result.error;
+    return { stdout: Buffer.concat(chunks), stderr, code: result.code, truncated };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function registeredGitDir(sourceRoot, worktree) {
+  try {
+    const common = await readGit(["-C", sourceRoot, "rev-parse", "--git-common-dir"]);
+    if (common.code !== 0) return null;
+    const commonDir = realpathSync3(path5.resolve(sourceRoot, common.stdout.toString("utf8").trim()));
+    const pointer = path5.join(worktree, ".git");
+    if (!lstatSync(pointer).isFile()) return null;
+    const match = readFileSync2(pointer, "utf8").match(/^gitdir: (.+?)\s*$/);
+    if (!match) return null;
+    const gitDir = realpathSync3(path5.resolve(worktree, match[1]));
+    if (!isInside(path5.join(commonDir, "worktrees"), gitDir)) return null;
+    const back = readFileSync2(path5.join(gitDir, "gitdir"), "utf8").trim();
+    return realpathSync3(path5.resolve(gitDir, back)) === realpathSync3(pointer) ? gitDir : null;
+  } catch {
+    return null;
+  }
+}
+function worktreeArgs(gitDir, worktree) {
+  return ["-C", worktree, `--git-dir=${gitDir}`, `--work-tree=${worktree}`];
+}
+var SAFE_DIFF_FLAGS = ["--no-ext-diff", "--no-textconv", "--no-color", "--ignore-submodules=dirty", "--src-prefix=a/", "--dst-prefix=b/"];
+
 // src/host/agent/workdir.ts
 var WorkdirError = class extends Error {
   code;
@@ -20678,10 +20811,10 @@ function safeComponent(value) {
   return component;
 }
 function canonicalDirectory(value) {
-  if (!path4.isAbsolute(value)) throw new WorkdirError("absolute_workdir_required", "The working directory must be an absolute path");
+  if (!path6.isAbsolute(value)) throw new WorkdirError("absolute_workdir_required", "The working directory must be an absolute path");
   let resolved;
   try {
-    resolved = realpathSync2(value);
+    resolved = realpathSync4(value);
   } catch {
     throw new WorkdirError("workdir_not_found", `Working directory does not exist: ${value}`);
   }
@@ -20701,9 +20834,9 @@ function parseNumstat(value) {
   return summary;
 }
 function hasGitMarker(directory) {
-  for (let current = directory; ; current = path4.dirname(current)) {
-    if (existsSync2(path4.join(current, ".git"))) return true;
-    if (path4.dirname(current) === current) return false;
+  for (let current = directory; ; current = path6.dirname(current)) {
+    if (existsSync3(path6.join(current, ".git"))) return true;
+    if (path6.dirname(current) === current) return false;
   }
 }
 function detectWorkdirMode(directory, options = {}) {
@@ -20740,8 +20873,9 @@ var WorkdirService = class {
   inPlaceOwners = /* @__PURE__ */ new Map();
   constructor(host, options) {
     this.host = host;
-    this.stateDir = realpathSync2(options.stateDir);
+    this.stateDir = realpathSync4(options.stateDir);
     this.allowInPlace = options.allowInPlace;
+    backfillSourceRoots(host.db, this.stateDir);
   }
   existing(workspaceId, runId) {
     const row = this.host.db.prepare("SELECT * FROM run_workdirs WHERE workspace_id=? AND run_id=?").get(workspaceId, runId);
@@ -20762,18 +20896,18 @@ var WorkdirService = class {
     const existing = this.existing(run.workspaceId, run.id);
     if (existing) return existing;
     if (run.triggerType === "chat" && !run.issueId && run.triggerId && run.workdirMode === "worktree") {
-      const first = this.host.db.prepare(`SELECT rw.original_path,rw.actual_path,rw.base_commit,rw.branch
+      const first = this.host.db.prepare(`SELECT rw.original_path,rw.actual_path,rw.base_commit,rw.branch,rw.source_root
         FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
         WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=? AND rw.mode='worktree'
         ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`).get(run.workspaceId, run.triggerId);
       if (first) {
-        if (!existsSync2(first.actual_path)) {
+        if (!existsSync3(first.actual_path)) {
           throw new WorkdirError("conversation_workdir_missing", `Conversation worktree no longer exists: ${first.actual_path}`, false);
         }
         const actualPath = canonicalDirectory(first.actual_path);
-        const managedRoot = realpathSync2(path4.join(this.stateDir, "worktrees"));
-        const relative = path4.relative(managedRoot, actualPath);
-        if (!relative || relative.startsWith("..") || path4.isAbsolute(relative)) {
+        const managedRoot = realpathSync4(path6.join(this.stateDir, "worktrees"));
+        const relative = path6.relative(managedRoot, actualPath);
+        if (!relative || relative.startsWith("..") || path6.isAbsolute(relative)) {
           throw new WorkdirError("unsafe_workdir", `Conversation worktree escapes managed root: ${actualPath}`, false);
         }
         return await this.record(run, {
@@ -20782,11 +20916,24 @@ var WorkdirService = class {
           mode: "worktree",
           baseCommit: first.base_commit,
           branch: first.branch,
+          sourceRoot: first.source_root ?? first.original_path,
           authorized: false
         });
       }
     }
-    const originalPath = canonicalDirectory(run.workdirPath);
+    let sourceRoot = null;
+    if (run.issueId && run.workdirMode === "worktree") {
+      const pinned = run.workdirPolicy !== "new" ? pinnedWorkdir(this.host.db, run) : null;
+      if (pinned) return await this.continueWorktree(run, pinned);
+      const lineage = listLineage(this.host.db, { ...run, issueId: run.issueId });
+      if (lineage.length) {
+        const selected = selectLineage(lineage, await this.repositoryRoot(run.workdirPath, lineage));
+        if (run.workdirPolicy !== "new" && selected.match) return await this.continueWorktree(run, selected.match);
+        sourceRoot = selected.sourceRoot;
+        if (!sourceRoot) throw new WorkdirError("workdir_source_unknown", "The source repository of the previous worktree is unknown; run the Issue again");
+      }
+    }
+    const originalPath = canonicalDirectory(sourceRoot ?? run.workdirPath);
     if (run.workdirMode === "in_place") {
       if (!this.allowInPlace || !confirmation2.inPlace) {
         throw new WorkdirError("in_place_confirmation_required", "In-place execution requires confirmation for this Run");
@@ -20801,6 +20948,7 @@ var WorkdirService = class {
           mode: "in_place",
           baseCommit: null,
           branch: null,
+          sourceRoot: originalPath,
           authorized: true
         });
       } catch (cause) {
@@ -20821,12 +20969,12 @@ var WorkdirService = class {
     const issue2 = run.issueId ? this.host.db.prepare("SELECT identifier FROM issues WHERE id=? AND workspace_id=?").get(run.issueId, run.workspaceId) : void 0;
     const issueComponent = safeComponent(issue2?.identifier ?? "run");
     const branch = `multica/${issueComponent}/${run.id}`;
-    const target = path4.join(this.stateDir, "worktrees", safeComponent(run.workspaceId), issueComponent, safeComponent(run.id));
-    const worktreeRoot = path4.join(this.stateDir, "worktrees");
-    mkdirSync3(path4.dirname(target), { recursive: true, mode: 448 });
-    const canonicalParent = realpathSync2(path4.dirname(target));
-    if (!canonicalParent.startsWith(`${realpathSync2(worktreeRoot)}${path4.sep}`)) throw new WorkdirError("unsafe_workdir", "The worktree escapes the plugin state directory");
-    if (existsSync2(target)) throw new WorkdirError("worktree_exists", `The Run worktree already exists: ${target}`);
+    const target = path6.join(this.stateDir, "worktrees", safeComponent(run.workspaceId), issueComponent, safeComponent(run.id));
+    const worktreeRoot = path6.join(this.stateDir, "worktrees");
+    mkdirSync3(path6.dirname(target), { recursive: true, mode: 448 });
+    const canonicalParent = realpathSync4(path6.dirname(target));
+    if (!canonicalParent.startsWith(`${realpathSync4(worktreeRoot)}${path6.sep}`)) throw new WorkdirError("unsafe_workdir", "The worktree escapes the plugin state directory");
+    if (existsSync3(target)) throw new WorkdirError("worktree_exists", `The Run worktree already exists: ${target}`);
     try {
       await gitOutput(["-C", canonicalRoot, "worktree", "add", "-b", branch, target, baseCommit]);
       return await this.record(run, {
@@ -20835,10 +20983,11 @@ var WorkdirService = class {
         mode: "worktree",
         baseCommit,
         branch,
+        sourceRoot: canonicalRoot,
         authorized: false
       });
     } catch (cause) {
-      if (existsSync2(target)) {
+      if (existsSync3(target)) {
         try {
           await git(["-C", canonicalRoot, "worktree", "remove", "--force", target]);
         } catch {
@@ -20846,6 +20995,29 @@ var WorkdirService = class {
       }
       throw cause;
     }
+  }
+  /** Repository root of the requested directory. A directory that no longer exists stands for itself. */
+  async repositoryRoot(directory, lineage) {
+    if (lineage.some((item) => item.actualPath === directory) || !existsSync3(directory)) return directory;
+    const result = await git(["-C", directory, "rev-parse", "--show-toplevel"]);
+    return canonicalDirectory(result.code === 0 && result.stdout.trim() ? result.stdout.trim() : directory);
+  }
+  async continueWorktree(run, previous) {
+    const lost = (detail) => new WorkdirError("workdir_missing", `The previous worktree ${detail}: ${previous.actualPath}`);
+    if (!existsSync3(previous.actualPath)) throw lost("no longer exists");
+    const actualPath = canonicalDirectory(previous.actualPath);
+    if (!isInside(managedWorktreeRoot(this.stateDir), actualPath)) throw lost("is outside the managed root");
+    const usable = previous.sourceRoot ? await registeredGitDir(previous.sourceRoot, actualPath) !== null : (await git(["-C", actualPath, "rev-parse", "--show-toplevel"])).stdout.trim() === actualPath;
+    if (!usable) throw lost("is not a usable Git worktree");
+    return await this.record(run, {
+      originalPath: previous.sourceRoot ?? actualPath,
+      actualPath,
+      mode: "worktree",
+      baseCommit: previous.baseCommit,
+      branch: previous.branch,
+      sourceRoot: previous.sourceRoot,
+      authorized: false
+    });
   }
   async record(run, value) {
     await this.host.write((db) => {
@@ -20864,8 +21036,8 @@ var WorkdirService = class {
       );
       if (result.changes !== 1) throw new RevisionConflictError(run.id, run.revision, null);
       db.prepare(`INSERT INTO run_workdirs (
-        run_id,workspace_id,original_path,actual_path,mode,base_commit,branch,diff_summary_json,created_at,updated_at
-      ) VALUES (?,?,?,?,?,?,?,'{}',?,?)`).run(
+        run_id,workspace_id,original_path,actual_path,mode,base_commit,branch,source_root,diff_summary_json,created_at,updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,'{}',?,?)`).run(
         run.id,
         run.workspaceId,
         value.originalPath,
@@ -20873,6 +21045,7 @@ var WorkdirService = class {
         value.mode,
         value.baseCommit,
         value.branch,
+        value.sourceRoot,
         now,
         now
       );
@@ -20920,11 +21093,15 @@ var WorkdirService = class {
     const workdir = this.existing(workspaceId, runId);
     if (!workdir) throw new WorkdirError("workdir_not_registered", "The Run worktree has not been registered");
     if (workdir.mode !== "worktree" || !workdir.baseCommit) throw new WorkdirError("diff_requires_git", "Diff summaries require a Git worktree with a base commit");
-    const diff = await git(["-C", workdir.actualPath, "diff", "--numstat", "-z", workdir.baseCommit]);
+    const row = this.host.db.prepare("SELECT source_root FROM run_workdirs WHERE run_id=?").get(runId);
+    const gitDir = row.source_root ? await registeredGitDir(row.source_root, workdir.actualPath) : null;
+    if (!gitDir) throw new WorkdirError("workdir_missing", "The Run worktree is no longer registered in its source repository");
+    const args = worktreeArgs(gitDir, workdir.actualPath);
+    const diff = await readGit([...args, "diff", ...SAFE_DIFF_FLAGS, "--numstat", "-z", workdir.baseCommit, "--"]);
     if (diff.code !== 0) throw new WorkdirError("git_failed", `git diff failed: ${diff.stderr.trim()}`);
-    const summary = parseNumstat(Buffer.from(diff.stdout, "utf8"));
-    const untracked = await gitOutput(["-C", workdir.actualPath, "ls-files", "--others", "--exclude-standard", "-z"]);
-    summary.untrackedFiles = untracked.split("\0").filter(Boolean).length;
+    const summary = parseNumstat(diff.stdout);
+    const untracked = await readGit([...args, "ls-files", "--others", "--exclude-standard", "-z"]);
+    summary.untrackedFiles = untracked.stdout.toString("utf8").split("\0").filter(Boolean).length;
     await this.host.write((db) => {
       const now = (/* @__PURE__ */ new Date()).toISOString();
       db.prepare("UPDATE run_workdirs SET diff_summary_json=?,updated_at=? WHERE run_id=? AND workspace_id=?").run(JSON.stringify(summary), now, runId, workspaceId);
@@ -20953,6 +21130,9 @@ var WorkdirService = class {
 // src/host/routes/api.ts
 var API_PATH = "/api/multica";
 var DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
+function contractActions(actions) {
+  return actions;
+}
 function eventsPullAction(db, options = {}) {
   return {
     input: eventsPullInputSchema,
@@ -20978,7 +21158,7 @@ function domainStatus(code) {
   if (code.endsWith("_not_found")) return 404;
   if (code === "forbidden" || code === "issue_scope_mismatch" || code === "not_squad_leader" || code === "not_squad_member") return 403;
   if (code === "revision_conflict" || code === "confirmation_required" || code === "in_place_confirmation_required" || code === "in_place_disabled" || code === "permission_confirmation_required") return 409;
-  if (code.endsWith("_exists") || code.endsWith("_conflict") || code === "workspace_mismatch" || code === "run_active" || code === "run_cancellation_pending" || code === "process_cleanup_unconfirmed" || code === "issue_terminal") return 409;
+  if (code.endsWith("_exists") || code.endsWith("_conflict") || code === "workspace_mismatch" || code === "run_active" || code === "run_cancellation_pending" || code === "process_cleanup_unconfirmed" || code === "issue_terminal" || code === "run_owned_elsewhere") return 409;
   return 400;
 }
 function publicDomainMessage(code) {
@@ -21316,7 +21496,41 @@ function createWorkspaceActions(service, options = {}) {
 // src/host/modules/issue/service.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
 import { rmSync } from "node:fs";
-import path5 from "node:path";
+import path7 from "node:path";
+
+// src/host/modules/run/summaries.ts
+var ACTIVITY_LENGTH = 120;
+var DETAIL_KEYS = ["command", "cmd", "file_path", "path", "pattern", "query", "url", "description", "prompt"];
+function activityLine(tool, input2) {
+  const record2 = input2 && typeof input2 === "object" ? input2 : {};
+  const value = DETAIL_KEYS.map((key) => record2[key]).find((item) => typeof item === "string" && item.trim() || Array.isArray(item));
+  const detail = Array.isArray(value) ? value.filter((part) => typeof part === "string").join(" ") : typeof value === "string" ? value : "";
+  const line = (detail ? `${tool}: ${detail}` : tool).replace(/\s+/g, " ").trim();
+  return line.length > ACTIVITY_LENGTH ? `${line.slice(0, ACTIVITY_LENGTH - 1)}…` : line;
+}
+function runActivities(db, runIds) {
+  const activities = /* @__PURE__ */ new Map();
+  if (!runIds.length) return activities;
+  const rows = db.prepare(`SELECT run_id AS runId,event_json AS event FROM run_events WHERE (run_id,sequence) IN (
+    SELECT run_id,max(sequence) FROM run_events WHERE run_id IN (${runIds.map(() => "?").join(",")})
+      AND json_extract(event_json,'$.type')='tool_use' GROUP BY run_id)`).all(...runIds);
+  for (const row of rows) {
+    const event = JSON.parse(row.event);
+    if (event.tool) activities.set(row.runId, activityLine(event.tool, event.input));
+  }
+  return activities;
+}
+function runChangeTotals(db, runIds) {
+  const totals = /* @__PURE__ */ new Map();
+  if (!runIds.length) return totals;
+  const rows = db.prepare(`SELECT run_id AS runId,diff_summary_json AS summary FROM run_workdirs WHERE run_id IN (${runIds.map(() => "?").join(",")})`).all(...runIds);
+  for (const row of rows) {
+    const summary = JSON.parse(row.summary);
+    if (summary.filesChanged === void 0) continue;
+    totals.set(row.runId, { files: summary.filesChanged + (summary.untrackedFiles ?? 0), additions: summary.additions ?? 0, deletions: summary.deletions ?? 0 });
+  }
+  return totals;
+}
 
 // src/host/modules/run/repository.ts
 function mapRun(row) {
@@ -21343,6 +21557,8 @@ function mapRun(row) {
     baseCommit: row.base_commit,
     branch: row.branch,
     permissionMode: row.permission_mode,
+    workdirPolicy: row.workdir_policy,
+    ownerInstanceId: row.owner_instance_id,
     authorizedAt: row.authorized_at,
     pid: row.pid,
     processStartedAt: row.process_started_at,
@@ -21388,6 +21604,7 @@ var RunRepository = class {
       where.push("runs.status=?");
       values.push(options.status);
     }
+    if (options.active) where.push(`runs.status IN ('queued','dispatched','running')`);
     if (options.agentId) {
       where.push("runs.agent_id=?");
       values.push(options.agentId);
@@ -21399,14 +21616,20 @@ var RunRepository = class {
     const rows = this.db.prepare(`SELECT runs.*, issues.identifier AS issue_identifier FROM runs
       LEFT JOIN issues ON issues.id=runs.issue_id AND issues.workspace_id=runs.workspace_id
       WHERE ${where.join(" AND ")} ORDER BY runs.created_at DESC,runs.id DESC LIMIT ?`).all(...values, Math.max(1, Math.min(200, options.limit ?? 100)));
-    return rows.map((row) => ({ ...mapRun(row), issueIdentifier: row.issue_identifier ?? null }));
+    const activities = runActivities(this.db, rows.filter((row) => row.status === "running" || row.status === "dispatched").map((row) => row.id));
+    const totals = runChangeTotals(this.db, rows.map((row) => row.id));
+    return rows.map((row) => {
+      const activity = activities.get(row.id);
+      const changes = totals.get(row.id);
+      return { ...mapRun(row), issueIdentifier: row.issue_identifier ?? null, ...activity ? { activity } : {}, ...changes ? { changes } : {} };
+    });
   }
   chatRuns(workspaceId, conversationId, limit) {
-    const bounded = Math.max(1, Math.min(100, Math.trunc(limit)));
+    const bounded2 = Math.max(1, Math.min(100, Math.trunc(limit)));
     const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND id IN (
       SELECT id FROM runs WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=?
       ORDER BY created_at DESC,id DESC LIMIT ?
-    ) ORDER BY created_at ASC,id ASC`).all(workspaceId, workspaceId, conversationId, bounded);
+    ) ORDER BY created_at ASC,id ASC`).all(workspaceId, workspaceId, conversationId, bounded2);
     return rows.map(mapRun);
   }
   chatThreads(workspaceId, filter = {}) {
@@ -21484,6 +21707,23 @@ var RunRepository = class {
   }
 };
 
+// src/host/modules/issue/attention.ts
+var ATTENTION_GROUPS = ["needs_you", "active", "other", "closed"];
+var ATTENTION_SQL = `CASE
+  WHEN i.status NOT IN ('done','cancelled') AND (
+    i.status IN ('in_review','blocked')
+    OR EXISTS (SELECT 1 FROM issue_relations rel JOIN issues blocker ON blocker.id=rel.source_issue_id
+      WHERE rel.target_issue_id=i.id AND rel.type='blocked_by' AND blocker.status NOT IN ('done','cancelled'))
+    OR (SELECT latest.status FROM runs latest WHERE latest.workspace_id=i.workspace_id AND latest.issue_id=i.id
+      AND NOT (latest.status='cancelled' AND latest.started_at IS NULL)
+      ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1)='failed'
+  ) THEN 0
+  WHEN EXISTS (SELECT 1 FROM runs act WHERE act.workspace_id=i.workspace_id AND act.issue_id=i.id
+    AND act.status IN ('queued','dispatched','running')) THEN 1
+  WHEN i.status IN ('done','cancelled') THEN 3
+  ELSE 2
+END`;
+
 // src/host/modules/issue/repository.ts
 function mapIssue(row) {
   return {
@@ -21548,13 +21788,38 @@ var IssueRepository = class {
     const latest = /* @__PURE__ */ new Map();
     if (!issueIds.length) return latest;
     const placeholders = issueIds.map(() => "?").join(",");
-    const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND issue_id IN (${placeholders}) ORDER BY created_at DESC,id DESC`).all(workspaceId, ...issueIds);
+    const rows = this.db.prepare(`SELECT * FROM runs WHERE workspace_id=? AND issue_id IN (${placeholders})
+      AND COALESCE(failure_reason,'')<>'source_run_failed' ORDER BY created_at DESC,id DESC`).all(workspaceId, ...issueIds);
+    const chosen = /* @__PURE__ */ new Map();
     for (const row of rows) {
-      if (!row.issue_id || latest.has(row.issue_id)) continue;
+      if (!row.issue_id) continue;
+      const current = chosen.get(row.issue_id);
+      if (!current || current.status === "queued" && (row.status === "running" || row.status === "dispatched")) chosen.set(row.issue_id, row);
+    }
+    const running = [...chosen.values()].filter((row) => row.status === "running" || row.status === "dispatched").map((row) => row.id);
+    const activities = runActivities(this.db, running);
+    const totals = runChangeTotals(this.db, [...chosen.values()].map((row) => row.id));
+    for (const [issueId, row] of chosen) {
       const run = mapRun(row);
-      latest.set(row.issue_id, { id: run.id, status: run.status, createdAt: run.createdAt, updatedAt: run.updatedAt });
+      const activity = activities.get(run.id);
+      const changes = totals.get(run.id);
+      latest.set(issueId, {
+        id: run.id,
+        status: run.status,
+        createdAt: run.createdAt,
+        updatedAt: run.updatedAt,
+        startedAt: run.startedAt,
+        ...activity ? { activity } : {},
+        ...changes ? { changes } : {}
+      });
     }
     return latest;
+  }
+  groupSizes(clause, values) {
+    const sizes = { needs_you: 0, active: 0, other: 0, closed: 0 };
+    const rows = this.db.prepare(`SELECT attention, count(*) AS count FROM (SELECT ${ATTENTION_SQL} AS attention FROM issues i WHERE ${clause}) GROUP BY attention`).all(...values);
+    for (const row of rows) sizes[ATTENTION_GROUPS[row.attention]] = row.count;
+    return sizes;
   }
   list(workspaceId, filter = {}) {
     const where = ["i.workspace_id = ?"];
@@ -21609,21 +21874,28 @@ var IssueRepository = class {
     const totalRow = this.db.prepare(`SELECT count(*) AS count FROM issues i WHERE ${clause}`).get(...values);
     const limit = Math.max(1, Math.min(200, Math.trunc(filter.limit ?? 100)));
     const offset = Math.max(0, Math.trunc(filter.cursor ?? 0));
-    const rows = this.db.prepare(`SELECT i.* FROM issues i WHERE ${clause} ORDER BY i.updated_at DESC, i.id DESC LIMIT ? OFFSET ?`).all(...values, limit, offset);
+    const byAttention = filter.sort === "attention";
+    const exact = filter.query?.trim() ?? "";
+    const order = [...exact ? ["(i.identifier = ? COLLATE NOCASE) DESC"] : [], ...byAttention ? ["attention ASC"] : [], "i.updated_at DESC", "i.id DESC"];
+    const rows = this.db.prepare(`SELECT i.*${byAttention ? `, ${ATTENTION_SQL} AS attention` : ""} FROM issues i WHERE ${clause} ORDER BY ${order.join(", ")} LIMIT ? OFFSET ?`).all(...values, ...exact ? [exact] : [], limit, offset);
     const latest = this.latestRuns(workspaceId, rows.map((row) => row.id));
     return {
-      items: rows.map((row) => this.withDetails(mapIssue(row), latest.get(row.id) ?? null)),
+      items: rows.map((row) => ({
+        ...this.withDetails(mapIssue(row), latest.get(row.id) ?? null),
+        ...row.attention === void 0 ? {} : { attentionGroup: ATTENTION_GROUPS[row.attention] }
+      })),
       total: totalRow.count,
-      nextCursor: offset + rows.length < totalRow.count ? offset + rows.length : null
+      nextCursor: offset + rows.length < totalRow.count ? offset + rows.length : null,
+      ...byAttention ? { groups: this.groupSizes(clause, values) } : {}
     };
   }
 };
 
 // src/host/modules/issue/service.ts
 function ownedPath(root, candidate) {
-  const base2 = path5.resolve(root);
-  const target = path5.resolve(base2, candidate);
-  return target !== base2 && target.startsWith(`${base2}${path5.sep}`) ? target : null;
+  const base2 = path7.resolve(root);
+  const target = path7.resolve(base2, candidate);
+  return target !== base2 && target.startsWith(`${base2}${path7.sep}`) ? target : null;
 }
 var IssueService = class {
   host;
@@ -21771,12 +22043,12 @@ ${issue2.description ?? ""}`
     if (!current) throw new DomainError("issue_not_found", "Issue not found");
     if (current.revision !== input2.expectedRevision) throw new RevisionConflictError(id, input2.expectedRevision, current.revision);
     this.validateReferences(workspaceId, input2, id);
-    const fields = [];
+    const fields2 = [];
     const values = [];
     const changes = {};
     const set2 = (key, column, value) => {
       if (value === void 0) return;
-      fields.push(`${column}=?`);
+      fields2.push(`${column}=?`);
       values.push(value);
       changes[key] = { from: current[key], to: value };
     };
@@ -21800,8 +22072,8 @@ ${issue2.description ?? ""}`
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const nextRevision = current.revision + 1;
     let result;
-    if (fields.length > 0) {
-      result = db.prepare(`UPDATE issues SET ${fields.join(",")},revision=?,updated_at=?
+    if (fields2.length > 0) {
+      result = db.prepare(`UPDATE issues SET ${fields2.join(",")},revision=?,updated_at=?
           WHERE id=? AND workspace_id=? AND revision=?`).run(...values, nextRevision, now, id, workspaceId, current.revision);
     } else {
       result = db.prepare("UPDATE issues SET revision=?,updated_at=? WHERE id=? AND workspace_id=? AND revision=?").run(nextRevision, now, id, workspaceId, current.revision);
@@ -21908,6 +22180,28 @@ ${issue2.description ?? ""}`
       failed: results.filter((item) => !item.ok).length
     };
   }
+  /**
+   * Wakes the agent the issue is assigned to with a member's comment. Returns why it could not, so the
+   * comment itself is always kept. Null when the assignee is not an agent.
+   */
+  dispatchCommentWake(workspaceId, issueId, commentId, prompt, authorization = {}) {
+    const issue2 = this.repository().byId(workspaceId, issueId);
+    if (!issue2) throw new DomainError("issue_not_found", "Issue not found");
+    if (issue2.assigneeType !== "agent" || !issue2.assigneeId) return null;
+    return {
+      agentId: issue2.assigneeId,
+      outcome: this.hooks.dispatch?.({
+        workspaceId,
+        issueId,
+        assigneeType: "agent",
+        assigneeId: issue2.assigneeId,
+        triggerType: "comment_wake",
+        triggerId: commentId,
+        prompt,
+        ...authorization
+      }) ?? { status: "unavailable", reason: "dispatcher_unavailable" }
+    };
+  }
   dispatchMention(workspaceId, issueId, agentId, commentId, prompt) {
     const issue2 = this.repository().byId(workspaceId, issueId);
     if (!issue2) throw new DomainError("issue_not_found", "Issue not found");
@@ -21984,7 +22278,7 @@ ${issue2.description ?? ""}`
       for (const workdir of workdirs) {
         if (workdir.mode !== "worktree") continue;
         try {
-          const target = ownedPath(path5.join(stateDir, "worktrees"), workdir.actualPath);
+          const target = ownedPath(path7.join(stateDir, "worktrees"), workdir.actualPath);
           if (target) rmSync(target, { recursive: true, force: true });
         } catch (cause) {
           console.warn(`[multica] issue.delete worktree cleanup failed: ${cause instanceof Error ? cause.message : String(cause)}`);
@@ -22024,7 +22318,8 @@ function createIssueActions(service) {
         view: external_exports.enum(["all", "my-work", "working", "subscribed"]).default("all"),
         memberId: idSchema.optional(),
         limit: external_exports.number().int().min(1).max(200).default(100),
-        cursor: external_exports.number().int().nonnegative().default(0)
+        cursor: external_exports.number().int().nonnegative().default(0),
+        sort: external_exports.enum(["updated", "attention"]).optional()
       }).strict(),
       workspaceRequired: true,
       handle: (payload, context) => service.list(context.workspaceId, payload)
@@ -22085,8 +22380,8 @@ function createIssueActions(service) {
 
 // src/host/modules/issue/catalog-service.ts
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { realpathSync as realpathSync3, statSync as statSync3 } from "node:fs";
-import path6 from "node:path";
+import { realpathSync as realpathSync5, statSync as statSync3 } from "node:fs";
+import path8 from "node:path";
 var CatalogService = class {
   host;
   constructor(host) {
@@ -22107,8 +22402,8 @@ var CatalogService = class {
     this.assertWorkspace(input2.workspaceId);
     let localRoot = null;
     if (input2.localRoot?.trim()) {
-      localRoot = path6.resolve(input2.localRoot.trim());
-      if (!statSync3(realpathSync3(localRoot), { throwIfNoEntry: true }).isDirectory()) throw new DomainError("invalid_project_root", "Project root must be a directory");
+      localRoot = path8.resolve(input2.localRoot.trim());
+      if (!statSync3(realpathSync5(localRoot), { throwIfNoEntry: true }).isDirectory()) throw new DomainError("invalid_project_root", "Project root must be a directory");
     }
     return this.host.write((db) => withIdempotency(db, { workspaceId: input2.workspaceId, requestId: input2.requestId, action: "project.create" }, () => {
       const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -22189,6 +22484,20 @@ var CommentService = class {
   addInTransaction(workspaceId, input2) {
     return this.addWithDb(this.host.db, workspaceId, input2);
   }
+  /** Wakes the assignee for an already saved comment, after the user granted the permission it needed. */
+  wake(workspaceId, input2) {
+    return this.host.write((db) => withIdempotency(db, { workspaceId, requestId: input2.requestId, action: "issue.wake" }, () => {
+      const comment = db.prepare(`SELECT content FROM comments WHERE id=? AND workspace_id=? AND issue_id=? AND author_type='member' AND deleted=0`).get(input2.commentId, workspaceId, input2.issueId);
+      if (!comment) throw new DomainError("comment_not_found", "Comment not found on this issue");
+      const started = db.prepare("SELECT id FROM runs WHERE workspace_id=? AND issue_id=? AND trigger_id=? ORDER BY created_at,id LIMIT 1").get(workspaceId, input2.issueId, input2.commentId);
+      if (started) return { status: "coalesced", runId: started.id, reason: "already_woken" };
+      const woken = this.issues.dispatchCommentWake(workspaceId, input2.issueId, input2.commentId, comment.content, {
+        authorized: input2.authorized,
+        inPlaceAuthorized: input2.inPlaceAuthorized
+      });
+      return woken?.outcome ?? { status: "blocked", reason: "assignee_mismatch" };
+    }));
+  }
   addWithDb(db, workspaceId, input2) {
     if (!input2.content.trim()) throw new DomainError("empty_comment", "Comment content is required");
     if (input2.content.length > 65536) throw new DomainError("comment_too_large", "Comment exceeds 65,536 characters");
@@ -22238,6 +22547,10 @@ var CommentService = class {
             outcome: this.issues.dispatchMention(workspaceId, input2.issueId, mention.id, id, input2.content)
           });
         }
+      }
+      if (input2.wakeAssignee && authorType === "member" && !mentions.some((mention) => mention.type === "agent")) {
+        const woken = this.issues.dispatchCommentWake(workspaceId, input2.issueId, id, input2.content);
+        if (woken) runOutcomes.push(woken);
       }
       appendOutbox(db, {
         workspaceId,
@@ -22300,19 +22613,19 @@ var CommentService = class {
 
 // src/host/modules/issue/attachment-service.ts
 import { randomUUID as randomUUID6, createHash } from "node:crypto";
-import { mkdirSync as mkdirSync4, readFileSync as readFileSync2, realpathSync as realpathSync4, renameSync, rmSync as rmSync2, statSync as statSync4, writeFileSync } from "node:fs";
-import path7 from "node:path";
+import { mkdirSync as mkdirSync4, readFileSync as readFileSync3, realpathSync as realpathSync6, renameSync, rmSync as rmSync2, statSync as statSync4, writeFileSync } from "node:fs";
+import path9 from "node:path";
 var MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 var AttachmentService = class {
   host;
   stateDir;
   constructor(host, stateDir) {
     this.host = host;
-    this.stateDir = realpathSync4(stateDir);
+    this.stateDir = realpathSync6(stateDir);
   }
   async create(input2) {
     const filename = input2.filename.trim();
-    if (!filename || path7.basename(filename) !== filename || filename === "." || filename === "..") {
+    if (!filename || path9.basename(filename) !== filename || filename === "." || filename === "..") {
       throw new DomainError("invalid_attachment_name", "Attachment filename must not contain a path");
     }
     if (!input2.contentType.trim() || /[\r\n]/.test(input2.contentType)) throw new DomainError("invalid_content_type", "Invalid content type");
@@ -22322,10 +22635,10 @@ var AttachmentService = class {
     if (!owner) throw new DomainError("attachment_owner_not_found", "Attachment owner is not in this workspace");
     const sha256 = createHash("sha256").update(input2.bytes).digest("hex");
     const relativePath = `attachments/${sha256}`;
-    const root = path7.join(this.stateDir, "attachments");
+    const root = path9.join(this.stateDir, "attachments");
     mkdirSync4(root, { recursive: true, mode: 448 });
-    const target = path7.join(root, sha256);
-    const temporary = path7.join(root, `.${randomUUID6()}.tmp`);
+    const target = path9.join(root, sha256);
+    const temporary = path9.join(root, `.${randomUUID6()}.tmp`);
     try {
       writeFileSync(temporary, input2.bytes, { mode: 384 });
       renameSync(temporary, target);
@@ -22354,15 +22667,46 @@ var AttachmentService = class {
   read(workspaceId, id) {
     const metadata = this.getMetadata(workspaceId, id);
     if (!metadata) throw new DomainError("attachment_not_found", "Attachment not found");
-    const target = realpathSync4(path7.join(this.stateDir, metadata.relativePath));
-    const root = `${this.stateDir}${path7.sep}`;
+    const target = realpathSync6(path9.join(this.stateDir, metadata.relativePath));
+    const root = `${this.stateDir}${path9.sep}`;
     if (!target.startsWith(root)) throw new DomainError("forbidden", "Attachment path escapes the state directory");
     if (statSync4(target).size !== metadata.sizeBytes || statSync4(target).size > MAX_ATTACHMENT_BYTES) {
       throw new DomainError("attachment_invalid", "Attachment size does not match its metadata");
     }
-    return { metadata, bytes: readFileSync2(target) };
+    return { metadata, bytes: readFileSync3(target) };
   }
 };
+
+// src/shared/contracts/actions.ts
+var workdirPolicySchema = external_exports.enum(["reuse", "new"]);
+var runListInput = external_exports.object({ issueId: idSchema.optional(), status: external_exports.enum(RUN_STATUSES).optional(), active: external_exports.boolean().optional(), agentId: idSchema.optional(), runtimeId: idSchema.optional(), limit: external_exports.number().int().min(1).max(200).default(100) }).strict();
+var runGetInput = external_exports.object({ id: idSchema }).strict();
+var runEventsInput = external_exports.object({ runId: idSchema, afterSequence: external_exports.number().int().nonnegative().default(0), limit: external_exports.number().int().min(1).max(1e3).default(500) }).strict();
+var runDispatchInput = external_exports.object({ issueId: idSchema, assigneeType: external_exports.enum(["agent", "squad"]), assigneeId: idSchema, prompt: external_exports.string().min(1).max(65536).optional(), workdir: workdirPolicySchema.optional(), authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict();
+var runCancelInput = external_exports.object({ id: idSchema, queuedOnly: external_exports.boolean().optional() }).strict();
+var runRetryInput = external_exports.object({ id: idSchema, fresh: external_exports.boolean().default(false), workdir: workdirPolicySchema.optional(), authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict();
+var runSteerInput = external_exports.object({ id: idSchema, guidance: external_exports.string().min(1).max(65536), mode: external_exports.enum(["steer", "queue"]).optional(), authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict();
+var runChangesInput = external_exports.object({ runId: idSchema }).strict();
+var runChangesFileInput = external_exports.object({ runId: idSchema, path: external_exports.string().min(1).max(4096) }).strict();
+var reviewNoteSchema = external_exports.object({
+  path: external_exports.string().min(1).max(4096),
+  line: external_exports.number().int().positive(),
+  side: external_exports.enum(["old", "new"]),
+  quote: external_exports.string().max(500),
+  body: external_exports.string().trim().min(1).max(4e3)
+}).strict();
+var REVIEW_TEXT_LIMIT = 48e3;
+var requestChangesInput = external_exports.object({
+  issueId: idSchema,
+  sourceRunId: idSchema,
+  feedback: external_exports.string().max(16e3).default(""),
+  notes: external_exports.array(reviewNoteSchema).max(100).default([]),
+  authorized: external_exports.boolean().optional(),
+  inPlaceAuthorized: external_exports.boolean().optional()
+}).strict().refine((value) => value.feedback.trim().length > 0 || value.notes.length > 0, { message: "Feedback or at least one line note is required", path: ["feedback"] }).refine((value) => value.feedback.length + value.notes.reduce((sum, note) => sum + note.path.length + note.quote.length + note.body.length, 0) <= REVIEW_TEXT_LIMIT, { message: "The review is too long", path: ["notes"] });
+var issueWakeInput = external_exports.object({ issueId: idSchema, commentId: idSchema, authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict();
+var workdirListInput = external_exports.object({}).strict();
+var workdirRemoveInput = external_exports.object({ path: external_exports.string().min(1).max(4096), confirm: external_exports.literal(true), discardChanges: external_exports.boolean().optional() }).strict();
 
 // src/host/modules/issue/discussion-actions.ts
 function createDiscussionActions(comments, attachments) {
@@ -22372,10 +22716,16 @@ function createDiscussionActions(comments, attachments) {
         issueId: idSchema,
         content: external_exports.string().min(1).max(65536),
         parentId: idSchema.nullable().optional(),
-        mentions: external_exports.array(external_exports.object({ type: external_exports.enum(["member", "agent"]), id: idSchema }).strict()).max(20).optional()
+        mentions: external_exports.array(external_exports.object({ type: external_exports.enum(["member", "agent"]), id: idSchema }).strict()).max(20).optional(),
+        wakeAssignee: external_exports.boolean().optional()
       }).strict(),
       workspaceRequired: true,
       handle: (payload, context) => comments.add(context.workspaceId, { ...payload, requestId: context.requestId })
+    },
+    "issue.wake": {
+      input: issueWakeInput,
+      workspaceRequired: true,
+      handle: (payload, context) => comments.wake(context.workspaceId, { ...payload, requestId: context.requestId })
     },
     "issue.comments": {
       input: external_exports.object({ issueId: idSchema }).strict(),
@@ -22977,7 +23327,8 @@ function createInboxActions(inbox, workspaces, triage) {
 }
 
 // src/host/modules/run/service.ts
-import { randomUUID as randomUUID8 } from "node:crypto";
+import { randomUUID as randomUUID10 } from "node:crypto";
+import { existsSync as existsSync4 } from "node:fs";
 
 // src/host/secrets.ts
 import { credentialKey } from "@deepseek-ai/dsh-credentials";
@@ -23100,29 +23451,29 @@ function boundProviderEvent(event, maxBytes = 262144) {
   if (!Number.isInteger(maxBytes) || maxBytes < 64) throw new Error("Provider event byte budget must be an integer >= 64");
   const originalBytes = jsonBytes(event);
   if (originalBytes <= maxBytes) return { event, truncated: false, omittedBytes: 0 };
-  let bounded = JSON.parse(JSON.stringify(event));
-  for (let pass = 0; pass < 100 && jsonBytes(bounded) > maxBytes; pass += 1) {
-    const locations = stringLocations(bounded).sort((a, b) => jsonBytes(b.value) - jsonBytes(a.value));
+  let bounded2 = JSON.parse(JSON.stringify(event));
+  for (let pass = 0; pass < 100 && jsonBytes(bounded2) > maxBytes; pass += 1) {
+    const locations = stringLocations(bounded2).sort((a, b) => jsonBytes(b.value) - jsonBytes(a.value));
     const target = locations[0];
     if (!target) break;
     const current = target.value;
-    const excess = jsonBytes(bounded) - maxBytes;
+    const excess = jsonBytes(bounded2) - maxBytes;
     const next = shrinkString(current, Math.max(0, jsonBytes(current) - excess - 8));
     if (next === current) break;
     target.replace(next);
   }
-  if (jsonBytes(bounded) > maxBytes) {
-    bounded = {
+  if (jsonBytes(bounded2) > maxBytes) {
+    bounded2 = {
       type: "unknown",
       providerType: "oversized-event",
       raw: { originalType: event.type, diagnostic: `Provider event exceeded ${maxBytes} bytes` }
     };
   }
-  if (jsonBytes(bounded) > maxBytes) throw new Error("Provider event identity exceeds the byte budget");
+  if (jsonBytes(bounded2) > maxBytes) throw new Error("Provider event identity exceeds the byte budget");
   return {
-    event: bounded,
+    event: bounded2,
     truncated: true,
-    omittedBytes: Math.max(1, originalBytes - jsonBytes(bounded))
+    omittedBytes: Math.max(1, originalBytes - jsonBytes(bounded2))
   };
 }
 function normalizeProviderEvent(input2, options = {}) {
@@ -23131,10 +23482,260 @@ function normalizeProviderEvent(input2, options = {}) {
   return boundProviderEvent(redacted, options.maxBytes);
 }
 
+// src/host/modules/run/workdir-resolution.ts
+function resolveWorkdirMode(host, workspaceId, agent, directory, conversationId) {
+  if (!agent.workdir_auto) return { mode: agent.workdir_mode };
+  if (conversationId) {
+    const first = host.db.prepare(`SELECT rw.mode FROM run_workdirs rw
+      JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+      WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=?
+      ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`).get(workspaceId, conversationId);
+    if (first) return { mode: first.mode };
+  }
+  return detectWorkdirMode(directory);
+}
+
+// src/host/modules/run/issue-status.ts
+import { randomUUID as randomUUID8 } from "node:crypto";
+function updateIssueStatus(deps, workspaceId, issueId, target, runId, actorId, now) {
+  const issue2 = deps.issues.repository().byId(workspaceId, issueId);
+  if (!issue2) return;
+  if (target === "in_progress") {
+    if (issue2.status !== "todo" && issue2.status !== "backlog") return;
+  } else {
+    if (issue2.status !== "in_progress") return;
+    if (deps.repository().activeForIssue(workspaceId, issueId, runId).length > 0) return;
+  }
+  const next = issue2.revision + 1;
+  const result = deps.host.db.prepare("UPDATE issues SET status=?,revision=?,updated_at=? WHERE id=? AND revision=?").run(target, next, now, issueId, issue2.revision);
+  if (result.changes !== 1) throw new RevisionConflictError(issueId, issue2.revision, null);
+  deps.host.db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
+    VALUES (?,?,?,'agent',?,'issue.status_changed',?,?)`).run(randomUUID8(), workspaceId, issueId, actorId, JSON.stringify({ status: target, runId }), now);
+  appendOutbox(deps.host.db, { workspaceId, type: "issue.updated", entityId: issueId, entityVersion: next, occurredAt: now, payload: { status: target, runId } });
+}
+function reopenFromReview(deps, workspaceId, issueId, runId, memberId, now) {
+  const issue2 = deps.issues.repository().byId(workspaceId, issueId);
+  if (!issue2 || issue2.status !== "in_review") return;
+  const next = issue2.revision + 1;
+  const result = deps.host.db.prepare(`UPDATE issues SET status='in_progress',revision=?,updated_at=? WHERE id=? AND revision=?`).run(next, now, issue2.id, issue2.revision);
+  if (result.changes !== 1) throw new RevisionConflictError(issueId, issue2.revision, null);
+  deps.host.db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
+    VALUES (?,?,?,'member',?,'issue.status_changed',?,?)`).run(randomUUID8(), workspaceId, issueId, memberId, JSON.stringify({ status: "in_progress", runId }), now);
+  appendOutbox(deps.host.db, { workspaceId, type: "issue.updated", entityId: issueId, entityVersion: next, occurredAt: now, payload: { status: "in_progress", runId } });
+}
+
+// src/host/modules/run/prompts.ts
+var FEEDBACK_LIMIT = 8e3;
+var DESCRIPTION_LIMIT = 4e3;
+function bounded(value, limit) {
+  return value.length > limit ? `${value.slice(0, limit)}
+[truncated]` : value;
+}
+function taskHeader(issue2) {
+  const description = issue2.description?.trim();
+  return `Task ${issue2.identifier}: ${issue2.title}${description ? `
+
+${bounded(description, DESCRIPTION_LIMIT)}` : ""}`;
+}
+function noteBlock(note, index) {
+  const side = note.side === "old" ? " (removed line)" : "";
+  return `${index + 1}. ${note.path}:${note.line}${side}
+> ${note.quote}
+${note.body.trim()}`;
+}
+function reviewComment(feedback, notes) {
+  return [
+    ...feedback.trim() ? [feedback.trim()] : [],
+    ...notes.length ? [`Line notes:
+
+${notes.map(noteBlock).join("\n\n")}`] : []
+  ].join("\n\n");
+}
+function reviewPrompt(issue2, feedback, notes) {
+  return `${taskHeader(issue2)}
+
+The previous delivery was reviewed and changes are requested. Continue from the current state of the working directory.
+
+${reviewComment(feedback, notes)}`;
+}
+function humanFeedbackSinceDelivery(db, workspaceId, issueId) {
+  const last = db.prepare(`SELECT max(completed_at) AS at FROM runs WHERE workspace_id=? AND issue_id=? AND status='completed'`).get(workspaceId, issueId);
+  if (!last.at) return "";
+  const comments = db.prepare(`SELECT content FROM comments WHERE workspace_id=? AND issue_id=? AND author_type='member' AND deleted=0 AND created_at>?
+    ORDER BY created_at DESC,id DESC`).all(workspaceId, issueId, last.at);
+  const kept = [];
+  let length = 0;
+  for (const { content } of comments) {
+    const text = content.trim();
+    if (kept.length && length + text.length > FEEDBACK_LIMIT) break;
+    kept.unshift(bounded(text, FEEDBACK_LIMIT));
+    length += text.length;
+  }
+  if (!kept.length) return "";
+  const omitted = comments.length - kept.length;
+  return `Comments since the last delivery${omitted ? ` (${omitted} older omitted)` : ""}:
+
+${kept.map((text) => `- ${text}`).join("\n\n")}`;
+}
+
+// src/host/modules/run/workdir-sharing.ts
+function sharedWorkdirScope(run) {
+  if (run.triggerType === "chat" && run.triggerId) return { where: `trigger_type='chat' AND trigger_id=?`, values: [run.triggerId] };
+  if (run.issueId && run.workdirMode === "worktree" && run.workdirPolicy !== "new") {
+    return { where: `issue_id=? AND agent_id=? AND workdir_mode='worktree'`, values: [run.issueId, run.agentId] };
+  }
+  return null;
+}
+function unconfirmedRunIds(db, run) {
+  const scope = sharedWorkdirScope(run);
+  if (!scope) return [];
+  const rows = db.prepare(`SELECT id FROM runs WHERE workspace_id=? AND ${scope.where} AND id<>? AND process_cleanup_confirmed=0 ORDER BY created_at ASC,id ASC`).all(run.workspaceId, ...scope.values, run.id);
+  if (!rows.length || run.triggerType === "chat" || !run.issueId) return rows.map((row) => row.id);
+  const target = pinnedWorkdir(db, run) ?? listLineage(db, { ...run, issueId: run.issueId })[0];
+  if (!target) return [];
+  const uses = db.prepare("SELECT 1 FROM run_workdirs WHERE workspace_id=? AND run_id=? AND actual_path=?");
+  return rows.map((row) => row.id).filter((id) => Boolean(uses.get(run.workspaceId, id, target.actualPath)));
+}
+function workdirBusyReason(db, run) {
+  const scope = sharedWorkdirScope(run);
+  if (!scope) return null;
+  const active = db.prepare(`SELECT 1 FROM runs WHERE workspace_id=? AND ${scope.where} AND id<>? AND status IN ('dispatched','running') LIMIT 1`).get(run.workspaceId, ...scope.values, run.id);
+  if (active) return "workdir_busy";
+  return unconfirmedRunIds(db, run).length ? "cleanup_unconfirmed" : null;
+}
+
+// src/host/modules/run/settlement.ts
+import { randomUUID as randomUUID9 } from "node:crypto";
+
+// src/host/modules/run/follow-up.ts
+function retargetFollowUps(db, workspaceId, sourceId, retryId) {
+  db.prepare(`UPDATE runs SET retry_of=?,revision=revision+1 WHERE workspace_id=? AND retry_of=? AND id<>? AND trigger_type='follow_up' AND status='queued'`).run(retryId, workspaceId, sourceId, retryId);
+}
+function cancelFollowUps(db, workspaceId, sourceId, now) {
+  const queued = db.prepare(`SELECT id,revision FROM runs WHERE workspace_id=? AND retry_of=? AND trigger_type='follow_up' AND status='queued'`).all(workspaceId, sourceId);
+  for (const run of queued) {
+    db.prepare(`UPDATE runs SET status='cancelled',failure_reason='source_run_failed',completed_at=?,updated_at=?,revision=revision+1 WHERE id=?`).run(now, now, run.id);
+    appendOutbox(db, { workspaceId, type: "run.status", entityId: run.id, entityVersion: run.revision + 1, occurredAt: now, payload: { from: "queued", to: "cancelled", reason: "source_run_failed" } });
+    cancelFollowUps(db, workspaceId, run.id, now);
+  }
+}
+
 // src/host/modules/run/retry-policy.ts
 var TRANSIENT_FAILURES = /* @__PURE__ */ new Set(["provider_network", "provider_timeout", "runtime_unavailable", "runtime_recovery"]);
 function automaticRetryEligible(input2) {
   return input2.status === "failed" && input2.retryable === true && input2.automaticRetry !== false && TRANSIENT_FAILURES.has(input2.failureReason ?? "") && input2.attempt < 2 && input2.processCleanupConfirmed !== false && input2.workdirMode === "worktree";
+}
+
+// src/host/modules/run/settlement.ts
+function withdrawnAfterDelivery(deps, run) {
+  if (run.triggerType !== "follow_up" || run.startedAt || !run.retryOf) return false;
+  return deps.repository().get(run.workspaceId, run.retryOf)?.status === "completed";
+}
+async function settleRun(deps, workspaceId, id, result) {
+  const initial = deps.repository().get(workspaceId, id);
+  if (!initial) throw new DomainError("run_not_found", "Run not found");
+  if (isTerminalRunStatus(initial.status)) return { run: initial, unchanged: true };
+  const output3 = result.output ?? "";
+  let status = result.status;
+  let error62 = result.error ?? null;
+  let failureReason = result.failureReason ?? null;
+  if (status === "completed" && !output3.trim()) {
+    status = "failed";
+    error62 = "Agent exited without a final response";
+    failureReason = "empty_or_unparseable_output";
+  }
+  const shouldRetry = initial.triggerType === "chat" ? false : automaticRetryEligible({
+    status,
+    retryable: result.retryable,
+    automaticRetry: result.automaticRetry,
+    failureReason,
+    attempt: initial.attempt,
+    processCleanupConfirmed: result.processCleanupConfirmed,
+    workdirMode: initial.workdirMode
+  });
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const finalized = await deps.host.write((db) => {
+    const current = deps.repository().get(workspaceId, id);
+    if (!current || isTerminalRunStatus(current.status) || result.onlyIfQueued && current.status !== "queued") return null;
+    const next = current.revision + 1;
+    const update = db.prepare(`UPDATE runs SET status=?,output=?,error=?,failure_reason=?,provider_session_id=COALESCE(?,provider_session_id),
+      continuity=COALESCE(?,continuity),usage_json=?,process_cleanup_confirmed=COALESCE(?,process_cleanup_confirmed),
+      effective_model=COALESCE(?,effective_model),effective_reasoning_effort=COALESCE(?,effective_reasoning_effort),
+      revision=?,updated_at=?,completed_at=?,lease=NULL
+      WHERE id=? AND workspace_id=? AND revision=? AND status NOT IN ('completed','failed','cancelled')`).run(
+      status,
+      output3,
+      error62,
+      failureReason,
+      result.sessionId ?? null,
+      result.continuity ?? null,
+      JSON.stringify(result.usage ?? {}),
+      result.processCleanupConfirmed === void 0 ? null : result.processCleanupConfirmed ? 1 : 0,
+      result.effectiveModel ?? null,
+      result.effectiveReasoningEffort ?? null,
+      next,
+      now,
+      now,
+      id,
+      workspaceId,
+      current.revision
+    );
+    if (update.changes !== 1) return null;
+    appendOutbox(db, { workspaceId, type: "run.completed", entityId: id, entityVersion: next, occurredAt: now, payload: { status, failureReason } });
+    if (result.continuity === "fresh-fallback" && initial.issueId) {
+      db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
+        VALUES (?,?,?,'agent',?,'run.continuity_fallback',?,?)`).run(
+        randomUUID9(),
+        workspaceId,
+        initial.issueId,
+        initial.agentId,
+        JSON.stringify({ runId: id, reason: "resume_rejected", continuity: "fresh-fallback" }),
+        now
+      );
+      appendOutbox(db, {
+        workspaceId,
+        type: "run.continuity",
+        entityId: id,
+        entityVersion: next,
+        occurredAt: now,
+        payload: { continuity: "fresh-fallback", reason: "resume_rejected" }
+      });
+    }
+    if (status !== "completed" && !shouldRetry) cancelFollowUps(db, workspaceId, id, now);
+    if (status === "completed") {
+      if (initial.issueId) {
+        deps.comments.addInTransaction(workspaceId, {
+          issueId: initial.issueId,
+          content: output3,
+          authorType: "agent",
+          authorId: initial.agentId,
+          sourceRunId: id,
+          requestId: `run-result-${id}`
+        });
+        updateIssueStatus(deps, workspaceId, initial.issueId, "in_review", id, initial.agentId, now);
+      }
+    } else if (status === "failed") {
+      if (!shouldRetry && initial.issueId) {
+        deps.inbox.notifyRunFailure({
+          workspaceId,
+          issueId: initial.issueId,
+          runId: id,
+          agentId: initial.agentId,
+          title: deps.issues.repository().byId(workspaceId, initial.issueId)?.title ?? "Agent run",
+          error: error62 ?? "Agent run failed"
+        });
+        updateIssueStatus(deps, workspaceId, initial.issueId, "todo", id, initial.agentId, now);
+      }
+    } else if (status === "cancelled" && initial.issueId) {
+      updateIssueStatus(deps, workspaceId, initial.issueId, withdrawnAfterDelivery(deps, initial) ? "in_review" : "todo", id, initial.agentId, now);
+    }
+    const finalizedRun = deps.repository().get(workspaceId, id);
+    const retryRun = shouldRetry ? deps.insertRetry(finalizedRun, now) : null;
+    if (retryRun) retargetFollowUps(db, workspaceId, id, retryRun.id);
+    return { run: finalizedRun, retryRun };
+  });
+  if (!finalized) return { run: deps.repository().get(workspaceId, id), unchanged: true };
+  return { run: finalized.run, unchanged: false, retryRun: finalized.retryRun };
 }
 
 // src/host/modules/run/service.ts
@@ -23152,7 +23753,12 @@ var RunService = class {
     return this.repository().get(workspaceId, id);
   }
   list(workspaceId, filter = {}) {
-    return this.repository().list(workspaceId, filter);
+    return this.repository().list(workspaceId, filter).map((run) => run.status === "queued" ? { ...run, queueReason: this.queueReason(run) } : run);
+  }
+  queueReason(run) {
+    const parent = run.retryOf ? this.get(run.workspaceId, run.retryOf) : null;
+    if (parent && !isTerminalRunStatus(parent.status)) return "waiting_previous";
+    return workdirBusyReason(this.host.db, run);
   }
   events(workspaceId, runId, afterSequence = 0, limit = 500) {
     if (!this.get(workspaceId, runId)) throw new DomainError("run_not_found", "Run not found");
@@ -23187,7 +23793,7 @@ var RunService = class {
     if (firstTurn && (firstTurn.agent_id !== agent.id || firstTurn.runtime_id !== agent.runtime_id)) {
       return auditBlocked("conversation_target_mismatch", workdirPath);
     }
-    const resolution = this.resolveWorkdirMode(workspaceId, agent, workdirPath, input2.conversationId);
+    const resolution = resolveWorkdirMode(this.host, workspaceId, agent, workdirPath, input2.conversationId);
     if ("blocked" in resolution) return auditBlocked(resolution.blocked, workdirPath);
     const workdirMode = resolution.mode;
     auditedMode = workdirMode;
@@ -23249,7 +23855,8 @@ var RunService = class {
     return withTransaction(this.host.db, () => this.dispatchNow(input2));
   }
   dispatchNow(input2) {
-    if (input2.issueId && input2.triggerType === "manual") {
+    const wake = input2.triggerType === "comment_wake";
+    if (input2.issueId && (input2.triggerType === "manual" || wake)) {
       const issue3 = this.options.issues.repository().get(input2.workspaceId, input2.issueId);
       if (!issue3) return { status: "blocked", reason: "issue_not_found" };
       if (issue3.assigneeType !== input2.assigneeType || issue3.assigneeId !== input2.assigneeId) return { status: "blocked", reason: "assignee_mismatch" };
@@ -23269,7 +23876,7 @@ var RunService = class {
       WHERE id=? AND workspace_id=? AND archived_at IS NULL`).get(agentId, input2.workspaceId);
     if (!agent) return { status: "blocked", reason: "agent_unavailable" };
     if (!agent.runtime_id) return { status: "blocked", reason: "runtime_unavailable" };
-    if (input2.issueId && !input2.allowConcurrent) {
+    if (input2.issueId && !input2.allowConcurrent && !wake) {
       const existing = this.repository().activeForIssue(input2.workspaceId, input2.issueId).find((run2) => run2.agentId === agentId);
       if (existing) return { status: "coalesced", runId: existing.id, reason: "active_run_exists" };
     }
@@ -23277,7 +23884,7 @@ var RunService = class {
     const project = issue2?.projectId ? this.host.db.prepare("SELECT local_root FROM projects WHERE id=? AND workspace_id=?").get(issue2.projectId, input2.workspaceId) : void 0;
     const workdirPath = project?.local_root ?? agent.workdir_path ?? this.options.defaultWorkdir(input2.workspaceId, input2.issueId, issue2?.projectId ?? null);
     if (!workdirPath) return { status: "blocked", reason: "local_directory_required" };
-    const resolution = this.resolveWorkdirMode(input2.workspaceId, agent, workdirPath);
+    const resolution = resolveWorkdirMode(this.host, input2.workspaceId, agent, workdirPath);
     if ("blocked" in resolution) {
       this.auditAuthorization(input2.workspaceId, null, agentId, input2.issueId, {
         outcome: "blocked",
@@ -23313,44 +23920,59 @@ var RunService = class {
       return { status: "blocked", reason };
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();
+    const busy = wake ? this.repository().activeForIssue(input2.workspaceId, input2.issueId).filter((run2) => run2.agentId === agentId).at(-1) : void 0;
+    const session = wake && !busy ? this.resumableSession(input2.workspaceId, input2.issueId, agentId, agent.runtime_id) : null;
     const run = this.insertRun({
       workspaceId: input2.workspaceId,
       issueId: input2.issueId,
       agentId,
       runtimeId: agent.runtime_id,
       squadId,
-      triggerType: input2.triggerType,
+      triggerType: busy ? "follow_up" : input2.triggerType,
+      retryOf: busy?.id ?? null,
+      providerSessionId: session,
+      continuity: session ? "resumed" : "new",
       triggerId: input2.triggerId ?? null,
       triggerMemberId: this.options.workspaces.localMember(input2.workspaceId)?.id ?? null,
-      prompt: input2.prompt,
+      prompt: wake && !busy ? this.wakePrompt(input2) : this.promptWithFeedback(input2),
       workdirMode,
       workdirPath,
       permissionMode: agent.permission_mode,
       model: agent.model ?? null,
       reasoningEffort: agent.reasoning_effort ?? null,
       modelSnapshotSource: "agent",
+      workdirPolicy: input2.workdir,
       authorizedAt: input2.authorized || input2.inPlaceAuthorized || needsAutonomy && this.options.isolatedAutonomy ? now : null,
       authorization: {
         autonomy: needsAutonomy && (this.options.isolatedAutonomy || input2.authorized === true),
         inPlace: needsInPlace && input2.inPlaceAuthorized === true
       }
     });
+    if (wake) reopenFromReview(this.issueStatusDeps(), input2.workspaceId, input2.issueId, run.id, run.triggerMemberId, now);
     return { status: "queued", runId: run.id, run };
   }
-  /** Turns an Agent's configured strategy into the concrete mode of one new Run. */
-  resolveWorkdirMode(workspaceId, agent, directory, conversationId) {
-    if (!agent.workdir_auto) return { mode: agent.workdir_mode };
-    if (conversationId) {
-      const first = this.host.db.prepare(`SELECT rw.mode FROM run_workdirs rw
-        JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
-        WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=?
-        ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`).get(workspaceId, conversationId);
-      if (first) return { mode: first.mode };
+  /** The latest session of this Agent on the Issue, when the Runtime it would run on can resume it. */
+  resumableSession(workspaceId, issueId, agentId, runtimeId) {
+    const runtime = this.host.db.prepare("SELECT capabilities_json FROM runtimes WHERE id=? AND workspace_id=?").get(runtimeId, workspaceId);
+    try {
+      if (JSON.parse(runtime?.capabilities_json || "{}").resume !== true) return null;
+    } catch {
+      return null;
     }
-    return detectWorkdirMode(directory);
+    const last = this.host.db.prepare(`SELECT provider_session_id AS sid FROM runs WHERE workspace_id=? AND issue_id=? AND agent_id=? AND runtime_id=?
+      AND provider_session_id IS NOT NULL AND provider_session_id<>'' ORDER BY created_at DESC,id DESC LIMIT 1`).get(workspaceId, issueId, agentId, runtimeId);
+    return last?.sid ?? null;
+  }
+  wakePrompt(input2) {
+    const issue2 = this.options.issues.repository().byId(input2.workspaceId, input2.issueId);
+    return `${taskHeader(issue2)}
+
+New comment from the user:
+
+${input2.prompt}`.slice(0, 65536);
   }
   insertRun(input2) {
-    const id = randomUUID8();
+    const id = randomUUID10();
     const latest = this.host.db.prepare("SELECT created_at FROM runs WHERE workspace_id=? ORDER BY created_at DESC LIMIT 1").get(input2.workspaceId);
     const now = new Date(Math.max(Date.now(), latest ? Date.parse(latest.created_at) + 1 : Date.now())).toISOString();
     const columns = [
@@ -23377,7 +23999,8 @@ var RunService = class {
       "updated_at",
       "model",
       "reasoning_effort",
-      "model_snapshot_source"
+      "model_snapshot_source",
+      "workdir_policy"
     ];
     const placeholders = columns.map((column) => column === "status" ? "'queued'" : "?").join(",");
     this.host.db.prepare(`INSERT INTO runs (${columns.join(",")}) VALUES (${placeholders})`).run(
@@ -23403,12 +24026,13 @@ var RunService = class {
       now,
       input2.model ?? null,
       input2.reasoningEffort ?? null,
-      input2.modelSnapshotSource ?? "agent"
+      input2.modelSnapshotSource ?? "agent",
+      input2.workdirPolicy ?? "reuse"
     );
     appendOutbox(this.host.db, { workspaceId: input2.workspaceId, type: "run.queued", entityId: id, entityVersion: 1, occurredAt: now, payload: { issueId: input2.issueId, agentId: input2.agentId, runtimeId: input2.runtimeId } });
     if (input2.issueId) {
       this.host.db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
-        VALUES (?,?,?,'agent',?,'run.queued',?,?)`).run(randomUUID8(), input2.workspaceId, input2.issueId, input2.agentId, JSON.stringify({ runId: id, attempt: input2.attempt ?? 1 }), now);
+        VALUES (?,?,?,'agent',?,'run.queued',?,?)`).run(randomUUID10(), input2.workspaceId, input2.issueId, input2.agentId, JSON.stringify({ runId: id, attempt: input2.attempt ?? 1 }), now);
     }
     if (input2.authorizedAt) {
       this.auditAuthorization(input2.workspaceId, id, input2.agentId, input2.issueId, {
@@ -23426,7 +24050,7 @@ var RunService = class {
     this.host.db.prepare(`INSERT INTO agent_audit (
       id,workspace_id,run_id,agent_id,member_id,action,resource_id,details_json,created_at
     ) VALUES (?,?,?,?,?,?,?,?,?)`).run(
-      randomUUID8(),
+      randomUUID10(),
       workspaceId,
       runId,
       agentId,
@@ -23436,22 +24060,6 @@ var RunService = class {
       JSON.stringify(details),
       createdAt
     );
-  }
-  updateIssueStatus(workspaceId, issueId, target, runId, actorId, now) {
-    const issue2 = this.options.issues.repository().byId(workspaceId, issueId);
-    if (!issue2) return;
-    if (target === "in_progress") {
-      if (issue2.status !== "todo" && issue2.status !== "backlog") return;
-    } else {
-      if (issue2.status !== "in_progress") return;
-      if (this.repository().activeForIssue(workspaceId, issueId, runId).length > 0) return;
-    }
-    const next = issue2.revision + 1;
-    const result = this.host.db.prepare("UPDATE issues SET status=?,revision=?,updated_at=? WHERE id=? AND revision=?").run(target, next, now, issueId, issue2.revision);
-    if (result.changes !== 1) throw new RevisionConflictError(issueId, issue2.revision, null);
-    this.host.db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
-      VALUES (?,?,?,'agent',?,'issue.status_changed',?,?)`).run(randomUUID8(), workspaceId, issueId, actorId, JSON.stringify({ status: target, runId }), now);
-    appendOutbox(this.host.db, { workspaceId, type: "issue.updated", entityId: issueId, entityVersion: next, occurredAt: now, payload: { status: target, runId } });
   }
   async transition(workspaceId, id, target, details = {}) {
     return this.host.write((db) => {
@@ -23479,7 +24087,7 @@ var RunService = class {
       );
       if (result.changes !== 1) throw new DomainError("run_transition_conflict", "Run changed while transitioning", true);
       appendOutbox(db, { workspaceId, type: "run.status", entityId: id, entityVersion: next, occurredAt: now, payload: { from: current.status, to: target } });
-      if (target === "running" && current.issueId) this.updateIssueStatus(workspaceId, current.issueId, "in_progress", id, current.agentId, now);
+      if (target === "running" && current.issueId) updateIssueStatus(this.issueStatusDeps(), workspaceId, current.issueId, "in_progress", id, current.agentId, now);
       return { run: this.repository().get(workspaceId, id), unchanged: false };
     });
   }
@@ -23509,7 +24117,7 @@ var RunService = class {
     const normalized = normalizeProviderEvent(event, options);
     return this.host.write((db) => {
       const sequence = this.repository().nextSequence(runId);
-      const id = randomUUID8();
+      const id = randomUUID10();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       db.prepare(`INSERT INTO run_events (
         id,workspace_id,run_id,sequence,provider,provider_type,event_json,truncated,omitted_bytes,created_at
@@ -23536,109 +24144,35 @@ var RunService = class {
       return { id, sequence };
     });
   }
-  async finalize(workspaceId, id, result) {
-    const initial = this.repository().get(workspaceId, id);
-    if (!initial) throw new DomainError("run_not_found", "Run not found");
-    if (isTerminalRunStatus(initial.status)) return { run: initial, unchanged: true };
-    const output3 = result.output ?? "";
-    let status = result.status;
-    let error62 = result.error ?? null;
-    let failureReason = result.failureReason ?? null;
-    if (status === "completed" && !output3.trim()) {
-      status = "failed";
-      error62 = "Agent exited without a final response";
-      failureReason = "empty_or_unparseable_output";
-    }
-    const shouldRetry = initial.triggerType === "chat" ? false : automaticRetryEligible({
-      status,
-      retryable: result.retryable,
-      automaticRetry: result.automaticRetry,
-      failureReason,
-      attempt: initial.attempt,
-      processCleanupConfirmed: result.processCleanupConfirmed,
-      workdirMode: initial.workdirMode
-    });
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const finalized = await this.host.write((db) => {
-      const current = this.repository().get(workspaceId, id);
-      if (!current || isTerminalRunStatus(current.status)) return null;
-      const next = current.revision + 1;
-      const update = db.prepare(`UPDATE runs SET status=?,output=?,error=?,failure_reason=?,provider_session_id=COALESCE(?,provider_session_id),
-        continuity=COALESCE(?,continuity),usage_json=?,process_cleanup_confirmed=COALESCE(?,process_cleanup_confirmed),
-        effective_model=COALESCE(?,effective_model),effective_reasoning_effort=COALESCE(?,effective_reasoning_effort),
-        revision=?,updated_at=?,completed_at=?,lease=NULL
-        WHERE id=? AND workspace_id=? AND revision=? AND status NOT IN ('completed','failed','cancelled')`).run(
-        status,
-        output3,
-        error62,
-        failureReason,
-        result.sessionId ?? null,
-        result.continuity ?? null,
-        JSON.stringify(result.usage ?? {}),
-        result.processCleanupConfirmed === void 0 ? null : result.processCleanupConfirmed ? 1 : 0,
-        result.effectiveModel ?? null,
-        result.effectiveReasoningEffort ?? null,
-        next,
-        now,
-        now,
-        id,
-        workspaceId,
-        current.revision
-      );
-      if (update.changes !== 1) return null;
-      appendOutbox(db, { workspaceId, type: "run.completed", entityId: id, entityVersion: next, occurredAt: now, payload: { status, failureReason } });
-      if (result.continuity === "fresh-fallback" && initial.issueId) {
-        db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
-          VALUES (?,?,?,'agent',?,'run.continuity_fallback',?,?)`).run(
-          randomUUID8(),
-          workspaceId,
-          initial.issueId,
-          initial.agentId,
-          JSON.stringify({ runId: id, reason: "resume_rejected", continuity: "fresh-fallback" }),
-          now
-        );
-        appendOutbox(db, {
-          workspaceId,
-          type: "run.continuity",
-          entityId: id,
-          entityVersion: next,
-          occurredAt: now,
-          payload: { continuity: "fresh-fallback", reason: "resume_rejected" }
-        });
-      }
-      if (status === "completed") {
-        if (initial.issueId) {
-          this.options.comments.addInTransaction(workspaceId, {
-            issueId: initial.issueId,
-            content: output3,
-            authorType: "agent",
-            authorId: initial.agentId,
-            sourceRunId: id,
-            requestId: `run-result-${id}`
-          });
-          this.updateIssueStatus(workspaceId, initial.issueId, "in_review", id, initial.agentId, now);
-        }
-      } else if (status === "failed") {
-        if (!shouldRetry && initial.issueId) {
-          this.options.inbox.notifyRunFailure({
-            workspaceId,
-            issueId: initial.issueId,
-            runId: id,
-            agentId: initial.agentId,
-            title: this.options.issues.repository().byId(workspaceId, initial.issueId)?.title ?? "Agent run",
-            error: error62 ?? "Agent run failed"
-          });
-          this.updateIssueStatus(workspaceId, initial.issueId, "todo", id, initial.agentId, now);
-        }
-      } else if (status === "cancelled" && initial.issueId) {
-        this.updateIssueStatus(workspaceId, initial.issueId, "todo", id, initial.agentId, now);
-      }
-      const finalizedRun = this.repository().get(workspaceId, id);
-      const retryRun = shouldRetry ? this.insertRetry(finalizedRun, { fresh: false, automatic: true }, now) : null;
-      return { run: finalizedRun, retryRun };
-    });
-    if (!finalized) return { run: this.repository().get(workspaceId, id), unchanged: true };
-    return { run: finalized.run, unchanged: false, retryRun: finalized.retryRun };
+  finalize(workspaceId, id, result) {
+    return settleRun({
+      host: this.host,
+      issues: this.options.issues,
+      comments: this.options.comments,
+      inbox: this.options.inbox,
+      repository: () => this.repository(),
+      insertRetry: (original, now) => this.insertRetry(original, { fresh: false, automatic: true }, now)
+    }, workspaceId, id, result);
+  }
+  issueStatusDeps() {
+    return { host: this.host, issues: this.options.issues, repository: () => this.repository() };
+  }
+  /** Running an Issue again carries the comments the Agent has not seen yet. */
+  promptWithFeedback(input2) {
+    if (input2.triggerType !== "manual" || !input2.issueId) return input2.prompt;
+    const feedback = humanFeedbackSinceDelivery(this.host.db, input2.workspaceId, input2.issueId);
+    return feedback ? `${input2.prompt}
+
+${feedback}`.slice(0, 65536) : input2.prompt;
+  }
+  hasWorkdir(run) {
+    return Boolean(this.host.db.prepare("SELECT 1 FROM run_workdirs WHERE workspace_id=? AND run_id=?").get(run.workspaceId, run.id));
+  }
+  /** A follow-up asks for the source repository; preparing it then picks the worktree to continue. */
+  sourceDirectory(run) {
+    if (run.workdirMode !== "worktree") return run.workdirPath;
+    const row = this.host.db.prepare("SELECT source_root FROM run_workdirs WHERE workspace_id=? AND run_id=?").get(run.workspaceId, run.id);
+    return row?.source_root ?? run.workdirPath;
   }
   assertIssueCanRun(run) {
     if (!run.issueId) return;
@@ -23663,7 +24197,8 @@ var RunService = class {
       providerSessionId: options.fresh ? null : original.providerSessionId,
       continuity: options.fresh ? "new" : original.providerSessionId ? "resumed" : "new",
       workdirMode: original.workdirMode,
-      workdirPath: original.workdirPath,
+      workdirPath: this.sourceDirectory(original),
+      workdirPolicy: options.workdir ?? (original.workdirPolicy === "new" && !this.hasWorkdir(original) ? "new" : "reuse"),
       permissionMode: original.permissionMode,
       model: original.model,
       reasoningEffort: original.reasoningEffort,
@@ -23690,11 +24225,11 @@ var RunService = class {
     }
     return this.host.write((db) => options.requestId ? withIdempotency(db, { workspaceId, requestId: options.requestId, action: "run.retry" }, () => this.insertRetry(original, options, (/* @__PURE__ */ new Date()).toISOString())) : this.insertRetry(original, options, (/* @__PURE__ */ new Date()).toISOString()));
   }
-  async steer(workspaceId, id, guidance, authorization = {}) {
+  async steer(workspaceId, id, guidance, authorization = {}, mode = "steer") {
     if (!guidance.trim()) throw new DomainError("empty_guidance", "Guidance is required");
     const current = this.repository().get(workspaceId, id);
     if (!current) throw new DomainError("run_not_found", "Run not found");
-    if (current.status === "running" && this.options.steer) {
+    if (mode === "steer" && current.status === "running" && this.options.steer) {
       const receipt = await this.options.steer(current, guidance);
       if (receipt.accepted) {
         await this.appendEvent(workspaceId, id, this.provider(current), "steering", {
@@ -23717,7 +24252,7 @@ var RunService = class {
       agentId: current.agentId,
       runtimeId: current.runtimeId,
       squadId: current.squadId,
-      triggerType: "comment",
+      triggerType: "follow_up",
       triggerId: current.triggerId,
       triggerMemberId: current.triggerMemberId,
       prompt: guidance,
@@ -23726,7 +24261,7 @@ var RunService = class {
       providerSessionId: current.providerSessionId,
       continuity: current.providerSessionId ? "resumed" : "new",
       workdirMode: current.workdirMode,
-      workdirPath: current.workdirPath,
+      workdirPath: this.sourceDirectory(current),
       permissionMode: current.permissionMode,
       model: current.model,
       reasoningEffort: current.reasoningEffort,
@@ -23739,14 +24274,102 @@ var RunService = class {
     }));
     return { accepted: false, queuedRunId: run.id, reason: "provider_did_not_acknowledge" };
   }
+  /**
+   * Turns a review into one follow-up Run of the same Agent, session and worktree. A blocked request writes
+   * nothing and does not consume the request id, so it can be resubmitted after confirmation.
+   */
+  requestChanges(workspaceId, input2, requestId2) {
+    if (this.host.inTransaction) return this.requestChangesNow(workspaceId, input2, requestId2);
+    return withTransaction(this.host.db, () => this.requestChangesNow(workspaceId, input2, requestId2));
+  }
+  requestChangesNow(workspaceId, input2, requestId2) {
+    const key = { workspaceId, requestId: requestId2, action: "issue.requestChanges" };
+    const replay = this.host.db.prepare("SELECT response_json FROM idempotency_keys WHERE workspace_id=? AND request_id=? AND action=?").get(key.workspaceId, key.requestId, key.action);
+    if (replay) return JSON.parse(replay.response_json);
+    const blocked = (reason) => ({ status: "blocked", reason });
+    const issue2 = this.options.issues.repository().get(workspaceId, input2.issueId);
+    if (!issue2) throw new DomainError("issue_not_found", "Issue not found");
+    if (issue2.status !== "in_review") return blocked("issue_not_in_review");
+    if (issue2.blockedCount > 0) return blocked("status_or_dependencies");
+    const source = this.get(workspaceId, input2.sourceRunId);
+    if (!source || source.issueId !== issue2.id) throw new DomainError("run_not_found", "Run not found");
+    if (source.status !== "completed") return blocked("source_not_completed");
+    const agent = this.host.db.prepare(`SELECT id,runtime_id,permission_mode,model,reasoning_effort FROM agents WHERE id=? AND workspace_id=? AND archived_at IS NULL`).get(source.agentId, workspaceId);
+    if (!agent) return blocked("agent_unavailable");
+    const runtime = agent.runtime_id ? this.host.db.prepare("SELECT capabilities_json FROM runtimes WHERE id=? AND workspace_id=?").get(agent.runtime_id, workspaceId) : void 0;
+    if (!agent.runtime_id || !runtime) return blocked("runtime_unavailable");
+    const needsAutonomy = agent.permission_mode === "isolated-autonomous";
+    const needsInPlace = source.workdirMode === "in_place";
+    const refuse = (reason) => {
+      this.auditAuthorization(workspaceId, null, agent.id, issue2.id, { outcome: "blocked", reason, permissionMode: agent.permission_mode, workdirMode: source.workdirMode, workdirPath: source.workdirPath });
+      return blocked(reason);
+    };
+    if (needsInPlace && !this.options.allowInPlace) return refuse("in_place_disabled");
+    if (needsInPlace && !input2.inPlaceAuthorized) return refuse("in_place_confirmation_required");
+    if (needsAutonomy && !this.options.isolatedAutonomy && !input2.authorized) return refuse("permission_confirmation_required");
+    if (!needsInPlace) {
+      const workdir = this.host.db.prepare("SELECT actual_path FROM run_workdirs WHERE workspace_id=? AND run_id=?").get(workspaceId, source.id);
+      if (!workdir || !existsSync4(workdir.actual_path)) return blocked("workdir_missing");
+    }
+    let canResume = false;
+    try {
+      canResume = JSON.parse(runtime.capabilities_json || "{}").resume === true;
+    } catch {
+      canResume = false;
+    }
+    const sessionId = canResume && agent.runtime_id === source.runtimeId ? source.providerSessionId : null;
+    const continuity = sessionId ? "resumed" : "new";
+    return withIdempotency(this.host.db, key, () => {
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const memberId = this.options.workspaces.localMember(workspaceId)?.id ?? null;
+      const { comment } = this.options.comments.addInTransaction(workspaceId, {
+        issueId: issue2.id,
+        content: reviewComment(input2.feedback, input2.notes),
+        requestId: `review-${requestId2}`
+      });
+      const run = this.insertRun({
+        workspaceId,
+        issueId: issue2.id,
+        agentId: agent.id,
+        runtimeId: agent.runtime_id,
+        squadId: source.squadId,
+        triggerType: "review",
+        triggerId: comment.id,
+        triggerMemberId: memberId,
+        prompt: reviewPrompt(issue2, input2.feedback, input2.notes),
+        retryOf: source.id,
+        providerSessionId: sessionId,
+        continuity,
+        workdirMode: source.workdirMode,
+        workdirPath: this.sourceDirectory(source),
+        permissionMode: agent.permission_mode,
+        model: agent.model,
+        reasoningEffort: agent.reasoning_effort,
+        modelSnapshotSource: "agent",
+        authorizedAt: input2.authorized || input2.inPlaceAuthorized || needsAutonomy && this.options.isolatedAutonomy ? now : null,
+        authorization: {
+          autonomy: needsAutonomy && (this.options.isolatedAutonomy || input2.authorized === true),
+          inPlace: needsInPlace && input2.inPlaceAuthorized === true
+        }
+      });
+      reopenFromReview(this.issueStatusDeps(), workspaceId, issue2.id, run.id, memberId, now);
+      return { status: "queued", runId: run.id, continuity };
+    });
+  }
   provider(run) {
     const row = this.host.db.prepare("SELECT provider FROM runtimes WHERE id=?").get(run.runtimeId);
     return row.provider;
   }
-  async cancel(workspaceId, id) {
+  async cancel(workspaceId, id, { queuedOnly = false } = {}) {
     const current = this.repository().get(workspaceId, id);
     if (!current) throw new DomainError("run_not_found", "Run not found");
     if (isTerminalRunStatus(current.status)) return { run: current, unchanged: true };
+    if (queuedOnly) {
+      return await this.finalize(workspaceId, id, { status: "cancelled", error: "Cancelled by user", processCleanupConfirmed: true, onlyIfQueued: true });
+    }
+    if (current.status !== "queued" && await this.options.ownerState?.(current) === "alive") {
+      throw new DomainError("run_owned_elsewhere", "This Run belongs to another running DSH instance; stop it there");
+    }
     if (current.status !== "queued" && this.options.interrupt) {
       try {
         const interrupted = await this.options.interrupt(current);
@@ -23795,24 +24418,24 @@ var RunService = class {
 
 // src/host/modules/run/actions.ts
 function createRunActions(runs, options = {}) {
-  return {
+  return contractActions({
     "run.list": {
-      input: external_exports.object({ issueId: idSchema.optional(), status: external_exports.enum(RUN_STATUSES).optional(), agentId: idSchema.optional(), runtimeId: idSchema.optional(), limit: external_exports.number().int().min(1).max(200).default(100) }).strict(),
+      input: runListInput,
       workspaceRequired: true,
       handle: (payload, context) => runs.list(context.workspaceId, payload)
     },
     "run.get": {
-      input: external_exports.object({ id: idSchema }).strict(),
+      input: runGetInput,
       workspaceRequired: true,
       handle: (payload, context) => runs.get(context.workspaceId, payload.id)
     },
     "run.events": {
-      input: external_exports.object({ runId: idSchema, afterSequence: external_exports.number().int().nonnegative().default(0), limit: external_exports.number().int().min(1).max(1e3).default(500) }).strict(),
+      input: runEventsInput,
       workspaceRequired: true,
       handle: (payload, context) => runs.events(context.workspaceId, payload.runId, payload.afterSequence, Math.min(payload.limit, options.eventBatchLimit ?? payload.limit))
     },
     "run.dispatch": {
-      input: external_exports.object({ issueId: idSchema, assigneeType: external_exports.enum(["agent", "squad"]), assigneeId: idSchema, prompt: external_exports.string().min(1).max(65536).optional(), authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict(),
+      input: runDispatchInput,
       workspaceRequired: true,
       handle: (payload, context) => runs.dispatch({
         workspaceId: context.workspaceId,
@@ -23821,39 +24444,77 @@ function createRunActions(runs, options = {}) {
         assigneeId: payload.assigneeId,
         triggerType: "manual",
         prompt: payload.prompt ?? "Continue the issue",
+        workdir: payload.workdir,
         authorized: payload.authorized,
         inPlaceAuthorized: payload.inPlaceAuthorized
       })
     },
     "run.cancel": {
-      input: external_exports.object({ id: idSchema }).strict(),
+      input: runCancelInput,
       workspaceRequired: true,
-      handle: (payload, context) => runs.cancel(context.workspaceId, payload.id)
+      handle: (payload, context) => runs.cancel(context.workspaceId, payload.id, { queuedOnly: payload.queuedOnly })
     },
     "run.retry": {
-      input: external_exports.object({ id: idSchema, fresh: external_exports.boolean().default(false), authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict(),
+      input: runRetryInput,
       workspaceRequired: true,
       handle: (payload, context) => options.recovery ? options.recovery.retry(context.workspaceId, payload.id, {
         fresh: payload.fresh,
+        workdir: payload.workdir,
         authorized: payload.authorized,
         inPlaceAuthorized: payload.inPlaceAuthorized,
         requestId: context.requestId
       }) : runs.retry(context.workspaceId, payload.id, {
         fresh: payload.fresh,
+        workdir: payload.workdir,
         authorized: payload.authorized,
         inPlaceAuthorized: payload.inPlaceAuthorized,
         requestId: context.requestId
       })
     },
     "run.steer": {
-      input: external_exports.object({ id: idSchema, guidance: external_exports.string().min(1).max(65536), authorized: external_exports.boolean().optional(), inPlaceAuthorized: external_exports.boolean().optional() }).strict(),
+      input: runSteerInput,
       workspaceRequired: true,
       handle: (payload, context) => runs.steer(context.workspaceId, payload.id, payload.guidance, {
         authorized: payload.authorized,
         inPlaceAuthorized: payload.inPlaceAuthorized
-      })
+      }, payload.mode)
+    },
+    "issue.requestChanges": {
+      input: requestChangesInput,
+      workspaceRequired: true,
+      handle: (payload, context) => runs.requestChanges(context.workspaceId, payload, context.requestId)
+    },
+    ...options.changes ? changeActions(options.changes) : {},
+    ...options.workdirs ? workdirActions(options.workdirs) : {}
+  });
+}
+function changeActions(changes) {
+  return contractActions({
+    "run.changes": {
+      input: runChangesInput,
+      workspaceRequired: true,
+      handle: (payload, context) => changes.list(context.workspaceId, payload.runId, context.request.signal)
+    },
+    "run.changes.file": {
+      input: runChangesFileInput,
+      workspaceRequired: true,
+      handle: (payload, context) => changes.file(context.workspaceId, payload.runId, payload.path, context.request.signal)
     }
-  };
+  });
+}
+function workdirActions(workdirs) {
+  return contractActions({
+    "workdir.list": {
+      input: workdirListInput,
+      workspaceRequired: true,
+      handle: (_payload, context) => workdirs.list(context.workspaceId, context.request.signal)
+    },
+    "workdir.remove": {
+      input: workdirRemoveInput,
+      workspaceRequired: true,
+      handle: (payload, context) => workdirs.remove(context.workspaceId, payload)
+    }
+  });
 }
 
 // src/host/modules/run/chat-actions.ts
@@ -23899,7 +24560,8 @@ async function captureProcessFingerprint(pid) {
   const managed = spawnManagedProcess({
     executable: "ps",
     args: ["-p", String(pid), "-o", "lstart=", "-o", "comm="],
-    env: { LC_ALL: "C" },
+    // Hosts with different TZ settings must read the same start time for the same process.
+    env: { LC_ALL: "C", TZ: "UTC" },
     terminateGraceMs: 100,
     cleanupConfirmMs: 1e3
   });
@@ -23920,7 +24582,7 @@ async function captureProcessFingerprint(pid) {
   const line = stdout.trim();
   const match = line.match(/^(\S+\s+\S+\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/);
   if (!match) throw new Error(`Unable to parse process fingerprint: ${stderr.trim() || "invalid ps output"}`);
-  const startedAtMs = Date.parse(match[1]);
+  const startedAtMs = Date.parse(`${match[1]} UTC`);
   if (!Number.isFinite(startedAtMs)) throw new Error("Invalid process start time");
   return JSON.stringify({ pid, startedAt: new Date(startedAtMs).toISOString(), command: match[2] });
 }
@@ -23967,10 +24629,18 @@ var RunRecoveryService = class {
   host;
   runs;
   inspector;
-  constructor(host, runs, inspector = new LocalProcessInspector()) {
+  ownership;
+  constructor(host, runs, inspector = new LocalProcessInspector(), ownership = null) {
     this.host = host;
     this.runs = runs;
     this.inspector = inspector;
+    this.ownership = ownership;
+  }
+  /** Another live Host's Run is never recovered. A periodic pass also leaves unowned Runs for the next startup. */
+  async abandoned(run, startup) {
+    if (!this.ownership) return startup;
+    const state = await this.ownership.stateOf(run.ownerInstanceId);
+    return state === "dead" || state === "none" && startup;
   }
   async audit(run, inspection) {
     await this.host.write((db) => {
@@ -23989,11 +24659,12 @@ var RunRecoveryService = class {
       );
     });
   }
-  async recoverWorkspace(workspaceId) {
+  async recoverWorkspace(workspaceId, { startup = true } = {}) {
     const queued = this.runs.repository().queued(workspaceId).length;
     const recovered = [];
     const blocked = [];
     for (const run of this.runs.repository().active(workspaceId)) {
+      if (!await this.abandoned(run, startup)) continue;
       const inspection = await this.inspector.inspect(run);
       await this.audit(run, inspection);
       const cleanupConfirmed = inspection.state === "dead";
@@ -24009,11 +24680,11 @@ var RunRecoveryService = class {
     }
     return { queued, recovered, blocked };
   }
-  async recoverAll() {
+  async recoverAll(options = {}) {
     const workspaces = this.host.db.prepare("SELECT id FROM workspaces ORDER BY created_at,id").all();
     const result = { queued: 0, recovered: [], blocked: [] };
     for (const workspace of workspaces) {
-      const current = await this.recoverWorkspace(workspace.id);
+      const current = await this.recoverWorkspace(workspace.id, options);
       result.queued += current.queued;
       result.recovered.push(...current.recovered);
       result.blocked.push(...current.blocked);
@@ -24024,16 +24695,18 @@ var RunRecoveryService = class {
     const run = this.runs.get(workspaceId, runId);
     if (!run) throw new DomainError("run_not_found", "Run not found");
     if (!["completed", "failed", "cancelled"].includes(run.status)) throw new DomainError("run_active", "Only finished runs can be retried");
-    const inspection = await this.inspector.inspect(run);
-    if (inspection.state !== "dead") {
-      throw new DomainError("process_cleanup_unconfirmed", `Previous process is not confirmed stopped: ${inspection.detail}`);
+    if (run.pid !== null || run.processCleanupConfirmed !== true) {
+      const inspection = await this.inspector.inspect(run);
+      if (inspection.state !== "dead") {
+        throw new DomainError("process_cleanup_unconfirmed", `Previous process is not confirmed stopped: ${inspection.detail}`);
+      }
     }
     return this.runs.retry(workspaceId, runId, { ...authorization, recoveryConfirmed: true });
   }
 };
 
 // src/host/modules/run/scheduler.ts
-import { randomUUID as randomUUID9 } from "node:crypto";
+import { randomUUID as randomUUID11 } from "node:crypto";
 var RunScheduler = class {
   runs;
   host;
@@ -24049,14 +24722,15 @@ var RunScheduler = class {
     this.options = options;
     this.processInspector = options.processInspector ?? new LocalProcessInspector();
   }
-  async settleVerifiedCleanup(workspaceId, triggerId) {
-    const staleIds = this.host.read((db) => db.prepare(`SELECT id FROM runs
-      WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND process_cleanup_confirmed=0 ORDER BY created_at ASC,id ASC`).all(workspaceId, triggerId).map((row) => row.id));
+  /** Marks earlier Runs of a shared directory as cleaned up once their processes are verified dead. */
+  async settleVerifiedCleanup(run) {
+    const workspaceId = run.workspaceId;
+    const staleIds = this.host.read((db) => unconfirmedRunIds(db, run));
     if (!staleIds.length) return true;
     for (const id of staleIds) {
-      const run = this.runs.get(workspaceId, id);
-      if (!run) continue;
-      const inspection = await this.processInspector.inspect(run);
+      const run2 = this.runs.get(workspaceId, id);
+      if (!run2) continue;
+      const inspection = await this.processInspector.inspect(run2);
       if (inspection.state !== "dead") return false;
     }
     await this.host.write((db) => {
@@ -24070,9 +24744,7 @@ var RunScheduler = class {
     if (this.runs.repository().active().length >= this.options.globalMaxConcurrentRuns) return null;
     const candidates = this.runs.repository().queued(workspaceId);
     for (const candidate of candidates) {
-      if (candidate.triggerType === "chat" && candidate.triggerId) {
-        if (!await this.settleVerifiedCleanup(candidate.workspaceId, candidate.triggerId)) continue;
-      }
+      if (!await this.settleVerifiedCleanup(candidate)) continue;
       const claimed = await this.host.write((db) => {
         const fresh = this.runs.get(candidate.workspaceId, candidate.id);
         if (!fresh || fresh.status !== "queued") return null;
@@ -24107,6 +24779,7 @@ var RunScheduler = class {
           const parent = this.runs.get(fresh.workspaceId, fresh.retryOf);
           if (parent && ["queued", "dispatched", "running"].includes(parent.status)) return null;
         }
+        if (workdirBusyReason(db, fresh)) return null;
         if (fresh.workdirMode === "in_place" && currentActive.some((run) => run.workdirMode === "in_place" && run.workdirPath === fresh.workdirPath)) return null;
         let resolvedSessionId = null;
         let resolvedContinuity = "new";
@@ -24136,9 +24809,25 @@ var RunScheduler = class {
             resolvedContinuity = "resumed";
           }
         }
-        const lease = randomUUID9();
-        const result = isChat ? db.prepare(`UPDATE runs SET status='dispatched',lease=?,provider_session_id=?,continuity=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, resolvedSessionId, resolvedContinuity, now, fresh.id, fresh.workspaceId) : db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, now, fresh.id, fresh.workspaceId);
+        const isFollowUp = fresh.triggerType === "follow_up" && Boolean(fresh.retryOf);
+        if (isFollowUp) {
+          const source = this.runs.get(fresh.workspaceId, fresh.retryOf);
+          let canResume = false;
+          try {
+            canResume = JSON.parse(runtime.capabilities_json || "{}").resume === true;
+          } catch {
+            canResume = false;
+          }
+          const sessionId = source?.providerSessionId ?? fresh.providerSessionId;
+          if (sessionId && canResume && source?.runtimeId === fresh.runtimeId) {
+            resolvedSessionId = sessionId;
+            resolvedContinuity = "resumed";
+          }
+        }
+        const lease = randomUUID11();
+        const result = isChat || isFollowUp ? db.prepare(`UPDATE runs SET status='dispatched',lease=?,provider_session_id=?,continuity=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, resolvedSessionId, resolvedContinuity, now, fresh.id, fresh.workspaceId) : db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`).run(lease, now, fresh.id, fresh.workspaceId);
         if (result.changes !== 1) return null;
+        db.prepare("UPDATE runs SET owner_instance_id=? WHERE id=?").run(this.options.ownerInstanceId ?? null, fresh.id);
         appendOutbox(db, {
           workspaceId: fresh.workspaceId,
           type: "run.status",
@@ -24224,13 +24913,69 @@ var RunScheduler = class {
   }
 };
 
+// src/host/modules/run/ownership.ts
+import { randomUUID as randomUUID12 } from "node:crypto";
+var HEARTBEAT_INTERVAL_MS = 15e3;
+var HostOwnership = class {
+  instanceId = randomUUID12();
+  host;
+  pid;
+  capture;
+  constructor(host, options = {}) {
+    this.host = host;
+    this.pid = options.pid ?? process.pid;
+    this.capture = options.capture ?? captureProcessFingerprint;
+  }
+  /** The record is written synchronously, before the first claim; the fingerprint follows. */
+  register() {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    this.host.db.prepare("INSERT INTO host_instances (id,pid,fingerprint,started_at,heartbeat_at) VALUES (?,?,NULL,?,?)").run(this.instanceId, this.pid, now, now);
+    return this.capture(this.pid).catch(() => null).then((fingerprint) => {
+      if (fingerprint) this.host.db.prepare("UPDATE host_instances SET fingerprint=? WHERE id=?").run(fingerprint, this.instanceId);
+    });
+  }
+  async heartbeat() {
+    await this.host.write((db) => db.prepare("UPDATE host_instances SET heartbeat_at=? WHERE id=?").run((/* @__PURE__ */ new Date()).toISOString(), this.instanceId));
+  }
+  async stateOf(ownerInstanceId) {
+    if (!ownerInstanceId) return "none";
+    if (ownerInstanceId === this.instanceId) return "self";
+    const owner = this.host.db.prepare("SELECT pid,fingerprint FROM host_instances WHERE id=?").get(ownerInstanceId);
+    if (!owner) return "dead";
+    try {
+      process.kill(owner.pid, 0);
+    } catch (cause) {
+      if (cause.code === "ESRCH") return "dead";
+    }
+    if (!owner.fingerprint) return "alive";
+    const current = await this.capture(owner.pid).catch(() => null);
+    return current && current !== owner.fingerprint ? "dead" : "alive";
+  }
+  activeRunCount(instanceId) {
+    return Number(this.host.db.prepare(`SELECT count(*) AS count FROM runs WHERE owner_instance_id=? AND status IN ('dispatched','running')`).get(instanceId).count);
+  }
+  /** Removes this Host's record on shutdown. Kept while it still owns active Runs. */
+  unregister() {
+    if (this.activeRunCount(this.instanceId) > 0) return false;
+    this.host.db.prepare("DELETE FROM host_instances WHERE id=?").run(this.instanceId);
+    return true;
+  }
+  async prune() {
+    const others = this.host.db.prepare("SELECT id FROM host_instances WHERE id<>?").all(this.instanceId);
+    for (const { id } of others) {
+      if (await this.stateOf(id) !== "dead" || this.activeRunCount(id) > 0) continue;
+      await this.host.write((db) => db.prepare("DELETE FROM host_instances WHERE id=?").run(id));
+    }
+  }
+};
+
 // src/host/agent/supervisor.ts
 import { mkdirSync as mkdirSync6 } from "node:fs";
-import path10 from "node:path";
+import path12 from "node:path";
 
 // src/host/agent/stream.ts
 import { createWriteStream } from "node:fs";
-import path8 from "node:path";
+import path10 from "node:path";
 function decodeUtf8(buffer) {
   const fatal = new TextDecoder("utf-8", { fatal: true });
   for (let trim = 0; trim <= Math.min(3, buffer.length); trim += 1) {
@@ -24370,14 +25115,14 @@ var FileRawLog = class {
 };
 function runLogPath(stateDir, runId) {
   if (!/^[A-Za-z0-9_-]+$/.test(runId)) throw new Error("Invalid Run ID for raw log");
-  return path8.join(stateDir, "run-logs", `${runId}.jsonl`);
+  return path10.join(stateDir, "run-logs", `${runId}.jsonl`);
 }
 
 // src/host/agent/bridge/command.ts
 import { chmodSync as chmodSync2, mkdirSync as mkdirSync5, writeFileSync as writeFileSync2 } from "node:fs";
-import path9 from "node:path";
+import path11 from "node:path";
 function bridgeCommandPath(stateDir, platform = process.platform) {
-  return path9.join(stateDir, "bin", platform === "win32" ? "dsh-multica-bridge.cmd" : "dsh-multica-bridge");
+  return path11.join(stateDir, "bin", platform === "win32" ? "dsh-multica-bridge.cmd" : "dsh-multica-bridge");
 }
 function posixQuote(value) {
   return `'${value.replaceAll("'", "'\\''")}'`;
@@ -24386,7 +25131,7 @@ function ensureBridgeCommand(options) {
   const platform = options.platform ?? process.platform;
   const target = bridgeCommandPath(options.stateDir, platform);
   const executable = options.execPath ?? process.execPath;
-  mkdirSync5(path9.dirname(target), { recursive: true });
+  mkdirSync5(path11.dirname(target), { recursive: true });
   if (platform === "win32") {
     const script = `@echo off\r
 set "ELECTRON_RUN_AS_NODE=1"\r
@@ -24452,6 +25197,16 @@ var AgentSupervisor = class {
       retryable: candidate.retryable === true
     };
   }
+  /** A follow-up that could not continue its session still needs to know which task it is about. */
+  promptFor(run) {
+    if (run.triggerType !== "follow_up" || run.providerSessionId || !run.issueId) return run.prompt;
+    const issue2 = this.host.db.prepare("SELECT identifier,title,description FROM issues WHERE id=? AND workspace_id=?").get(run.issueId, run.workspaceId);
+    return issue2 ? `${taskHeader(issue2)}
+
+Additional request:
+
+${run.prompt}` : run.prompt;
+  }
   leaderInstructions(run, base2) {
     const context = this.squadLeaderContext(run);
     if (!context) return base2;
@@ -24482,7 +25237,7 @@ ${context}` : context;
     this.active.set(run.id, active);
     const startedAt = Date.now();
     let secrets = [];
-    mkdirSync6(path10.dirname(runLogPath(this.options.stateDir, run.id)), { recursive: true, mode: 448 });
+    mkdirSync6(path12.dirname(runLogPath(this.options.stateDir, run.id)), { recursive: true, mode: 448 });
     const rawLog = new FileRawLog(runLogPath(this.options.stateDir, run.id), { maxBytes: this.options.rawLogMaxBytes });
     let rawLogClosed = false;
     let requeued = false;
@@ -24533,7 +25288,7 @@ ${context}` : context;
         const execution2 = await adapter.execute({
           runId: current.id,
           issueId: current.issueId,
-          prompt: current.prompt,
+          prompt: this.promptFor(current),
           instructions: this.leaderInstructions(current, agent.instructions),
           model: current.model,
           reasoningEffort: current.reasoningEffort,
@@ -24588,7 +25343,9 @@ ${context}` : context;
         return;
       }
       if (this.workdirs.existing(run.workspaceId, run.id)?.mode === "worktree") {
-        await this.workdirs.summarize(run.workspaceId, run.id);
+        await this.workdirs.summarize(run.workspaceId, run.id).catch((cause) => {
+          console.warn(`[multica] diff summary failed for Run ${run.id}: ${cause instanceof Error ? cause.message : String(cause)}`);
+        });
       }
       if (timedOut) {
         await this.runs.finalize(run.workspaceId, run.id, {
@@ -24709,7 +25466,7 @@ ${context}` : context;
 };
 
 // src/host/agent/permissions.ts
-import { randomUUID as randomUUID10 } from "node:crypto";
+import { randomUUID as randomUUID13 } from "node:crypto";
 var RunPermissionService = class {
   host;
   runs;
@@ -24759,7 +25516,7 @@ var RunPermissionService = class {
       db.prepare(`INSERT INTO agent_audit (
         id,workspace_id,run_id,agent_id,member_id,action,resource_id,details_json,created_at
       ) VALUES (?,?,?,?,?,?,?,?,?)`).run(
-        randomUUID10(),
+        randomUUID13(),
         run.workspaceId,
         run.id,
         run.agentId,
@@ -24804,7 +25561,7 @@ var RunPermissionService = class {
         db.prepare(`INSERT INTO agent_audit (
           id,workspace_id,run_id,agent_id,member_id,action,resource_id,details_json,created_at
         ) VALUES (?,?,?,?,?,?,?,?,?)`).run(
-          randomUUID10(),
+          randomUUID13(),
           approvedRun.workspaceId,
           approvedRun.id,
           approvedRun.agentId,
@@ -24822,9 +25579,368 @@ var RunPermissionService = class {
   }
 };
 
+// src/host/agent/changes.ts
+import { closeSync, constants, existsSync as existsSync5, lstatSync as lstatSync2, openSync, readlinkSync, readSync, realpathSync as realpathSync7 } from "node:fs";
+import path13 from "node:path";
+var CHANGE_LIMITS = { files: 500, fileBytes: 256 * 1024, fileLines: 2e3 };
+function fields(output3) {
+  const parts = output3.stdout.toString("utf8").split("\0");
+  if (parts.at(-1) === "" || output3.truncated) parts.pop();
+  return parts;
+}
+function parseNameStatus(parts) {
+  const files = [];
+  const kinds = { A: "added", D: "deleted", M: "modified", R: "renamed", C: "added", T: "type_changed" };
+  for (let index = 0; index + 1 < parts.length; ) {
+    const code = parts[index++];
+    const renamed = code.startsWith("R") || code.startsWith("C");
+    const first = parts[index++];
+    const target = renamed ? parts[index++] : first;
+    if (target === void 0) break;
+    files.push({ path: target, ...code.startsWith("R") ? { oldPath: first } : {}, status: kinds[code[0]] ?? "modified", additions: null, deletions: null, binary: false });
+  }
+  return files;
+}
+function parseNumstat2(parts) {
+  const counts = /* @__PURE__ */ new Map();
+  for (let index = 0; index < parts.length; ) {
+    const match = parts[index++].match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/);
+    if (!match) continue;
+    let target = match[3];
+    if (!target) {
+      index += 1;
+      target = parts[index++] ?? "";
+    }
+    counts.set(target, { additions: match[1] === "-" ? null : Number(match[1]), deletions: match[2] === "-" ? null : Number(match[2]) });
+  }
+  return counts;
+}
+function readHead(file2, limit) {
+  const handle = openSync(file2, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const buffer = Buffer.alloc(limit + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const read = readSync(handle, buffer, length, buffer.length - length, null);
+      if (!read) break;
+      length += read;
+    }
+    return buffer.subarray(0, length);
+  } finally {
+    closeSync(handle);
+  }
+}
+var ChangeReader = class {
+  host;
+  options;
+  limits;
+  constructor(host, options) {
+    this.host = host;
+    this.options = options;
+    this.limits = { ...CHANGE_LIMITS, ...options.limits };
+  }
+  record(workspaceId, runId) {
+    if (!this.host.db.prepare("SELECT 1 FROM runs WHERE workspace_id=? AND id=?").get(workspaceId, runId)) {
+      throw new DomainError("run_not_found", "Run not found");
+    }
+    const row = this.host.db.prepare(`SELECT r.agent_id AS agentId,rw.mode,rw.actual_path AS actualPath,rw.source_root AS sourceRoot,
+      rw.base_commit AS baseCommit,rw.branch,rw.diff_summary_json AS summary
+      FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id WHERE rw.workspace_id=? AND rw.run_id=?`).get(workspaceId, runId);
+    if (!row) return null;
+    const summary = JSON.parse(row.summary);
+    return { ...row, summary: summary.filesChanged === void 0 ? null : summary };
+  }
+  async open(record2) {
+    if (!record2.baseCommit || !record2.sourceRoot || !existsSync5(record2.actualPath)) return null;
+    const root = realpathSync7(record2.actualPath);
+    if (!isInside(managedWorktreeRoot(this.options.stateDir), root)) return null;
+    const gitDir = await registeredGitDir(record2.sourceRoot, root);
+    return gitDir ? { root, git: worktreeArgs(gitDir, root), base: record2.baseCommit } : null;
+  }
+  async diff(worktree, args, signal, maxBytes) {
+    const output3 = await readGit(["--literal-pathspecs", ...worktree.git, "diff", ...SAFE_DIFF_FLAGS, "-M", ...args], { signal, maxBytes });
+    if (output3.code !== 0 && !output3.truncated) throw new DomainError("changes_unreadable", `git diff failed: ${output3.stderr.trim()}`);
+    return output3;
+  }
+  untracked(worktree, relative) {
+    try {
+      const absolute = path13.join(worktree.root, relative);
+      const parent = realpathSync7(path13.dirname(absolute));
+      if (parent !== worktree.root && !isInside(worktree.root, parent)) return { kind: "unreadable" };
+      const stat = lstatSync2(absolute);
+      if (stat.isSymbolicLink()) return { kind: "symlink", target: readlinkSync(absolute) };
+      if (!stat.isFile()) return { kind: "unreadable" };
+      if (stat.size > this.limits.fileBytes) return { kind: "too_large" };
+      const content = readHead(absolute, this.limits.fileBytes);
+      if (content.length > this.limits.fileBytes) return { kind: "too_large" };
+      if (content.includes(0)) return { kind: "binary" };
+      const lines = content.toString("utf8").split("\n");
+      const newlineAtEnd = lines.at(-1) === "";
+      if (newlineAtEnd) lines.pop();
+      return { kind: "text", lines: lines.slice(0, this.limits.fileLines), truncated: lines.length > this.limits.fileLines, newlineAtEnd };
+    } catch {
+      return { kind: "unreadable" };
+    }
+  }
+  async collect(worktree, signal) {
+    const [names, numbers, others] = [
+      await this.diff(worktree, ["--name-status", "-z", worktree.base, "--"], signal),
+      await this.diff(worktree, ["--numstat", "-z", worktree.base, "--"], signal),
+      await readGit([...worktree.git, "ls-files", "--others", "--exclude-standard", "-z"], { signal })
+    ];
+    const counts = parseNumstat2(fields(numbers));
+    const tracked = parseNameStatus(fields(names)).map((file2) => {
+      const count2 = counts.get(file2.path);
+      return { ...file2, additions: count2?.additions ?? null, deletions: count2?.deletions ?? null, binary: Boolean(count2 && count2.additions === null) };
+    });
+    const known = new Set(tracked.map((file2) => file2.path));
+    const untracked = fields(others).filter((file2) => !known.has(file2)).map((file2) => ({ path: file2, status: "untracked", additions: null, deletions: 0, binary: false }));
+    const all = [...tracked, ...untracked].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+    return { all, truncated: names.truncated || numbers.truncated || others.truncated };
+  }
+  async list(workspaceId, runId, signal) {
+    const record2 = this.record(workspaceId, runId);
+    if (!record2) return { available: false, reason: "not_prepared", summary: null };
+    if (record2.mode !== "worktree") return { available: false, reason: "in_place", summary: null };
+    const worktree = await this.open(record2);
+    if (!worktree) return { available: false, reason: "workdir_missing", summary: record2.summary };
+    const { all, truncated } = await this.collect(worktree, signal);
+    const files = all.slice(0, this.limits.files).map((file2) => {
+      if (file2.status !== "untracked") return file2;
+      const content = this.untracked(worktree, file2.path);
+      if (content.kind === "text") return { ...file2, additions: content.truncated ? null : content.lines.length };
+      return { ...file2, additions: content.kind === "symlink" ? 1 : null, binary: content.kind === "binary" };
+    });
+    const listed = new Map(files.map((file2) => [file2.path, file2]));
+    const total = (key) => all.reduce((sum, file2) => sum + ((listed.get(file2.path) ?? file2)[key] ?? 0), 0);
+    return {
+      available: true,
+      baseCommit: worktree.base,
+      branch: record2.branch,
+      path: worktree.root,
+      files,
+      omittedFiles: all.length - files.length,
+      incomplete: truncated,
+      totals: { files: all.length, additions: total("additions"), deletions: total("deletions") }
+    };
+  }
+  clip(diff) {
+    const lines = diff.split("\n");
+    return lines.length > this.limits.fileLines ? { diff: lines.slice(0, this.limits.fileLines).join("\n"), truncated: true } : { diff, truncated: false };
+  }
+  async file(workspaceId, runId, filePath, signal) {
+    const record2 = this.record(workspaceId, runId);
+    const worktree = record2?.mode === "worktree" ? await this.open(record2) : null;
+    if (!record2 || !worktree) throw new DomainError("changes_unavailable", "This Run has no readable worktree");
+    const entry = (await this.collect(worktree, signal)).all.find((file2) => file2.path === filePath);
+    if (!entry) throw new DomainError("change_not_found", "The file is not part of this Run's changes");
+    const secrets = Object.values(await this.options.loadSecrets?.(record2.agentId) ?? {});
+    const result = (diff, extra = {}) => ({ path: entry.path, diff: redactText(diff, secrets), truncated: false, binary: false, ...extra });
+    if (entry.status !== "untracked") {
+      const output3 = await this.diff(worktree, [worktree.base, "--", ...entry.oldPath ? [entry.oldPath] : [], entry.path], signal, this.limits.fileBytes);
+      const text = output3.stdout.toString("utf8");
+      if (entry.binary || /^Binary files .* differ$/m.test(text)) return result("", { binary: true });
+      const clipped = this.clip(text);
+      return result(clipped.diff, { truncated: clipped.truncated || output3.truncated });
+    }
+    const content = this.untracked(worktree, entry.path);
+    if (content.kind === "binary") return result("", { binary: true });
+    if (content.kind === "too_large") return result("", { truncated: true });
+    if (content.kind === "unreadable") return result("", { note: "not_a_file" });
+    const lines = content.kind === "symlink" ? [content.target] : content.lines;
+    const header = [`--- /dev/null`, `+++ b/${entry.path}`, ...lines.length ? [`@@ -0,0 +1,${lines.length} @@`] : []];
+    return result([...header, ...lines.map((line) => `+${line}`)].join("\n"), {
+      ...content.kind === "symlink" ? { note: "symlink" } : { truncated: content.truncated }
+    });
+  }
+};
+
+// src/host/agent/workdir-inventory.ts
+import { randomUUID as randomUUID14 } from "node:crypto";
+import { existsSync as existsSync6, lstatSync as lstatSync3, readdirSync as readdirSync2, readFileSync as readFileSync4, realpathSync as realpathSync8, renameSync as renameSync2, rmSync as rmSync3 } from "node:fs";
+import { lstat, readdir, rm } from "node:fs/promises";
+import path14 from "node:path";
+var SIZE_TIMEOUT_MS = 5e3;
+var INDEX_LIMIT = 32 * 1024 * 1024;
+function hasEntries(directory) {
+  try {
+    return readdirSync2(directory).length > 0;
+  } catch {
+    return false;
+  }
+}
+async function directorySize(root, deadline, signal) {
+  let total = 0;
+  const pending = [root];
+  while (pending.length) {
+    signal?.throwIfAborted();
+    if (Date.now() >= deadline) return null;
+    const current = pending.pop();
+    let entries;
+    try {
+      entries = await readdir(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const target = path14.join(current, entry.name);
+      if (entry.isDirectory()) pending.push(target);
+      else try {
+        total += (await lstat(target)).size;
+      } catch {
+      }
+    }
+  }
+  return total;
+}
+var WorkdirInventory = class {
+  host;
+  options;
+  inspector;
+  constructor(host, options) {
+    this.host = host;
+    this.options = options;
+    this.inspector = options.processInspector ?? new LocalProcessInspector();
+  }
+  /** One record per directory, described by the latest Run that used it. */
+  records(workspaceId) {
+    const rows = this.host.db.prepare(`SELECT rw.actual_path AS path,rw.source_root AS sourceRoot,rw.base_commit AS baseCommit,rw.branch,rw.run_id AS runId,
+        i.identifier AS issueIdentifier,i.title AS issueTitle,a.name AS agentName,COALESCE(r.completed_at,r.updated_at) AS lastUsedAt
+      FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
+      LEFT JOIN issues i ON i.id=r.issue_id LEFT JOIN agents a ON a.id=r.agent_id
+      WHERE rw.workspace_id=? AND rw.mode='worktree' ORDER BY r.created_at DESC,r.id DESC`).all(workspaceId);
+    const unique = /* @__PURE__ */ new Map();
+    for (const row of rows) {
+      const known = unique.get(row.path);
+      if (!known) unique.set(row.path, row);
+      else if (row.lastUsedAt > known.lastUsedAt) known.lastUsedAt = row.lastUsedAt;
+    }
+    return [...unique.values()];
+  }
+  /** Active Runs that are using the directory or would continue it. */
+  activeUsers(workspaceId, directory) {
+    return this.host.db.prepare(`SELECT DISTINCT active.id FROM runs active
+      JOIN run_workdirs rw ON rw.workspace_id=active.workspace_id AND rw.actual_path=?
+      JOIN runs used ON used.id=rw.run_id
+      WHERE active.workspace_id=? AND active.status IN ('queued','dispatched','running') AND (
+        active.id=used.id
+        OR (active.issue_id=used.issue_id AND active.agent_id=used.agent_id AND active.workdir_mode='worktree' AND active.workdir_policy<>'new')
+        OR (active.trigger_type='chat' AND used.trigger_type='chat' AND active.trigger_id=used.trigger_id)
+      ) ORDER BY active.created_at,active.id`).all(directory, workspaceId).map((row) => row.id);
+  }
+  async unverifiedProcess(workspaceId, directory) {
+    const rows = this.host.db.prepare(`SELECT r.* FROM runs r JOIN run_workdirs rw ON rw.run_id=r.id AND rw.workspace_id=r.workspace_id
+      WHERE r.workspace_id=? AND rw.actual_path=? AND r.process_cleanup_confirmed=0 AND r.pid IS NOT NULL`).all(workspaceId, directory);
+    for (const run of rows.map(mapRun)) if ((await this.inspector.inspect(run)).state !== "dead") return true;
+    return false;
+  }
+  /** The directory itself, only when it is a real directory inside the managed root. */
+  managed(directory) {
+    try {
+      return lstatSync3(directory).isDirectory() && realpathSync8(directory) === directory && isInside(managedWorktreeRoot(this.options.stateDir), directory);
+    } catch {
+      return false;
+    }
+  }
+  async state(record2, signal) {
+    const gitDir = record2.sourceRoot ? await registeredGitDir(record2.sourceRoot, record2.path) : null;
+    if (!gitDir) return "unknown";
+    const args = worktreeArgs(gitDir, record2.path);
+    const status = await readGit([...args, "status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=dirty"], { signal, maxBytes: 64 * 1024 });
+    if (status.code !== 0 && !status.truncated) return "unknown";
+    if (status.stdout.length > 0) return "dirty";
+    if (await this.hidesWork(args, gitDir, record2.path, signal)) return "unknown";
+    const branch = await readGit([...args, "symbolic-ref", "-q", "HEAD"], { signal });
+    if (branch.code === 0) return "clean";
+    const head = await readGit([...args, "rev-parse", "HEAD"], { signal });
+    return head.stdout.toString("utf8").trim() === record2.baseCommit ? "clean" : "dirty";
+  }
+  /**
+   * Work that `status` leaves out: a submodule's own files and commits (its repository lives inside this
+   * worktree's registration and would be deleted with it), and paths Git was told not to look at.
+   */
+  async hidesWork(args, gitDir, directory, signal) {
+    if (hasEntries(path14.join(gitDir, "modules"))) return true;
+    const index = await readGit([...args, "ls-files", "-z", "-v", "--stage"], { signal, maxBytes: INDEX_LIMIT });
+    if (index.code !== 0 || index.truncated) return true;
+    return index.stdout.toString("utf8").split("\0").some((entry) => {
+      if (!entry) return false;
+      const [tag = "", mode] = entry.split(" ", 2);
+      if (tag === "S" || tag !== tag.toUpperCase()) return true;
+      return mode === "160000" && hasEntries(path14.join(directory, entry.slice(entry.indexOf("	") + 1)));
+    });
+  }
+  async list(workspaceId, signal) {
+    signal?.throwIfAborted();
+    const deadline = Date.now() + (this.options.sizeTimeoutMs ?? SIZE_TIMEOUT_MS);
+    const items = [];
+    for (const record2 of this.records(workspaceId)) {
+      if (!this.managed(record2.path)) continue;
+      items.push({
+        path: record2.path,
+        branch: record2.branch,
+        issueIdentifier: record2.issueIdentifier,
+        issueTitle: record2.issueTitle,
+        agentName: record2.agentName,
+        lastUsedAt: record2.lastUsedAt,
+        state: await this.state(record2, signal),
+        sizeBytes: await directorySize(record2.path, deadline, signal),
+        inUseBy: this.activeUsers(workspaceId, record2.path)
+      });
+    }
+    return { items: items.sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt)) };
+  }
+  /** The registration of exactly this worktree, found without trusting anything inside it. */
+  async registration(sourceRoot, directory) {
+    try {
+      const common = await readGit(["-C", sourceRoot, "rev-parse", "--git-common-dir"]);
+      if (common.code !== 0) return null;
+      const registrations = path14.join(path14.resolve(sourceRoot, common.stdout.toString("utf8").trim()), "worktrees");
+      if (!existsSync6(registrations)) return null;
+      const pointer = path14.join(directory, ".git");
+      for (const name2 of readdirSync2(registrations)) {
+        const file2 = path14.join(registrations, name2, "gitdir");
+        if (existsSync6(file2) && path14.resolve(registrations, name2, readFileSync4(file2, "utf8").trim()) === pointer) return path14.join(registrations, name2);
+      }
+    } catch {
+    }
+    return null;
+  }
+  /** Deletes a managed worktree. Its branch and Run records stay. */
+  async remove(workspaceId, input2) {
+    const record2 = this.records(workspaceId).find((item) => item.path === input2.path);
+    if (!record2 || !this.managed(record2.path)) throw new DomainError("workdir_not_managed", "This is not a managed worktree of the workspace");
+    const assertIdle = () => {
+      const users = this.activeUsers(workspaceId, record2.path);
+      if (users.length) throw new DomainError("workdir_in_use", `The worktree is used by Run ${users.join(", ")}`);
+    };
+    assertIdle();
+    if (!input2.discardChanges && await this.state(record2) !== "clean") throw new DomainError("workdir_dirty", "The worktree has uncommitted changes, or they cannot be ruled out");
+    const registration = record2.sourceRoot ? await this.registration(record2.sourceRoot, record2.path) : null;
+    if (await this.unverifiedProcess(workspaceId, record2.path)) throw new DomainError("process_cleanup_unconfirmed", "A process that used this worktree is not confirmed stopped");
+    const doomed = `${record2.path}.removing-${randomUUID14().slice(0, 8)}`;
+    await this.host.write(() => {
+      assertIdle();
+      if (!this.managed(record2.path)) throw new DomainError("workdir_not_managed", "The worktree changed while it was being removed");
+      renameSync2(record2.path, doomed);
+    });
+    try {
+      await rm(doomed, { recursive: true, force: true });
+    } catch (cause) {
+      renameSync2(doomed, record2.path);
+      throw cause;
+    }
+    if (registration) rmSync3(registration, { recursive: true, force: true });
+    await this.host.write((db) => {
+      appendOutbox(db, { workspaceId, type: "run.workdir", entityId: record2.runId, payload: { removed: record2.path } });
+    });
+    return { removed: true };
+  }
+};
+
 // src/host/agent/providers/registry.ts
-import { accessSync, constants, realpathSync as realpathSync5, statSync as statSync6 } from "node:fs";
-import path12 from "node:path";
+import { accessSync, constants as constants2, realpathSync as realpathSync9, statSync as statSync6 } from "node:fs";
+import path16 from "node:path";
 import { createHash as createHash2 } from "node:crypto";
 import { hostname as hostname3 } from "node:os";
 
@@ -25040,9 +26156,9 @@ function filterProviderArgs(provider, customArgs) {
 }
 
 // src/host/agent/providers/dsh-profile.ts
-import { existsSync as existsSync3, readdirSync as readdirSync2, readFileSync as readFileSync3, statSync as statSync5 } from "node:fs";
+import { existsSync as existsSync7, readdirSync as readdirSync3, readFileSync as readFileSync5, statSync as statSync5 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import path11 from "node:path";
+import path15 from "node:path";
 
 // src/host/agent/providers/channel.ts
 var BoundedAsyncChannel = class {
@@ -25708,12 +26824,12 @@ function isExecutableFile(candidate) {
 function resolveDshHome(options = {}) {
   const env = options.env ?? process.env;
   const explicit = options.dshHome?.trim() || env.DSH_HOME?.trim();
-  if (explicit) return path11.resolve(explicit);
+  if (explicit) return path15.resolve(explicit);
   const home = env.HOME?.trim() || env.USERPROFILE?.trim() || homedir2();
-  return path11.resolve(home, ".dsh");
+  return path15.resolve(home, ".dsh");
 }
 function dshProfileManifestPath(dshHome) {
-  return path11.join(dshHome, "profiles", DSH_PROFILE_NAME, "package.json");
+  return path15.join(dshHome, "profiles", DSH_PROFILE_NAME, "package.json");
 }
 function namesRuntime(manifest) {
   const dsh = manifest.dsh && typeof manifest.dsh === "object" ? manifest.dsh : {};
@@ -25726,7 +26842,7 @@ function inspectDshProfileManifest(dshHome) {
   const manifestPath = dshProfileManifestPath(dshHome);
   let raw;
   try {
-    raw = readFileSync3(manifestPath, "utf8");
+    raw = readFileSync5(manifestPath, "utf8");
   } catch (cause) {
     if (cause.code === "ENOENT") {
       return { manifestPath, manifestExists: false, present: false, needsMigration: false };
@@ -25756,13 +26872,13 @@ function dshAppDataDirs(env, platform, home) {
   if (platform === "darwin") {
     if (!home) return [];
     return [
-      path11.join(home, "Library", "Application Support", "DSH Desktop"),
-      path11.join(home, "Library", "Application Support", "DeepSeek Harness")
+      path15.join(home, "Library", "Application Support", "DSH Desktop"),
+      path15.join(home, "Library", "Application Support", "DeepSeek Harness")
     ];
   }
   if (platform === "win32") {
-    const base2 = env.APPDATA?.trim() || (home ? path11.join(home, "AppData", "Roaming") : "");
-    return base2 ? [path11.join(base2, "DSH Desktop"), path11.join(base2, "DeepSeek Harness")] : [];
+    const base2 = env.APPDATA?.trim() || (home ? path15.join(home, "AppData", "Roaming") : "");
+    return base2 ? [path15.join(base2, "DSH Desktop"), path15.join(base2, "DeepSeek Harness")] : [];
   }
   return [];
 }
@@ -25770,14 +26886,14 @@ function listBinDirsUnder(root) {
   const out = [];
   let entries = [];
   try {
-    entries = readdirSync2(root);
+    entries = readdirSync3(root);
   } catch {
     return out;
   }
   for (const entry of entries) {
     if (entry === "bin") continue;
-    const candidate = path11.join(root, entry);
-    const bin = path11.join(candidate, "bin");
+    const candidate = path15.join(root, entry);
+    const bin = path15.join(candidate, "bin");
     if (isDir(bin)) {
       let mtimeMs = 0;
       try {
@@ -25787,22 +26903,22 @@ function listBinDirsUnder(root) {
       out.push({ dir: bin, mtimeMs });
     }
   }
-  if (isDir(path11.join(root, "bin"))) out.push({ dir: path11.join(root, "bin"), mtimeMs: 0 });
+  if (isDir(path15.join(root, "bin"))) out.push({ dir: path15.join(root, "bin"), mtimeMs: 0 });
   out.sort((a, b) => b.mtimeMs - a.mtimeMs || b.dir.localeCompare(a.dir));
   return out;
 }
 function dshShimCandidates(appData, names) {
   const tiers = [
-    { dir: path11.join(appData, "host-commands"), profiled: true },
-    { dir: path11.join(appData, "cli"), profiled: false }
+    { dir: path15.join(appData, "host-commands"), profiled: true },
+    { dir: path15.join(appData, "cli"), profiled: false }
   ];
   const paths = [];
   for (const tier of tiers) {
     const roots = [];
     if (tier.profiled) {
       try {
-        for (const entry of readdirSync2(tier.dir)) {
-          const generations = path11.join(tier.dir, entry, "generations");
+        for (const entry of readdirSync3(tier.dir)) {
+          const generations = path15.join(tier.dir, entry, "generations");
           if (isDir(generations)) roots.push(generations);
         }
       } catch {
@@ -25810,7 +26926,7 @@ function dshShimCandidates(appData, names) {
     } else roots.push(tier.dir);
     const dirs = roots.flatMap((root) => listBinDirsUnder(root)).sort((a, b) => b.mtimeMs - a.mtimeMs || b.dir.localeCompare(a.dir));
     for (const { dir } of dirs) {
-      for (const name2 of names) paths.push(path11.join(dir, name2));
+      for (const name2 of names) paths.push(path15.join(dir, name2));
     }
   }
   return paths;
@@ -25824,11 +26940,11 @@ function dshExecutableCandidates(options = {}) {
   for (const appData of dshAppDataDirs(env, platform, home)) candidates.push(...dshShimCandidates(appData, names));
   if (platform === "darwin") {
     for (const appName of ["DeepSeek Harness.app", "DSH Desktop.app"]) {
-      const roots = [path11.join("/Applications", appName)];
-      if (home) roots.push(path11.join(home, "Applications", appName));
+      const roots = [path15.join("/Applications", appName)];
+      if (home) roots.push(path15.join(home, "Applications", appName));
       for (const appRoot of roots) {
-        candidates.push(path11.join(appRoot, "Contents", "Resources", "runtime", "cli", "bin", "dsh"));
-        candidates.push(path11.join(appRoot, "Contents", "Resources", "app.asar.unpacked", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js"));
+        candidates.push(path15.join(appRoot, "Contents", "Resources", "runtime", "cli", "bin", "dsh"));
+        candidates.push(path15.join(appRoot, "Contents", "Resources", "app.asar.unpacked", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js"));
       }
     }
   }
@@ -25845,8 +26961,8 @@ function dshPluginPathDirs(env, platform = process.platform, home = env.HOME ?? 
   if (override) return isDir(override) ? [override] : [];
   const dirs = [];
   for (const appData of dshAppDataDirs(env, platform, home)) {
-    const root = path11.join(appData, "runtime-commands");
-    for (const { dir } of listBinDirsUnder(path11.join(root, "generations"))) dirs.push(dir);
+    const root = path15.join(appData, "runtime-commands");
+    for (const { dir } of listBinDirsUnder(path15.join(root, "generations"))) dirs.push(dir);
     for (const { dir } of listBinDirsUnder(root)) dirs.push(dir);
   }
   return [...new Set(dirs)];
@@ -25856,7 +26972,7 @@ function dshPluginEnvironment(env, platform = process.platform) {
   if (!dirs.length) return {};
   const existingKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
   const existing = env[existingKey] ?? "";
-  return { [existingKey]: `${dirs.join(path11.delimiter)}${existing ? `${path11.delimiter}${existing}` : ""}` };
+  return { [existingKey]: `${dirs.join(path15.delimiter)}${existing ? `${path15.delimiter}${existing}` : ""}` };
 }
 function sanitizeDshDiagnostic(raw, secrets = [], maxLength = 2e3) {
   return sanitizeAcpDiagnostic(raw.replace(/\0/g, ""), secrets, maxLength);
@@ -25952,8 +27068,8 @@ function validateDshBundleSource(source) {
   if (value.startsWith("-")) return { ok: false, reason: "bundle source must not start with - (option injection)" };
   if (/[\0\r\n;`|&><$()]/.test(value)) return { ok: false, reason: "bundle source contains disallowed shell or control characters" };
   if (value.includes(",")) return { ok: false, reason: "only a single bundle source per install is accepted" };
-  if (path11.isAbsolute(value)) {
-    if (!existsSync3(value)) return { ok: false, reason: "local bundle path does not exist" };
+  if (path15.isAbsolute(value)) {
+    if (!existsSync7(value)) return { ok: false, reason: "local bundle path does not exist" };
     return { ok: true, value, kind: "path" };
   }
   if (NPM_SPEC_RE.test(value)) return { ok: true, value, kind: "npm" };
@@ -26035,28 +27151,28 @@ var ProviderRegistry = class {
   executable(provider) {
     const override = this.options.providerPaths?.[provider];
     if (override !== void 0) {
-      if (!path12.isAbsolute(override)) return null;
-      return this.executableFile(override) ? realpathSync5(override) : null;
+      if (!path16.isAbsolute(override)) return null;
+      return this.executableFile(override) ? realpathSync9(override) : null;
     }
     const command = provider === "antigravity" ? "agy" : provider === "dsh" ? "dsh" : provider;
     const environment = this.options.environment ?? process.env;
     const extensions = process.platform === "win32" ? (environment.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter(Boolean) : [""];
-    for (const directory of (environment.PATH ?? "").split(path12.delimiter).filter(Boolean)) {
+    for (const directory of (environment.PATH ?? "").split(path16.delimiter).filter(Boolean)) {
       for (const extension of extensions) {
-        const candidate = path12.join(directory, `${command}${extension}`);
-        if (this.executableFile(candidate)) return realpathSync5(candidate);
+        const candidate = path16.join(directory, `${command}${extension}`);
+        if (this.executableFile(candidate)) return realpathSync9(candidate);
       }
     }
     if (provider === "dsh") {
       const fallback = findDshExecutableOnDisk({ env: environment });
-      if (fallback) return realpathSync5(fallback);
+      if (fallback) return realpathSync9(fallback);
     }
     return null;
   }
   executableFile(candidate) {
     try {
       if (!statSync6(candidate).isFile()) return false;
-      accessSync(candidate, process.platform === "win32" ? constants.F_OK : constants.X_OK);
+      accessSync(candidate, process.platform === "win32" ? constants2.F_OK : constants2.X_OK);
       return true;
     } catch {
       return false;
@@ -26272,7 +27388,7 @@ var RuntimeService = class {
 };
 
 // src/host/agent/providers/claude-protocol.ts
-import { randomUUID as randomUUID11 } from "node:crypto";
+import { randomUUID as randomUUID15 } from "node:crypto";
 function object2(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
@@ -26353,7 +27469,7 @@ function buildClaudeArgs(input2) {
   if (input2.sessionId) args.push("--resume", input2.sessionId);
   return { args, blocked: filtered.blocked };
 }
-function buildClaudeInput(prompt, commandId = randomUUID11()) {
+function buildClaudeInput(prompt, commandId = randomUUID15()) {
   return {
     commandId,
     frame: `${JSON.stringify({
@@ -26364,7 +27480,7 @@ function buildClaudeInput(prompt, commandId = randomUUID11()) {
 `
   };
 }
-function buildClaudeControlRequest(request, requestId2 = randomUUID11()) {
+function buildClaudeControlRequest(request, requestId2 = randomUUID15()) {
   return { requestId: requestId2, frame: `${JSON.stringify({ type: "control_request", request_id: requestId2, request })}
 ` };
 }
@@ -26768,9 +27884,9 @@ function object3(value) {
 function string5(value) {
   return typeof value === "string" ? value : "";
 }
-function nested(value, ...path20) {
+function nested(value, ...path24) {
   let current = value;
-  for (const key of path20) current = object3(current)?.[key];
+  for (const key of path24) current = object3(current)?.[key];
   return current;
 }
 function tokenUsage(value) {
@@ -27340,11 +28456,11 @@ ${input2.prompt}` : input2.prompt;
 
 // src/host/agent/providers/antigravity.ts
 import { mkdirSync as mkdirSync7 } from "node:fs";
-import path14 from "node:path";
+import path18 from "node:path";
 
 // src/host/agent/providers/antigravity-protocol.ts
-import { closeSync, createReadStream, openSync, readFileSync as readFileSync4, readSync, realpathSync as realpathSync6, statSync as statSync7 } from "node:fs";
-import path13 from "node:path";
+import { closeSync as closeSync2, createReadStream, openSync as openSync2, readFileSync as readFileSync6, readSync as readSync2, realpathSync as realpathSync10, statSync as statSync7 } from "node:fs";
+import path17 from "node:path";
 function object4(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
@@ -27418,14 +28534,14 @@ function antigravityConversationMissing(error62, resumeId) {
 function readAntigravityLog(logPath, maxBytes = 1024 * 1024) {
   try {
     const stat = statSync7(logPath);
-    if (stat.size <= maxBytes) return readFileSync4(logPath, "utf8");
-    const descriptor = openSync(logPath, "r");
+    if (stat.size <= maxBytes) return readFileSync6(logPath, "utf8");
+    const descriptor = openSync2(logPath, "r");
     try {
       const buffer = Buffer.alloc(maxBytes);
-      const read = readSync(descriptor, buffer, 0, maxBytes, stat.size - maxBytes);
+      const read = readSync2(descriptor, buffer, 0, maxBytes, stat.size - maxBytes);
       return buffer.subarray(0, read).toString("utf8");
     } finally {
-      closeSync(descriptor);
+      closeSync2(descriptor);
     }
   } catch {
     return "";
@@ -27450,9 +28566,9 @@ async function readAntigravityTranscriptOutput(logPath, conversationId, maxLineB
   const appData = antigravityAppDataDir(logPath);
   if (!appData || !/^[0-9a-f-]{36}$/i.test(conversationId)) return "";
   try {
-    const root = realpathSync6(path13.join(appData, "brain", conversationId));
-    const transcript = realpathSync6(path13.join(root, ".system_generated", "logs", "transcript.jsonl"));
-    if (!transcript.startsWith(`${root}${path13.sep}`)) return "";
+    const root = realpathSync10(path17.join(appData, "brain", conversationId));
+    const transcript = realpathSync10(path17.join(root, ".system_generated", "logs", "transcript.jsonl"));
+    if (!transcript.startsWith(`${root}${path17.sep}`)) return "";
     const parts = [];
     for await (const line of readBoundedLines(createReadStream(transcript), { maxLineBytes })) {
       if (line.truncated) continue;
@@ -27663,7 +28779,7 @@ function buildAntigravityArgs(input2) {
   if (input2.model) args.push("--model", input2.model);
   args.push("--print-timeout", `${input2.printTimeoutMs ?? 2147483647}ms`, "--log-file", input2.logPath);
   if (input2.sessionId) args.push("--conversation", input2.sessionId);
-  args.push("--add-dir", path14.resolve(input2.cwd));
+  args.push("--add-dir", path18.resolve(input2.cwd));
   const filtered = filterAntigravityArgs(input2.customArgs);
   args.push(...filtered.args);
   return { args, blocked: filtered.blocked };
@@ -27677,8 +28793,8 @@ var AntigravityAdapter = class {
     this.options = options;
   }
   async startProcess(input2, sessionId, channel) {
-    mkdirSync7(path14.join(this.options.stateDir, "run-logs"), { recursive: true, mode: 448 });
-    const logPath = path14.join(this.options.stateDir, "run-logs", `${input2.runId}.provider.log`);
+    mkdirSync7(path18.join(this.options.stateDir, "run-logs"), { recursive: true, mode: 448 });
+    const logPath = path18.join(this.options.stateDir, "run-logs", `${input2.runId}.provider.log`);
     const prompt = input2.instructions.trim() ? `${input2.instructions.trim()}
 
 ${input2.prompt}` : input2.prompt;
@@ -27834,13 +28950,13 @@ ${input2.prompt}` : input2.prompt;
 };
 
 // src/host/agent/providers/kimi.ts
-import { mkdtempSync, rmSync as rmSync3 } from "node:fs";
+import { mkdtempSync, rmSync as rmSync4 } from "node:fs";
 import { tmpdir } from "node:os";
-import path16 from "node:path";
+import path20 from "node:path";
 
 // src/host/agent/providers/kimi-protocol.ts
-import { existsSync as existsSync4, readFileSync as readFileSync5, readdirSync as readdirSync3 } from "node:fs";
-import path15 from "node:path";
+import { existsSync as existsSync8, readFileSync as readFileSync7, readdirSync as readdirSync4 } from "node:fs";
+import path19 from "node:path";
 function obj3(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
@@ -28207,31 +29323,31 @@ function readKimiWireSummary(options) {
   if (!kimiHome) {
     const home = str3(env.HOME ?? baseEnv.HOME) || str3(baseEnv.USERPROFILE);
     if (!home) return empty;
-    kimiHome = path15.join(home, ".kimi-code");
+    kimiHome = path19.join(home, ".kimi-code");
   }
-  if (!path15.isAbsolute(kimiHome)) kimiHome = path15.resolve(options.cwd || str3(options.env?.PWD) || process.cwd(), kimiHome);
-  const root = path15.join(kimiHome, "sessions");
+  if (!path19.isAbsolute(kimiHome)) kimiHome = path19.resolve(options.cwd || str3(options.env?.PWD) || process.cwd(), kimiHome);
+  const root = path19.join(kimiHome, "sessions");
   const usage3 = {};
   let mainTurnError = null;
   let workspaces = [];
   try {
-    workspaces = readdirSync3(root);
+    workspaces = readdirSync4(root);
   } catch {
     return empty;
   }
   for (const workspace of workspaces.slice(0, 64)) {
-    const agentsDir = path15.join(root, workspace, sessionId, "agents");
+    const agentsDir = path19.join(root, workspace, sessionId, "agents");
     let agents = [];
     try {
-      agents = readdirSync3(agentsDir);
+      agents = readdirSync4(agentsDir);
     } catch {
       continue;
     }
     for (const agent of agents.slice(0, 16)) {
-      const wirePath = path15.join(agentsDir, agent, "wire.jsonl");
+      const wirePath = path19.join(agentsDir, agent, "wire.jsonl");
       try {
-        if (!existsSync4(wirePath)) continue;
-        const content = readFileSync5(wirePath, "utf8").slice(0, 8 * 1024 * 1024);
+        if (!existsSync8(wirePath)) continue;
+        const content = readFileSync7(wirePath, "utf8").slice(0, 8 * 1024 * 1024);
         for (const line of content.split("\n")) {
           if (!line.includes("usage.record") && !line.includes("agent.turn.ended")) continue;
           let record2;
@@ -28572,7 +29688,7 @@ var KimiAdapter = class {
     return baseEnv ?? this.options.baseEnv;
   }
   async discoverAcpSession(executable, options = {}) {
-    const tmpDir = mkdtempSync(path16.join(tmpdir(), "multica-kimi-discovery-"));
+    const tmpDir = mkdtempSync(path20.join(tmpdir(), "multica-kimi-discovery-"));
     let managed;
     let client;
     try {
@@ -28613,7 +29729,7 @@ var KimiAdapter = class {
       client?.closeStdin();
       if (managed) await managed.stop().catch(() => void 0);
       if (client) await Promise.race([Promise.allSettled([client.stdoutDone, client.stderrDone]), delay2(1e3)]);
-      rmSync3(tmpDir, { recursive: true, force: true });
+      rmSync4(tmpDir, { recursive: true, force: true });
     }
   }
   async models(options = {}) {
@@ -29287,7 +30403,7 @@ ${input2.prompt}` : input2.prompt;
 };
 
 // src/host/agent/bridge/service.ts
-import { randomUUID as randomUUID12 } from "node:crypto";
+import { randomUUID as randomUUID16 } from "node:crypto";
 var AgentBridgeService = class {
   host;
   options;
@@ -29358,7 +30474,7 @@ var AgentBridgeService = class {
     const now = (/* @__PURE__ */ new Date()).toISOString();
     this.host.db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
       VALUES (?,?,?,'agent',?,'squad.delegated',?,?)`).run(
-      randomUUID12(),
+      randomUUID16(),
       run.workspaceId,
       run.issueId,
       run.agentId,
@@ -29377,7 +30493,7 @@ var AgentBridgeService = class {
   audit(run, action, resourceId, details) {
     this.host.db.prepare(`INSERT INTO agent_audit (id,workspace_id,run_id,agent_id,member_id,action,resource_id,details_json,created_at)
       VALUES (?,?,?,?,?,?,?,?,?)`).run(
-      randomUUID12(),
+      randomUUID16(),
       run.workspaceId,
       run.id,
       run.agentId,
@@ -29391,8 +30507,8 @@ var AgentBridgeService = class {
 };
 
 // src/host/agent/bridge/server.ts
-import { chmodSync as chmodSync3, mkdirSync as mkdirSync8, rmSync as rmSync4 } from "node:fs";
-import path17 from "node:path";
+import { chmodSync as chmodSync3, mkdirSync as mkdirSync8, rmSync as rmSync5 } from "node:fs";
+import path21 from "node:path";
 import { createHash as createHash4 } from "node:crypto";
 import { createServer } from "node:net";
 
@@ -29475,17 +30591,17 @@ var AgentBridgeServer = class {
   async start(runId) {
     if (this.active.has(runId)) throw new Error("A bridge is already active for this Run");
     const runHash = createHash4("sha256").update(runId).digest("hex").slice(0, 24);
-    const preferredPath = path17.join(this.stateDir, "bridge", `${runHash}.sock`);
-    const shortPath = path17.join(
+    const preferredPath = path21.join(this.stateDir, "bridge", `${runHash}.sock`);
+    const shortPath = path21.join(
       "/tmp",
       `dshm-${createHash4("sha256").update(this.stateDir).digest("hex").slice(0, 12)}`,
       `${runHash.slice(0, 16)}.sock`
     );
     const socketPath = this.platform === "win32" ? `\\\\.\\pipe\\dsh-multica-${runHash}` : Buffer.byteLength(preferredPath) < 100 ? preferredPath : shortPath;
     if (this.platform !== "win32") {
-      mkdirSync8(path17.dirname(socketPath), { recursive: true, mode: 448 });
-      chmodSync3(path17.dirname(socketPath), 448);
-      rmSync4(socketPath, { force: true });
+      mkdirSync8(path21.dirname(socketPath), { recursive: true, mode: 448 });
+      chmodSync3(path21.dirname(socketPath), 448);
+      rmSync5(socketPath, { force: true });
     }
     const token = this.tokens.issue(runId);
     const connections = /* @__PURE__ */ new Set();
@@ -29506,7 +30622,7 @@ var AgentBridgeServer = class {
       if (this.platform !== "win32") chmodSync3(socketPath, 384);
     } catch (cause) {
       this.tokens.revoke(runId);
-      if (this.platform !== "win32") rmSync4(socketPath, { force: true });
+      if (this.platform !== "win32") rmSync5(socketPath, { force: true });
       throw cause;
     }
     server.unref();
@@ -29592,7 +30708,7 @@ var AgentBridgeServer = class {
     this.active.delete(runId);
     for (const socket of active.connections) socket.destroy();
     await new Promise((resolve) => active.server.close(() => resolve()));
-    if (this.platform !== "win32") rmSync4(active.socketPath, { force: true });
+    if (this.platform !== "win32") rmSync5(active.socketPath, { force: true });
   }
   async stopAll() {
     const ids = [...this.active.keys()];
@@ -29602,13 +30718,13 @@ var AgentBridgeServer = class {
 };
 
 // src/host/agent/log-retention.ts
-import { readdirSync as readdirSync4, rmSync as rmSync5, statSync as statSync8 } from "node:fs";
-import path18 from "node:path";
+import { readdirSync as readdirSync5, rmSync as rmSync6, statSync as statSync8 } from "node:fs";
+import path22 from "node:path";
 function pruneRawLogs(stateDir, retentionDays, activeRunIds, now = Date.now()) {
-  const directory = path18.join(stateDir, "run-logs");
+  const directory = path22.join(stateDir, "run-logs");
   let entries;
   try {
-    entries = readdirSync4(directory);
+    entries = readdirSync5(directory);
   } catch {
     return 0;
   }
@@ -29618,17 +30734,17 @@ function pruneRawLogs(stateDir, retentionDays, activeRunIds, now = Date.now()) {
     if (!entry.endsWith(".jsonl")) continue;
     const runId = entry.slice(0, -".jsonl".length);
     if (activeRunIds.has(runId)) continue;
-    const target = path18.join(directory, entry);
+    const target = path22.join(directory, entry);
     if (!statSync8(target).isFile() || statSync8(target).mtimeMs >= cutoff) continue;
-    rmSync5(target, { force: true });
+    rmSync6(target, { force: true });
     removed += 1;
   }
   return removed;
 }
 
 // src/host/modules/team/agent-service.ts
-import { randomUUID as randomUUID13 } from "node:crypto";
-import path19 from "node:path";
+import { randomUUID as randomUUID17 } from "node:crypto";
+import path23 from "node:path";
 var workdirModeSchema = external_exports.enum(["auto", "worktree", "in_place"]);
 function workdirColumns(mode) {
   return mode === "auto" ? ["worktree", 1] : [mode, 0];
@@ -29694,7 +30810,7 @@ var AgentService = class {
       }
     }
     const workdirPath = input2.workdirPath !== void 0 ? input2.workdirPath : current?.workdirPath ?? null;
-    if (workdirPath && !path19.isAbsolute(workdirPath)) throw new DomainError("invalid_workdir", "Agent workdirPath must be absolute");
+    if (workdirPath && !path23.isAbsolute(workdirPath)) throw new DomainError("invalid_workdir", "Agent workdirPath must be absolute");
     return { runtimeId, runtime, model, reasoningEffort, workdirPath };
   }
   filterArgs(provider, args) {
@@ -29760,7 +30876,7 @@ var AgentService = class {
     const filtered = this.filterArgs(normalized.runtime?.provider, input2.customArgs);
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const result = await this.host.write((db) => withIdempotency(db, { workspaceId, requestId: requestId2, action: "agent.create" }, () => {
-      const id = randomUUID13();
+      const id = randomUUID17();
       const duplicate = db.prepare("SELECT id FROM agents WHERE workspace_id=? AND lower(name)=lower(?) AND archived_at IS NULL").get(workspaceId, input2.name);
       if (duplicate) throw new DomainError("agent_name_exists", "An active Agent with this name already exists");
       db.prepare(`INSERT INTO agents (
@@ -29881,7 +30997,7 @@ var AgentService = class {
 };
 
 // src/host/modules/team/squad-service.ts
-import { randomUUID as randomUUID14 } from "node:crypto";
+import { randomUUID as randomUUID18 } from "node:crypto";
 var squadInputSchema = external_exports.object({
   name: external_exports.string().trim().min(1).max(120),
   leaderAgentId: idSchema,
@@ -29947,7 +31063,7 @@ var SquadService = class {
     const normalized = this.normalized(workspaceId, input2);
     const result = await this.host.write((db) => withIdempotency(db, { workspaceId, requestId: requestId2, action: "squad.create" }, () => {
       this.ensureUniqueName(workspaceId, input2.name);
-      const id = randomUUID14();
+      const id = randomUUID18();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       db.prepare("INSERT INTO squads (id,workspace_id,name,leader_agent_id,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(id, workspaceId, input2.name, input2.leaderAgentId, now, now);
       const insert = db.prepare("INSERT INTO squad_members (squad_id,agent_id,created_at) VALUES (?,?,?)");
@@ -30177,7 +31293,7 @@ var JobProjectionService = class {
 };
 
 // src/host/tools/ui-intents.ts
-import { randomUUID as randomUUID15 } from "node:crypto";
+import { randomUUID as randomUUID19 } from "node:crypto";
 var UiIntentService = class {
   clients = /* @__PURE__ */ new Map();
   pending = null;
@@ -30194,7 +31310,7 @@ var UiIntentService = class {
   request(target) {
     if (!this.ready()) return { ok: false, clientReady: false, code: "client_unavailable", message: "No ready Multica Client is connected" };
     this.sequence += 1;
-    this.pending = { ...target, seq: this.sequence, intentId: randomUUID15() };
+    this.pending = { ...target, seq: this.sequence, intentId: randomUUID19() };
     return { ok: true, clientReady: true, ...this.pending, message: "Multica UI intent is ready for consumption" };
   }
   matches(seq, intentId) {
@@ -30702,6 +31818,10 @@ function apply(ctx, config2) {
   const catalogs = new CatalogService(database);
   const comments = new CommentService(database, workspaces, issues, inbox);
   const attachments = new AttachmentService(database, lifecycle.stateDir);
+  const ownership = new HostOwnership(database);
+  void ownership.register().catch((cause) => {
+    console.error(`[multica] host registration failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+  });
   runs = new RunService(database, {
     workspaces,
     issues,
@@ -30714,9 +31834,16 @@ function apply(ctx, config2) {
       return typeof service?.path === "string" && service.path ? service.path : null;
     },
     interrupt: async (run) => supervisor.interrupt(run),
-    steer: async (run, guidance) => supervisor.steer(run, guidance)
+    steer: async (run, guidance) => supervisor.steer(run, guidance),
+    ownerState: (run) => ownership.stateOf(run.ownerInstanceId)
   });
-  const recovery = new RunRecoveryService(database, runs);
+  const recovery = new RunRecoveryService(database, runs, void 0, ownership);
+  ctx.effect(() => {
+    const timer = setInterval(() => {
+      void ownership.heartbeat().then(() => recovery.recoverAll({ startup: false })).then(() => ownership.prune()).catch((cause) => console.error(`[multica] host heartbeat failed: ${cause instanceof Error ? cause.message : String(cause)}`));
+    }, HEARTBEAT_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, "multica: host heartbeat and abandoned run recovery");
   ctx.effect(() => {
     const pending = recovery.recoverAll().catch((cause) => {
       console.error(`[multica] run recovery failed: ${cause instanceof Error ? cause.message : String(cause)}`);
@@ -30799,6 +31926,7 @@ function apply(ctx, config2) {
   }, "multica: raw log and event retention");
   const scheduler = new RunScheduler(runs, database, {
     globalMaxConcurrentRuns: config2.globalMaxConcurrentRuns,
+    ownerInstanceId: ownership.instanceId,
     onClaim: (run) => supervisor.execute(run),
     onError: (cause) => console.error(`[multica] scheduler error: ${cause instanceof Error ? cause.message : String(cause)}`)
   });
@@ -30826,7 +31954,12 @@ function apply(ctx, config2) {
       ...createCatalogActions(catalogs),
       ...createDiscussionActions(comments, attachments),
       ...createInboxActions(inbox, workspaces, inboxTriage),
-      ...createRunActions(runs, { ...config2, recovery }),
+      ...createRunActions(runs, {
+        ...config2,
+        recovery,
+        workdirs: new WorkdirInventory(database, { stateDir: lifecycle.stateDir }),
+        changes: new ChangeReader(database, { stateDir: lifecycle.stateDir, loadSecrets: (agentId) => secrets.loadAgentEnv(agentId) })
+      }),
       ...createChatActions(runs),
       ...createTeamActions(agentService, runtimeService, workspaces, squadService)
     },
@@ -30864,6 +31997,7 @@ function apply(ctx, config2) {
     await cleanup("scheduler drain", () => scheduler.stop());
     await cleanup("runtime probe drain", () => probePending);
     await cleanup("route disposal", () => routes.dispose());
+    await cleanup("host record removal", async () => ownership.unregister());
     await cleanup("database close", () => database.close());
   }, "multica: routes, runs, and database cleanup");
   console.info(`[multica] plugin active; stateDir=${lifecycle.stateDir}`);

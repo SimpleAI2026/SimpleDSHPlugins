@@ -86,6 +86,9 @@ async function mockApi(state) {
   return async (route) => {
     const body = JSON.parse(route.request().postData() ?? '{}');
     const { action, payload = {} } = body;
+    // A fixture may answer an action itself; it applies from the first request of the page.
+    const answer = state.respond?.(action, payload);
+    if (answer !== undefined) return respond(route, answer);
     switch (action) {
       case 'workspace.list': return respond(route, { workspaces: [
         { id: state.workspaceId, name: 'default', slug: 'multica', description: null, issuePrefix: 'MUL', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
@@ -360,7 +363,8 @@ async function openPageFor(browser, serverUrl, kind, theme, language, setupFixtu
     await openButton.waitFor();
     await openButton.click();
     if (kind === 'inbox-modal') {
-      await page.getByRole('button', { name: textOf('全部归档', 'Archive all'), exact: true }).click();
+      await page.getByRole('button', { name: textOf('收件箱的更多操作', 'More inbox actions'), exact: true }).click();
+      await page.getByRole('menuitem', { name: textOf('全部归档', 'Archive all'), exact: true }).click();
       await page.locator('.multica-modal').waitFor();
     }
   } else if (kind.startsWith('team')) {

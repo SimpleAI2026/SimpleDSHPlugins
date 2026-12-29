@@ -1,0 +1,46 @@
+/* 颜色沿用 DSH 令牌以跟随深浅主题；强调色为 DSH 品牌色。 */
+:where([data-dshx="__SCOPE__"]) {
+  --dshx-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+  --dshx-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --dshx-bg: var(--dsw-alias-bg-base, #ffffff);
+  --dshx-surface: var(--dsw-alias-bg-layer-1, #ffffff);
+  --dshx-text: var(--dsw-alias-label-primary, #1d1d1f);
+  --dshx-text-2: var(--dsw-alias-label-secondary, #62626a);
+  --dshx-separator: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
+  --dshx-fill: color-mix(in srgb, var(--dshx-text) 5%, transparent);
+  --dshx-fill-strong: color-mix(in srgb, var(--dshx-text) 9%, transparent);
+  --dshx-segment-active: var(--dshx-surface);
+
+  --dshx-accent: var(--dsw-alias-brand-primary, #3d55d9);
+  /* 品牌色在深色主题下接近白色，文字必须取与之对比的底色。 */
+  --dshx-on-accent: var(--dsw-alias-label-on-accent, var(--dsw-alias-bg-base, #ffffff));
+  --dshx-accent-hover: color-mix(in srgb, var(--dshx-accent) 84%, var(--dshx-bg));
+  --dshx-accent-soft: color-mix(in srgb, var(--dshx-accent) 9%, transparent);
+  /* 宿主的全局焦点环读取这个变量，面板内改用品牌色。 */
+  --dsw-focus-ring-color: var(--dshx-accent);
+  --dshx-link: var(--dsw-alias-link, #2f6bd8);
+
+  --dshx-danger: var(--dsw-alias-state-error-primary, #d70015);
+  --dshx-warn: var(--dsw-alias-state-warn-primary, #a05a00);
+  --dshx-success: var(--dsw-alias-state-success-primary, #1d7a3a);
+
+  --dshx-space-1: 4px;
+  --dshx-space-2: 8px;
+  --dshx-space-3: 12px;
+  --dshx-space-4: 16px;
+  --dshx-space-6: 24px;
+  --dshx-radius-sm: 8px;
+  --dshx-radius-md: 12px;
+  --dshx-radius-lg: 16px;
+  --dshx-radius-pill: 999px;
+  --dshx-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.06);
+  --dshx-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.1);
+  --dshx-dur: 180ms;
+  --dshx-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  /* 深色下层级底色彼此接近，选中块需要单独提亮。 */
+  :where(body[data-ds-dark-theme]) & {
+    --dshx-segment-active: color-mix(in srgb, var(--dshx-text) 18%, var(--dshx-bg));
+  }
+}

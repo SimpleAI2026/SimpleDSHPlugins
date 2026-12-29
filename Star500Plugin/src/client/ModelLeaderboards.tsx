@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { SegmentedControl } from '../../../libs/ui/controls.tsx';
+import { useDialogFocus } from '../../../libs/ui/focus.ts';
 import { EChartBox } from './EChartBox.tsx';
 import {
   buildCompositeRankingBarOption,
@@ -101,17 +103,11 @@ export function ModelLeaderboards({ snapshot, active, beforeHide }: ModelLeaderb
     };
   }, [active]);
 
-  useEffect(() => {
-    if (!selected) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelected(null);
-        openerRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
+  const { ref: modalRef } = useDialogFocus({
+    open: Boolean(selected),
+    onClose: () => setSelected(null),
+    restoreTarget: () => openerRef.current,
+  });
 
   const currentBoard = useMemo(
     () => snapshot.boards.find((b) => b.id === filter.boardId) ?? snapshot.boards[0],
@@ -258,25 +254,23 @@ export function ModelLeaderboards({ snapshot, active, beforeHide }: ModelLeaderb
       {/* 紧凑属性筛选条 */}
       <div className="s500-card s500-ml-toolbar">
         <div className="s500-ml-filter-row">
-          <div className="s500-ml-seg" role="group" aria-label="开闭源筛选">
-            {(
+          <SegmentedControl<typeof filter.openWeightsFilter>
+            ariaLabel="开闭源筛选"
+            value={filter.openWeightsFilter}
+            onChange={(val) => setFilter((prev) => ({ ...prev, openWeightsFilter: val }))}
+            classNames={{ root: 's500-ml-seg' }}
+            options={(
               [
                 ['all', '全部模型'],
                 ['proprietary', '闭源'],
                 ['open', '开放权重'],
               ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                className={`s500-ml-seg-btn ${filter.openWeightsFilter === val ? 'is-active' : ''}`}
-                aria-pressed={filter.openWeightsFilter === val}
-                onClick={() => setFilter((prev) => ({ ...prev, openWeightsFilter: val }))}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+            ).map(([val, label]) => ({
+              value: val,
+              label,
+              buttonProps: { className: `s500-ml-seg-btn ${filter.openWeightsFilter === val ? 'is-active' : ''}` },
+            }))}
+          />
 
           <label className="s500-ml-field">
             <span className="s500-ml-field-label">厂商</span>
@@ -562,11 +556,10 @@ export function ModelLeaderboards({ snapshot, active, beforeHide }: ModelLeaderb
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setSelected(null);
-              openerRef.current?.focus();
             }
           }}
         >
-          <div className="s500-modal s500-ml-modal">
+          <div className="s500-modal s500-ml-modal" ref={modalRef} tabIndex={-1}>
             <div className="s500-modal-head">
               <div className="s500-ml-modal-head-text">
                 <h3 className="s500-modal-title">
@@ -581,10 +574,7 @@ export function ModelLeaderboards({ snapshot, active, beforeHide }: ModelLeaderb
                 type="button"
                 className="s500-modal-close"
                 aria-label="关闭详情"
-                onClick={() => {
-                  setSelected(null);
-                  openerRef.current?.focus();
-                }}
+                onClick={() => setSelected(null)}
               >
                 ×
               </button>

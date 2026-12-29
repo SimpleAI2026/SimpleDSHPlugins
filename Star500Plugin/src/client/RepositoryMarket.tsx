@@ -1,13 +1,16 @@
 import { useCallback, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { EmptyState } from '../../../libs/ui/controls.tsx';
 import { normalizeMarketQuery } from './filter.ts';
 import { revealMarketFocus, useMarketLayout } from './layout.ts';
-import { ExternalLink, MarketCard, MarketDialog, MarketToolbar, StarCount, type ViewMode } from './MarketViews.tsx';
+import { ExternalLink, MarketCard, MarketDialog, MarketToolbar, PromptCopyFeedback, StarCount, usePromptCopyFeedback, type ViewMode } from './MarketViews.tsx';
+import { skillInstallPrompt, skillUsagePrompt } from './promptActions.ts';
 import { ALL_TAGS, filterRepositories, indexRepositories, repositoryHref, type Repository, type TagSelection, type Topic } from './repositoryFilter.ts';
 import { RepositoryTagPicker } from './RepositoryTagPicker.tsx';
 
 interface RepositorySnapshot {
   source: string;
   updatedAt: string;
+  kind: 'skill' | 'mcp';
   repositories: readonly Repository[];
 }
 
@@ -47,7 +50,50 @@ function SkillCount({ value }: { value: number | undefined }) {
   return value === undefined ? null : <span className="s500-skill-count">{countText(value)} 个 Skill</span>;
 }
 
-export function RepositoryMarket({ source, updatedAt, repositories, topics, noun, active, beforeHide }: RepositorySnapshot & {
+function RepositoryBrowseCard({ repo, onOpen }: { repo: Repository; onOpen: (opener: HTMLElement) => void }) {
+  return (
+    <MarketCard entry={repo} href={repositoryHref(repo)} description={descriptionOf(repo)}
+      meta={<><SkillCount value={repo.skillCount} /><RepoTags tags={repo.tags} compact /></>}
+      onOpen={onOpen} />
+  );
+}
+
+function SkillRepositoryCard({ repo, onOpen }: { repo: Repository; onOpen: (opener: HTMLElement) => void }) {
+  const usagePrompt = skillUsagePrompt(repo);
+  const installPrompt = skillInstallPrompt(repo);
+  const promptCopy = usePromptCopyFeedback();
+  return (
+    <MarketCard entry={repo} href={repositoryHref(repo)} description={descriptionOf(repo)}
+      meta={<><SkillCount value={repo.skillCount} /><RepoTags tags={repo.tags} compact /></>}
+      onOpen={onOpen}
+      actions={(
+        <>
+          <button
+            type="button"
+            className="s500-card-action-btn s500-prompt-copy"
+            disabled={!usagePrompt}
+            aria-describedby={promptCopy.describedByFor('usage')}
+            onClick={() => { if (usagePrompt) void promptCopy.copyPrompt('usage', usagePrompt); }}
+          >
+            {promptCopy.isCopied('usage') ? '已复制' : '使用提示词'}
+          </button>
+          <button
+            type="button"
+            className="s500-card-action-btn s500-skill-prompt-install"
+            disabled={!installPrompt}
+            aria-describedby={promptCopy.describedByFor('install')}
+            onClick={() => { if (installPrompt) void promptCopy.copyPrompt('install', installPrompt); }}
+          >
+            {promptCopy.isCopied('install') ? '已复制' : '安装'}
+          </button>
+        </>
+      )}>
+      <PromptCopyFeedback state={promptCopy.state} feedbackId={promptCopy.feedbackId} />
+    </MarketCard>
+  );
+}
+
+export function RepositoryMarket({ source, updatedAt, kind, repositories, topics, noun, active, beforeHide }: RepositorySnapshot & {
   topics: readonly Topic[];
   noun: string;
   active: boolean;
@@ -126,23 +172,27 @@ export function RepositoryMarket({ source, updatedAt, repositories, topics, noun
       </div>
       <PageControls page={page} pages={pages} label="仓库结果顶部翻页" onPage={pageTo} />
       <div className="s500-grid" data-view={mode} ref={grid}>
-        {visible.map((repo) => (
-          <MarketCard key={repo.id} entry={repo} href={repositoryHref(repo)} description={descriptionOf(repo)}
-            meta={<><SkillCount value={repo.skillCount} /><RepoTags tags={repo.tags} compact /></>}
-            onOpen={(opener) => setDetail({ repo, opener })} />
+        {visible.map((repo) => kind === 'skill' ? (
+          <SkillRepositoryCard key={repo.id} repo={repo} onOpen={(opener) => setDetail({ repo, opener })} />
+        ) : (
+          <RepositoryBrowseCard key={repo.id} repo={repo} onOpen={(opener) => setDetail({ repo, opener })} />
         ))}
       </div>
       <PageControls page={page} pages={pages} label="仓库结果底部翻页" onPage={pageTo} />
       {results.length === 0 && (
-        <div className="s500-empty">
-          <p>没有匹配的 {noun}</p>
-          <button type="button" className="s500-clear-filter" onClick={() => {
-            movePage(0);
-            setQuery('');
-            setTag(ALL_TAGS);
-            search.current?.focus({ preventScroll: true });
-          }}>清除搜索与筛选</button>
-        </div>
+        <EmptyState
+          className="s500-empty"
+          titleAs="p"
+          title={`没有匹配的 ${noun}`}
+          action={
+              <button type="button" className="s500-clear-filter" onClick={() => {
+                movePage(0);
+                setQuery('');
+                setTag(ALL_TAGS);
+                search.current?.focus({ preventScroll: true });
+              }}>清除搜索与筛选</button>
+          }
+        />
       )}
       {active && detail && (
         <MarketDialog entry={detail.repo} opener={detail.opener} fallback={resultCount} onClose={closeDetail}>

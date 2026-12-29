@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '../../../shared/contracts/index.ts';
+import { issueWakeInput } from '../../../shared/contracts/actions.ts';
 import type { ActionDefinition } from '../../routes/api.ts';
 import type { CommentService } from './comment-service.ts';
 import type { AttachmentService } from './attachment-service.ts';
@@ -12,9 +13,15 @@ export function createDiscussionActions(comments: CommentService, attachments: A
         content: z.string().min(1).max(65536),
         parentId: idSchema.nullable().optional(),
         mentions: z.array(z.object({ type: z.enum(['member', 'agent']), id: idSchema }).strict()).max(20).optional(),
+        wakeAssignee: z.boolean().optional(),
       }).strict(),
       workspaceRequired: true,
       handle: (payload, context) => comments.add(context.workspaceId!, { ...payload, requestId: context.requestId }),
+    },
+    'issue.wake': {
+      input: issueWakeInput,
+      workspaceRequired: true,
+      handle: (payload, context) => comments.wake(context.workspaceId!, { ...payload, requestId: context.requestId }),
     },
     'issue.comments': {
       input: z.object({ issueId: idSchema }).strict(),

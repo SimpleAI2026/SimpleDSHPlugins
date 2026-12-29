@@ -49,7 +49,7 @@ export async function buildArtifacts({ write = true } = {}) {
     target: 'node22',
     charset: 'utf8',
     write: false,
-    external: ['@deepseek-ai/*', 'node:*', '@wenyan-md/core', 'css-tree', 'dompurify', 'jsdom'],
+    external: ['@deepseek-ai/*', 'node:*', '@wenyan-md/core', 'css-tree', 'dompurify', 'jsdom', 'zod'],
     logLevel: 'warning',
     banner: { js: '// Generated from src/host/index.ts. Do not edit; run npm run build.' },
   });

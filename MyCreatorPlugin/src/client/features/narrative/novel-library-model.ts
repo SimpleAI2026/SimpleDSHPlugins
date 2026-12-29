@@ -1,4 +1,20 @@
-import type { NovelTemplateMetadata } from '../../../shared/novel-template.ts';
+import type { NovelTemplateId, NovelTemplateMetadata } from '../../../shared/novel-template.ts';
+
+export interface NovelPendingItem {
+  novelId: string;
+  title: string;
+  path: string;
+  createdAt: string;
+  templateId?: NovelTemplateId;
+  templateLaunch?: true;
+}
+
+export function isNovelPendingItem(value: unknown): value is NovelPendingItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<NovelPendingItem>;
+  return typeof item.novelId === 'string' && typeof item.title === 'string'
+    && typeof item.path === 'string' && typeof item.createdAt === 'string';
+}
 import { closesMarkdownFence, markdownInlineTokens, openingMarkdownFence, stripMarkdownComments } from '../../ui/markdown.ts';
 
 export interface NovelWorkCard extends NovelTemplateMetadata {

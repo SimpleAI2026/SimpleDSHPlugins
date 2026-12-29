@@ -248,10 +248,12 @@ try {
   if (issues.get('issue-1').status !== 'todo') throw new Error('Undo did not restore issue status');
 
   await page.getByRole('button', { name: 'Mark all read', exact: true }).click();
-  await page.getByRole('button', { name: 'Archive read', exact: true }).click();
+  await page.getByRole('button', { name: 'More inbox actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Archive read', exact: true }).click();
   await page.getByText('Inbox is clear', { exact: true }).waitFor();
   await undoLast();
-  await page.getByRole('button', { name: 'Archive all', exact: true }).click();
+  await page.getByRole('button', { name: 'More inbox actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Archive all', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Archive all', exact: true }).click();
   await page.getByText('Inbox is clear', { exact: true }).waitFor();
   await undoLast();
@@ -259,7 +261,8 @@ try {
   await page.getByRole('tab', { name: 'Archived', exact: true }).click();
   await page.getByText('No archived notifications', { exact: true }).waitFor();
 
-  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await page.getByRole('button', { name: 'More inbox actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Notifications', exact: true }).click();
   const commentsPreference = page.getByRole('checkbox', { name: 'comments', exact: true });
   await commentsPreference.uncheck();
   if (preferences.get('comments') !== false) throw new Error('Preference was not saved');

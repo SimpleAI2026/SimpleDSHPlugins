@@ -24,9 +24,12 @@ import { createRunActions } from './modules/run/actions.ts';
 import { createChatActions } from './modules/run/chat-actions.ts';
 import { RunRecoveryService } from './modules/run/recovery.ts';
 import { RunScheduler } from './modules/run/scheduler.ts';
+import { HEARTBEAT_INTERVAL_MS, HostOwnership } from './modules/run/ownership.ts';
 import { AgentSupervisor } from './agent/supervisor.ts';
 import { RunPermissionService } from './agent/permissions.ts';
 import { WorkdirService } from './agent/workdir.ts';
+import { ChangeReader } from './agent/changes.ts';
+import { WorkdirInventory } from './agent/workdir-inventory.ts';
 import { ProviderRegistry, RuntimeService } from './agent/providers/registry.ts';
 import { ClaudeAdapter } from './agent/providers/claude.ts';
 import { CodexAdapter } from './agent/providers/codex.ts';
@@ -69,6 +72,10 @@ export function apply(ctx: Context, config: MulticaConfig): void {
   const catalogs = new CatalogService(database);
   const comments = new CommentService(database, workspaces, issues, inbox);
   const attachments = new AttachmentService(database, lifecycle.stateDir);
+  const ownership = new HostOwnership(database);
+  void ownership.register().catch((cause) => {
+    console.error(`[multica] host registration failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+  });
   runs = new RunService(database, {
     workspaces,
     issues,
@@ -82,8 +89,19 @@ export function apply(ctx: Context, config: MulticaConfig): void {
     },
     interrupt: async (run) => supervisor.interrupt(run),
     steer: async (run, guidance) => supervisor.steer(run, guidance),
+    ownerState: (run) => ownership.stateOf(run.ownerInstanceId),
   });
-  const recovery = new RunRecoveryService(database, runs);
+  const recovery = new RunRecoveryService(database, runs, undefined, ownership);
+  ctx.effect(() => {
+    // Picks up Runs whose Host died while this one keeps running.
+    const timer = setInterval(() => {
+      void ownership.heartbeat()
+        .then(() => recovery.recoverAll({ startup: false }))
+        .then(() => ownership.prune())
+        .catch((cause) => console.error(`[multica] host heartbeat failed: ${cause instanceof Error ? cause.message : String(cause)}`));
+    }, HEARTBEAT_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, 'multica: host heartbeat and abandoned run recovery');
   ctx.effect(() => {
     const pending = recovery.recoverAll().catch((cause) => {
       console.error(`[multica] run recovery failed: ${cause instanceof Error ? cause.message : String(cause)}`);
@@ -164,6 +182,7 @@ export function apply(ctx: Context, config: MulticaConfig): void {
   }, 'multica: raw log and event retention');
   const scheduler = new RunScheduler(runs, database, {
     globalMaxConcurrentRuns: config.globalMaxConcurrentRuns,
+    ownerInstanceId: ownership.instanceId,
     onClaim: (run) => supervisor.execute(run),
     onError: (cause) => console.error(`[multica] scheduler error: ${cause instanceof Error ? cause.message : String(cause)}`),
   });
@@ -191,7 +210,12 @@ export function apply(ctx: Context, config: MulticaConfig): void {
       ...createCatalogActions(catalogs),
       ...createDiscussionActions(comments, attachments),
       ...createInboxActions(inbox, workspaces, inboxTriage),
-      ...createRunActions(runs, { ...config, recovery }),
+      ...createRunActions(runs, {
+        ...config,
+        recovery,
+        workdirs: new WorkdirInventory(database, { stateDir: lifecycle.stateDir }),
+        changes: new ChangeReader(database, { stateDir: lifecycle.stateDir, loadSecrets: (agentId) => secrets.loadAgentEnv(agentId) }),
+      }),
       ...createChatActions(runs),
       ...createTeamActions(agentService, runtimeService, workspaces, squadService),
     },
@@ -226,6 +250,7 @@ export function apply(ctx: Context, config: MulticaConfig): void {
     await cleanup('scheduler drain', () => scheduler.stop());
     await cleanup('runtime probe drain', () => probePending);
     await cleanup('route disposal', () => routes.dispose());
+    await cleanup('host record removal', async () => ownership.unregister());
     await cleanup('database close', () => database.close());
   }, 'multica: routes, runs, and database cleanup');
   console.info(`[multica] plugin active; stateDir=${lifecycle.stateDir}`);

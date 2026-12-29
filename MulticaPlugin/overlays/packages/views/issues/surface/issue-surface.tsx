@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ISSUE_PRIORITIES, ISSUE_STATUSES } from '@multica/shared/domain';
-import type { HostCall, IssueMutationResult, IssueView } from '@multica/dsh/types';
+import type { AttentionGroup, HostCall, IssueMutationResult, IssueView } from '@multica/dsh/types';
 import { useAssignees, useIssues } from '@multica/dsh/api/multica-data';
 import { Button } from '@multica/dsh/ui/Button';
 import { EmptyState } from '@multica/dsh/ui/EmptyState';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { Select } from '@multica/dsh/ui/Select';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
-import { IssueListView } from '../components/list-view.tsx';
+import { ATTENTION_ORDER, IssueListView } from '../components/list-view.tsx';
 import { IssueBoardView } from '../components/board-view.tsx';
 import { IssueDetail } from '../components/issue-detail.tsx';
 import { CreateIssueDialog } from '../../modals/create-issue-dialog.tsx';
@@ -25,11 +25,22 @@ function storeValue(key: string, value: string | null): void {
   try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value); } catch { /* optional UI state */ }
 }
 
-export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = null, onIntentConsumed }: { call: HostCall; workspaceId: string; intentIssueId?: string | null; intentRunId?: string | null; onIntentConsumed?: () => void }) {
+export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRunId = null, onIntentConsumed, createRequested = false, onCreateConsumed }: {
+  call: HostCall;
+  workspaceId: string;
+  intentIssueId?: string | null;
+  intentRunId?: string | null;
+  onIntentConsumed?: () => void;
+  /** The shell asked for the new issue dialog (shortcut or quick open). */
+  createRequested?: boolean;
+  onCreateConsumed?: () => void;
+}) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
   const [layout, setLayout] = useState<Layout>(() => storedValue(`multica.issue.layout.${workspaceId}`) === 'board' ? 'board' : 'list');
   const [filter, setFilter] = useState<IssueFilter>(DEFAULT_FILTER);
+  const [grouped, setGrouped] = useState(() => storedValue(`multica.issue.grouped.${workspaceId}`) !== 'off');
+  const [closedOpen, setClosedOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(() => storedValue(`multica.issue.selected.${workspaceId}`));
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const guardDetailLeave = useRef<((action: () => void) => void) | null>(null);
@@ -46,8 +57,10 @@ export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRu
     priorities: filter.priority ? [filter.priority as (typeof ISSUE_PRIORITIES)[number]] : undefined,
     view: filter.view,
     limit: 200,
+    // Groups belong to the list; sorted that way, a board column of closed work could be empty on the first page.
+    ...(grouped && layout === 'list' ? { sort: 'attention' as const } : {}),
   };
-  const issuesQuery = useIssues(call, workspaceId, issueFilter);
+  const issuesQuery = useIssues(call, workspaceId, issueFilter, { keepOnResort: true });
 
   const selectIssue = useCallback((id: string | null, runId: string | null = null) => {
     setSelectedRunId(runId);
@@ -68,6 +81,13 @@ export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRu
   useEffect(() => { storeValue(`multica.issue.layout.${workspaceId}`, layout); }, [layout, workspaceId]);
   useEffect(() => { storeValue(`multica.issue.selected.${workspaceId}`, selectedId); }, [selectedId, workspaceId]);
   useEffect(() => {
+    if (!createRequested) return;
+    requestCreate(null);
+    onCreateConsumed?.();
+  }, [createRequested]);
+  useEffect(() => {
+    setGrouped(storedValue(`multica.issue.grouped.${workspaceId}`) !== 'off');
+    setClosedOpen(false);
     setSelectedId(storedValue(`multica.issue.selected.${workspaceId}`));
     setSelectedRunId(null);
     setFilter(DEFAULT_FILTER);
@@ -83,8 +103,9 @@ export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRu
   }, [filter, workspaceId]);
   useEffect(() => {
     setAdditionalIssues([]);
-    setNextCursor(issuesQuery.data?.nextCursor ?? null);
-  }, [issuesQuery.data]);
+    // A cursor of the other order would skip and repeat rows.
+    setNextCursor(issuesQuery.isPlaceholderData ? null : issuesQuery.data?.nextCursor ?? null);
+  }, [issuesQuery.data, issuesQuery.isPlaceholderData]);
 
   async function updateIssue(id: string, revision: number, patch: Record<string, unknown>) {
     const result = await call<IssueMutationResult>('issue.update', { id, expectedRevision: revision, ...patch }, { workspaceId });
@@ -121,6 +142,15 @@ export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRu
   }
 
   const issues = [...new Map([...(issuesQuery.data?.items ?? []), ...additionalIssues].map((issue) => [issue.id, issue])).values()];
+  const sizes: Record<AttentionGroup, number> | undefined = issuesQuery.data?.groups;
+  const grouping = layout === 'list' && grouped && sizes ? { sizes, closedOpen, onToggleClosed: () => setClosedOpen((value) => !value) } : undefined;
+  // Everything still to load belongs to the folded group, so loading it would show nothing.
+  const onlyFoldedLeft = Boolean(grouping && !closedOpen && grouping.sizes.closed > 0 && issues.filter((issue) => issue.attentionGroup !== 'closed').length
+    >= ATTENTION_ORDER.filter((group) => group !== 'closed').reduce((sum, group) => sum + grouping.sizes[group], 0));
+  function toggleGrouped() {
+    storeValue(`multica.issue.grouped.${workspaceId}`, grouped ? 'off' : null);
+    setGrouped(!grouped);
+  }
   return (
     <section className={`multica-issue-surface${selectedId ? ' has-detail' : ''}`}>
       <div className="multica-issue-list-panel">
@@ -130,6 +160,7 @@ export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRu
             <button type="button" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>{locale.t('issues.layout.list')}</button>
             <button type="button" aria-pressed={layout === 'board'} onClick={() => setLayout('board')}>{locale.t('issues.layout.board')}</button>
           </div>
+          {layout === 'list' && <Button variant="quiet" className="multica-issue-grouping" aria-pressed={grouped} title={locale.t('issues.group.toggleHint')} onClick={toggleGrouped}>{locale.t('issues.group.toggle')}</Button>}
           <Button variant={selectedId ? 'secondary' : 'primary'} onClick={() => requestCreate(null)}>{locale.t('issues.create')}</Button>
         </header>
         <div className="multica-issue-filters">
@@ -150,8 +181,8 @@ export function IssueSurface({ call, workspaceId, intentIssueId = null, intentRu
         {!issuesQuery.isPending && !issuesQuery.isError && issues.length === 0 && (
           <EmptyState title={issuesQuery.data?.total === 0 ? locale.t('issues.empty.title') : locale.t('issues.empty.filtered')} description={locale.t('issues.empty.body')} icon="issues" />
         )}
-        {layout === 'list' ? <IssueListView issues={issues} assignees={assigneesQuery.data ?? []} onOpen={(issue) => requestIssue(issue.id)} onOpenRun={openRun} onStatusChange={changeStatus} /> : <IssueBoardView issues={issues} assignees={assigneesQuery.data ?? []} onOpen={(issue) => requestIssue(issue.id)} onStatusChange={changeStatus} />}
-        {nextCursor !== null && <Button busy={loadingMore} onClick={() => void loadMore()}>{locale.t('issues.loadMore')}</Button>}
+        {layout === 'list' ? <IssueListView issues={issues} assignees={assigneesQuery.data ?? []} onOpen={(issue) => requestIssue(issue.id)} onOpenRun={openRun} onStatusChange={changeStatus} grouping={grouping} /> : <IssueBoardView issues={issues} assignees={assigneesQuery.data ?? []} onOpen={(issue) => requestIssue(issue.id)} onStatusChange={changeStatus} />}
+        {nextCursor !== null && !onlyFoldedLeft && <Button busy={loadingMore} onClick={() => void loadMore()}>{locale.t('issues.loadMore')}</Button>}
       </div>
       {selectedId && <IssueDetail key={selectedId} leaveGuard={guardDetailLeave} call={call} workspaceId={workspaceId} issueId={selectedId} initialOutcome={lastOutcome?.issue.id === selectedId ? lastOutcome : undefined} onClose={() => selectIssue(null)} onSelectIssue={requestIssue} onCreateSubIssue={requestCreate} onUpdate={updateIssue} requestedRunId={selectedRunId} onRunIntentConsumed={() => setSelectedRunId(null)} />}
       {createParent !== undefined && <CreateIssueDialog call={call} workspaceId={workspaceId} parentIssueId={createParent ?? undefined} onCreated={(issue, outcome) => { setLastOutcome({ issue, runOutcome: outcome }); setSelectedRunId(null); setSelectedId(issue.id); }} onOpenRun={openRun} onClose={() => setCreateParent(undefined)} />}

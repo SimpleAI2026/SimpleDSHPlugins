@@ -11,6 +11,8 @@ import { Notice } from '@multica/dsh/ui/Notice';
 import { useMulticaLocale, type MulticaLocaleRuntime } from '@multica/dsh/app/locale';
 import type { RunEvent } from '@multica/shared/runtime-protocol';
 import { formatRunDuration, type RunRecord } from '@multica/views/issues/components/issue-run-timeline';
+import { FollowUpComposer } from '@multica/dsh/app/FollowUpComposer';
+import { RunChanges } from '@multica/dsh/app/RunChanges';
 import { buildSteps, type TraceStep } from './build-steps.ts';
 import { redactSecrets } from '@multica/views/common/task-transcript/redact';
 import { traceEventCopyText, traceEventSummary, type TraceEvent } from '@multica/views/common/task-transcript/trace-event-presenter';
@@ -69,7 +71,9 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
   const [following, setFollowing] = useState(true);
   const [scrollWindow, setScrollWindow] = useState({ top: 0, height: 400 });
   const [confirmStop, setConfirmStop] = useState(false);
-  const [permissionRetry, setPermissionRetry] = useState<{ fresh: boolean } | null>(null);
+  const [permissionRetry, setPermissionRetry] = useState<{ fresh: boolean; workdir?: 'new' } | null>(null);
+  const [startOver, setStartOver] = useState(false);
+  const [showChanges, setShowChanges] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -85,7 +89,7 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
     setRowHeightsVersion((value) => value + 1);
   }, []);
 
-  useEffect(() => { rowHeightsRef.current.clear(); setSelectedSeq(null); setQuery(''); setConfirmStop(false); setPermissionRetry(null); setActionError(null); setFollowing(true); }, [task.id]);
+  useEffect(() => { rowHeightsRef.current.clear(); setSelectedSeq(null); setQuery(''); setConfirmStop(false); setPermissionRetry(null); setActionError(null); setStartOver(false); setShowChanges(false); setFollowing(true); }, [task.id]);
   useEffect(() => {
     if (!open || task.status !== 'running') return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -145,14 +149,14 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
     setConfirmStop(false);
     await Promise.all([refreshRuns(), transcript.refresh()]);
   };
-  const retry = async (fresh: boolean, confirmed = false) => {
+  const retry = async (fresh: boolean, workdir: 'new' | undefined = startOver ? 'new' : undefined) => {
     if (busy) return;
-    const key = `${task.id}:${fresh}:${confirmed}`;
+    const key = `${task.id}:${fresh}:${workdir ?? 'reuse'}`;
     const requestId = retryRequests.current.get(key) ?? crypto.randomUUID();
     retryRequests.current.set(key, requestId);
     setBusy(true); setActionError(null);
-    try { await call('run.retry', { id: task.id, fresh, ...(confirmed ? { inPlaceAuthorized: true } : {}) }, { workspaceId, requestId }); setPermissionRetry(null); await refreshRuns(); }
-    catch (cause) { if (cause instanceof HostClientError && cause.code === 'in_place_confirmation_required') setPermissionRetry({ fresh }); else setActionError(locale.errorMessage(cause)); }
+    try { await call('run.retry', { id: task.id, fresh, ...(workdir ? { workdir } : {}) }, { workspaceId, requestId }); setPermissionRetry(null); await refreshRuns(); }
+    catch (cause) { if (cause instanceof HostClientError && cause.code === 'in_place_confirmation_required') setPermissionRetry({ fresh, workdir }); else setActionError(locale.errorMessage(cause)); }
     finally { retryRequests.current.delete(key); setBusy(false); }
   };
 
@@ -162,8 +166,9 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
       headerExtra={<div className="multica-transcript-header-actions">
         <Badge tone={task.status === 'failed' ? 'danger' : task.status === 'completed' ? 'success' : 'warning'}>{locale.runStatusLabel(task.status)}</Badge>
         <span className="multica-run-time">{formatRunDuration(elapsed)}</span>
+        {task.workdirMode === 'worktree' && <Button onClick={() => setShowChanges(true)}>{locale.t('review.viewChanges')}</Button>}
         {active && <Button variant="danger" onClick={() => setConfirmStop(true)}>{locale.t('common.stop')}</Button>}
-        {(task.status === 'failed' || task.status === 'cancelled') && <><Button busy={busy} onClick={() => void retry(false)}>{locale.t('common.retry')}</Button><Button busy={busy} disabled={busy} onClick={() => void retry(true)}>{locale.t('run.transcript.freshRetry')}</Button></>}
+        {(task.status === 'failed' || task.status === 'cancelled') && <>{task.workdirMode === 'worktree' && <label className="multica-start-over" title={locale.t('run.startOver.hint')}><input type="checkbox" checked={startOver} disabled={busy} onChange={(event) => setStartOver(event.target.checked)} />{locale.t('run.startOver.label')}</label>}<Button busy={busy} onClick={() => void retry(false)}>{locale.t('common.retry')}</Button><Button busy={busy} disabled={busy} onClick={() => void retry(true)}>{locale.t('run.transcript.freshRetry')}</Button></>}
       </div>}
       footer={<><span className="multica-transcript-close-note">{locale.t('run.transcript.closeNote')}</span><Button variant="secondary" onClick={close}>{locale.t('common.close')}</Button></>}>
       <article className="multica-transcript" data-run-id={task.id}>
@@ -176,6 +181,7 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
           {task.error && <div className="multica-run-error"><dt>{locale.t('run.transcript.diagnostics')}</dt><dd>{task.error}</dd></div>}
         </dl>
         {actionError && <Notice tone="error">{actionError}</Notice>}
+        {(task.failureReason === 'workdir_missing' || task.failureReason === 'workdir_source_unknown') && <Notice tone="warning" actions={task.failureReason === 'workdir_missing' ? <Button busy={busy} onClick={() => void retry(false, 'new')}>{locale.t('run.startOver.retry')}</Button> : undefined}>{locale.t(task.failureReason === 'workdir_missing' ? 'run.workdirMissing' : 'run.workdirSourceUnknown')}</Notice>}
         <div className="multica-transcript-toolbar">
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={locale.t('run.transcript.searchPlaceholder')} aria-label={locale.t('run.transcript.searchAria')} />
           <Button aria-pressed={newestFirst} onClick={() => { setNewestFirst((value) => !value); setFollowing(true); }}>{locale.t('run.transcript.newestFirst')}</Button>
@@ -205,9 +211,13 @@ export function AgentTranscriptDialog({ open, onOpenChange, task, call, workspac
           </div>
           {!following && <Button className="multica-jump-latest" onClick={jumpToLatest}>{locale.t('run.transcript.jumpLatest')}</Button>}
         </div>
+        <FollowUpComposer call={call} workspaceId={workspaceId} run={task} />
       </article>
     </Modal>
+    {showChanges && <Modal title={locale.t('changes.title')} description={issueIdentifier} size="full" onClose={() => setShowChanges(false)} closeLabel={locale.t('common.closeDialog')} footer={<Button onClick={() => setShowChanges(false)}>{locale.t('common.close')}</Button>}>
+      <RunChanges call={call} workspaceId={workspaceId} runId={task.id} />
+    </Modal>}
     {confirmStop && <ConfirmDialog title={locale.t('common.confirmStop')} onClose={() => setConfirmStop(false)} cancelLabel={locale.t('common.keepRunning')} confirmLabel={locale.t('common.confirmStop')} onConfirm={stop}><p>{locale.t('run.transcript.stopConfirmBody')}</p></ConfirmDialog>}
-    {permissionRetry && <ConfirmDialog title={locale.t('run.outcome.confirmPermissionTitle')} tone="primary" onClose={() => setPermissionRetry(null)} confirmLabel={locale.t('run.transcript.inPlaceRetryConfirm')} onConfirm={async () => { await call('run.retry', { id: task.id, fresh: permissionRetry.fresh, inPlaceAuthorized: true }, { workspaceId, requestId: crypto.randomUUID() }); setPermissionRetry(null); await refreshRuns(); }}><p>{locale.t('run.transcript.inPlaceRetryBody')}</p></ConfirmDialog>}
+    {permissionRetry && <ConfirmDialog title={locale.t('run.outcome.confirmPermissionTitle')} tone="primary" onClose={() => setPermissionRetry(null)} confirmLabel={locale.t('run.transcript.inPlaceRetryConfirm')} onConfirm={async () => { await call('run.retry', { id: task.id, fresh: permissionRetry.fresh, ...(permissionRetry.workdir ? { workdir: permissionRetry.workdir } : {}), inPlaceAuthorized: true }, { workspaceId, requestId: crypto.randomUUID() }); setPermissionRetry(null); await refreshRuns(); }}><p>{locale.t('run.transcript.inPlaceRetryBody')}</p></ConfirmDialog>}
   </>;
 }

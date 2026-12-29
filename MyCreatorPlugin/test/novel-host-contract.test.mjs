@@ -32,12 +32,16 @@ async function setupHost(t, { sessionController = {}, services: extraServices = 
   const routes = new Map();
   const cleanups = [];
   const workspaces = new Map();
+  const workspaceEnvs = new Map();
+  let nextWorkspaceSeq = 0;
+  const mainDirOf = (workspace) => workspaceEnvs.get(workspace.defaultEnvironmentId).resources[0].path;
   const sessions = new Map();
   const sessionCreates = [];
   function addSession(workspaceId, id, { cwd, host = null, live = false } = {}) {
     const workspace = workspaces.get(workspaceId);
     assert.ok(workspace, `测试会话必须属于已注册空间：${workspaceId}`);
-    const entry = { session: { id, header: { cwd: workspace.path } }, cwd: cwd ?? workspace.path, host, live };
+    const mainDir = mainDirOf(workspace);
+    const entry = { session: { id, header: { cwd: mainDir } }, cwd: cwd ?? mainDir, host, live };
     workspace.sessionIds.push(id);
     sessions.set(id, entry);
     return entry;
@@ -50,19 +54,36 @@ async function setupHost(t, { sessionController = {}, services: extraServices = 
     workspaceRegistry: {
       archivedSessionIds: [],
       get: (id) => workspaces.get(id),
+      environments: {
+        mainDirectory(envId) {
+          const env = workspaceEnvs.get(envId);
+          if (!env) throw Object.assign(new Error('unknown environment'), { code: 'ENVIRONMENT_UNKNOWN' });
+          return env.resources[0].path;
+        },
+        get: (envId) => workspaceEnvs.get(envId),
+      },
       async resolveByPath(path) {
         const canonical = await realpath(path);
-        return [...workspaces.values()].find((workspace) => workspace.path === canonical);
+        return [...workspaces.values()].find((workspace) => mainDirOf(workspace) === canonical);
+      },
+      async delete(id) {
+        const workspace = workspaces.get(id);
+        if (!workspace) return false;
+        workspaces.delete(id);
+        workspaceEnvs.delete(workspace.defaultEnvironmentId);
+        return true;
       },
     },
     workspaceController: {
       async create({ path }) {
         const existing = await services.workspaceRegistry.resolveByPath(path);
-        if (existing) return { created: false, workspace: { workspaceId: existing.id, path: existing.path } };
-        const id = `workspace-${workspaces.size + 1}`;
+        if (existing) return { created: false, workspace: { workspaceId: existing.id, defaultEnvironmentId: existing.defaultEnvironmentId, path: mainDirOf(existing) } };
+        const id = `workspace-${++nextWorkspaceSeq}`;
+        const defaultEnvironmentId = `env-${id}`;
         const canonical = await realpath(path);
-        workspaces.set(id, { id, path: canonical, sessionIds: [] });
-        return { created: true, workspace: { workspaceId: id, path: canonical } };
+        workspaces.set(id, { id, defaultEnvironmentId, title: id, sessionIds: [] });
+        workspaceEnvs.set(defaultEnvironmentId, { resources: [{ kind: 'dir', path: canonical }] });
+        return { created: true, workspace: { workspaceId: id, defaultEnvironmentId, path: canonical } };
       },
     },
     sessions: {

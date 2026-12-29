@@ -573,20 +573,78 @@ body[data-ds-dark-theme] .s500-panel-host {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.s500-install {
+.s500-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s500-space-2);
+}
+.s500-grid[data-view='list'] .s500-card-actions {
+  gap: var(--s500-space-2);
+}
+.s500-panel-host .s500-card-action-btn {
   flex: none;
-  min-height: 32px;
-  border: 1px solid var(--s500-action-bg);
-  background: var(--s500-action-bg);
-  color: var(--s500-on-action);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px var(--s500-space-2);
+  border-width: 1px;
+  border-style: solid;
   border-radius: var(--s500-radius-sm);
-  padding: var(--s500-space-1) var(--s500-space-3);
+  font-family: inherit;
   font-size: var(--s500-text-xs);
-  font-weight: 600;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.4;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--s500-dur-fast) var(--s500-ease-out), border-color var(--s500-dur-fast) var(--s500-ease-out);
+}
+.s500-prompt-copy {
+  border-color: var(--s500-border);
+  background: var(--s500-surface);
+  color: var(--s500-text);
+}
+.s500-prompt-copy:hover {
+  background: var(--s500-surface-2);
+  border-color: var(--s500-accent-strong);
+}
+.s500-prompt-copy:disabled,
+.s500-skill-prompt-install:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.s500-skill-prompt-install {
+  border-color: var(--s500-accent-strong);
+  background: var(--s500-accent-soft);
+  color: var(--s500-accent-strong);
+}
+.s500-skill-prompt-install:hover {
+  background: color-mix(in srgb, var(--s500-accent) 16%, var(--s500-surface));
+}
+.s500-prompt-feedback {
+  padding: var(--s500-space-3);
+  border: 1px solid var(--s500-border);
+  border-radius: var(--s500-radius-sm);
+  background: var(--s500-surface-2);
+  font-size: var(--s500-text-xs);
+  cursor: default;
+}
+.s500-prompt-text {
+  display: block;
+  margin-top: var(--s500-space-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--s500-text-xs);
+  line-height: 1.5;
+  color: var(--s500-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.s500-install {
+  border-color: var(--s500-action-bg);
+  background: var(--s500-action-bg);
+  color: var(--s500-on-action);
 }
 .s500-install:hover {
   border-color: var(--s500-action-hover);
@@ -895,6 +953,9 @@ body[data-ds-dark-theme] .s500-panel-host {
     min-height: 44px;
   }
   .s500-chip,
+  .s500-card-action-btn,
+  .s500-prompt-copy,
+  .s500-skill-prompt-install,
   .s500-install,
   .s500-install-confirm,
   .s500-install-cancel,

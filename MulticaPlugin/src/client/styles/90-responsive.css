@@ -1,0 +1,113 @@
+/* Responsive and motion */
+.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-issue-surface.has-detail { grid-template-columns: minmax(300px, 0.85fr) minmax(420px, 1.15fr); }
+.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-inbox-page.has-detail { grid-template-columns: minmax(270px, 0.8fr) minmax(420px, 1.2fr); }
+
+.multica-plugin[data-layout="narrow"], .multica-plugin[data-layout="compact"] {
+  --multica-control-h: 40px;
+  --multica-page-inset: var(--multica-space-3);
+  --multica-list-inset: var(--multica-space-3);
+}
+.multica-plugin[data-layout="narrow"] .multica-header .multica-top-nav, .multica-plugin[data-layout="compact"] .multica-header .multica-top-nav { order: 10; flex-basis: 100%; justify-content: space-between; }
+.multica-plugin[data-layout="narrow"] .multica-header-actions, .multica-plugin[data-layout="compact"] .multica-header-actions { margin-left: auto; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header-actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.multica-plugin[data-layout="narrow"] .multica-issue-surface.has-detail, .multica-plugin[data-layout="compact"] .multica-issue-surface.has-detail,
+.multica-plugin[data-layout="narrow"] .multica-inbox-page, .multica-plugin[data-layout="compact"] .multica-inbox-page { grid-template-columns: minmax(0, 1fr); }
+.multica-plugin[data-layout="narrow"] .multica-inbox-page:not(.has-detail) .multica-inbox-detail-empty, .multica-plugin[data-layout="compact"] .multica-inbox-page:not(.has-detail) .multica-inbox-detail-empty { display: none; }
+.multica-plugin[data-layout="narrow"] .multica-issue-surface.has-detail .multica-issue-list-panel, .multica-plugin[data-layout="compact"] .multica-issue-surface.has-detail .multica-issue-list-panel,
+.multica-plugin[data-layout="narrow"] .multica-inbox-page.has-detail .multica-inbox-list-panel, .multica-plugin[data-layout="compact"] .multica-inbox-page.has-detail .multica-inbox-list-panel { display: none; }
+.multica-plugin[data-layout="narrow"] .multica-issue-detail, .multica-plugin[data-layout="compact"] .multica-issue-detail { border-left: 0; }
+.multica-plugin[data-layout="narrow"] .multica-inbox-detail, .multica-plugin[data-layout="compact"] .multica-inbox-detail { border-left: 0; }
+
+.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-team-split { grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); }
+.multica-plugin:is([data-layout="medium"], [data-layout="narrow"], [data-layout="compact"]) .multica-property-grid { grid-template-columns: minmax(0, 1fr); }
+
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header { padding: var(--multica-space-2) var(--multica-space-3); }
+.multica-plugin[data-layout="narrow"] .multica-header .multica-workspace-field { width: 150px; flex-basis: 150px; }
+.multica-plugin[data-layout="compact"] .multica-header .multica-workspace-field { width: 116px; flex-basis: 116px; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-header .multica-language-select-field { min-width: 116px; max-width: 100%; }
+
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) :is(.multica-issue-toolbar, .multica-inbox-toolbar) { padding-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-issue-filters { padding-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-issue-detail { padding-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-tabs { margin-inline: var(--multica-space-3); }
+.multica-plugin[data-layout="narrow"] .multica-team-split, .multica-plugin[data-layout="compact"] .multica-team-split { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="false"] .multica-team-sidebar { display: block; max-height: none; border-right: 0; border-bottom: 0; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="false"] .multica-team-content { display: none; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="true"] .multica-team-sidebar { display: none; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-split[data-detail-open="true"] .multica-team-content { display: block; overflow: auto; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-mobile-back { display: inline-flex; margin: var(--multica-space-2) var(--multica-space-3) 0; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-agent-detail-header { padding: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-detail-actions { padding-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-section { margin-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-modal-body .multica-team-section { margin-inline: 0; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-modal-body .multica-team-section.multica-runtime-chat-section { margin-inline: 0; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-team-detail .multica-team-section.multica-runtime-chat-section { margin-inline: 0; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-page-header-actions { width: 100%; justify-content: flex-end; }
+.multica-plugin[data-layout="narrow"] .multica-form-grid, .multica-plugin[data-layout="compact"] .multica-form-grid,
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-squad-member-options { grid-template-columns: minmax(0, 1fr); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-form-wide { grid-column: auto; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-member-list { padding: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-history-row { grid-template-columns: auto minmax(0, 1fr); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-history-row > :is(:nth-child(3), :nth-child(4)) { display: none; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-run-facts { grid-template-columns: minmax(0, 1fr); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-row > button { grid-template-columns: minmax(64px, auto) minmax(0, 1fr); padding-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-row time { display: none; }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-toolbar { flex-wrap: wrap; padding-inline: var(--multica-space-3); }
+.multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-transcript-toolbar input { flex-basis: 100%; }
+.multica-modal-backdrop[data-layout="compact"]:has(> .multica-modal:not([data-size="confirm"])) { padding: 0; }
+.multica-modal-backdrop[data-layout="compact"] > .multica-modal:not([data-size="confirm"]) { width: 100%; height: 100%; max-height: 100%; border: 0; border-radius: 0; }
+.multica-modal-backdrop[data-layout="compact"] > .multica-modal[data-size="confirm"] { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - var(--multica-space-8)); max-height: calc(100dvh - 32px); }
+.multica-modal-footer { flex-wrap: wrap; }
+.multica-description-actions, .multica-composer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--multica-space-2); margin: 0; border-top: 0; padding: var(--multica-space-2) 0 0; background: transparent; }
+.multica-upload { display: inline-flex; align-items: center; margin: var(--multica-space-1) 0; }
+
+
+.multica-plugin[data-layout="compact"] .multica-return-to-chat { padding-inline: var(--multica-space-2); }
+
+
+.multica-plugin[data-layout="compact"] .multica-header-actions { gap: var(--multica-space-1); }
+.multica-plugin[data-layout="compact"] .multica-header-actions .multica-btn-quiet { padding-inline: var(--multica-space-2); }
+.multica-plugin[data-layout="compact"] .multica-top-nav { justify-content: space-between; }
+.multica-plugin[data-layout="compact"] .multica-top-nav-item { flex: 1; padding-inline: var(--multica-space-2); }
+.multica-plugin[data-layout="compact"] .multica-add-relation { flex-direction: column; align-items: stretch; }
+.multica-plugin[data-layout="compact"] .multica-inbox-triage { position: static; }
+.multica-plugin[data-layout="compact"] .multica-inbox-triage button { flex: 0 0 auto; white-space: nowrap; }
+
+body:has(.multica-plugin[data-layout="compact"]) .multica-undo-toast { bottom: 10px; border-radius: var(--multica-radius-1); }
+
+@media (pointer: coarse) {
+    .multica-plugin button, .multica-plugin input:not([type="checkbox"]):not([type="radio"]) { min-height: var(--multica-control-h-touch); }
+  .multica-top-nav-item, .multica-team-tab { min-height: var(--multica-control-h-touch); }
+  .multica-btn-icon { width: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); padding: 0; }
+  .multica-plugin .multica-select-control > .multica-select, .multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-select-control > .multica-select { height: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); }
+  .multica-plugin .multica-composer-tools > button, .multica-plugin:is([data-layout="narrow"], [data-layout="compact"]) .multica-composer-tools > button { height: var(--multica-control-h-touch); min-height: var(--multica-control-h-touch); }
+}
+
+.multica-btn-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: multica-spin 800ms linear infinite; }
+.multica-notice-title { display: block; margin-bottom: var(--multica-space-1); color: var(--multica-text); font-size: var(--multica-text-xs); }
+.multica-notice-body { color: inherit; }
+.multica-notice-actions { display: flex; flex: none; align-items: center; gap: var(--multica-space-2); }
+
+
+.multica-plugin[data-layout="compact"] :is(textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"]),
+body:has(.multica-plugin[data-layout="compact"]) :is(.multica-multi-search, .multica-model-search) { font-size: var(--multica-text-base); }
+.multica-status-pill[data-state="error"] { border-radius: var(--multica-radius-1); color: var(--multica-danger-text); }
+.multica-status-pill[data-state="error"]:hover { background: var(--multica-surface-hover); }
+
+@keyframes multica-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .multica-plugin *, .multica-plugin *::before, .multica-plugin *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+
+/* Modal-embedded chat uses the modal inset so composer and title share edges */
+.multica-modal-body .multica-chat-panel { flex: 1 1 auto; height: auto; border: 0; border-radius: 0; }
+
+/* Compact modal headers keep the title readable and move actions to their own row */
+.multica-modal-backdrop[data-layout="compact"] .multica-modal-header { flex-wrap: wrap; align-items: center; row-gap: var(--multica-space-2); }
+.multica-modal-backdrop[data-layout="compact"] .multica-modal-header-actions,
+.multica-modal-backdrop[data-layout="compact"] .multica-transcript-header-actions { display: contents; }
+.multica-modal-backdrop[data-layout="compact"] .multica-modal-heading { flex: 1 1 calc(100% - 56px); min-width: 0; }
+.multica-modal-backdrop[data-layout="compact"] .multica-modal-header-actions > :not(.multica-btn-icon),
+.multica-modal-backdrop[data-layout="compact"] .multica-transcript-header-actions > * { order: 3; }
+.multica-modal-backdrop[data-layout="compact"] .multica-modal-header-actions > .multica-btn-icon { order: 2; margin-left: auto; }

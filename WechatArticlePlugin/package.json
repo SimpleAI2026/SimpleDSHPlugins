@@ -1,6 +1,6 @@
 {
   "name": "dsh-wechat-article-plugin",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "WechatArticlePlugin: Markdown to WeChat Official Account rich-text HTML workbench with themes, Mermaid diagrams, MathJax, and Agent tools for DeepSeek Harness.",
@@ -63,6 +63,7 @@
     "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.5 <0.5.0-0",
     "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.5 <0.5.0-0",
     "@deepseek-ai/dsh-client-ui-layout": ">=0.3.0-rc.5 <0.5.0-0",
+    "@deepseek-ai/dsh-storage-domain": ">=0.3.0-rc.5 <0.5.0-0",
     "@deepseek-ai/dsh-tools": ">=0.3.0-rc.5 <0.5.0-0",
     "@deepseek-ai/schemastery": "^3.20.0"
   },
@@ -70,13 +71,17 @@
     "@wenyan-md/core": "3.0.14",
     "css-tree": "3.2.1",
     "dompurify": "3.5.2",
-    "jsdom": "^27.4.0"
+    "jsdom": "^27.4.0",
+    "zod": "^4.1.5"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.3.0",
     "@deepseek-ai/dsh-client-connection": "0.4.0-rc.1",
     "@deepseek-ai/dsh-client-locale": "0.4.0-rc.1",
     "@deepseek-ai/dsh-client-ui-layout": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-storage": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-storage-domain": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-storage-json": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
     "@deepseek-ai/schemastery": "3.21.0",
     "@types/css-tree": "^2.3.11",

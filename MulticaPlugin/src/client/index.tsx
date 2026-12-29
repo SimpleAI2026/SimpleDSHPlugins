@@ -1,3 +1,4 @@
+import { installStyle } from '../../../libs/ui/style.ts';
 import type { Context } from '@deepseek-ai/cordis';
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -30,31 +31,6 @@ interface ClientSlots {
 
 interface LayoutService { selectPanel(panelId: string | null): void }
 
-const styleOwners = new WeakMap<HTMLElement, Set<object>>();
-
-function installStyle(): () => void {
-  if (typeof document === 'undefined') return () => {};
-  let tag = document.getElementById('dsh-multica-plugin-style');
-  if (!tag) {
-    tag = document.createElement('style');
-    tag.id = 'dsh-multica-plugin-style';
-    tag.dataset.plugin = 'dsh-multica-plugin';
-    document.head.appendChild(tag);
-  }
-  tag.textContent = styles;
-  const owner = {};
-  let owners = styleOwners.get(tag);
-  if (!owners) {
-    owners = new Set<object>();
-    styleOwners.set(tag, owners);
-  }
-  owners.add(owner);
-  return () => {
-    owners.delete(owner);
-    if (owners.size === 0) tag.remove();
-  };
-}
-
 export function apply(ctx: Context): void {
   const slots = (ctx as unknown as { slots: ClientSlots }).slots;
   const localeRuntime = new MulticaLocaleRuntime();
@@ -85,7 +61,7 @@ export function apply(ctx: Context): void {
     return <LocaleProvider runtime={localeRuntime}><QueryClientProvider client={queryClient}><AppShellProvider><MulticaShell call={hostClient.call} onReturn={returnToChat} intent={intent} /></AppShellProvider></QueryClientProvider></LocaleProvider>;
   };
 
-  ctx.effect(() => installStyle(), 'multica: styles');
+  ctx.effect(() => installStyle({ id: 'dsh-multica-plugin-style', plugin: 'dsh-multica-plugin', css: styles }), 'multica: styles');
   ctx.effect(() => () => { queryClient.clear(); localeRuntime.dispose(); }, 'multica: client cleanup');
   slots.inject('main', () => {
     intents.start();

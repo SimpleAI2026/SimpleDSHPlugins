@@ -3,6 +3,7 @@ import { appendOutbox } from '../../db/outbox.ts';
 import type { HostDatabase } from '../../db/transaction.ts';
 import type { RunView } from './repository.ts';
 import type { RunService } from './service.ts';
+import { unconfirmedRunIds, workdirBusyReason } from './workdir-sharing.ts';
 import { LocalProcessInspector, type ProcessInspector } from '../../agent/process-inspector.ts';
 
 interface SchedulerOptions {
@@ -11,6 +12,8 @@ interface SchedulerOptions {
   tickIntervalMs?: number;
   onError?: (cause: unknown) => void;
   processInspector?: ProcessInspector;
+  /** Recorded on claimed Runs so that other Hosts leave them alone. */
+  ownerInstanceId?: string;
 }
 
 export class RunScheduler {
@@ -30,10 +33,10 @@ export class RunScheduler {
     this.processInspector = options.processInspector ?? new LocalProcessInspector();
   }
 
-  private async settleVerifiedCleanup(workspaceId: string, triggerId: string): Promise<boolean> {
-    const staleIds = this.host.read((db) => (db.prepare(`SELECT id FROM runs
-      WHERE workspace_id=? AND trigger_type='chat' AND trigger_id=? AND process_cleanup_confirmed=0 ORDER BY created_at ASC,id ASC`)
-      .all(workspaceId, triggerId) as Array<{ id: string }>).map((row) => row.id));
+  /** Marks earlier Runs of a shared directory as cleaned up once their processes are verified dead. */
+  private async settleVerifiedCleanup(run: RunView): Promise<boolean> {
+    const workspaceId = run.workspaceId;
+    const staleIds = this.host.read((db) => unconfirmedRunIds(db, run));
     if (!staleIds.length) return true;
     for (const id of staleIds) {
       const run = this.runs.get(workspaceId, id);
@@ -53,9 +56,7 @@ export class RunScheduler {
     if (this.runs.repository().active().length >= this.options.globalMaxConcurrentRuns) return null;
     const candidates = this.runs.repository().queued(workspaceId);
     for (const candidate of candidates) {
-      if (candidate.triggerType === 'chat' && candidate.triggerId) {
-        if (!await this.settleVerifiedCleanup(candidate.workspaceId, candidate.triggerId)) continue;
-      }
+      if (!await this.settleVerifiedCleanup(candidate)) continue;
       const claimed = await this.host.write((db) => {
         const fresh = this.runs.get(candidate.workspaceId, candidate.id);
         if (!fresh || fresh.status !== 'queued') return null;
@@ -91,6 +92,7 @@ export class RunScheduler {
           const parent = this.runs.get(fresh.workspaceId, fresh.retryOf);
           if (parent && ['queued', 'dispatched', 'running'].includes(parent.status)) return null;
         }
+        if (workdirBusyReason(db, fresh)) return null;
         if (fresh.workdirMode === 'in_place' && currentActive.some((run) => run.workdirMode === 'in_place' && run.workdirPath === fresh.workdirPath)) return null;
 
         let resolvedSessionId: string | null = null;
@@ -116,13 +118,24 @@ export class RunScheduler {
           if (prevSession?.sid && canResume) { resolvedSessionId = prevSession.sid; resolvedContinuity = 'resumed'; }
         }
 
+        // A follow-up continues the session its source ended with, which is only known once the source is done.
+        const isFollowUp = fresh.triggerType === 'follow_up' && Boolean(fresh.retryOf);
+        if (isFollowUp) {
+          const source = this.runs.get(fresh.workspaceId, fresh.retryOf!);
+          let canResume = false;
+          try { canResume = (JSON.parse(runtime.capabilities_json || '{}') as { resume?: unknown }).resume === true; } catch { canResume = false; }
+          const sessionId = source?.providerSessionId ?? fresh.providerSessionId;
+          if (sessionId && canResume && source?.runtimeId === fresh.runtimeId) { resolvedSessionId = sessionId; resolvedContinuity = 'resumed'; }
+        }
+
         const lease = randomUUID();
-        const result = isChat
+        const result = isChat || isFollowUp
           ? db.prepare(`UPDATE runs SET status='dispatched',lease=?,provider_session_id=?,continuity=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`)
             .run(lease, resolvedSessionId, resolvedContinuity, now, fresh.id, fresh.workspaceId)
           : db.prepare(`UPDATE runs SET status='dispatched',lease=?,revision=revision+1,updated_at=? WHERE id=? AND workspace_id=? AND status='queued'`)
             .run(lease, now, fresh.id, fresh.workspaceId);
         if (result.changes !== 1) return null;
+        db.prepare('UPDATE runs SET owner_instance_id=? WHERE id=?').run(this.options.ownerInstanceId ?? null, fresh.id);
         appendOutbox(db, {
           workspaceId: fresh.workspaceId,
           type: 'run.status',

@@ -1,0 +1,113 @@
+{
+  "generatedAt": "2026-12-29T11:04:07.808Z",
+  "bundle": "/Volumes/my/github/SimpleDSHPlugins/KnowledgeNotesPlugin/lib/index.js",
+  "hasIndexStatus": true,
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v25.8.0",
+    "cpus": "Apple M4 Pro"
+  },
+  "runs": 5,
+  "workloads": {
+    "WL_DIR_20K": {
+      "treeListColdP50Ms": 90.81470799999988,
+      "treeSamplesMs": [
+        81.2,
+        92.3,
+        82.9,
+        90.8,
+        101.8
+      ],
+      "saveP50Ms": 0.8121670000000449,
+      "saveSamplesMs": [
+        0.9,
+        0.9,
+        0.8,
+        0.7,
+        0.8
+      ],
+      "refreshUnchangedP50Ms": 83.88741700000173,
+      "refreshSamplesMs": [
+        80.1,
+        86.3,
+        167.9,
+        80,
+        83.9
+      ],
+      "treeListBytes": 1547183,
+      "indexRefreshBytes": 93,
+      "indexStatusBytes": 194,
+      "pollToTreeByteRatio": 0.00012538917503617867,
+      "postSaveBacklinkVisible": true
+    },
+    "WL_LINK_5K": {
+      "treeListColdP50Ms": 21.904083000001265,
+      "treeSamplesMs": [
+        20.4,
+        22.7,
+        21.9,
+        20.9,
+        24.7
+      ],
+      "metadataReadyP50Ms": 1138.2154579999988,
+      "metadataSamplesMs": [
+        1174.4,
+        1137.7,
+        1190.2,
+        1127.8,
+        1138.2
+      ]
+    },
+    "WL_GRAPH_10K": {
+      "noteCount": 10000,
+      "edgeCount": 39999,
+      "workerBundlePresent": true,
+      "workerSmokeOk": true,
+      "metadataReadyMs": 192.5,
+      "graphGetFirstMs": 23.8,
+      "graphGetCachedP50Ms": 5.8,
+      "graphLocalDepth1P50Ms": 0.03,
+      "graphLocalDepth2P50Ms": 0.06,
+      "graphLayoutMissMs": 1607.8,
+      "layoutPositionCount": 10000,
+      "graphLayoutCacheHitP50Ms": 6.8,
+      "graphLayoutDiskHitMs": 167.3,
+      "concurrentDuringLayoutTreeListP95Ms": 2.1,
+      "concurrentDuringLayoutNoteReadP95Ms": 15.91
+    }
+  },
+  "comparisons": {
+    "dir20kTreeList": {
+      "baselineMs": 5329.958583000001,
+      "optimizedMs": 90.81470799999988,
+      "speedup": 58.69047757110014,
+      "specMaxMs": 250
+    },
+    "link5kTreeList": {
+      "baselineMs": 12606.593625000009,
+      "optimizedMs": 21.904083000001265,
+      "speedup": 575.5362424895524,
+      "specMaxMs": 200
+    },
+    "link5kMetadataReady": {
+      "baselineMs": 12606.593625000009,
+      "optimizedMs": 1138.2154579999988,
+      "speedup": 11.075753308737811,
+      "specMaxMs": null
+    },
+    "singleSave": {
+      "baselineMs": 5443.924792000005,
+      "optimizedMs": 0.8121670000000449,
+      "speedup": 6702.962311937944,
+      "specMaxMs": 100
+    },
+    "unchangedRefresh": {
+      "baselineMs": 1012.3442499999946,
+      "optimizedMs": 83.88741700000173,
+      "speedup": 12.067891540872855,
+      "specMaxMs": 90
+    }
+  },
+  "pollByteRatioOk": true
+}

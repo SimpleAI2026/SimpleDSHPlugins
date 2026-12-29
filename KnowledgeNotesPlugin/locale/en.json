@@ -1,6 +1,10 @@
 {
+  "meta": {
+    "title": "Notes",
+    "description": "Local Markdown knowledge base with a graph view, wikilinks, tags and search."
+  },
   "panel": {
-    "title": "Knowledge Notes",
+    "title": "Notes",
     "returnToChat": "Back to Chat"
   },
   "vault": {

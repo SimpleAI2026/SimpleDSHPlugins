@@ -1,0 +1,43 @@
+:where([data-dshx="__SCOPE__"]) {
+  & .dshx-md { font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
+  & .dshx-md > :first-child { margin-top: 0; }
+  & .dshx-md h1, & .dshx-md h2, & .dshx-md h3, & .dshx-md h4, & .dshx-md h5, & .dshx-md h6 { margin: 1.4em 0 0.6em; font-weight: 650; line-height: 1.3; letter-spacing: -0.012em; }
+  & .dshx-md h1 { font-size: 24px; }
+  & .dshx-md h2 { font-size: 19px; padding-bottom: 5px; border-bottom: 1px solid var(--dshx-separator); }
+  & .dshx-md h3 { font-size: 16px; }
+  & .dshx-md h4, & .dshx-md h5, & .dshx-md h6 { font-size: 14px; }
+  & .dshx-md p { margin: 0 0 0.85em; }
+  & .dshx-md a, & .dshx-md .dshx-md-link { color: var(--dshx-link); text-decoration: none; text-underline-offset: 3px; }
+  & .dshx-md a:hover, & .dshx-md .dshx-md-link:hover { text-decoration: underline; }
+  & .dshx-md .dshx-md-link { padding: 0; border: 0; font: inherit; background: none; cursor: pointer; }
+  & .dshx-md .dshx-md-tag { display: inline-block; padding: 0 8px; border: 0; border-radius: var(--dshx-radius-pill); font: inherit; font-size: 12px; color: var(--dshx-link); background: color-mix(in srgb, var(--dshx-link) 11%, transparent); }
+  & .dshx-md button.dshx-md-tag { cursor: pointer; }
+  & .dshx-md mark { padding: 0 2px; border-radius: 3px; color: inherit; background: color-mix(in srgb, #f5b800 32%, transparent); }
+  & .dshx-md ul, & .dshx-md ol { margin: 0 0 0.9em; padding-left: 1.5em; }
+  & .dshx-md li { margin: 0.2em 0; }
+  & .dshx-md li > ul, & .dshx-md li > ol { margin: 0.2em 0 0; }
+  & .dshx-md li[data-task] { list-style: none; }
+  & .dshx-md li[data-task] > input { width: 14px; height: 14px; margin: 0 7px 0 -1.4em; vertical-align: -2px; accent-color: var(--dshx-link); cursor: pointer; }
+  & .dshx-md li[data-task="done"] > span { color: var(--dshx-text-2); text-decoration: line-through; }
+  & .dshx-md blockquote { margin: 0 0 1em; padding: var(--dshx-space-1) var(--dshx-space-4); border-left: 3px solid var(--dshx-separator); color: var(--dshx-text-2); }
+  & .dshx-md blockquote > :last-child, & .dshx-md-callout > :last-child { margin-bottom: 0; }
+  & .dshx-md-callout { --callout: var(--dshx-link); margin: 0 0 1em; padding: var(--dshx-space-3) var(--dshx-space-4); border-left: 3px solid var(--callout); border-radius: var(--dshx-radius-sm); background: color-mix(in srgb, var(--callout) 8%, transparent); }
+  & .dshx-md-callout > strong { display: block; margin-bottom: 4px; color: var(--callout); }
+  & .dshx-md-callout:is([data-kind="warning"], [data-kind="caution"], [data-kind="attention"]) { --callout: var(--dshx-warn); }
+  & .dshx-md-callout:is([data-kind="danger"], [data-kind="error"], [data-kind="bug"], [data-kind="failure"]) { --callout: var(--dshx-danger); }
+  & .dshx-md-callout:is([data-kind="tip"], [data-kind="success"], [data-kind="done"], [data-kind="check"]) { --callout: var(--dshx-success); }
+  & .dshx-md code { padding: 1px 5px; border-radius: 5px; font-family: var(--dshx-mono); font-size: 0.88em; background: var(--dshx-fill-strong); }
+  & .dshx-md pre { margin: 0 0 1em; padding: var(--dshx-space-3) var(--dshx-space-4); overflow-x: auto; border: 1px solid var(--dshx-separator); border-radius: var(--dshx-radius-md); line-height: 1.6; background: var(--dshx-fill); overflow-wrap: normal; }
+  & .dshx-md pre code { padding: 0; font-size: 12px; background: none; }
+  & .dshx-md hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--dshx-separator); }
+  & .dshx-md img { max-width: 100%; border-radius: var(--dshx-radius-sm); }
+  & .dshx-md-table { margin: 0 0 1em; overflow-x: auto; }
+  & .dshx-md table { border-collapse: collapse; font-size: 13px; overflow-wrap: normal; }
+  & .dshx-md th, & .dshx-md td { padding: 5px 12px; border: 1px solid var(--dshx-separator); vertical-align: top; }
+  & .dshx-md th { font-weight: 600; background: var(--dshx-fill); }
+  & .dshx-md-props { margin: 0 0 1.4em; padding: var(--dshx-space-2) var(--dshx-space-3); border-radius: var(--dshx-radius-md); font-size: 12px; background: var(--dshx-fill); }
+  & .dshx-md-props > div { display: flex; gap: var(--dshx-space-3); padding: 2px 0; }
+  & .dshx-md-props dt { flex: 0 0 90px; color: var(--dshx-text-2); }
+  & .dshx-md-props dd { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; }
+  & .dshx-md-props dd > span { padding: 0 6px; border-radius: 4px; background: var(--dshx-fill-strong); }
+}

@@ -21,6 +21,8 @@
 | [inspiration-case-libraries/](inspiration-case-libraries/) | 图像与视频灵感案例库调研 | 2026-12-15 | MyCreatorPlugin 灵感功能的调研参考 |
 | [kids-game-prompts/](kids-game-prompts/) | 儿童卡通经典小游戏提示词 | 2026-12-14（文件修改日期） | MyCreatorPlugin |
 | [api/](api/) | 各厂商图片与视频生成 API 整理 | 2026-12-14 | MyCreatorPlugin 媒体接口的开发参考 |
+| [saas-agent-workbench/](saas-agent-workbench/) | DSH 的 SaaS + Agent 工作台可行性调研 | 2026-12-28 | 人工调研参考 |
+| [orca-architecture/](orca-architecture/) | Orca 架构/代码/功能分析，以及与上游 Multica、MulticaPlugin、DSH 的协作方案调研 | 2026-12-28（Orca commit `5358949e`、Multica commit `424f961f`） | 人工调研参考（Orca × Multica 桥接设计参考） |
 
 Star500Plugin 的四个模块共用以下命令。插件会把生成数据打包进 Client bundle，运行时不读取 `docs/`。
 
@@ -149,3 +151,43 @@ node --test --test-name-pattern='儿童游戏 CSV' test/host-contract.test.mjs
 - 使用方：开发 MyCreatorPlugin 媒体生成功能时的参考资料，相关实现位于 `MyCreatorPlugin/src/host/creator_api_sdk/`。插件不在运行时读取本目录。
 - 更新：没有自动更新脚本。查阅索引中的厂商官方文档，更新对应厂商文件和索引中的查阅日期及汇总表。官网未列出的信息标注「官网未列出」，示例密钥只使用占位符。新增或删除厂商时同步维护索引。若官方接口变化需要修改插件，先按 OpenSpec 流程处理，再在 `MyCreatorPlugin/` 执行 `npm run build` 和 `npm run verify`。
 
+
+## 9. saas-agent-workbench：SaaS + Agent 工作台调研
+
+- 文件：`docs/saas-agent-workbench/report-2026-12-28.md` 为调研报告；`docs/saas-agent-workbench/github-saas-2026-12-28.csv` 记录报告收录的 77 个 GitHub Stars 严格大于 10,000 的开源或源码可用 SaaS 及类似项目，包括类别、仓库、Stars、许可证、传统界面和 AI 功能。
+- 内容：2026-12-28（北京时间）的调研快照，涵盖 GitHub、大厂与商业 SaaS、X、Product Hunt，以及基于本仓库现有插件的可行性分析。不是已批准的实施方案；实施前仍需按根目录 AGENTS.md 编写并批准 OpenSpec。
+- 使用方：人工调研参考。插件不在运行时读取本目录。
+- 更新：没有自动更新脚本。刷新时新增带日期的报告和 CSV，保留旧快照，并同步更新本文索引表和本节。Star 数在仓库根目录用已登录的 GitHub CLI 逐个查询，例如：
+
+```sh
+python3 - <<'PY'
+import csv, json, subprocess, datetime
+src = "docs/saas-agent-workbench/github-saas-2026-12-28.csv"
+now = datetime.datetime.now().astimezone().isoformat()
+with open(src, newline="", encoding="utf-8") as f:
+    rows = list(csv.DictReader(f))
+for row in rows:
+    data = json.loads(subprocess.check_output(["gh", "api", "repos/" + row["repository"]], text=True))
+    row["repository"] = data["full_name"]
+    row["url"] = data["html_url"]
+    row["stars"] = data["stargazers_count"]
+    row["github_license"] = (data.get("license") or {}).get("spdx_id") or ""
+    row["archived"] = "yes" if data["archived"] else "no"
+    row["queried_at"] = now
+dst = "docs/saas-agent-workbench/github-saas-" + now[:10] + ".csv"
+with open(dst, "x", newline="", encoding="utf-8") as f:
+    w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+    w.writeheader()
+    w.writerows(rows)
+print(dst)
+PY
+```
+
+- 刷新后只把 Stars 严格大于 10,000 的项目列入主表。上述命令不会自动更新人工整理的 `license`、传统界面和 AI 功能列，需重新核对各仓库许可证文件和 README。商业产品、X 和 Product Hunt 的内容按报告中的来源链接重新查阅，并记录新的查阅日期。
+
+## 10. orca-architecture：Orca 架构与 Multica 协作分析
+
+- 文件：`docs/orca-architecture/orca-architecture-and-multica.md`（单篇综合调研文档）。
+- 内容：基于只读留档源码（`thirdparty/orca` HEAD `5358949eacae4198c2075dfbfba81e3cbc24b6aa`、`thirdparty/multica` HEAD `424f961ff6a134ef031f9fdf62e6206bfdcd28db`）与 `MulticaPlugin` 0.11.0 源码分析的架构报告，覆盖 Orca 进程/Runtime/RPC/终端/worktree/Agent（含 DSH ACP 与终端 hooks）/编排/Bots/远程/插件系统、上游 Multica 与 `MulticaPlugin` 的独立实现差异、许可证边界，以及零代码协作方案与需 OpenSpec 批准的桥接设计方案。不是实施计划；插件不在运行时读取本目录。
+- 使用方：人工调研参考，供后续 Orca、Multica、DSH 相关集成提案（OpenSpec）与 `MulticaPlugin` 改进参考。
+- 更新：没有自动更新脚本。更新时先确认 `thirdparty/orca`、`thirdparty/multica` 留档 HEAD 是否变更（遵守 `thirdparty/` 只读规则，不在留档工作树内改代码），同步修订文档内版本快照、结论与 `路径:行号` 引用，并在索引表更新快照日期/commit。验证时检查全部相对链接与行号锚点存在，且保持未改动 `docs/how-to-build-a-dsh-plugin.md` 与 `thirdparty/` 文件。

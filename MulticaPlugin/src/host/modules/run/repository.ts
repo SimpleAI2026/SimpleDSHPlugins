@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Run, RunStatus } from '../../../shared/contracts/index.ts';
 import type { ProviderId, RunEvent, TokenUsage } from '../../../shared/runtime-protocol/index.ts';
+import { runActivities, runChangeTotals, type ChangeTotals } from './summaries.ts';
 
 export interface RunView extends Run {
   squadId: string | null;
@@ -15,6 +16,9 @@ export interface RunView extends Run {
   baseCommit: string | null;
   branch: string | null;
   permissionMode: string;
+  workdirPolicy?: 'reuse' | 'new';
+  /** Host instance that claimed the Run; null for Runs claimed before ownership was recorded. */
+  ownerInstanceId?: string | null;
   authorizedAt: string | null;
   pid: number | null;
   processStartedAt: string | null;
@@ -30,6 +34,11 @@ export interface RunView extends Run {
   effectiveModel: string | null;
   effectiveReasoningEffort: string | null;
   modelSnapshotSource: 'legacy-unknown' | 'agent';
+  /** Why a queued Run has not started; projected by run.list. */
+  queueReason?: 'waiting_previous' | 'workdir_busy' | 'cleanup_unconfirmed' | null;
+  /** Latest tool call of an active Run and the totals of a finished one; projected by run.list. */
+  activity?: string;
+  changes?: ChangeTotals;
   /** Projected from the owning issue by run.list; absent on other queries. */
   issueIdentifier?: string | null;
 }
@@ -76,6 +85,8 @@ export interface RunRow {
   effective_reasoning_effort: string | null;
   model_snapshot_source: 'legacy-unknown' | 'agent';
   issue_identifier?: string | null;
+  workdir_policy: 'reuse' | 'new';
+  owner_instance_id: string | null;
 }
 
 export function mapRun(row: RunRow): RunView {
@@ -102,6 +113,8 @@ export function mapRun(row: RunRow): RunView {
     baseCommit: row.base_commit,
     branch: row.branch,
     permissionMode: row.permission_mode,
+    workdirPolicy: row.workdir_policy,
+    ownerInstanceId: row.owner_instance_id,
     authorizedAt: row.authorized_at,
     pid: row.pid,
     processStartedAt: row.process_started_at,
@@ -151,18 +164,25 @@ export class RunRepository {
     return row ? mapRun(row) : null;
   }
 
-  list(workspaceId: string, options: { issueId?: string; status?: RunStatus; agentId?: string; runtimeId?: string; limit?: number } = {}) {
+  list(workspaceId: string, options: { issueId?: string; status?: RunStatus; active?: boolean; agentId?: string; runtimeId?: string; limit?: number } = {}) {
     const where = ['runs.workspace_id=?'];
     const values: string[] = [workspaceId];
     if (options.issueId) { where.push('runs.issue_id=?'); values.push(options.issueId); }
     if (options.status) { where.push('runs.status=?'); values.push(options.status); }
+    if (options.active) where.push(`runs.status IN ('queued','dispatched','running')`);
     if (options.agentId) { where.push('runs.agent_id=?'); values.push(options.agentId); }
     if (options.runtimeId) { where.push('runs.runtime_id=?'); values.push(options.runtimeId); }
     const rows = this.db.prepare(`SELECT runs.*, issues.identifier AS issue_identifier FROM runs
       LEFT JOIN issues ON issues.id=runs.issue_id AND issues.workspace_id=runs.workspace_id
       WHERE ${where.join(' AND ')} ORDER BY runs.created_at DESC,runs.id DESC LIMIT ?`)
       .all(...values, Math.max(1, Math.min(200, options.limit ?? 100))) as unknown as RunRow[];
-    return rows.map((row) => ({ ...mapRun(row), issueIdentifier: row.issue_identifier ?? null }));
+    const activities = runActivities(this.db, rows.filter((row) => row.status === 'running' || row.status === 'dispatched').map((row) => row.id));
+    const totals = runChangeTotals(this.db, rows.map((row) => row.id));
+    return rows.map((row): RunView => {
+      const activity = activities.get(row.id);
+      const changes = totals.get(row.id);
+      return { ...mapRun(row), issueIdentifier: row.issue_identifier ?? null, ...(activity ? { activity } : {}), ...(changes ? { changes } : {}) };
+    });
   }
 
   chatRuns(workspaceId: string, conversationId: string, limit: number): RunView[] {

@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CLIENT_STYLES_DIR, clientStyleFiles, readClientStyles } from './client-styles.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -65,6 +66,18 @@ export function mergeClientSources({
   return targetRoot;
 }
 
+function clientStylesPlugin() {
+  return {
+    name: 'multica-client-styles',
+    setup(builder) {
+      builder.onResolve({ filter: /^\.\/styles\.css$/ }, () => ({ path: 'styles.css', namespace: 'multica-styles' }));
+      builder.onLoad({ filter: /.*/, namespace: 'multica-styles' }, () => ({
+        contents: readClientStyles(), loader: 'text', watchFiles: clientStyleFiles(), watchDirs: [CLIENT_STYLES_DIR],
+      }));
+    },
+  };
+}
+
 async function bundle(entryPoint, options = {}) {
   const result = await build({
     absWorkingDir: root,
@@ -103,8 +116,9 @@ async function buildArtifactsUnlocked({ write = true } = {}) {
     target: 'es2022',
     jsx: 'automatic',
     loader: { '.css': 'text' },
-    define: { 'process.env.NODE_ENV': '"production"' },
-    plugins: [clientPurityPlugin(cacheRoot)],
+    // vendor 的 SimpleChat 读取 import.meta.env；固定为空对象，客户端产物不带任何环境变量。
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    plugins: [clientStylesPlugin(), clientPurityPlugin(cacheRoot)],
   });
   const clientBody = clientBodyWithCachePath.replaceAll(`.cache/${cacheName}`, '.cache/multica-client');
   const clientCode = [

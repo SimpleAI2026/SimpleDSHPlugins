@@ -26,6 +26,7 @@ const { outputFiles: [client] } = await build({
   absWorkingDir: new URL('..', import.meta.url).pathname,
   stdin: {
     contents: `export { NovelLibrary } from './src/client/features/narrative/NovelLibrary.tsx';
+      export { DirectoryPickerDialog } from './src/client/features/media/DirectoryPickerDialog.tsx';
       export { createConsoleShell } from './src/client/app/ConsoleShell.tsx';`,
     resolveDir: new URL('..', import.meta.url).pathname,
   },
@@ -102,6 +103,8 @@ async function mount(testContext, routes, options = {}) {
       novel_template_preview: async () => ({ outline: '## 预览\n\nSeeded outline preview' }),
       state: async () => ({ configured: false }),
       media_preferences: async () => ({}),
+      novel_library_pending: async () => ({ ok: true, pending: [] }),
+      novel_library_validate_directory: async (payload) => ({ ok: true, valid: true, canonicalPath: payload?.path }),
       novel_scan: async () => ({ scan: { exists: true, files: [{ path: FIRST_CHAPTER_OUTLINE_PATH, name: '细纲_第001章.md', size: 27 }] } }),
       novel_status: async () => ({ initialized: true, nextChapter: 1, outline: { ready: true, path: FIRST_CHAPTER_OUTLINE_PATH }, templateId }),
       novel_committed_summary: async () => ({ chapters: [], counts: { chapterCount: 0, totalWords: 0 } }),
@@ -131,6 +134,130 @@ async function mount(testContext, routes, options = {}) {
   await app();
   return { dom, container, calls, opened, app };
 }
+
+async function mountPicker(testContext, props) {
+  const dom = new JSDOM('<main id="mount"></main>', { url: 'http://localhost/' });
+  const oldGlobals = new Map();
+  for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true })) {
+    oldGlobals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+  dom.window.HTMLElement.prototype.attachEvent = () => {};
+  dom.window.HTMLElement.prototype.detachEvent = () => {};
+  const mod = { exports: {} };
+  vm.runInNewContext(client.text, {
+    module: mod, exports: mod.exports, require, window: dom.window, document: dom.window.document,
+    Node: dom.window.Node, HTMLElement: dom.window.HTMLElement, AbortController, DOMException,
+    crypto: { randomUUID: globalThis.crypto.randomUUID.bind(globalThis.crypto) }, FileReader: TestFileReader,
+  });
+  const container = dom.window.document.getElementById('mount');
+  const root = createRoot(container);
+  let unmounted = false;
+  const listCalls = [];
+  const call = props.call;
+  const wrappedCall = (action, payload, signal) => {
+    if (action === 'list_output_directory') listCalls.push({ payload, signal });
+    return call(action, payload, signal);
+  };
+  const unmount = async () => {
+    if (unmounted) return;
+    unmounted = true;
+    await act(async () => root.unmount());
+  };
+  await act(async () => {
+    root.render(React.createElement(mod.exports.DirectoryPickerDialog, {
+      t: tEnglish, onClose: () => {}, onSelect: async () => {}, ...props, call: wrappedCall,
+    }));
+  });
+  testContext.after(async () => {
+    await unmount();
+    dom.window.close();
+    for (const [name, descriptor] of oldGlobals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+  });
+  return { dom, container, listCalls, unmount };
+}
+
+const pickerDefaultEntries = [
+  { name: '.git', path: '/home/u/.git', hidden: true },
+  { name: 'sub', path: '/home/u/sub', hidden: false },
+];
+
+test('目录选择器默认不滤隐藏项且默认从 home 列举', async (context) => {
+  const def = await mountPicker(context, {
+    call: async () => ({ path: '/home/u', home: '/home/u', crumbs: [{ name: 'u', path: '/home/u' }], entries: pickerDefaultEntries, truncated: false }),
+  });
+  assert.deepEqual({ ...def.listCalls[0].payload }, {});
+  assert.deepEqual([...def.container.querySelectorAll('.mc-directory-entry')].map((n) => n.textContent.slice(1)), ['.git', 'sub']);
+});
+
+test('目录选择器 hideHidden 过滤列表保留面包屑且从 initialPath 开始', async (context) => {
+  const scoped = await mountPicker(context, {
+    initialPath: '/a/b',
+    hideHidden: true,
+    call: async (action, payload) => {
+      assert.equal(action, 'list_output_directory');
+      return {
+        path: payload?.path || '/home/u', home: '/home/u',
+        crumbs: [{ name: '/', path: '/' }, { name: 'a', path: '/a' }, { name: 'b', path: '/a/b' }],
+        entries: pickerDefaultEntries.map((e) => ({ ...e, path: `${payload?.path || ''}/${e.name}` })), truncated: false,
+      };
+    },
+  });
+  assert.deepEqual({ ...scoped.listCalls[0].payload }, { path: '/a/b' });
+  assert.deepEqual([...scoped.container.querySelectorAll('.mc-directory-entry')].map((n) => n.textContent.slice(1)), ['sub']);
+  assert.deepEqual([...scoped.container.querySelectorAll('.mc-directory-crumb button')].map((n) => n.textContent), ['/', 'a', 'b']);
+});
+
+test('目录选择器 initialPath 失效回退 home 且不保留首屏错误', async (context) => {
+  const listed = [];
+  const fallback = await mountPicker(context, {
+    initialPath: '/gone/path',
+    call: async (action, payload) => {
+      listed.push(payload);
+      if (payload?.path === '/gone/path') throw Object.assign(new Error('cannot list /gone/path: ENOENT'), { code: 'directory-unreadable' });
+      return { path: '/home/u', home: '/home/u', crumbs: [], entries: [], truncated: false };
+    },
+  });
+  assert.deepEqual(listed.map((p) => p?.path ?? null), ['/gone/path', null]);
+  assert.equal(fallback.container.querySelector('.mc-directory-current').textContent, '/home/u');
+  assert.equal(fallback.container.querySelector('[role="alert"]'), null);
+});
+
+test('目录选择器新建文件夹同名错误使用本地化提示', async (context) => {
+  const existsErr = await mountPicker(context, {
+    call: async (action) => {
+      if (action === 'list_output_directory') return { path: '/home/u', home: '/home/u', crumbs: [], entries: [], truncated: false };
+      throw Object.assign(new Error('/home/u/dup already exists: cannot create'), { code: 'directory-exists' });
+    },
+  });
+  await setTitle(existsErr.dom, existsErr.container, 'dup');
+  await click(byButton(existsErr.container, 'Create'));
+  const alertText = existsErr.container.querySelector('[role="alert"]').textContent;
+  assert.match(alertText, /A folder with this name already exists/);
+  assert.doesNotMatch(alertText, /cannot create|already exists:/);
+});
+
+test('目录选择器关闭时中止进行中的列举且不显示中止错误', async (context) => {
+  let signalOfFirst;
+  const first = deferred();
+  let closed = false;
+  const handle = await mountPicker(context, {
+    onClose: () => { closed = true; },
+    call: async (action, payload, signal) => {
+      signalOfFirst = signal;
+      return first.promise;
+    },
+  });
+  assert.equal(handle.container.querySelector('[role="alert"]'), null);
+  await click(byButton(handle.container, 'Cancel'));
+  assert.equal(closed, true);
+  await handle.unmount();
+  assert.equal(signalOfFirst.aborted, true, '关闭选择器中止进行中的 list_output_directory 请求');
+  await act(async () => first.resolve({ path: '/slow', crumbs: [], entries: [] }));
+});
 
 async function setTitle(dom, container, value) {
   const input = (dialog(container) ?? launch(container)).querySelector('input:not([type="radio"])');
@@ -426,6 +553,198 @@ test('系统目录选择取消或失败后恢复丢失的焦点，但不抢走�
   assert.equal(createCalls(calls).length, 0);
 });
 
+test('原生选定重叠目录即时预检禁用提交，改选合法目录后放行创建', async (context) => {
+  const picks = ['/books/conflict', '/books/good'];
+  let created = 0;
+  const { dom, container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_library_templates: templateCatalog,
+    pick_output_directory: async () => ({ kind: 'native', path: picks.shift() }),
+    novel_library_validate_directory: async ({ path }) => path === '/books/conflict'
+      ? { ok: true, valid: false, code: 'novel_directory_overlap', message: '所选文件夹与已登记小说「已有书」的目录重叠', conflictKind: 'work' }
+      : { ok: true, valid: true, canonicalPath: path },
+    novel_library_create: async ({ novelId, title, path }) => { created += 1; return { work: work(novelId, title) }; },
+  });
+  await click(container.querySelector('.mc-novel-library-create'));
+  await setTitle(dom, container, 'New Book');
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.match(dialog(container).textContent, /\/books\/conflict/);
+  assert.match(dialog(container).querySelector('[role="alert"]').textContent, /已登记小说/);
+  assert.equal(byButton(dialog(container), 'Confirm Creation').disabled, true);
+  assert.equal(createCalls(calls).length, 0);
+
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.equal(byButton(dialog(container), 'Confirm Creation').disabled, false);
+  await click(byButton(dialog(container), 'Confirm Creation'));
+  assert.equal(created, 1);
+  assert.equal(createCalls(calls)[0].payload.path, '/books/good');
+});
+
+test('浏览选非空目录就地报错不关闭不回填，改选子目录合法后关闭并回填', async (context) => {
+  const { dom, container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_library_templates: templateCatalog,
+    pick_output_directory: async () => ({ kind: 'browse' }),
+    list_output_directory: async (payload) => {
+      const current = payload?.path || '/books/parent';
+      return {
+        path: current, home: '/books',
+        crumbs: [{ name: 'books', path: '/books' }, { name: 'parent', path: '/books/parent' }],
+        entries: [{ name: 'child', path: '/books/parent/child', hidden: false }], truncated: false,
+      };
+    },
+    novel_library_validate_directory: async ({ path }) => path === '/books/parent'
+      ? { ok: true, valid: false, code: 'novel_directory_not_empty', message: '该文件夹非空，不能用于创建新小说。' }
+      : { ok: true, valid: true, canonicalPath: path },
+  });
+  await click(container.querySelector('.mc-novel-library-create'));
+  await setTitle(dom, container, 'Browse Book');
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.ok(container.querySelector('.mc-directory-modal'));
+  await click(byButton(container.querySelector('.mc-directory-modal'), 'Select This Directory'));
+  assert.ok(container.querySelector('.mc-directory-modal'), '预检失败时浏览选择器保持打开');
+  assert.match(container.querySelector('.mc-directory-modal [role="alert"]').textContent, /该文件夹非空/);
+  assert.equal(dialog(container).querySelector('output'), null, '无效目录不回填到创建表单');
+  assert.equal(createCalls(calls).length, 0);
+
+  await click(byButton(container.querySelector('.mc-directory-list'), '▸child'));
+  await click(byButton(container.querySelector('.mc-directory-modal'), 'Select This Directory'));
+  assert.equal(container.querySelector('.mc-directory-modal'), null, '合法目录预检通过后浏览选择器关闭');
+  assert.equal(dialog(container).querySelector('output').textContent, '/books/parent/child');
+  assert.equal(createCalls(calls).length, 0);
+});
+
+test('小说重开浏览从已选目录开始、隐藏子目录不显示且面包屑完整', async (context) => {
+  const listPayloads = [];
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_library_templates: templateCatalog,
+    pick_output_directory: async () => ({ kind: 'browse' }),
+    list_output_directory: async (payload) => {
+      listPayloads.push(payload);
+      return {
+        path: payload?.path || '/books/last', home: '/books',
+        crumbs: [{ name: 'books', path: '/books' }, { name: 'last', path: '/books/last' }],
+        entries: [
+          { name: '.git', path: `${payload?.path || '/books/last'}/.git`, hidden: true },
+          { name: 'sub', path: `${payload?.path || '/books/last'}/sub`, hidden: false },
+        ],
+        truncated: false,
+      };
+    },
+  });
+  await click(container.querySelector('.mc-novel-library-create'));
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.deepEqual([...container.querySelector('.mc-directory-modal').querySelectorAll('.mc-directory-entry')].map((n) => n.textContent.slice(1)), ['sub']);
+  await click(byButton(container.querySelector('.mc-directory-modal'), 'Select This Directory'));
+  assert.equal(dialog(container).querySelector('output').textContent, '/books/last');
+
+  listPayloads.length = 0;
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.equal(listPayloads.length, 1);
+  assert.equal(listPayloads[0].path, '/books/last', '重开浏览从当前已选目录开始列举');
+  const entries = [...container.querySelector('.mc-directory-modal').querySelectorAll('.mc-directory-entry')].map((n) => n.textContent.slice(1));
+  assert.deepEqual(entries, ['sub']);
+  assert.deepEqual([...container.querySelector('.mc-directory-modal').querySelectorAll('.mc-directory-crumb button')].map((n) => n.textContent), ['books', 'last']);
+  await click(byButton(container.querySelector('.mc-directory-modal'), 'Cancel'));
+});
+
+test('原生取消与浏览中途关闭都不报错也不触发预检或创建', async (context) => {
+  const deferredList = deferred();
+  let listSignal;
+  const picks = [{ kind: 'native', cancelled: true }, { kind: 'browse' }];
+  const { dom, container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_library_templates: templateCatalog,
+    pick_output_directory: async () => picks.shift(),
+    list_output_directory: async (payload, signal) => { listSignal = signal; return deferredList.promise; },
+  });
+  await click(container.querySelector('.mc-novel-library-create'));
+  await setTitle(dom, container, 'Cancel Book');
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.equal(calls.some((entry) => entry.action === 'novel_library_validate_directory'), false);
+  assert.equal(createCalls(calls).length, 0);
+  assert.equal(dialog(container).querySelector('[role="alert"]'), null);
+
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.ok(container.querySelector('.mc-directory-modal'));
+  await click(byButton(container.querySelector('.mc-directory-modal'), 'Cancel'));
+  assert.equal(container.querySelector('.mc-directory-modal'), null, '浏览选择器已关闭');
+  assert.equal(listSignal.aborted, true, '关闭浏览中止进行中的列举');
+  await act(async () => deferredList.resolve({ path: '/late', home: '/', crumbs: [], entries: [] }));
+  assert.equal(dialog(container).querySelector('output'), null, '迟到响应不写入表单');
+  assert.equal(calls.some((entry) => entry.action === 'novel_library_validate_directory'), false);
+  assert.equal(createCalls(calls).length, 0);
+  assert.equal(container.querySelector('[role="alert"]'), null);
+  await click(byButton(dialog(container), 'Cancel'));
+});
+
+test('创建对话框展示并安全清理未完成记录，清理后重叠目录预检转绿可原地建书', async (context) => {
+  let pending = [
+    { novelId: 'p1', title: '卡死甲', path: '/books/stuck-a', createdAt: '2026-12-28T01:00:00.000Z' },
+    { novelId: 'p2', title: '模板未完', path: '/books/stuck-b', createdAt: '2026-12-28T01:05:00.000Z', templateId, templateLaunch: true },
+  ];
+  let works = [];
+  const { dom, container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works }),
+    novel_library_templates: templateCatalog,
+    novel_library_pending: async () => ({ ok: true, pending }),
+    novel_library_discard_pending: async ({ novelId, confirm }) => {
+      assert.equal(confirm, true);
+      pending = pending.filter((item) => item.novelId !== novelId);
+      return { ok: true, novelId, workspaceRemoved: true };
+    },
+    pick_output_directory: async () => ({ kind: 'native', path: '/books/stuck-a' }),
+    novel_library_validate_directory: async ({ path }) => pending.some((item) => item.path === path)
+      ? { ok: true, valid: false, code: 'novel_directory_overlap', message: '与未完成的创建「卡死甲」重叠', conflictKind: 'pending' }
+      : { ok: true, valid: true, canonicalPath: path },
+    novel_library_create: async ({ novelId, title, path }) => {
+      const w = work(novelId, title);
+      works = [w];
+      return { ok: true, work: w };
+    },
+  });
+  assert.equal(calls.some((entry) => entry.action === 'novel_library_pending'), false, '书架挂载不预取清理列表');
+  await click(container.querySelector('.mc-novel-library-create'));
+  assert.ok(dialog(container).querySelector('.mc-novel-pending-list'), '清理列表在创建对话框内');
+  assert.equal(container.querySelector('.mc-novel-library-grid .mc-novel-pending-list'), null);
+  assert.match(dialog(container).querySelector('.mc-novel-pending-list').textContent, /卡死甲.*stuck-a.*模板未完.*wuxia-jinyong/);
+
+  await setTitle(dom, container, '原地重建');
+  await click(byButton(dialog(container), 'Choose Novel Folder'));
+  assert.equal(byButton(dialog(container), 'Confirm Creation').disabled, true, '被未完成记录重叠占用时禁用提交');
+
+  const rowP1 = () => dialog(container).querySelector('.mc-novel-pending-item[data-novel-id="p1"]');
+  const discardCalls = () => calls.filter((entry) => entry.action === 'novel_library_discard_pending');
+  await click(byButton(rowP1(), 'Discard'));
+  await click(byButton(rowP1(), 'Cancel'));
+  assert.equal(discardCalls().length, 0, '内联确认取消不发放弃请求');
+  assert.ok(rowP1());
+
+  await click(byButton(rowP1(), 'Discard'));
+  await click(byButton(rowP1(), 'Confirm discard'));
+  assert.equal(discardCalls().length, 1);
+  assert.equal(rowP1(), null, '已清理项从列表移除');
+  assert.ok(dialog(container).querySelector('.mc-novel-pending-item[data-novel-id="p2"]'), '未操作的其它记录保留');
+  assert.equal(byButton(dialog(container), 'Confirm Creation').disabled, false, '清理后目录预检刷新并放行');
+
+  await click(byButton(dialog(container), 'Confirm Creation'));
+  assert.equal(dialog(container), null);
+  assert.ok(card(container, '原地重建'));
+  assert.equal(container.querySelector('.mc-novel-pending-list'), null);
+});
+
+test('无未完成记录时创建对话框不显示清理区块', async (context) => {
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [work('w1', 'Existing')] }),
+    novel_library_templates: templateCatalog,
+  });
+  await click(container.querySelector('.mc-novel-library-create'));
+  assert.equal(dialog(container).querySelector('.mc-novel-pending-list'), null);
+  assert.ok(card(container, 'Existing'));
+  await click(byButton(dialog(container), 'Cancel'));
+});
+
 test('模板续写使用页内 Web 目录浏览，取消或选好目录后返回均不登记作品', async (context) => {
   const old = deferred();
   let reads = 0;
@@ -467,13 +786,17 @@ test('模板续写使用页内 Web 目录浏览，取消或选好目录后返回
   assert.equal(createCalls(calls).length, 0);
 });
 
-test('刷新后未完成的确认只允许以原书名、原目录、原作品 ID 显式重试', async (context) => {
+test('刷新后未完成的确认展示原书名原目录并预填，一键按原作品 ID 重试', async (context) => {
   let pending = false;
   let request;
   const { dom, container, calls, app } = await mount(context, {
     novel_library_list: async () => ({ works: [] }),
     novel_library_templates: async () => ({ templates: [{ ...template, version: pending ? template.version + 1 : template.version }] }),
     novel_template_target: async () => pending ? { state: 'empty', pending: true } : { state: 'empty' },
+    novel_library_pending: async () => ({
+      ok: true,
+      pending: request ? [{ novelId: request.novelId, title: request.title, path: request.path, createdAt: '2026-12-28T01:00:00.000Z', templateId, templateLaunch: true }] : [],
+    }),
     pick_output_directory: async () => ({ kind: 'native', path: '/books/resume' }),
     novel_library_create: async (payload) => {
       if (!pending) {
@@ -494,9 +817,14 @@ test('刷新后未完成的确认只允许以原书名、原目录、原作品 I
   await app('browser-reloaded');
   await openTemplate(container);
   assert.ok(launch(container).textContent.includes(tEnglish('novelTemplateRetryOriginal')));
-  await setTitle(dom, container, 'Original title');
-  await click(byButton(launch(container), 'Choose Novel Folder'));
-  assert.equal(createCalls(calls).length, 1, 'recovering the inputs does not replay a confirmation');
+  const titleInput = launch(container).querySelector('input');
+  assert.equal(titleInput.value, 'Original title', '自动预填原书名');
+  assert.equal(titleInput.readOnly, true, '续作模式锁定原书名');
+  assert.equal(launch(container).querySelector('output').textContent, '/books/resume', '展示并预填原目录');
+  assert.equal([...launch(container).querySelectorAll('button')].some((b) => b.textContent.trim() === 'Choose Novel Folder'), false, '续作模式不提供换目录入口');
+  await act(async () => {});
+  assert.equal(createCalls(calls).length, 1, '预填与预检不会自动重放创建');
+  assert.equal(byButton(launch(container), 'Confirm Creation').disabled, false);
   await click(byButton(launch(container), 'Confirm Creation'));
   assert.equal(createCalls(calls).length, 2);
   assert.deepEqual({ ...createCalls(calls)[1].payload }, { ...request, resumePending: true });
@@ -504,26 +832,39 @@ test('刷新后未完成的确认只允许以原书名、原目录、原作品 I
   assert.ok(container.querySelector('.mc-novel-files'));
 });
 
-test('丢失本地确认回执时，明确重试由 Host 恢复原作品 ID；不匹配则保持页内错误', async (context) => {
+test('丢失本地确认回执时按预填原值恢复原 ID；resume_mismatch 后可一键还原原值重试', async (context) => {
   const original = templateWork('original-host-id', 'Original Title');
-  const { dom, container, calls } = await mount(context, {
+  let failNext = true;
+  const { container, calls } = await mount(context, {
     novel_library_list: async () => ({ works: [] }),
     novel_template_target: async () => ({ state: 'empty', pending: true }),
-    pick_output_directory: async () => ({ kind: 'native', path: '/books/resume' }),
-    novel_library_create: async ({ title }) => {
-      if (title !== original.title) throw Object.assign(new Error('No matching unfinished confirmation'), { code: 'novel_template_resume_mismatch' });
+    novel_library_pending: async () => ({
+      ok: true,
+      pending: [{ novelId: original.novelId, title: original.title, path: '/books/resume', createdAt: '2026-12-28T01:00:00.000Z', templateId, templateLaunch: true }],
+    }),
+    novel_library_create: async () => {
+      if (failNext) {
+        failNext = false;
+        throw Object.assign(new Error('No matching unfinished confirmation'), { code: 'novel_template_resume_mismatch' });
+      }
       return { work: original };
     },
   }, { shell: true });
   await openTemplate(container);
-  await setTitle(dom, container, 'A different title');
-  await click(byButton(launch(container), 'Choose Novel Folder'));
-  assert.equal(createCalls(calls).length, 0);
+  await act(async () => {});
+  assert.equal(launch(container).querySelector('input').value, original.title);
+  assert.equal(launch(container).querySelector('output').textContent, '/books/resume');
+  assert.equal(byButton(launch(container), 'Confirm Creation').disabled, false);
+
   await click(byButton(launch(container), 'Confirm Creation'));
+  assert.equal(createCalls(calls).length, 1);
   assert.match(launch(container).querySelector('[role="alert"]').textContent, /No matching unfinished confirmation/);
   assert.equal(calls.some(({ action }) => action === 'novel_status'), false);
+  assert.ok(byButton(launch(container), 'Restore original title and folder'));
+  assert.ok(byButton(launch(container), 'Discard and start over'));
 
-  await setTitle(dom, container, original.title);
+  await click(byButton(launch(container), 'Restore original title and folder'));
+  await act(async () => {});
   await click(byButton(launch(container), 'Confirm Creation'));
   assert.equal(createCalls(calls).length, 2);
   for (const { payload } of createCalls(calls)) {
@@ -535,6 +876,81 @@ test('丢失本地确认回执时，明确重试由 Host 恢复原作品 ID；�
   }
   assert.equal(container.querySelector('h1').textContent, original.title);
   assert.equal(calls.find(({ action }) => action === 'novel_status').payload.novelId, original.novelId);
+});
+
+test('模板未完成页可显式放弃后用新书名新目录创建该模板', async (context) => {
+  const stuckItem = { novelId: 'old-template-pending-id', title: 'Old Stuck Title', path: '/books/old-stuck', createdAt: '2026-12-28T01:00:00.000Z', templateId, templateLaunch: true };
+  let hasPending = true;
+  let discardPayload;
+  const { dom, container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_template_target: async () => hasPending ? { state: 'empty', pending: true } : { state: 'empty' },
+    novel_library_pending: async () => ({ ok: true, pending: hasPending ? [stuckItem] : [] }),
+    novel_library_discard_pending: async (payload) => {
+      discardPayload = payload;
+      hasPending = false;
+      return { ok: true, novelId: payload.novelId, workspaceRemoved: true };
+    },
+    pick_output_directory: async () => ({ kind: 'native', path: '/books/brand-new-folder' }),
+    novel_library_create: async (payload) => ({ work: templateWork(payload.novelId, payload.title) }),
+  }, { shell: true });
+  await openTemplate(container);
+  assert.equal(launch(container).querySelector('input').value, 'Old Stuck Title');
+  assert.ok(launch(container).textContent.includes('/books/old-stuck'));
+
+  await click(byButton(launch(container), 'Discard and start over'));
+  assert.equal(discardPayload, undefined, '未二次确认前不发放弃请求');
+  await click(byButton(launch(container), 'Confirm discard'));
+  assert.deepEqual({ ...discardPayload }, { novelId: stuckItem.novelId, confirm: true });
+  await act(async () => {});
+
+  const freshTitle = launch(container).querySelector('input');
+  assert.equal(freshTitle.value, '', '放弃后重新检查模板目标并回到空白表单');
+  assert.equal(freshTitle.readOnly, false);
+  await setTitle(dom, container, 'Fresh Title');
+  await click(byButton(launch(container), 'Choose Novel Folder'));
+  await act(async () => {});
+  assert.equal(byButton(launch(container), 'Confirm Creation').disabled, false);
+  await click(byButton(launch(container), 'Confirm Creation'));
+
+  const lastCreate = createCalls(calls).at(-1).payload;
+  assert.equal(lastCreate.title, 'Fresh Title');
+  assert.equal(lastCreate.path, '/books/brand-new-folder');
+  assert.equal(lastCreate.templateId, templateId);
+  assert.equal(Object.hasOwn(lastCreate, 'resumePending'), false, '放弃后新建是普通首次创建而非 resumePending');
+  assert.notEqual(lastCreate.novelId, stuckItem.novelId);
+});
+
+test('模板多条 pending 报 initialization_pending 时逐项放弃直至回到正常表单', async (context) => {
+  let items = [
+    { novelId: 'p-one', title: 'First Pending', path: '/books/p1', createdAt: '2026-12-28T01:00:00.000Z', templateId, templateLaunch: true },
+    { novelId: 'p-two', title: 'Second Pending', path: '/books/p2', createdAt: '2026-12-28T01:01:00.000Z', templateId, templateLaunch: true },
+  ];
+  const { container } = await mount(context, {
+    novel_library_list: async () => ({ works: [] }),
+    novel_template_target: async () => {
+      if (items.length > 1) throw Object.assign(new Error('template initialization pending'), { code: 'novel_template_initialization_pending' });
+      return items.length === 1 ? { state: 'empty', pending: true } : { state: 'empty' };
+    },
+    novel_library_pending: async () => ({ ok: true, pending: items }),
+    novel_library_discard_pending: async ({ novelId }) => {
+      items = items.filter((item) => item.novelId !== novelId);
+      return { ok: true, novelId, workspaceRemoved: true };
+    },
+  }, { shell: true });
+  await openTemplate(container);
+  assert.match(launch(container).querySelector('[role="alert"]').textContent, /template initialization pending/);
+  assert.equal(launch(container).querySelectorAll('.mc-novel-pending-item').length, 2, '列出该模板全部未完成记录而非只有重试按钮');
+
+  const rowOne = () => launch(container).querySelector('.mc-novel-pending-item[data-novel-id="p-one"]');
+  await click(byButton(rowOne(), 'Discard'));
+  await click(byButton(rowOne(), 'Confirm discard'));
+  await act(async () => {});
+
+  assert.equal(launch(container).querySelector('input').value, 'Second Pending', '剩余一条未完成项自动进入预填续作表单');
+  assert.equal(launch(container).querySelector('output').textContent, '/books/p2');
+  await act(async () => {});
+  assert.equal(byButton(launch(container), 'Confirm Creation').disabled, false);
 });
 
 test('多候选需明确选择确认，已确认关联再次进入直达同一作品而无需目录选择', async (context) => {
@@ -857,7 +1273,27 @@ test('仅可见作品加载私有封面，离屏时取消并忽略过期响应',
   assert.ok(calls.filter(({ action }) => action === 'novel_library_cover').every(({ payload }) => payload.novelId === 'a'));
 });
 
-test('删除先二次确认；取消零请求，失败可重试，成功后仅移除该卡并刷新书架、焦点回到标题', async (context) => {
+test('作品卡删除按钮使用与图片视频一致的 mc-tile-remove 与 ×，点击不进入作品', async (context) => {
+  const { container, opened } = await mount(context, {
+    novel_library_list: async () => ({ works: [work('a', 'Book A'), work('gone', 'Lost Book', { available: false, error: { code: 'novel_directory_missing', message: 'moved' } })] }),
+    novel_library_templates: templateCatalog,
+  });
+  for (const [title, expectedLabel] of [['Book A', 'Remove from shelf: Book A'], ['Lost Book', 'Remove from shelf: Lost Book']]) {
+    const btn = byButton(card(container, title), expectedLabel);
+    assert.ok(btn.classList.contains('mc-tile-remove'));
+    assert.equal(btn.textContent, '×');
+    assert.equal(btn.querySelector('svg'), null);
+    assert.equal(btn.getAttribute('title'), 'Delete');
+    assert.equal(btn.disabled, false);
+    await click(btn);
+    assert.ok(dialog(container), '点击 × 打开确认弹窗');
+    await click(byButton(dialog(container), 'Cancel'));
+    assert.deepEqual(opened, [], '点击删除入口不触发 onOpenWork');
+  }
+  assert.equal(container.querySelector('.mc-novel-library-delete'), null, '旧方框垃圾桶按钮类已移除');
+});
+
+test('删除确认弹窗与图片视频同构；取消/Escape/遮罩零请求，失败重试成功', async (context) => {
   let list = [work('a', 'Book A'), work('b', 'Book B', { available: false, error: { code: 'novel_directory_missing', message: 'Folder was moved' } })];
   let deletes = 0;
   const { dom, container, calls } = await mount(context, {
@@ -875,14 +1311,28 @@ test('删除先二次确认；取消零请求，失败可重试，成功后仅�
   assert.ok(byButton(card(container, 'Book B'), 'Remove from shelf: Book B'), 'an unavailable work can still be removed');
 
   await click(byButton(container, 'Remove from shelf: Book A'));
-  assert.match(dialog(container).textContent, /only removes the novel from the shelf.*not deleted/s);
-  await click(byButton(dialog(container), 'Cancel'));
+  const dlg = dialog(container);
+  assert.equal(dlg.getAttribute('aria-label'), 'Delete Record');
+  assert.ok(dlg.classList.contains('mc-confirm-modal'));
+  assert.equal(dlg.querySelector('.mc-modal-head').querySelectorAll('button').length, 0, '头部无额外关闭按钮');
+  const foot = dlg.querySelector('.mc-modal-foot');
+  assert.equal(foot.children.length, 2, '底栏直接排列两个按钮');
+  assert.deepEqual([...foot.children].map((b) => b.textContent), ['Cancel', 'Remove']);
+  assert.equal(dlg.querySelectorAll('.mc-modal-body .mc-hint').length, 3);
+  assert.match(dlg.textContent, /only removes the novel from the shelf.*not deleted/s);
+
+  await click(byButton(dlg, 'Cancel'));
   assert.equal(dialog(container), null);
   assert.equal(deleteCalls().length, 0, 'cancel must not call the Host');
   assert.ok(card(container, 'Book A'));
   await click(byButton(container, 'Remove from shelf: Book A'));
   await key(dom, dialog(container), 'Escape');
+  assert.equal(dialog(container), null);
   assert.equal(deleteCalls().length, 0, 'Escape must not call the Host');
+  await click(byButton(container, 'Remove from shelf: Book A'));
+  await click(dialog(container).parentElement);
+  assert.equal(dialog(container), null, '点击遮罩关闭确认弹窗');
+  assert.equal(deleteCalls().length, 0, 'backdrop click must not call the Host');
 
   await click(byButton(container, 'Remove from shelf: Book A'));
   await click(byButton(dialog(container), 'Remove'));
@@ -894,7 +1344,37 @@ test('删除先二次确认；取消零请求，失败可重试，成功后仅�
   assert.equal(dialog(container), null);
   assert.equal(card(container, 'Book A'), null);
   assert.ok(card(container, 'Book B'), 'other works are untouched');
-  assert.match(container.querySelector('.mc-novel-library-announce').textContent, /Removed "Book A" from the shelf/);
+
+  await click(byButton(container, 'Remove from shelf: Book B'));
+  await click(byButton(dialog(container), 'Remove'));
+  assert.equal(card(container, 'Book B'), null, '目录丢失的失联作品也可移除登记');
+  assert.match(container.querySelector('.mc-novel-library-announce').textContent, /Removed "Book B" from the shelf/);
+});
+
+test('删除忙碌期间防重复提交且 Escape/取消/遮罩均不关闭弹窗，成功后复位焦点', async (context) => {
+  let list = [work('a', 'Busy Book'), work('b', 'Other Book')];
+  const gate = deferred();
+  const { dom, container, calls } = await mount(context, {
+    novel_library_list: async () => ({ works: list }),
+    novel_library_templates: templateCatalog,
+    novel_library_delete: async ({ novelId }) => { list = list.filter((item) => item.novelId !== novelId); return gate.promise; },
+  });
+  await click(byButton(container, 'Remove from shelf: Busy Book'));
+  await click(byButton(dialog(container), 'Remove'));
+  const dlg = () => dialog(container);
+  assert.ok(dlg(), '请求进行中弹窗保持打开');
+  await click(byButton(dlg(), 'Removing…'));
+  await key(dom, dlg(), 'Escape');
+  await click(byButton(dlg(), 'Cancel'));
+  await click(dlg().parentElement);
+  assert.ok(dlg(), '忙碌期间取消/Escape/遮罩均不关闭弹窗');
+  assert.equal(byButton(dlg(), 'Cancel').disabled, true);
+  assert.equal(calls.filter((c) => c.action === 'novel_library_delete').length, 1, '忙碌期间只发送一次删除请求');
+
+  await act(async () => gate.resolve({ ok: true, novelId: 'a' }));
+  assert.equal(dlg(), null);
+  assert.equal(card(container, 'Busy Book'), null);
+  assert.ok(card(container, 'Other Book'));
   assert.equal(dom.window.document.activeElement, container.querySelector('h1'));
 });
 

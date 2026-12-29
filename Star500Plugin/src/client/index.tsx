@@ -1,3 +1,4 @@
+import { installStyle } from '../../../libs/ui/style.ts';
 import { createElement, createRef, useId, useState, type KeyboardEvent } from 'react';
 import curated from '../data/curated.json';
 import mcpSnapshot from '../data/mcp-repositories.json';
@@ -26,8 +27,8 @@ const STYLE_ID = 'dsh-star500-plugin-style';
 const MARKETS = [['curated', PANEL_LABEL], ['skill', 'Skill 市场'], ['mcp', 'MCP 市场'], ['models', '模型排行']] as const;
 type Market = (typeof MARKETS)[number][0];
 const REPOSITORY_MARKETS = {
-  skill: { ...skillSnapshot, topics: skillTopics, noun: 'Skill 仓库' },
-  mcp: { ...mcpSnapshot, topics: mcpTopics, noun: 'MCP 仓库' },
+  skill: { ...skillSnapshot, topics: skillTopics, noun: 'Skill 仓库', kind: 'skill' as const },
+  mcp: { ...mcpSnapshot, topics: mcpTopics, noun: 'MCP 仓库', kind: 'mcp' as const },
 };
 
 export const name = 'star500-client';
@@ -38,19 +39,6 @@ interface CuratedData {
   updatedAt?: string | null;
   plugins: CuratedPlugin[];
   purposes: Purpose[];
-}
-
-function installStyle(): () => void {
-  if (typeof document === 'undefined') return () => {};
-  if (document.getElementById(STYLE_ID)) return () => {};
-  const tag = document.createElement('style');
-  tag.id = STYLE_ID;
-  tag.dataset.plugin = 'dsh-star500-plugin';
-  tag.textContent = CURATED_CSS;
-  document.head.appendChild(tag);
-  return () => {
-    tag.remove();
-  };
 }
 
 function StarIcon({ size }: { size?: number }) {
@@ -153,7 +141,7 @@ export function apply(ctx: Context) {
     );
   }
 
-  ctx.effect(() => installStyle(), 'star500: panel style');
+  ctx.effect(() => installStyle({ id: STYLE_ID, plugin: 'dsh-star500-plugin', css: CURATED_CSS }), 'star500: panel style');
 
   slots.inject('main', () => slots.register({ name: 'main', key: PANEL_KEY, order: 0 }, Panel));
 

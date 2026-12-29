@@ -154,7 +154,8 @@ test('Inbox preferences retry reads, roll back only the failed switch and retry 
   const { dom, controls, preferences, waitFor, click, button } = fixture;
   const errorText = 'preferences read failed';
   controls.failPreferencesGet = true;
-  await waitFor(() => Boolean(button('Notifications')), 'notifications action');
+  await waitFor(() => Boolean(document.querySelector('[aria-label="More inbox actions"]')), 'notifications action');
+  await click(document.querySelector('[aria-label="More inbox actions"]')!);
   await click(button('Notifications')!);
   await waitFor(() => document.querySelector('[role="dialog"]')?.textContent?.includes(errorText) === true, 'preference read error');
   assert.ok(document.querySelector('[role="dialog"]')!.contains(document.activeElement));

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { eventsPullInputSchema, multicaRequestSchema, type MulticaError } from '../../shared/contracts/index.ts';
+import type { MulticaActionName, MulticaActions } from '../../shared/contracts/actions.ts';
 import { pullOutbox } from '../db/outbox.ts';
 import { RevisionConflictError } from '../db/transaction.ts';
 import type { HostDatabase } from '../db/transaction.ts';
@@ -23,6 +24,15 @@ export interface ActionDefinition<S extends z.ZodTypeAny = z.ZodType<any>> {
   workspaceId?: (payload: ActionPayload<S>) => string | null | undefined;
   authorize?: (payload: ActionPayload<S>, workspaceId: string | undefined) => boolean;
   handle: (payload: ActionPayload<S>, context: ActionContext) => unknown | Promise<unknown>;
+}
+
+type ContractAction<N extends MulticaActionName> = ActionDefinition<z.ZodType<any>> & {
+  handle: (payload: any, context: ActionContext) => MulticaActions[N]['result'] | Promise<MulticaActions[N]['result']>;
+};
+
+/** Registers actions whose input and result must match the shared contract. */
+export function contractActions<N extends MulticaActionName>(actions: { [K in N]: ContractAction<K> }): Record<string, ActionDefinition> {
+  return actions;
 }
 
 export function eventsPullAction(db: HostDatabase, options: { eventBatchLimit?: number; pollMs?: number; hiddenPollMs?: number } = {}): ActionDefinition<typeof eventsPullInputSchema> {
@@ -53,7 +63,7 @@ function domainStatus(code: string): number {
   if (code.endsWith('_not_found')) return 404;
   if (code === 'forbidden' || code === 'issue_scope_mismatch' || code === 'not_squad_leader' || code === 'not_squad_member') return 403;
   if (code === 'revision_conflict' || code === 'confirmation_required' || code === 'in_place_confirmation_required' || code === 'in_place_disabled' || code === 'permission_confirmation_required') return 409;
-  if (code.endsWith('_exists') || code.endsWith('_conflict') || code === 'workspace_mismatch' || code === 'run_active' || code === 'run_cancellation_pending' || code === 'process_cleanup_unconfirmed' || code === 'issue_terminal') return 409;
+  if (code.endsWith('_exists') || code.endsWith('_conflict') || code === 'workspace_mismatch' || code === 'run_active' || code === 'run_cancellation_pending' || code === 'process_cleanup_unconfirmed' || code === 'issue_terminal' || code === 'run_owned_elsewhere') return 409;
   return 400;
 }
 

@@ -21,7 +21,7 @@ export const EXPOSED_THEMES: readonly ThemeDescriptor[] = [
   {
     id: 'default',
     name: '经典默认 (Default)',
-    description: '文颜默认公众号排版主题，简洁清晰、通用性强',
+    description: '文颜默认排版主题，简洁清晰、通用性强',
     license: 'Apache-2.0 (@wenyan-md/core)',
     defaultPrimaryColor: '#3f51b5',
     defaultFontSize: 15,

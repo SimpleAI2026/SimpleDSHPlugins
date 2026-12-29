@@ -2,12 +2,16 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import type { NovelTemplateOption } from '../../../shared/novel-template.ts';
 import { MarkdownReader } from '../../ui/MarkdownReader.tsx';
 import { NovelCreateForm } from './NovelCreateForm.tsx';
-import { errorMessage, formatNovelText, type NovelLibraryBridge, type NovelWorkCard } from './novel-library-model.ts';
+import { PendingCreationsList } from './NovelPendingList.tsx';
+import {
+  errorMessage, formatNovelText, isNovelPendingItem, type NovelLibraryBridge, type NovelPendingItem, type NovelWorkCard,
+} from './novel-library-model.ts';
 import { isTemplateWork } from './novel-template-launch-model.ts';
 import libraryCss from './novel-library.css';
 
 type State = { kind: 'loading' } | { kind: 'empty'; pending: boolean }
-  | { kind: 'choose'; works: NovelWorkCard[] } | { kind: 'unavailable'; work: NovelWorkCard } | { kind: 'error'; message: string };
+  | { kind: 'choose'; works: NovelWorkCard[] } | { kind: 'unavailable'; work: NovelWorkCard }
+  | { kind: 'error'; message: string; code?: string };
 
 /** Read-only: lets the author read the outline before choosing a folder. */
 function NovelTemplatePreview({ t, call, templateId }: NovelLibraryBridge & { templateId: string }) {
@@ -56,6 +60,7 @@ export function NovelTemplateLaunch({ t, call, template, onOpenWork }: NovelLibr
   const [selected, setSelected] = useState('');
   const [choiceBusy, setChoiceBusy] = useState(false);
   const [choiceError, setChoiceError] = useState('');
+  const [pendingItems, setPendingItems] = useState<NovelPendingItem[] | null>(null);
   const choiceRequest = useRef<AbortController | null>(null);
   const launchSection = useRef<HTMLElement>(null);
   const choicesId = useId();
@@ -85,10 +90,29 @@ export function NovelTemplateLaunch({ t, call, template, onOpenWork }: NovelLibr
         throw new Error(failed);
       }
     }).catch((cause: unknown) => {
-      if (!controller.signal.aborted) setState({ kind: 'error', message: errorMessage(cause, failed) });
+      if (!controller.signal.aborted) setState({
+        kind: 'error',
+        message: errorMessage(cause, failed),
+        code: (cause as { code?: string } | null)?.code,
+      });
     });
     return () => controller.abort();
   }, [call, templateId, acceptWork, revision, failed]);
+
+  const pendingLookupKey = state.kind === 'empty' && state.pending ? 'pending-empty'
+    : state.kind === 'error' && state.code === 'novel_template_initialization_pending' ? 'pending-error' : '';
+  useEffect(() => {
+    if (!pendingLookupKey) { setPendingItems(null); return undefined; }
+    const controller = new AbortController();
+    setPendingItems(null);
+    void call('novel_library_pending', undefined, controller.signal).then((response) => {
+      if (controller.signal.aborted || !Array.isArray(response?.pending)) return;
+      setPendingItems((response.pending as unknown[]).filter(isNovelPendingItem).filter((item) => item.templateId === templateId));
+    }).catch(() => {
+      if (!controller.signal.aborted) setPendingItems([]);
+    });
+    return () => controller.abort();
+  }, [call, templateId, pendingLookupKey, revision]);
 
   useEffect(() => () => choiceRequest.current?.abort(), []);
 
@@ -142,11 +166,21 @@ export function NovelTemplateLaunch({ t, call, template, onOpenWork }: NovelLibr
           <p>{t(template.descriptionKey)}</p>
           <p>{t('novelLibraryTemplatePrefill')}</p>
         </div>
+        {state.pending && pendingItems === null ? <p role="status" className="mc-meta">{t('novelLibraryLoading')}</p> : null}
         <div className="mc-novel-template-body">
-          <NovelCreateForm mode="template" t={t} call={call} attempts={attempts} template={template} pending={state.pending} onRecheck={recheck} onCreated={acceptWork} />
+          {!state.pending || pendingItems !== null ? (
+            <NovelCreateForm
+              key={state.pending && pendingItems?.[0] ? `pending-${pendingItems[0].novelId}` : `fresh-${revision}`}
+              mode="template" t={t} call={call} attempts={attempts} template={template} pending={state.pending}
+              pendingItems={pendingItems ?? undefined} onRecheck={recheck} onCreated={acceptWork}
+            />
+          ) : null}
           <NovelTemplatePreview t={t} call={call} templateId={templateId} />
         </div>
       </> : null}
+      {state.kind === 'error' && state.code === 'novel_template_initialization_pending' && pendingItems !== null ? (
+        <PendingCreationsList t={t} call={call} items={pendingItems} templateLabel={() => t(template.labelKey)} onDiscarded={() => recheck()} />
+      ) : null}
       {state.kind === 'choose' ? (
         <form className="mc-novel-create-inline" onSubmit={(event) => void confirmChoice(event)}>
           <fieldset className="mc-novel-target-choices" aria-describedby={choicesHint} disabled={choiceBusy}>

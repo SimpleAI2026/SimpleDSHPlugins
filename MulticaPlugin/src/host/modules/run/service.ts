@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { canTransitionRun, isTerminalIssueStatus, isTerminalRunStatus, type IssueStatus, type RunStatus } from '../../../shared/domain/index.ts';
 import { type ProviderId, type ProviderResult, type TokenUsage } from '../../../shared/runtime-protocol/index.ts';
 import { normalizeProviderEvent } from '../../agent/normalize.ts';
-import { detectWorkdirMode, type WorkdirDetection } from '../../agent/workdir.ts';
+import { resolveWorkdirMode } from './workdir-resolution.ts';
 import { appendOutbox } from '../../db/outbox.ts';
 import { HostDatabase, RevisionConflictError, withIdempotency, withTransaction } from '../../db/transaction.ts';
 import type { WorkspaceService } from '../workspace/service.ts';
@@ -11,7 +12,12 @@ import type { InboxService } from '../inbox/service.ts';
 import type { CommentService } from '../issue/comment-service.ts';
 import { DomainError } from '../issue/rules.ts';
 import { RunRepository, type RunView } from './repository.ts';
-import { automaticRetryEligible } from './retry-policy.ts';
+import type { ReviewNote, RequestChangesResult, RunDto } from '../../../shared/contracts/actions.ts';
+import { reopenFromReview, updateIssueStatus } from './issue-status.ts';
+import { humanFeedbackSinceDelivery, reviewComment, reviewPrompt, taskHeader } from './prompts.ts';
+import type { OwnerState } from './ownership.ts';
+import { workdirBusyReason } from './workdir-sharing.ts';
+import { settleRun, type RunSettlement } from './settlement.ts';
 
 interface RunServiceOptions {
   workspaces: WorkspaceService;
@@ -24,6 +30,8 @@ interface RunServiceOptions {
   interrupt?: (run: RunView) => Promise<{ confirmed: boolean; error?: string } | void>;
   steer?: (run: RunView, guidance: string) => Promise<{ accepted: boolean; receipt?: string }>;
   processAlive?: (run: RunView) => boolean;
+  /** Which Host runs an active Run. Without it every Run is treated as this Host's own. */
+  ownerState?: (run: RunView) => Promise<OwnerState>;
 }
 
 export interface RunAuthorization {
@@ -33,6 +41,7 @@ export interface RunAuthorization {
   squadId?: string | null;
   allowConcurrent?: boolean;
   requestId?: string;
+  workdir?: 'reuse' | 'new';
 }
 
 export interface ChatSendInput {
@@ -46,6 +55,15 @@ export interface ChatSendInput {
 export type ChatSendResult =
   | { status: 'queued'; runId: string; conversationId: string; run: RunView }
   | { status: 'blocked'; reason: string };
+
+export interface RequestChanges {
+  issueId: string;
+  sourceRunId: string;
+  feedback: string;
+  notes: ReviewNote[];
+  authorized?: boolean;
+  inPlaceAuthorized?: boolean;
+}
 
 interface InsertRunInput {
   workspaceId: string;
@@ -68,6 +86,7 @@ interface InsertRunInput {
   reasoningEffort?: string | null;
   modelSnapshotSource?: 'agent' | 'legacy-unknown';
   authorizedAt?: string | null;
+  workdirPolicy?: 'reuse' | 'new';
   authorization?: {
     autonomy: boolean;
     inPlace: boolean;
@@ -91,7 +110,14 @@ export class RunService {
   }
 
   list(workspaceId: string, filter: Parameters<RunRepository['list']>[1] = {}) {
-    return this.repository().list(workspaceId, filter);
+    return this.repository().list(workspaceId, filter)
+      .map((run) => run.status === 'queued' ? { ...run, queueReason: this.queueReason(run) } : run);
+  }
+
+  private queueReason(run: RunView): RunDto['queueReason'] {
+    const parent = run.retryOf ? this.get(run.workspaceId, run.retryOf) : null;
+    if (parent && !isTerminalRunStatus(parent.status)) return 'waiting_previous';
+    return workdirBusyReason(this.host.db, run);
   }
 
   events(workspaceId: string, runId: string, afterSequence = 0, limit = 500) {
@@ -145,7 +171,7 @@ export class RunService {
       return auditBlocked('conversation_target_mismatch', workdirPath);
     }
 
-    const resolution = this.resolveWorkdirMode(workspaceId, agent, workdirPath, input.conversationId);
+    const resolution = resolveWorkdirMode(this.host, workspaceId, agent, workdirPath, input.conversationId);
     if ('blocked' in resolution) return auditBlocked(resolution.blocked, workdirPath);
     const workdirMode = resolution.mode;
     auditedMode = workdirMode;
@@ -215,7 +241,8 @@ export class RunService {
   }
 
   private dispatchNow(input: DispatchHookInput & RunAuthorization) {
-    if (input.issueId && input.triggerType === 'manual') {
+    const wake = input.triggerType === 'comment_wake';
+    if (input.issueId && (input.triggerType === 'manual' || wake)) {
       const issue = this.options.issues.repository().get(input.workspaceId, input.issueId);
       if (!issue) return { status: 'blocked', reason: 'issue_not_found' };
       if (issue.assigneeType !== input.assigneeType || issue.assigneeId !== input.assigneeId) return { status: 'blocked', reason: 'assignee_mismatch' };
@@ -245,7 +272,7 @@ export class RunService {
       } | undefined;
     if (!agent) return { status: 'blocked', reason: 'agent_unavailable' };
     if (!agent.runtime_id) return { status: 'blocked', reason: 'runtime_unavailable' };
-    if (input.issueId && !input.allowConcurrent) {
+    if (input.issueId && !input.allowConcurrent && !wake) {
       const existing = this.repository().activeForIssue(input.workspaceId, input.issueId).find((run) => run.agentId === agentId);
       if (existing) return { status: 'coalesced', runId: existing.id, reason: 'active_run_exists' };
     }
@@ -253,7 +280,7 @@ export class RunService {
     const project = issue?.projectId ? this.host.db.prepare('SELECT local_root FROM projects WHERE id=? AND workspace_id=?').get(issue.projectId, input.workspaceId) as { local_root: string | null } | undefined : undefined;
     const workdirPath = project?.local_root ?? agent.workdir_path ?? this.options.defaultWorkdir(input.workspaceId, input.issueId, issue?.projectId ?? null);
     if (!workdirPath) return { status: 'blocked', reason: 'local_directory_required' };
-    const resolution = this.resolveWorkdirMode(input.workspaceId, agent, workdirPath);
+    const resolution = resolveWorkdirMode(this.host, input.workspaceId, agent, workdirPath);
     if ('blocked' in resolution) {
       this.auditAuthorization(input.workspaceId, null, agentId, input.issueId, {
         outcome: 'blocked',
@@ -290,49 +317,53 @@ export class RunService {
       return { status: 'blocked', reason };
     }
     const now = new Date().toISOString();
+    // A comment for a busy agent waits behind its current work instead of being swallowed by it.
+    const busy = wake ? this.repository().activeForIssue(input.workspaceId, input.issueId!).filter((run) => run.agentId === agentId).at(-1) : undefined;
+    const session = wake && !busy ? this.resumableSession(input.workspaceId, input.issueId!, agentId, agent.runtime_id) : null;
     const run = this.insertRun({
       workspaceId: input.workspaceId,
       issueId: input.issueId,
       agentId,
       runtimeId: agent.runtime_id,
       squadId,
-      triggerType: input.triggerType,
+      triggerType: busy ? 'follow_up' : input.triggerType,
+      retryOf: busy?.id ?? null,
+      providerSessionId: session,
+      continuity: session ? 'resumed' : 'new',
       triggerId: input.triggerId ?? null,
       triggerMemberId: this.options.workspaces.localMember(input.workspaceId)?.id ?? null,
-      prompt: input.prompt,
+      prompt: wake && !busy ? this.wakePrompt(input) : this.promptWithFeedback(input),
       workdirMode,
       workdirPath,
       permissionMode: agent.permission_mode,
       model: agent.model ?? null,
       reasoningEffort: agent.reasoning_effort ?? null,
       modelSnapshotSource: 'agent',
+      workdirPolicy: input.workdir,
       authorizedAt: input.authorized || input.inPlaceAuthorized || (needsAutonomy && this.options.isolatedAutonomy) ? now : null,
       authorization: {
         autonomy: needsAutonomy && (this.options.isolatedAutonomy || input.authorized === true),
         inPlace: needsInPlace && input.inPlaceAuthorized === true,
       },
     });
+    // Work on a delivered issue puts it back in progress until the Run settles.
+    if (wake) reopenFromReview(this.issueStatusDeps(), input.workspaceId, input.issueId!, run.id, run.triggerMemberId, now);
     return { status: 'queued', runId: run.id, run };
   }
 
-  /** Turns an Agent's configured strategy into the concrete mode of one new Run. */
-  private resolveWorkdirMode(
-    workspaceId: string,
-    agent: { workdir_mode: 'worktree' | 'in_place'; workdir_auto: number },
-    directory: string,
-    conversationId?: string,
-  ): WorkdirDetection {
-    if (!agent.workdir_auto) return { mode: agent.workdir_mode };
-    if (conversationId) {
-      // A conversation keeps the mode its first prepared turn used, even if the directory changed since.
-      const first = this.host.db.prepare(`SELECT rw.mode FROM run_workdirs rw
-        JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
-        WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=?
-        ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`)
-        .get(workspaceId, conversationId) as { mode: 'worktree' | 'in_place' } | undefined;
-      if (first) return { mode: first.mode };
-    }
-    return detectWorkdirMode(directory);
+  /** The latest session of this Agent on the Issue, when the Runtime it would run on can resume it. */
+  private resumableSession(workspaceId: string, issueId: string, agentId: string, runtimeId: string): string | null {
+    const runtime = this.host.db.prepare('SELECT capabilities_json FROM runtimes WHERE id=? AND workspace_id=?').get(runtimeId, workspaceId) as { capabilities_json: string } | undefined;
+    try { if ((JSON.parse(runtime?.capabilities_json || '{}') as { resume?: unknown }).resume !== true) return null; } catch { return null; }
+    const last = this.host.db.prepare(`SELECT provider_session_id AS sid FROM runs WHERE workspace_id=? AND issue_id=? AND agent_id=? AND runtime_id=?
+      AND provider_session_id IS NOT NULL AND provider_session_id<>'' ORDER BY created_at DESC,id DESC LIMIT 1`)
+      .get(workspaceId, issueId, agentId, runtimeId) as { sid: string } | undefined;
+    return last?.sid ?? null;
+  }
+
+  private wakePrompt(input: DispatchHookInput): string {
+    const issue = this.options.issues.repository().byId(input.workspaceId, input.issueId)!;
+    return `${taskHeader(issue)}\n\nNew comment from the user:\n\n${input.prompt}`.slice(0, 65536);
   }
 
   private insertRun(input: InsertRunInput): RunView {
@@ -341,14 +372,14 @@ export class RunService {
     const now = new Date(Math.max(Date.now(), latest ? Date.parse(latest.created_at) + 1 : Date.now())).toISOString();
     const columns = ['id','workspace_id','issue_id','agent_id','runtime_id','squad_id','status','trigger_type','trigger_id','trigger_member_id','prompt',
       'attempt','retry_of','provider_session_id','continuity','workdir_mode','workdir_path','permission_mode','authorized_at','created_at','updated_at',
-      'model','reasoning_effort','model_snapshot_source'];
+      'model','reasoning_effort','model_snapshot_source','workdir_policy'];
     const placeholders = columns.map((column) => column === 'status' ? "'queued'" : '?').join(',');
     this.host.db.prepare(`INSERT INTO runs (${columns.join(',')}) VALUES (${placeholders})`).run(
       id, input.workspaceId, input.issueId, input.agentId, input.runtimeId, input.squadId ?? null,
       input.triggerType, input.triggerId ?? null, input.triggerMemberId ?? null, input.prompt,
       input.attempt ?? 1, input.retryOf ?? null, input.providerSessionId ?? null, input.continuity ?? 'new',
       input.workdirMode ?? 'worktree', input.workdirPath, input.permissionMode, input.authorizedAt ?? null, now, now,
-      input.model ?? null, input.reasoningEffort ?? null, input.modelSnapshotSource ?? 'agent',
+      input.model ?? null, input.reasoningEffort ?? null, input.modelSnapshotSource ?? 'agent', input.workdirPolicy ?? 'reuse',
     );
     appendOutbox(this.host.db, { workspaceId: input.workspaceId, type: 'run.queued', entityId: id, entityVersion: 1, occurredAt: now, payload: { issueId: input.issueId, agentId: input.agentId, runtimeId: input.runtimeId } });
     if (input.issueId) {
@@ -385,24 +416,6 @@ export class RunService {
     );
   }
 
-  private updateIssueStatus(workspaceId: string, issueId: string, target: IssueStatus, runId: string, actorId: string, now: string) {
-    const issue = this.options.issues.repository().byId(workspaceId, issueId);
-    if (!issue) return;
-    if (target === 'in_progress') {
-      if (issue.status !== 'todo' && issue.status !== 'backlog') return;
-    } else {
-      if (issue.status !== 'in_progress') return;
-      if (this.repository().activeForIssue(workspaceId, issueId, runId).length > 0) return;
-    }
-    const next = issue.revision + 1;
-    const result = this.host.db.prepare('UPDATE issues SET status=?,revision=?,updated_at=? WHERE id=? AND revision=?')
-      .run(target, next, now, issueId, issue.revision);
-    if (result.changes !== 1) throw new RevisionConflictError(issueId, issue.revision, null);
-    this.host.db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
-      VALUES (?,?,?,'agent',?,'issue.status_changed',?,?)`).run(randomUUID(), workspaceId, issueId, actorId, JSON.stringify({ status: target, runId }), now);
-    appendOutbox(this.host.db, { workspaceId, type: 'issue.updated', entityId: issueId, entityVersion: next, occurredAt: now, payload: { status: target, runId } });
-  }
-
   async transition(
     workspaceId: string,
     id: string,
@@ -425,7 +438,7 @@ export class RunService {
       );
       if (result.changes !== 1) throw new DomainError('run_transition_conflict', 'Run changed while transitioning', true);
       appendOutbox(db, { workspaceId, type: 'run.status', entityId: id, entityVersion: next, occurredAt: now, payload: { from: current.status, to: target } });
-      if (target === 'running' && current.issueId) this.updateIssueStatus(workspaceId, current.issueId, 'in_progress', id, current.agentId, now);
+      if (target === 'running' && current.issueId) updateIssueStatus(this.issueStatusDeps(), workspaceId, current.issueId, 'in_progress', id, current.agentId, now);
       return { run: this.repository().get(workspaceId, id)!, unchanged: false };
     });
   }
@@ -484,106 +497,38 @@ export class RunService {
     });
   }
 
-  async finalize(workspaceId: string, id: string, result: {
-    status: 'completed' | 'failed' | 'cancelled';
-    output?: string;
-    error?: string | null;
-    failureReason?: string | null;
-    sessionId?: string | null;
-    continuity?: 'new' | 'resumed' | 'fresh-fallback';
-    usage?: Record<string, TokenUsage>;
-    effectiveModel?: string | null;
-    effectiveReasoningEffort?: string | null;
-    retryable?: boolean;
-    automaticRetry?: boolean;
-    processCleanupConfirmed?: boolean;
-  }) {
-    const initial = this.repository().get(workspaceId, id);
-    if (!initial) throw new DomainError('run_not_found', 'Run not found');
-    if (isTerminalRunStatus(initial.status)) return { run: initial, unchanged: true };
-    const output = result.output ?? '';
-    let status = result.status;
-    let error = result.error ?? null;
-    let failureReason = result.failureReason ?? null;
-    if (status === 'completed' && !output.trim()) {
-      status = 'failed';
-      error = 'Agent exited without a final response';
-      failureReason = 'empty_or_unparseable_output';
-    }
-    const shouldRetry = initial.triggerType === 'chat' ? false : automaticRetryEligible({
-      status,
-      retryable: result.retryable,
-      automaticRetry: result.automaticRetry,
-      failureReason,
-      attempt: initial.attempt,
-      processCleanupConfirmed: result.processCleanupConfirmed,
-      workdirMode: initial.workdirMode,
-    });
-    const now = new Date().toISOString();
-    const finalized = await this.host.write((db) => {
-      const current = this.repository().get(workspaceId, id);
-      if (!current || isTerminalRunStatus(current.status)) return null;
-      const next = current.revision + 1;
-      const update = db.prepare(`UPDATE runs SET status=?,output=?,error=?,failure_reason=?,provider_session_id=COALESCE(?,provider_session_id),
-        continuity=COALESCE(?,continuity),usage_json=?,process_cleanup_confirmed=COALESCE(?,process_cleanup_confirmed),
-        effective_model=COALESCE(?,effective_model),effective_reasoning_effort=COALESCE(?,effective_reasoning_effort),
-        revision=?,updated_at=?,completed_at=?,lease=NULL
-        WHERE id=? AND workspace_id=? AND revision=? AND status NOT IN ('completed','failed','cancelled')`).run(
-        status, output, error, failureReason, result.sessionId ?? null, result.continuity ?? null,
-        JSON.stringify(result.usage ?? {}), result.processCleanupConfirmed === undefined ? null : result.processCleanupConfirmed ? 1 : 0,
-        result.effectiveModel ?? null, result.effectiveReasoningEffort ?? null,
-        next, now, now, id, workspaceId, current.revision,
-      );
-      if (update.changes !== 1) return null;
-      appendOutbox(db, { workspaceId, type: 'run.completed', entityId: id, entityVersion: next, occurredAt: now, payload: { status, failureReason } });
-      if (result.continuity === 'fresh-fallback' && initial.issueId) {
-        db.prepare(`INSERT INTO issue_activities (id,workspace_id,issue_id,actor_type,actor_id,kind,data_json,created_at)
-          VALUES (?,?,?,'agent',?,'run.continuity_fallback',?,?)`).run(
-          randomUUID(), workspaceId, initial.issueId, initial.agentId,
-          JSON.stringify({ runId: id, reason: 'resume_rejected', continuity: 'fresh-fallback' }), now,
-        );
-        appendOutbox(db, {
-          workspaceId,
-          type: 'run.continuity',
-          entityId: id,
-          entityVersion: next,
-          occurredAt: now,
-          payload: { continuity: 'fresh-fallback', reason: 'resume_rejected' },
-        });
-      }
-      if (status === 'completed') {
-        if (initial.issueId) {
-          this.options.comments.addInTransaction(workspaceId, {
-            issueId: initial.issueId,
-            content: output,
-            authorType: 'agent',
-            authorId: initial.agentId,
-            sourceRunId: id,
-            requestId: `run-result-${id}`,
-          });
-          this.updateIssueStatus(workspaceId, initial.issueId, 'in_review', id, initial.agentId, now);
-        }
-      } else if (status === 'failed') {
-        if (!shouldRetry && initial.issueId) {
-          this.options.inbox.notifyRunFailure({
-            workspaceId,
-            issueId: initial.issueId,
-            runId: id,
-            agentId: initial.agentId,
-            title: this.options.issues.repository().byId(workspaceId, initial.issueId)?.title ?? 'Agent run',
-            error: error ?? 'Agent run failed',
-          });
-          this.updateIssueStatus(workspaceId, initial.issueId, 'todo', id, initial.agentId, now);
-        }
-      } else if (status === 'cancelled' && initial.issueId) {
-        this.updateIssueStatus(workspaceId, initial.issueId, 'todo', id, initial.agentId, now);
-      }
-      const finalizedRun = this.repository().get(workspaceId, id)!;
-      const retryRun = shouldRetry ? this.insertRetry(finalizedRun, { fresh: false, automatic: true }, now) : null;
-      return { run: finalizedRun, retryRun };
-    });
-    if (!finalized) return { run: this.repository().get(workspaceId, id)!, unchanged: true };
-    return { run: finalized.run, unchanged: false, retryRun: finalized.retryRun };
+  finalize(workspaceId: string, id: string, result: RunSettlement) {
+    return settleRun({
+      host: this.host,
+      issues: this.options.issues,
+      comments: this.options.comments,
+      inbox: this.options.inbox,
+      repository: () => this.repository(),
+      insertRetry: (original, now) => this.insertRetry(original, { fresh: false, automatic: true }, now),
+    }, workspaceId, id, result);
+  }
+
+  private issueStatusDeps() {
+    return { host: this.host, issues: this.options.issues, repository: () => this.repository() };
+  }
+
+  /** Running an Issue again carries the comments the Agent has not seen yet. */
+  private promptWithFeedback(input: DispatchHookInput): string {
+    if (input.triggerType !== 'manual' || !input.issueId) return input.prompt;
+    const feedback = humanFeedbackSinceDelivery(this.host.db, input.workspaceId, input.issueId);
+    return feedback ? `${input.prompt}\n\n${feedback}`.slice(0, 65536) : input.prompt;
+  }
+
+  private hasWorkdir(run: RunView): boolean {
+    return Boolean(this.host.db.prepare('SELECT 1 FROM run_workdirs WHERE workspace_id=? AND run_id=?').get(run.workspaceId, run.id));
+  }
+
+  /** A follow-up asks for the source repository; preparing it then picks the worktree to continue. */
+  private sourceDirectory(run: RunView): string {
+    if (run.workdirMode !== 'worktree') return run.workdirPath;
+    const row = this.host.db.prepare('SELECT source_root FROM run_workdirs WHERE workspace_id=? AND run_id=?')
+      .get(run.workspaceId, run.id) as { source_root: string | null } | undefined;
+    return row?.source_root ?? run.workdirPath;
   }
 
   private assertIssueCanRun(run: RunView): void {
@@ -614,7 +559,8 @@ export class RunService {
       providerSessionId: options.fresh ? null : original.providerSessionId,
       continuity: options.fresh ? 'new' : original.providerSessionId ? 'resumed' : 'new',
       workdirMode: original.workdirMode,
-      workdirPath: original.workdirPath,
+      workdirPath: this.sourceDirectory(original),
+      workdirPolicy: options.workdir ?? (original.workdirPolicy === 'new' && !this.hasWorkdir(original) ? 'new' : 'reuse'),
       permissionMode: original.permissionMode,
       model: original.model,
       reasoningEffort: original.reasoningEffort,
@@ -649,11 +595,11 @@ export class RunService {
       : this.insertRetry(original, options, new Date().toISOString()));
   }
 
-  async steer(workspaceId: string, id: string, guidance: string, authorization: RunAuthorization = {}) {
+  async steer(workspaceId: string, id: string, guidance: string, authorization: RunAuthorization = {}, mode: 'steer' | 'queue' = 'steer') {
     if (!guidance.trim()) throw new DomainError('empty_guidance', 'Guidance is required');
     const current = this.repository().get(workspaceId, id);
     if (!current) throw new DomainError('run_not_found', 'Run not found');
-    if (current.status === 'running' && this.options.steer) {
+    if (mode === 'steer' && current.status === 'running' && this.options.steer) {
       const receipt = await this.options.steer(current, guidance);
       if (receipt.accepted) {
         await this.appendEvent(workspaceId, id, this.provider(current), 'steering', {
@@ -674,7 +620,7 @@ export class RunService {
       agentId: current.agentId,
       runtimeId: current.runtimeId,
       squadId: current.squadId,
-      triggerType: 'comment',
+      triggerType: 'follow_up',
       triggerId: current.triggerId,
       triggerMemberId: current.triggerMemberId,
       prompt: guidance,
@@ -683,7 +629,7 @@ export class RunService {
       providerSessionId: current.providerSessionId,
       continuity: current.providerSessionId ? 'resumed' : 'new',
       workdirMode: current.workdirMode,
-      workdirPath: current.workdirPath,
+      workdirPath: this.sourceDirectory(current),
       permissionMode: current.permissionMode,
       model: current.model,
       reasoningEffort: current.reasoningEffort,
@@ -697,15 +643,107 @@ export class RunService {
     return { accepted: false, queuedRunId: run.id, reason: 'provider_did_not_acknowledge' };
   }
 
+  /**
+   * Turns a review into one follow-up Run of the same Agent, session and worktree. A blocked request writes
+   * nothing and does not consume the request id, so it can be resubmitted after confirmation.
+   */
+  requestChanges(workspaceId: string, input: RequestChanges, requestId: string): RequestChangesResult {
+    if (this.host.inTransaction) return this.requestChangesNow(workspaceId, input, requestId);
+    return withTransaction(this.host.db, () => this.requestChangesNow(workspaceId, input, requestId));
+  }
+
+  private requestChangesNow(workspaceId: string, input: RequestChanges, requestId: string): RequestChangesResult {
+    const key = { workspaceId, requestId, action: 'issue.requestChanges' };
+    const replay = this.host.db.prepare('SELECT response_json FROM idempotency_keys WHERE workspace_id=? AND request_id=? AND action=?')
+      .get(key.workspaceId, key.requestId, key.action) as { response_json: string } | undefined;
+    if (replay) return JSON.parse(replay.response_json) as RequestChangesResult;
+    const blocked = (reason: string): RequestChangesResult => ({ status: 'blocked', reason });
+    const issue = this.options.issues.repository().get(workspaceId, input.issueId);
+    if (!issue) throw new DomainError('issue_not_found', 'Issue not found');
+    if (issue.status !== 'in_review') return blocked('issue_not_in_review');
+    if (issue.blockedCount > 0) return blocked('status_or_dependencies');
+    const source = this.get(workspaceId, input.sourceRunId);
+    if (!source || source.issueId !== issue.id) throw new DomainError('run_not_found', 'Run not found');
+    if (source.status !== 'completed') return blocked('source_not_completed');
+    const agent = this.host.db.prepare(`SELECT id,runtime_id,permission_mode,model,reasoning_effort FROM agents WHERE id=? AND workspace_id=? AND archived_at IS NULL`)
+      .get(source.agentId, workspaceId) as { id: string; runtime_id: string | null; permission_mode: string; model: string | null; reasoning_effort: string | null } | undefined;
+    if (!agent) return blocked('agent_unavailable');
+    const runtime = agent.runtime_id
+      ? this.host.db.prepare('SELECT capabilities_json FROM runtimes WHERE id=? AND workspace_id=?').get(agent.runtime_id, workspaceId) as { capabilities_json: string } | undefined
+      : undefined;
+    if (!agent.runtime_id || !runtime) return blocked('runtime_unavailable');
+
+    const needsAutonomy = agent.permission_mode === 'isolated-autonomous';
+    const needsInPlace = source.workdirMode === 'in_place';
+    const refuse = (reason: string): RequestChangesResult => {
+      this.auditAuthorization(workspaceId, null, agent.id, issue.id, { outcome: 'blocked', reason, permissionMode: agent.permission_mode, workdirMode: source.workdirMode, workdirPath: source.workdirPath });
+      return blocked(reason);
+    };
+    if (needsInPlace && !this.options.allowInPlace) return refuse('in_place_disabled');
+    if (needsInPlace && !input.inPlaceAuthorized) return refuse('in_place_confirmation_required');
+    if (needsAutonomy && !this.options.isolatedAutonomy && !input.authorized) return refuse('permission_confirmation_required');
+    if (!needsInPlace) {
+      const workdir = this.host.db.prepare('SELECT actual_path FROM run_workdirs WHERE workspace_id=? AND run_id=?').get(workspaceId, source.id) as { actual_path: string } | undefined;
+      if (!workdir || !existsSync(workdir.actual_path)) return blocked('workdir_missing');
+    }
+
+    let canResume = false;
+    try { canResume = (JSON.parse(runtime.capabilities_json || '{}') as { resume?: unknown }).resume === true; } catch { canResume = false; }
+    const sessionId = canResume && agent.runtime_id === source.runtimeId ? source.providerSessionId : null;
+    const continuity = sessionId ? 'resumed' as const : 'new' as const;
+
+    return withIdempotency(this.host.db, key, (): RequestChangesResult => {
+      const now = new Date().toISOString();
+      const memberId = this.options.workspaces.localMember(workspaceId)?.id ?? null;
+      const { comment } = this.options.comments.addInTransaction(workspaceId, {
+        issueId: issue.id, content: reviewComment(input.feedback, input.notes), requestId: `review-${requestId}`,
+      });
+      const run = this.insertRun({
+        workspaceId,
+        issueId: issue.id,
+        agentId: agent.id,
+        runtimeId: agent.runtime_id!,
+        squadId: source.squadId,
+        triggerType: 'review',
+        triggerId: comment.id,
+        triggerMemberId: memberId,
+        prompt: reviewPrompt(issue, input.feedback, input.notes),
+        retryOf: source.id,
+        providerSessionId: sessionId,
+        continuity,
+        workdirMode: source.workdirMode,
+        workdirPath: this.sourceDirectory(source),
+        permissionMode: agent.permission_mode,
+        model: agent.model,
+        reasoningEffort: agent.reasoning_effort,
+        modelSnapshotSource: 'agent',
+        authorizedAt: input.authorized || input.inPlaceAuthorized || (needsAutonomy && this.options.isolatedAutonomy) ? now : null,
+        authorization: {
+          autonomy: needsAutonomy && (this.options.isolatedAutonomy || input.authorized === true),
+          inPlace: needsInPlace && input.inPlaceAuthorized === true,
+        },
+      });
+      reopenFromReview(this.issueStatusDeps(), workspaceId, issue.id, run.id, memberId, now);
+      return { status: 'queued', runId: run.id, continuity };
+    });
+  }
+
   private provider(run: RunView): ProviderId {
     const row = this.host.db.prepare('SELECT provider FROM runtimes WHERE id=?').get(run.runtimeId) as { provider: ProviderId };
     return row.provider;
   }
 
-  async cancel(workspaceId: string, id: string) {
+  async cancel(workspaceId: string, id: string, { queuedOnly = false }: { queuedOnly?: boolean } = {}) {
     const current = this.repository().get(workspaceId, id);
     if (!current) throw new DomainError('run_not_found', 'Run not found');
     if (isTerminalRunStatus(current.status)) return { run: current, unchanged: true };
+    if (queuedOnly) {
+      // Checked again inside the write, so a claim in between wins.
+      return await this.finalize(workspaceId, id, { status: 'cancelled', error: 'Cancelled by user', processCleanupConfirmed: true, onlyIfQueued: true });
+    }
+    if (current.status !== 'queued' && await this.options.ownerState?.(current) === 'alive') {
+      throw new DomainError('run_owned_elsewhere', 'This Run belongs to another running DSH instance; stop it there');
+    }
     if (current.status !== 'queued' && this.options.interrupt) {
       try {
         const interrupted = await this.options.interrupt(current);

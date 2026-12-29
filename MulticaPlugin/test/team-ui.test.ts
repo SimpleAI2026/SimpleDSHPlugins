@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readClientStyles } from '../scripts/client-styles.mjs';
 import test, { type TestContext } from 'node:test';
 import { createContext, Script } from 'node:vm';
 import { JSDOM } from 'jsdom';
@@ -8,6 +9,8 @@ import { createRoot } from 'react-dom/client';
 import type { Context } from '@deepseek-ai/cordis';
 import { buildArtifacts } from '../scripts/build.mjs';
 import type { AgentView, RuntimeView, SquadView } from '../src/client/api/team-data.ts';
+
+import { chatGlobals, chatTextarea } from './support/chat-dom.ts';
 
 const require = createRequire(import.meta.url);
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -27,6 +30,7 @@ async function createHarness(t: TestContext, language = 'en', options: { failAge
     Event: dom.window.Event,
     MouseEvent: dom.window.MouseEvent,
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    ...chatGlobals(dom.window),
   })) {
     previousGlobals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
@@ -143,7 +147,7 @@ async function createHarness(t: TestContext, language = 'en', options: { failAge
   const artifacts = await buildArtifacts({ write: false });
   let factory: ((require: (id: string) => unknown) => { apply(ctx: Context): void }) | undefined;
   (dom.window as unknown as Record<string, unknown>).__ModuleLoader__ = { load: (registration: { factory: typeof factory }) => { factory = registration.factory; } };
-  const context = createContext({ window: dom.window, document: dom.window.document, console, fetch, crypto, setTimeout, clearTimeout, setInterval, clearInterval, AbortController });
+  const context = createContext({ window: dom.window, document: dom.window.document, console, fetch, crypto, setTimeout, clearTimeout, setInterval, clearInterval, AbortController, ...chatGlobals(dom.window) });
   new Script(artifacts.clientCode).runInContext(context);
   assert.ok(factory);
   const registrations: Array<{ name: string; component: unknown }> = [];
@@ -306,10 +310,13 @@ test('real Client shows three Runtimes, installation help, local-only Members an
   assert.equal(dom.window.document.body.textContent?.includes('Invite'), false);
 
   await click(button('Agents')!);
-  await waitFor(() => Boolean(button('Duplicate')), 'Agent detail');
+  const menu = () => dom.window.document.querySelector<HTMLButtonElement>('.multica-team-detail [aria-label="More actions"]');
+  await waitFor(() => Boolean(menu()), 'Agent detail');
+  await click(menu()!);
   await click(button('Duplicate')!);
   await waitFor(() => calls.some((call) => call.action === 'agent.copy'), 'agent.copy');
-  await waitFor(() => Boolean(button('Archive') && !(button('Archive') as HTMLButtonElement).disabled), 'archive button enabled');
+  await click(menu()!);
+  await waitFor(() => Boolean(button('Archive') && !(button('Archive') as HTMLButtonElement).disabled), 'archive item enabled');
   await click(button('Archive')!);
   await waitFor(() => Boolean(dom.window.document.querySelector('[role="dialog"]')), 'archive confirmation');
   await click(Array.from(dom.window.document.querySelectorAll('[role="dialog"] button')).find((item) => item.textContent?.trim() === 'Archive')!);
@@ -348,6 +355,7 @@ test('real Client creates, edits and archives a Squad with an explicit leader an
   await waitFor(() => calls.some((call) => call.action === 'squad.update'), 'squad.update');
   const updated = calls.find((call) => call.action === 'squad.update')!;
   assert.deepEqual(new Set(updated.payload.memberIds as string[]), new Set([agents[0]!.id, agents[1]!.id]));
+  await click(dom.window.document.querySelector('.multica-team-detail [aria-label="More actions"]')!);
   await click(button('Archive')!);
   await waitFor(() => Boolean(dom.window.document.querySelector('[role="dialog"]')), 'squad archive confirmation');
   await click(Array.from(dom.window.document.querySelectorAll('[role="dialog"] button')).find((item) => item.textContent?.trim() === 'Archive')!);
@@ -451,7 +459,8 @@ test('TEST-33b archive failure stays visible inside the confirmation Modal', asy
   failures.squadArchive = true;
   await waitFor(() => Boolean(button('Squads')), 'Squad tab');
   await click(button('Squads')!);
-  await waitFor(() => Boolean(button('Archive')), 'Squad detail');
+  await waitFor(() => Boolean(dom.window.document.querySelector('.multica-team-detail [aria-label="More actions"]')), 'Squad detail');
+  await click(dom.window.document.querySelector('.multica-team-detail [aria-label="More actions"]')!);
   await click(button('Archive')!);
   const dialog = document.querySelector('[role="dialog"]')!;
   await click([...dialog.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Archive')!);
@@ -538,7 +547,7 @@ test('Team master-detail narrow state preserves selection, single h1 hierarchy a
 
   await click(button('Members')!);
   await waitFor(() => Boolean(dom.window.document.querySelector('.multica-member-scroll .multica-member-list')), 'members scroll wrapper');
-  const css = (await import('node:fs')).readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+  const css = readClientStyles();
   assert.match(css, /\.multica-member-scroll\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);  const attribution = dom.window.document.querySelector('.multica-member-list .multica-attribution');
   assert.ok(attribution, 'members page shows the upstream attribution line');
   assert.match(attribution.textContent ?? '', /Multica · © 2025–2026 Index Labs \(Hong Kong\) Limited/);
@@ -568,6 +577,8 @@ test('team detail prioritizes chat, summarizes runs with readable sources and lo
   await waitFor(() => Boolean(dom.window.document.querySelector('.multica-chat-panel')), 'agent chat panel');
   const detail = dom.window.document.querySelector('.multica-team-detail')!;
   const chat = detail.querySelector('.multica-chat-panel')!;
+  // 走真实的 lib 产物：按需加载的 SimpleChat 能在插件包内注册并渲染。
+  await waitFor(() => Boolean(chatTextarea(chat)), 'bundled SimpleChat composer');
   const firstSection = detail.querySelector('.multica-team-section')!;
   assert.ok(chat.compareDocumentPosition(firstSection) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, 'chat panel comes before configuration sections');
   await waitFor(() => detail.querySelectorAll('.multica-run-summary-list li').length >= 2, 'agent run rows');
@@ -576,7 +587,7 @@ test('team detail prioritizes chat, summarizes runs with readable sources and lo
   assert.ok(texts.some((text) => text.includes('Direct chat') && !/[0-9a-f]{8}-[0-9a-f]{4}/i.test(text)), `chat run source is readable: ${texts}`);
   assert.ok(texts.some((text) => text.includes('MUL-42') && !text.includes('—')), `issue run shows its identifier: ${texts}`);
   for (const row of rows) assert.ok(row.querySelector('.multica-run-summary-text'), 'run summary uses the clamped text class');
-  const css = (await import('node:fs')).readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+  const css = readClientStyles();
   assert.match(css, /\.multica-run-summary-text\s*\{[^}]*-webkit-line-clamp:\s*2/);
   assert.match(css, /\.multica-team-list-tools\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
   const agentRow = dom.window.document.querySelector('.multica-team-list-row')!;

@@ -11158,7 +11158,7 @@ function createRouteHandler({
         case "pick_output_directory": {
           const capability = directoryPickerCapability(ctx);
           if (capability.kind === "native") {
-            const selected = await capability.pick(new AbortController().signal);
+            const selected = await capability.pick(request3.signal);
             return json({ ok: true, kind: "native", path: selected || "", cancelled: !selected });
           }
           if (capability.kind === "browse") return json({ ok: true, kind: "browse" });
@@ -11167,7 +11167,7 @@ function createRouteHandler({
         case "list_output_directory": {
           const capability = browseDirectoryCapability(ctx);
           const path = typeof body.path === "string" && body.path.trim() ? body.path.trim() : void 0;
-          const listing = await capability.list(path, new AbortController().signal);
+          const listing = await capability.list(path, request3.signal);
           return json({ ok: true, ...listing });
         }
         case "create_output_directory": {
@@ -11273,6 +11273,12 @@ function createRouteHandler({
         case "novel_library_delete":
           if (body.confirm !== true) throw new NovelError("novel_delete_confirmation_required", "请先确认仅从书架移除这部小说；不会删除磁盘目录、DSH 空间或会话。");
           return json({ ok: true, ...await novelLibrary.remove(body.novelId) });
+        case "novel_library_pending":
+          return json({ ok: true, pending: await novelLibrary.pendingList(request3.signal) });
+        case "novel_library_validate_directory":
+          return json({ ok: true, ...await novelLibrary.validateDirectory({ path: body.path, novelId: body.novelId }, request3.signal) });
+        case "novel_library_discard_pending":
+          return json({ ok: true, ...await novelLibrary.discardPending({ novelId: body.novelId, confirm: body.confirm }, request3.signal) });
         case "novel_library_read":
           return json({ ok: true, ...await novelLibrary.read(body.novelId, body.chapter, request3.signal) });
         case "novel_library_cover":
@@ -16144,8 +16150,8 @@ var FS_ID = /^-?\d+:\d+$/u;
 var STORE_LIMIT = 8 * 1024 * 1024;
 var MAX_TITLE = 200;
 var mutationQueues = /* @__PURE__ */ new Map();
-function error2(code, message) {
-  throw new NovelError(code, message);
+function error2(code, message, details) {
+  throw new NovelError(code, message, details);
 }
 function validId(value) {
   return typeof value === "string" && ID.test(value);
@@ -16236,8 +16242,9 @@ function* directoryNames(path) {
     dir.closeSync();
   }
 }
+var FINDER_METADATA = ".DS_Store";
 function isEmpty(path) {
-  for (const _ of directoryNames(path)) return false;
+  for (const name2 of directoryNames(path)) if (name2 !== FINDER_METADATA) return false;
   return true;
 }
 function ancestorIds(path) {
@@ -16264,6 +16271,36 @@ function canonicalCandidate(path) {
       suffix.unshift(basename3(current));
     }
   }
+}
+function realpathOrAbsolute(path) {
+  try {
+    return realpathSync6.native(path);
+  } catch {
+    return absolute2(path);
+  }
+}
+function workspaceMainPath(registry, workspace) {
+  const envId = typeof workspace.defaultEnvironmentId === "string" && workspace.defaultEnvironmentId ? workspace.defaultEnvironmentId : void 0;
+  let mainFailed = false;
+  if (envId && typeof registry.environments?.mainDirectory === "function") {
+    try {
+      const value = registry.environments.mainDirectory(envId);
+      if (typeof value === "string" && value) return { path: value };
+    } catch (cause) {
+      if (cause?.code !== "ENVIRONMENT_UNKNOWN") mainFailed = true;
+    }
+  }
+  if (envId && typeof registry.environments?.get === "function") {
+    try {
+      const found = registry.environments.get(envId)?.resources?.find((resource) => typeof resource?.path === "string" && resource.path);
+      if (found?.path) return { path: found.path };
+    } catch {
+      mainFailed = true;
+    }
+  }
+  if (typeof workspace.path === "string" && workspace.path) return { path: workspace.path };
+  if (typeof workspace.cwd === "string" && workspace.cwd) return { path: workspace.cwd };
+  return mainFailed ? { unreadable: true } : {};
 }
 function templateMetadata({ templateId, templateVersion }) {
   return {
@@ -16298,6 +16335,7 @@ function checkScaffold(intent, plan) {
   const seen = /* @__PURE__ */ new Set();
   function visit(rel) {
     for (const name2 of directoryNames(rel ? join25(intent.path, rel) : intent.path)) {
+      if (name2 === FINDER_METADATA) continue;
       const path = rel ? `${rel}/${name2}` : name2;
       const expected = plan.get(path);
       const stat2 = statMaybe(join25(intent.path, path));
@@ -16421,10 +16459,10 @@ function createNovelLibrary(options) {
       return error2("novel_workspace_unavailable", "无法查询小说绑定的 DSH 空间，请稍后重试。");
     }
     if (!workspace || workspace.id !== work.workspaceId) return error2("novel_workspace_missing", "小说绑定的 DSH 空间不存在；不会重新注册或切换空间。");
-    try {
-      if (validPath(workspace.path) && realpathSync6.native(workspace.path) === work.path) return;
-    } catch {
-    }
+    const main = workspaceMainPath(wsRegistry, workspace);
+    if (main.unreadable) return error2("novel_workspace_unavailable", "无法读取小说绑定空间的主目录信息，请稍后重试。");
+    if (!main.path || !validPath(main.path)) return error2("novel_workspace_missing", "小说绑定空间的默认目录环境不存在；不会自动重绑或新建空间。");
+    if (realpathOrAbsolute(main.path) === work.path) return;
     return error2("novel_workspace_mismatch", "DSH 空间的目录与小说登记不一致；不会使用其他目录。");
   }
   async function getWork(novelId, signal) {
@@ -16554,6 +16592,64 @@ function createNovelLibrary(options) {
       }
     });
   }
+  async function checkCreateTarget(data, input, signal) {
+    signal?.throwIfAborted();
+    if (!validPath(input?.path)) return error2("novel_create_invalid", "请填写有效书名并选择小说专用空文件夹。");
+    const directoryInfo = checkedDirectory(input.path, true);
+    const { path: canonical2 } = directoryInfo;
+    const existing = validId(input.novelId) ? data.entries.find((item) => item.novelId.toLowerCase() === input.novelId.toLowerCase()) : void 0;
+    const ancestors = ancestorIds(canonical2);
+    const conflicts = (item) => item !== existing && item.novelId !== existing?.novelId && (overlaps(canonical2, item.path) || ancestors.has(item.rootId) || ancestorIds(item.path).has(directoryInfo.rootId));
+    if (overlaps(canonical2, canonicalCandidate(directory))) {
+      return error2("novel_directory_overlap", "所选文件夹与插件小说登记存储目录重叠，请另选专用空文件夹。", { conflictKind: "private" });
+    }
+    const readyConflict = data.entries.find((item) => item.stage === "ready" && conflicts(item));
+    if (readyConflict) {
+      return error2("novel_directory_overlap", `所选文件夹与已登记小说「${readyConflict.title}」的目录重叠，请另选专用空文件夹。`, {
+        conflictKind: "work",
+        novelId: readyConflict.novelId
+      });
+    }
+    const pendingConflict = data.entries.find((item) => item.stage === "pending" && conflicts(item));
+    if (pendingConflict) {
+      return error2("novel_directory_overlap", `所选文件夹与未完成的创建「${pendingConflict.title}」（${pendingConflict.path}）重叠；可在创建面板清理该未完成记录后重试，或另选专用空文件夹。`, {
+        conflictKind: "pending",
+        pendingNovelId: pendingConflict.novelId
+      });
+    }
+    if (existing?.stage === "pending" && existing.workspaceId) {
+      verify({ ...existing, workspaceId: existing.workspaceId }, true);
+      try {
+        checkScaffold(existing, skeleton(existing));
+      } catch (cause) {
+        if (cause instanceof NovelError) throw cause;
+        return error2("novel_directory_inaccessible", "无法检查小说目录内容，请检查目录权限。");
+      }
+      return { directoryInfo, canonical: canonical2, existing };
+    }
+    try {
+      if (!isEmpty(canonical2)) return error2("novel_directory_not_empty", "该文件夹非空，不能用于创建新小说。");
+    } catch (cause) {
+      if (cause instanceof NovelError) throw cause;
+      return error2("novel_directory_inaccessible", "无法检查小说目录内容，请检查目录权限。");
+    }
+    const wsRegistry = registry();
+    if (typeof wsRegistry.resolveByPath !== "function") return error2("novel_workspace_unavailable", "当前 DSH 不提供创建独立空间所需的服务。");
+    let occupied;
+    try {
+      occupied = await wsRegistry.resolveByPath(canonical2);
+    } catch {
+      signal?.throwIfAborted();
+      return error2("novel_workspace_unavailable", "无法核对该目录是否已有 DSH 空间，请检查目录后重试。");
+    }
+    signal?.throwIfAborted();
+    if (occupied) {
+      if (existing?.templateLaunch) return error2("novel_creation_ownership_unknown", "检测到原目录已有 DSH 空间，但无法确认是本次创建。不会自动认领或删除；请先核对并处理该空间的登记，再用原书名和目录重试。");
+      if (existing) return error2("novel_creation_ownership_unknown", "已有 DSH 空间，但无法证明它属于本次未完成的创建；不会自动认领，请另选空文件夹。");
+      return error2("novel_workspace_occupied", "该目录已绑定 DSH 空间，请另选专用空文件夹。");
+    }
+    return { directoryInfo, canonical: canonical2, existing };
+  }
   async function create(input, signal) {
     const { novelId: requestNovelId, path, templateId, templateLaunch, resumePending } = input ?? {};
     const title = typeof input?.title === "string" ? input.title.trim() : input?.title;
@@ -16605,9 +16701,7 @@ function createNovelLibrary(options) {
         verify(existing, true);
         return { work: existing, created: false };
       }
-      const { path: canonical2 } = directoryInfo;
-      const ancestors = ancestorIds(canonical2);
-      if (overlaps(canonical2, canonicalCandidate(directory)) || data.entries.some((item) => item !== existing && (overlaps(canonical2, item.path) || ancestors.has(item.rootId) || ancestorIds(item.path).has(directoryInfo.rootId)))) return error2("novel_directory_overlap", "选择的文件夹与已登记或创建中的小说目录重叠，请另选专用空文件夹。");
+      const { canonical: canonical2 } = await checkCreateTarget(data, { path, novelId }, signal);
       const intent = existing ?? {
         stage: "pending",
         novelId,
@@ -16654,7 +16748,14 @@ function createNovelLibrary(options) {
         } catch {
           return error2("novel_workspace_create_failed", "DSH 空间注册未确认，请重试；若空间归属无法确定，将不会自动认领。");
         }
-        if (created?.created !== true || !validWorkspaceId(created.workspace?.workspaceId) || created.workspace.path !== canonical2) {
+        const createdPath = created?.workspace?.path;
+        let createdPathMatches = false;
+        try {
+          createdPathMatches = validPath(createdPath) && realpathSync6.native(createdPath) === canonical2;
+        } catch {
+          createdPathMatches = false;
+        }
+        if (created?.created !== true || !validWorkspaceId(created.workspace?.workspaceId) || !createdPathMatches) {
           if (templateLaunch) return error2("novel_creation_ownership_unknown", "DSH 没有确认本次创建的空间。不会自动认领或删除；请先核对并处理该目录的空间登记，再用原书名和目录重试。");
           return error2("novel_creation_ownership_unknown", "DSH 未确认本次操作新建了对应空间；不会认领已有空间，请另选空文件夹。");
         }
@@ -16809,7 +16910,109 @@ function createNovelLibrary(options) {
       return { novelId: work.novelId };
     });
   }
-  return { templates: listNovelTemplates, templateTarget, list, create, resolve: resolve11, findByPath, containsPath, read, cover, saveCover, remove };
+  async function validateDirectory(input, signal) {
+    signal?.throwIfAborted();
+    const data = await load(signal);
+    try {
+      const { canonical: canonical2 } = await checkCreateTarget(data, input ?? {}, signal);
+      return { valid: true, canonicalPath: canonical2 };
+    } catch (cause) {
+      signal?.throwIfAborted();
+      if (cause?.name === "AbortError") throw cause;
+      if (cause instanceof NovelError) {
+        const conflictKind = cause.details?.conflictKind;
+        return {
+          valid: false,
+          code: cause.code,
+          message: cause.message,
+          ...typeof conflictKind === "string" ? { conflictKind } : {}
+        };
+      }
+      return { valid: false, code: "novel_directory_inaccessible", message: "无法检查小说目录，请检查目录权限后重试。" };
+    }
+  }
+  async function pendingList(signal) {
+    return boundedRead(async () => {
+      const data = await load(signal);
+      return data.entries.filter((item) => item.stage === "pending").sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((item) => ({
+        novelId: item.novelId,
+        title: item.title,
+        path: item.path,
+        createdAt: item.createdAt,
+        ...item.templateId === void 0 ? {} : { templateId: item.templateId },
+        ...item.templateLaunch ? { templateLaunch: true } : {}
+      }));
+    }, signal);
+  }
+  async function discardPending(input, signal) {
+    if (input?.confirm !== true) return error2("novel_delete_confirmation_required", "请先确认放弃这条未完成的创建记录；不会删除磁盘目录或文件。");
+    if (!validId(input.novelId)) return error2("novel_id_invalid", "小说作品 ID 无效。");
+    return mutation(async () => {
+      signal?.throwIfAborted();
+      const data = await load(signal);
+      const entry = data.entries.find((item) => item.stage === "pending" && item.novelId === input.novelId);
+      if (!entry) return error2("novel_not_found", "该未完成的创建记录不存在或已处理，请刷新。");
+      let workspaceRemoved = false;
+      let workspaceKeptReason;
+      if (entry.workspaceId) {
+        const wsRegistry = registry();
+        let workspace;
+        try {
+          workspace = wsRegistry.get(entry.workspaceId);
+        } catch {
+          return error2("novel_workspace_unavailable", "无法查询未完成创建绑定的 DSH 空间，请稍后重试。");
+        }
+        if (!workspace) {
+          workspaceKeptReason = "not_found";
+        } else {
+          const main = workspaceMainPath(wsRegistry, workspace);
+          const mainMatches = Boolean(main.path) && (absolute2(main.path) === entry.path || realpathOrAbsolute(main.path) === entry.path);
+          if (!Array.isArray(workspace.sessionIds) || workspace.sessionIds.length > 0) workspaceKeptReason = "has_sessions";
+          else if (!mainMatches) workspaceKeptReason = "path_mismatch";
+          else if (typeof wsRegistry.delete !== "function") workspaceKeptReason = "unsupported";
+          else {
+            signal?.throwIfAborted();
+            try {
+              const result = await wsRegistry.delete(workspace.id);
+              workspaceRemoved = result !== false;
+              if (!workspaceRemoved) workspaceKeptReason = "not_found";
+            } catch {
+              signal?.throwIfAborted();
+              return error2("novel_pending_discard_failed", "无法注销未完成创建对应的空 DSH 空间登记；记录已保留，请重试。");
+            }
+          }
+        }
+      }
+      data.entries = data.entries.filter((item) => item !== entry);
+      if (data.templateTargets) {
+        const targets = data.templateTargets;
+        for (const [templateId, target] of Object.entries(targets)) if (target === entry.novelId) delete targets[templateId];
+        if (!Object.keys(targets).length) delete data.templateTargets;
+      }
+      publish(data);
+      return {
+        novelId: entry.novelId,
+        workspaceRemoved,
+        ...workspaceKeptReason ? { workspaceKeptReason } : {}
+      };
+    });
+  }
+  return {
+    templates: listNovelTemplates,
+    templateTarget,
+    list,
+    create,
+    resolve: resolve11,
+    findByPath,
+    containsPath,
+    read,
+    cover,
+    saveCover,
+    remove,
+    validateDirectory,
+    pendingList,
+    discardPending
+  };
 }
 
 // src/host/novel/sessions.ts

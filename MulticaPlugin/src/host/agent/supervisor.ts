@@ -4,6 +4,7 @@ import type { ProviderResult } from '../../shared/runtime-protocol/index.ts';
 import type { HostDatabase } from '../db/transaction.ts';
 import type { RunView } from '../modules/run/repository.ts';
 import type { RunService } from '../modules/run/service.ts';
+import { taskHeader } from '../modules/run/prompts.ts';
 import { redactText } from '../secrets.ts';
 import type { RunPermissionService } from './permissions.ts';
 import type { WorkdirService } from './workdir.ts';
@@ -66,6 +67,14 @@ export class AgentSupervisor {
       failureReason: candidate.failureReason ?? (cause instanceof WorkdirError ? cause.code : 'process_failure'),
       retryable: candidate.retryable === true,
     };
+  }
+
+  /** A follow-up that could not continue its session still needs to know which task it is about. */
+  private promptFor(run: RunView): string {
+    if (run.triggerType !== 'follow_up' || run.providerSessionId || !run.issueId) return run.prompt;
+    const issue = this.host.db.prepare('SELECT identifier,title,description FROM issues WHERE id=? AND workspace_id=?')
+      .get(run.issueId, run.workspaceId) as { identifier: string; title: string; description: string | null } | undefined;
+    return issue ? `${taskHeader(issue)}\n\nAdditional request:\n\n${run.prompt}` : run.prompt;
   }
 
   private leaderInstructions(run: RunView, base: string): string {
@@ -156,7 +165,7 @@ export class AgentSupervisor {
         const execution = await adapter.execute({
           runId: current.id,
           issueId: current.issueId,
-          prompt: current.prompt,
+          prompt: this.promptFor(current),
           instructions: this.leaderInstructions(current, agent.instructions),
           model: current.model,
           reasoningEffort: current.reasoningEffort,
@@ -213,7 +222,10 @@ export class AgentSupervisor {
         return;
       }
       if (this.workdirs.existing(run.workspaceId, run.id)?.mode === 'worktree') {
-        await this.workdirs.summarize(run.workspaceId, run.id);
+        // The summary is a convenience: failing to compute it must not discard the Run's result.
+        await this.workdirs.summarize(run.workspaceId, run.id).catch((cause) => {
+          console.warn(`[multica] diff summary failed for Run ${run.id}: ${cause instanceof Error ? cause.message : String(cause)}`);
+        });
       }
       if (timedOut) {
         await this.runs.finalize(run.workspaceId, run.id, {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateTeam, useAgents, useRuntimes, useSquads, type SquadView } from '@multica/dsh/api/team-data';
 import type { HostCall } from '@multica/dsh/types';
@@ -9,7 +9,7 @@ import { Notice } from '@multica/dsh/ui/Notice';
 import { PageHeader } from '@multica/dsh/ui/PageHeader';
 import { SquadDetailPage } from './squad-detail-page';
 
-export function SquadsPage({ call, workspaceId, locale }: { call: HostCall; workspaceId: string; locale: TeamLocale }) {
+export function SquadsPage({ call, workspaceId, locale, focusId = null, onFocusConsumed }: { call: HostCall; workspaceId: string; locale: TeamLocale; focusId?: string | null; onFocusConsumed?: () => void }) {
   const t = useTeamCopy();
   const queryClient = useQueryClient();
   const squads = useSquads(call, workspaceId);
@@ -18,6 +18,13 @@ export function SquadsPage({ call, workspaceId, locale }: { call: HostCall; work
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<'detail' | 'create' | 'edit'>('detail');
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  useEffect(() => {
+    if (!focusId) return;
+    setSelectedId(focusId);
+    setMode('detail');
+    setMobileDetailOpen(true);
+    onFocusConsumed?.();
+  }, [focusId]);
   const selected = squads.data?.find((squad) => squad.id === selectedId) ?? squads.data?.find((squad) => !squad.archivedAt) ?? squads.data?.[0] ?? null;
 
   async function changed(squad?: SquadView) {

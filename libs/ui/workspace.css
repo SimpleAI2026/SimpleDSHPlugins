@@ -1,0 +1,52 @@
+/* 工作区部件：树、列表弹窗、分隔条。 */
+:where([data-dshx="__SCOPE__"]) {
+  & .dshx-tree { display: flex; flex-direction: column; gap: 1px; }
+  & .dshx-tree-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding-right: 4px;
+    border-radius: var(--dshx-radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+  }
+  & .dshx-tree-row:hover { background: var(--dshx-fill); }
+  & .dshx-tree-row[aria-selected="true"] { background: var(--dshx-accent-soft); font-weight: 600; }
+  & .dshx-tree-row[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+  & .dshx-tree-row:focus-visible { outline-offset: -2px; }
+  & .dshx-tree-row .dshx-icon { color: var(--dshx-text-2); }
+  & .dshx-tree-twisty { display: inline-flex; flex: 0 0 14px; align-items: center; justify-content: center; height: 20px; }
+  & .dshx-tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .dshx-tree-meta { flex-shrink: 0; padding-right: 4px; font-size: 11px; font-weight: 400; color: var(--dshx-text-2); font-variant-numeric: tabular-nums; }
+  & .dshx-tree-actions { display: none; flex-shrink: 0; gap: 2px; }
+  & .dshx-tree-row:hover .dshx-tree-actions, & .dshx-tree-row:focus-within .dshx-tree-actions { display: flex; }
+
+  & .dshx-palette-list { display: flex; flex-direction: column; gap: 1px; max-height: min(360px, 50vh); overflow: auto; }
+  & .dshx-palette-item {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--dshx-space-2);
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: var(--dshx-radius-sm);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    color: var(--dshx-text);
+    background: transparent;
+    cursor: pointer;
+  }
+  & .dshx-palette-item[aria-selected="true"] { background: var(--dshx-fill-strong); }
+  & .dshx-palette-item .dshx-icon { color: var(--dshx-text-2); }
+  & .dshx-palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .dshx-palette-hint { flex-shrink: 1; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--dshx-text-2); }
+  & .dshx-palette-empty { padding: var(--dshx-space-3); font-size: 12px; text-align: center; color: var(--dshx-text-2); }
+
+  & .dshx-splitter { position: relative; z-index: 2; flex: 0 0 1px; align-self: stretch; background: var(--dshx-separator); cursor: col-resize; touch-action: none; }
+  & .dshx-splitter::after { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 7px; }
+  & .dshx-splitter:hover, & .dshx-splitter:active, & .dshx-splitter:focus-visible { background: var(--dshx-accent); outline: none; }
+}

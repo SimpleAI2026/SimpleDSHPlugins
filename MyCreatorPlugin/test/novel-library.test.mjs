@@ -27,12 +27,29 @@ async function setup(t) {
   const directory = join(root, 'profile-a', 'novels');
   const index = join(directory, 'library-v2.json');
   const spaces = new Map();
+  const envs = new Map();
+  let nextSpaceSeq = 0;
   const attempts = [];
   const registry = {
     get: (id) => spaces.get(id),
+    environments: {
+      mainDirectory: (envId) => {
+        const env = envs.get(envId);
+        if (!env) throw Object.assign(new Error(`unknown environment ${envId}`), { code: 'ENVIRONMENT_UNKNOWN' });
+        return env.resources[0].path;
+      },
+      get: (envId) => envs.get(envId),
+    },
     async resolveByPath(path) {
       const canonical = await realpath(path);
-      return [...spaces.values()].find((workspace) => workspace.path === canonical);
+      return [...spaces.values()].find((workspace) => envs.get(workspace.defaultEnvironmentId)?.resources[0]?.path === canonical);
+    },
+    async delete(id) {
+      const workspace = spaces.get(id);
+      if (!workspace) return false;
+      spaces.delete(id);
+      envs.delete(workspace.defaultEnvironmentId);
+      return true;
     },
   };
   async function register(path) {
@@ -40,11 +57,14 @@ async function setup(t) {
     let workspace = await registry.resolveByPath(real);
     const created = !workspace;
     if (!workspace) {
-      const id = `workspace-${spaces.size + 1}`;
-      workspace = { id, path: real, sessionIds: [] };
+      const id = `workspace-${++nextSpaceSeq}`;
+      const defaultEnvironmentId = `env-${id}`;
+      workspace = { id, defaultEnvironmentId, title: id, sessionIds: [] };
       spaces.set(id, workspace);
+      envs.set(defaultEnvironmentId, { resources: [{ kind: 'dir', path: real }] });
     }
-    return { workspace: { workspaceId: workspace.id, path: real }, created };
+    const mainDir = envs.get(workspace.defaultEnvironmentId).resources[0].path;
+    return { workspace: { workspaceId: workspace.id, defaultEnvironmentId: workspace.defaultEnvironmentId, path: mainDir }, created };
   }
   const controller = { async create(args) { attempts.push(args.path); return register(args.path); } };
   const build = (overrides = {}) => createNovelLibrary({ directory, workspaceRegistry: () => registry, workspaceController: () => controller, ...overrides });
@@ -54,7 +74,7 @@ async function setup(t) {
     await mkdir(path);
     return { novelId, title, path, confirm: true };
   }
-  return { root, directory, index, spaces, attempts, registry, controller, register, build, library, select };
+  return { root, directory, index, spaces, envs, attempts, registry, controller, register, build, library, select };
 }
 
 async function mockedFs(method, hook, fn) {
@@ -70,7 +90,7 @@ async function mockedFs(method, hook, fn) {
 function diskError() { return Object.assign(new Error('simulated disk write failure'), { code: 'EIO' }); }
 
 test('书库仅发布登记作品，重启和不同 profile 隔离；已失联作品不伪装成空书', async (t) => {
-  const { root, index, spaces, register, build, library, select } = await setup(t);
+  const { root, index, spaces, envs, register, build, library, select } = await setup(t);
   const old = await select('old', '旧小说');
   scaffoldNovel(old.path, { title: old.title });
   await register(old.path);
@@ -100,8 +120,11 @@ test('书库仅发布登记作品，重启和不同 profile 隔离；已失联�
     } finally { await chmod(a.path, 0o700); }
   }
   const originallyBound = spaces.get(wb.workspaceId);
-  spaces.set(wb.workspaceId, { ...originallyBound, path: join(root, 'no-such-folder') });
+  const envOfB = envs.get(originallyBound.defaultEnvironmentId);
+  const savedMain = envOfB.resources[0].path;
+  envOfB.resources[0].path = join(root, 'no-such-folder');
   await assert.rejects(build().resolve(b.novelId), { code: 'novel_workspace_mismatch' });
+  envOfB.resources[0].path = savedMain;
   spaces.delete(wb.workspaceId);
   const [moved, missing] = await Promise.all([
     rename(a.path, `${a.path}-moved`),
@@ -120,6 +143,42 @@ test('书库仅发布登记作品，重启和不同 profile 隔离；已失联�
   await assert.rejects(build().resolve(a.novelId), { code: 'novel_directory_changed' });
   await writeFile(index, '{broken', 'utf8');
   await assert.rejects(build().list(), { code: 'novel_library_unreadable' });
+});
+
+test('空间主目录以 environments.mainDirectory 为准，忽略实体 path 干扰并区分环境缺失', async (t) => {
+  const { root, spaces, envs, registry, build, library, select } = await setup(t);
+  const input = await select('env-primary', '以环境为准的书');
+  const created = await library.create(input);
+  assert.equal(created.available, true);
+  const entity = spaces.get(created.workspaceId);
+  assert.equal('path' in entity, false, '真实 WorkspaceEntity 不含 path 字段');
+
+  entity.path = join(root, 'decoy-wrong-folder');
+  assert.equal((await library.resolve(input.novelId)).path, input.path, '实体上的 path 干扰字段不得覆盖默认环境主目录');
+  delete entity.path;
+
+  const otherDir = join(root, 'other-real-dir');
+  await mkdir(otherDir);
+  const envRecord = envs.get(entity.defaultEnvironmentId);
+  const saved = envRecord.resources[0].path;
+  envRecord.resources[0].path = otherDir;
+  await assert.rejects(library.resolve(input.novelId), { code: 'novel_workspace_mismatch' });
+  assert.equal((await library.list())[0].error.code, 'novel_workspace_mismatch');
+  envRecord.resources[0].path = saved;
+  assert.equal(registry.environments.mainDirectory(entity.defaultEnvironmentId), input.path);
+
+  envs.delete(entity.defaultEnvironmentId);
+  await assert.rejects(library.resolve(input.novelId), { code: 'novel_workspace_missing' });
+  assert.equal((await library.list())[0].available, false);
+
+  envs.set(entity.defaultEnvironmentId, envRecord);
+  const offlineRegistry = {
+    get: (id) => spaces.get(id),
+    environments: { mainDirectory: () => { throw new Error('environment store offline'); } },
+    resolveByPath: (path) => registry.resolveByPath(path),
+  };
+  await assert.rejects(build({ workspaceRegistry: () => offlineRegistry }).resolve(input.novelId), { code: 'novel_workspace_unavailable' });
+  assert.equal((await library.resolve(input.novelId)).path, input.path);
 });
 
 test('取消、非法参数、既有空间、非空目录和缺服务均不创建作品', async (t) => {
@@ -143,6 +202,242 @@ test('取消、非法参数、既有空间、非空目录和缺服务均不创�
   assert.deepEqual(await readdir(empty.path), []);
   assert.deepEqual(await readdir(occupied.path), []);
   assert.equal(await readFile(join(nonEmpty.path, '.author-notes'), 'utf8'), '不覆盖');
+});
+
+test('目录重叠区分已登记作品与未完成记录，非空优先于空间占用且不误判非空', async (t) => {
+  const { root, spaces, register, library, select } = await setup(t);
+  const readyInput = await select('overlap-ready', '已上架的书');
+  await library.create(readyInput);
+  const readyNested = join(readyInput.path, 'inner');
+  await mkdir(readyNested);
+  await assert.rejects(library.create({ novelId: 'overlap-other', title: '别的书', path: readyNested, confirm: true }), (error) => {
+    assert.equal(error.code, 'novel_directory_overlap');
+    assert.equal(error.details?.conflictKind, 'work');
+    assert.match(error.message, /已上架的书/);
+    return true;
+  });
+
+  const nonEmptyOccupied = await select('nonempty-occupied', '非空已占用');
+  await writeFile(join(nonEmptyOccupied.path, '.author-notes'), 'keep');
+  await register(nonEmptyOccupied.path);
+  await assert.rejects(library.create(nonEmptyOccupied), { code: 'novel_directory_not_empty' });
+  assert.equal(await readFile(join(nonEmptyOccupied.path, '.author-notes'), 'utf8'), 'keep');
+
+  const dotBook = await select('dot-active-book');
+  await writeFile(join(dotBook.path, '.active-book'), 'book');
+  await assert.rejects(library.create(dotBook), { code: 'novel_directory_not_empty' });
+
+  const parentWrap = join(root, 'wrap-pending');
+  await mkdir(parentWrap);
+  const stuckPath = join(parentWrap, 'stuck-dir');
+  await mkdir(stuckPath);
+  let failOnce = true;
+  await mockedFs('mkdirSync', (original, target, ...rest) => {
+    if (failOnce && String(target).startsWith(`${stuckPath}/`)) {
+      failOnce = false;
+      throw diskError();
+    }
+    return original(target, ...rest);
+  }, () => assert.rejects(
+    library.create({ novelId: 'stuck-1', title: '卡死草稿', path: stuckPath, confirm: true }),
+    { code: 'novel_scaffold_write_failed' },
+  ));
+  assert.equal(spaces.size, 3, 'ready 与 stuck 共两个书空间，加上手动 register 的非空占用空间共 3 个');
+
+  await assert.rejects(library.create({ novelId: 'new-title-id', title: '换个书名', path: stuckPath, confirm: true }), (error) => {
+    assert.equal(error.code, 'novel_directory_overlap');
+    assert.equal(error.details?.conflictKind, 'pending');
+    assert.match(error.message, /卡死草稿/);
+    assert.match(error.message, /清理/);
+    return true;
+  });
+  await assert.rejects(library.create({ novelId: 'parent-id', title: '父目录', path: parentWrap, confirm: true }), (error) => {
+    assert.equal(error.code, 'novel_directory_overlap');
+    assert.equal(error.details?.conflictKind, 'pending');
+    return true;
+  });
+});
+
+test('目录中的 .DS_Store 不算非空、不参与骨架归属且不被改动', async (t) => {
+  const { library, select } = await setup(t);
+  const input = await select('with-dsstore', '带 DS_Store 的书');
+  const dsPath = join(input.path, '.DS_Store');
+  await writeFile(dsPath, 'finder-metadata');
+  const nestedDs = join(input.path, '设定', '.DS_Store');
+  await mockedFs('mkdirSync', (original, target, ...rest) => {
+    const result = original(target, ...rest);
+    if (String(target) === join(input.path, '设定')) fs.writeFileSync(nestedDs, 'nested-ds');
+    return result;
+  }, async () => {
+    const work = await library.create(input);
+    assert.equal(work.available, true);
+  });
+  assert.equal(await readFile(dsPath, 'utf8'), 'finder-metadata');
+  assert.equal(await readFile(nestedDs, 'utf8'), 'nested-ds');
+  const again = await library.create(input);
+  assert.equal(again.novelId, input.novelId);
+});
+
+async function makeStuckPending(t, select, library, novelId, title) {
+  const input = await select(novelId, title);
+  let failOnce = true;
+  await mockedFs('mkdirSync', (original, target, ...rest) => {
+    if (failOnce && String(target).startsWith(`${input.path}/`)) {
+      failOnce = false;
+      throw diskError();
+    }
+    return original(target, ...rest);
+  }, () => assert.rejects(library.create(input), { code: 'novel_scaffold_write_failed' }));
+  return input;
+}
+
+test('目录预检与正式创建同规则且零副作用，半成品回执续作不被误报非空', async (t) => {
+  const { index, spaces, root, register, build, library, select } = await setup(t);
+  const fresh = await select('pre-fresh');
+  assert.deepEqual(await library.validateDirectory({ path: fresh.path }), { valid: true, canonicalPath: fresh.path });
+  await assert.rejects(stat(index), { code: 'ENOENT' });
+  assert.deepEqual(await readdir(fresh.path), []);
+  assert.equal(spaces.size, 0);
+
+  const ready = await library.create(await select('pre-ready', '已存在书'));
+  const readySub = join((await library.resolve(ready.novelId)).path, 'sub');
+  await mkdir(readySub);
+  const nonEmpty = await select('pre-nonempty');
+  await writeFile(join(nonEmpty.path, 'note.txt'), 'hi');
+  const occupied = await select('pre-occupied');
+  await register(occupied.path);
+  const missing = join(root, 'missing-not-created');
+  assert.deepEqual(await library.validateDirectory({ path: 'relative' }), {
+    valid: false, code: 'novel_create_invalid', message: '请填写有效书名并选择小说专用空文件夹。',
+  });
+  assert.equal((await library.validateDirectory({ path: nonEmpty.path })).code, 'novel_directory_not_empty');
+  const overlapWork = await library.validateDirectory({ path: readySub });
+  assert.equal(overlapWork.valid, false);
+  assert.equal(overlapWork.code, 'novel_directory_overlap');
+  assert.equal(overlapWork.conflictKind, 'work');
+  assert.equal((await library.validateDirectory({ path: occupied.path })).code, 'novel_workspace_occupied');
+  assert.equal((await library.validateDirectory({ path: missing })).code, 'novel_directory_missing');
+
+  const stuck = await makeStuckPending(t, select, library, 'pre-stuck', '残留意图');
+  const overlapPending = await library.validateDirectory({ path: stuck.path });
+  assert.deepEqual({ valid: overlapPending.valid, code: overlapPending.code, conflictKind: overlapPending.conflictKind }, {
+    valid: false, code: 'novel_directory_overlap', conflictKind: 'pending',
+  });
+
+  const partialInput = await select('pre-partial');
+  const failedFile = join(partialInput.path, '大纲/细纲_第001章.md');
+  await mockedFs('openSync', (original, path, ...args) => {
+    if (path === failedFile && args[0] === 'wx') throw diskError();
+    return original(path, ...args);
+  }, () => assert.rejects(library.create(partialInput), { code: 'novel_scaffold_write_failed' }));
+  const partialRetry = await library.validateDirectory({ path: partialInput.path, novelId: partialInput.novelId });
+  assert.equal(partialRetry.valid, true, '同一 novelId 续作部分骨架时预检应通过而非误报非空');
+  assert.equal((await library.validateDirectory({ path: partialInput.path, novelId: 'different-id' })).valid, false);
+  assert.equal((await build().list()).length, 1);
+});
+
+test('放弃未完成记录安全清理无会话空壳空间、保留目录文件并支持原地重建', async (t) => {
+  const { index, spaces, envs, library, select } = await setup(t);
+  const stuckA = await makeStuckPending(t, select, library, 'discard-a', '卡死甲');
+  const stuckB = await makeStuckPending(t, select, library, 'discard-b', '卡死乙');
+  const listBefore = await library.pendingList();
+  assert.deepEqual(listBefore.map((item) => item.novelId).sort(), [stuckA.novelId, stuckB.novelId].sort());
+  for (const item of listBefore) {
+    for (const forbidden of ['receipts', 'rootId', 'workspaceId']) assert.equal(Object.hasOwn(item, forbidden), false);
+    assert.equal(typeof item.title, 'string');
+    assert.equal(typeof item.path, 'string');
+  }
+
+  const rawA = JSON.parse(await readFile(index, 'utf8')).entries.find((item) => item.novelId === stuckA.novelId);
+  const wsAId = rawA.workspaceId;
+  assert.ok(spaces.has(wsAId));
+  const envAId = spaces.get(wsAId).defaultEnvironmentId;
+  assert.deepEqual(await readdir(stuckA.path), []);
+
+  await assert.rejects(library.discardPending({ novelId: stuckA.novelId, confirm: false }), { code: 'novel_delete_confirmation_required' });
+  await assert.rejects(library.discardPending({ novelId: '../bad', confirm: true }), { code: 'novel_id_invalid' });
+  assert.equal((await library.pendingList()).length, 2);
+  assert.ok(spaces.has(wsAId));
+
+  assert.deepEqual(await library.discardPending({ novelId: stuckA.novelId, confirm: true }), { novelId: stuckA.novelId, workspaceRemoved: true });
+  assert.equal(spaces.has(wsAId), false, '无会话空壳 DSH 空间登记被注销');
+  assert.equal(envs.has(envAId), false, '对应空环境记录一并清理');
+  assert.deepEqual(await readdir(stuckA.path), [], '磁盘目录保留且仍为空');
+  assert.deepEqual((await library.pendingList()).map((item) => item.novelId), [stuckB.novelId]);
+
+  const recreated = await library.create({ novelId: 'brand-new-id', title: '原地新书名', path: stuckA.path, confirm: true });
+  assert.equal(recreated.chapterCount, 0);
+  assert.equal(recreated.title, '原地新书名');
+
+  const rawB = JSON.parse(await readFile(index, 'utf8')).entries.find((item) => item.novelId === stuckB.novelId);
+  spaces.get(rawB.workspaceId).sessionIds.push('user-session-kept');
+  assert.deepEqual(await library.discardPending({ novelId: stuckB.novelId, confirm: true }), {
+    novelId: stuckB.novelId, workspaceRemoved: false, workspaceKeptReason: 'has_sessions',
+  });
+  assert.ok(spaces.has(rawB.workspaceId), '有会话的空间不被注销');
+  assert.deepEqual(spaces.get(rawB.workspaceId).sessionIds, ['user-session-kept']);
+  assert.deepEqual(await library.pendingList(), []);
+  assert.deepEqual(await readdir(stuckB.path), []);
+  await assert.rejects(library.create({ novelId: 'after-keep', title: '仍占用', path: stuckB.path, confirm: true }), { code: 'novel_workspace_occupied' });
+});
+
+test('放弃记录在路径不符/不支持注销时不删空间，未确认/已上架拒绝，注销失败可重试', async (t) => {
+  const { index, spaces, envs, root, registry, build, library, select } = await setup(t);
+
+  const mismatch = await makeStuckPending(t, select, library, 'discard-mismatch', '路径不符');
+  const rawM = JSON.parse(await readFile(index, 'utf8')).entries.find((item) => item.novelId === mismatch.novelId);
+  const envMId = spaces.get(rawM.workspaceId).defaultEnvironmentId;
+  const otherDir = join(root, 'other-env-target');
+  await mkdir(otherDir);
+  envs.get(envMId).resources[0].path = otherDir;
+  assert.deepEqual(await library.discardPending({ novelId: mismatch.novelId, confirm: true }), {
+    novelId: mismatch.novelId, workspaceRemoved: false, workspaceKeptReason: 'path_mismatch',
+  });
+  assert.ok(spaces.has(rawM.workspaceId));
+  assert.ok(envs.has(envMId));
+
+  const unsupported = await makeStuckPending(t, select, library, 'discard-no-del', '不支持注销');
+  const rawU = JSON.parse(await readFile(index, 'utf8')).entries.find((item) => item.novelId === unsupported.novelId);
+  const noDeleteRegistry = { ...registry, delete: undefined };
+  const libNoDelete = build({ workspaceRegistry: () => noDeleteRegistry });
+  assert.deepEqual(await libNoDelete.discardPending({ novelId: unsupported.novelId, confirm: true }), {
+    novelId: unsupported.novelId, workspaceRemoved: false, workspaceKeptReason: 'unsupported',
+  });
+  assert.ok(spaces.has(rawU.workspaceId));
+
+  const ready = await library.create(await select('discard-ready'));
+  const beforeReady = await readFile(index, 'utf8');
+  await assert.rejects(library.discardPending({ novelId: ready.novelId, confirm: true }), { code: 'novel_not_found' });
+  await assert.rejects(library.discardPending({ novelId: 'does-not-exist', confirm: true }), { code: 'novel_not_found' });
+  assert.equal(await readFile(index, 'utf8'), beforeReady);
+  assert.equal((await library.list()).length, 1);
+
+  const flakyTarget = await makeStuckPending(t, select, library, 'discard-flaky', '注销重试');
+  const rawF = JSON.parse(await readFile(index, 'utf8')).entries.find((item) => item.novelId === flakyTarget.novelId);
+  const patched = JSON.parse(beforeReady);
+  patched.templateTargets = { 'wuxia-jinyong': rawF.novelId };
+  patched.entries = JSON.parse(await readFile(index, 'utf8')).entries;
+  await writeFile(index, `${JSON.stringify(patched, null, 2)}\n`, 'utf8');
+
+  let failDelete = true;
+  const flakyRegistry = {
+    ...registry,
+    async delete(id) {
+      if (failDelete) { failDelete = false; throw new Error('storage locked'); }
+      return registry.delete(id);
+    },
+  };
+  const flakyLib = build({ workspaceRegistry: () => flakyRegistry });
+  await assert.rejects(flakyLib.discardPending({ novelId: rawF.novelId, confirm: true }), { code: 'novel_pending_discard_failed' });
+  assert.ok((await flakyLib.pendingList()).some((item) => item.novelId === rawF.novelId), '注销失败时插件 pending 记录保留');
+  assert.ok(spaces.has(rawF.workspaceId));
+
+  const retried = await flakyLib.discardPending({ novelId: rawF.novelId, confirm: true });
+  assert.deepEqual(retried, { novelId: rawF.novelId, workspaceRemoved: true });
+  assert.equal(spaces.has(rawF.workspaceId), false);
+  const after = JSON.parse(await readFile(index, 'utf8'));
+  assert.equal(after.entries.some((item) => item.novelId === rawF.novelId), false);
+  assert.equal(after.templateTargets, undefined, '指向被放弃记录的 templateTargets 引用被清理');
 });
 
 test('模板目录为只读内置白名单，未确认或非法模板不发起空间、模型或文件操作', async (t) => {
@@ -761,6 +1056,23 @@ test('移除作品遇到进行中运行或无法确认运行状态时拒绝，�
   assert.equal((await guarded.list())[0].available, false);
   assert.deepEqual(await guarded.remove(input.novelId), { novelId: input.novelId });
   assert.deepEqual(await guarded.list(), []);
+});
+
+test('目录已从磁盘删除后移除仍注销登记并清理封面与模板关联、保留 DSH 空间', async (t) => {
+  const templateId = STYLE_TEMPLATE_ID;
+  const { index, directory, spaces, build, library, select } = await setup(t);
+  const input = { ...await select('remove-gone-dir', '目录已删的书'), templateId, templateLaunch: true };
+  const created = await library.create(input);
+  await library.saveCover(input.novelId, dataUrl());
+  assert.ok(spaces.has(created.workspaceId));
+
+  await rm(input.path, { recursive: true, force: true });
+  await assert.rejects(stat(input.path), { code: 'ENOENT' });
+  assert.deepEqual(await library.remove(input.novelId), { novelId: input.novelId });
+  assert.deepEqual(await library.list(), []);
+  assert.equal(JSON.parse(await readFile(index, 'utf8')).templateTargets, undefined);
+  assert.ok(spaces.has(created.workspaceId), '移除不注销或改动 DSH 空间');
+  assert.deepEqual(await readdir(join(directory, 'covers')), [], '私有封面数据被清理');
 });
 
 test('登记写入失败时移除保持原登记不变，可重试', async (t) => {

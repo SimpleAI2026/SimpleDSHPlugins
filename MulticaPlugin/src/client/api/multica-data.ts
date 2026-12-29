@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AssigneeOption, AttachmentView, ActivityEntry, HostCall, IssueView, WorkspaceListResult } from '../types.ts';
+import type { AssigneeOption, AttachmentView, ActivityEntry, AttentionGroup, HostCall, IssueView, WorkspaceListResult } from '../types.ts';
 import type { IssueListFilter } from '../../host/modules/issue/repository.ts';
 import type { Label, Project } from '../../host/modules/issue/catalog-service.ts';
 import { applyEventToQueryCache, createEventSource } from './event-source.ts';
@@ -16,11 +16,14 @@ export function useWorkspaces(call: HostCall) {
   });
 }
 
-export function useIssues(call: HostCall, workspaceId: string | undefined, filter: Partial<IssueListFilter>) {
+export function useIssues(call: HostCall, workspaceId: string | undefined, filter: Partial<IssueListFilter>, options: { keepOnResort?: boolean } = {}) {
+  const unsorted = (value: unknown) => JSON.stringify({ ...value as Partial<IssueListFilter>, sort: undefined });
   return useQuery({
     queryKey: ['issues', workspaceId, filter],
+    // Only the order differs, so the rows already shown stay while the other order loads.
+    placeholderData: !options.keepOnResort ? undefined : (previous, query) => query && query.queryKey[1] === workspaceId && unsorted(query.queryKey[2]) === unsorted(filter) ? previous : undefined,
     enabled: Boolean(workspaceId),
-    queryFn: () => call<{ items: IssueView[]; total: number; nextCursor: number | null }>('issue.list', filter, { workspaceId }),
+    queryFn: () => call<{ items: IssueView[]; total: number; nextCursor: number | null; groups?: Record<AttentionGroup, number> }>('issue.list', filter, { workspaceId }),
   });
 }
 

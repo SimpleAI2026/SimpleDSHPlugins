@@ -1,9 +1,9 @@
 {
   "name": "dsh-star500-plugin",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
-  "description": "Star500Plugin: curated DeepSeek Harness plugins (GitHub Stars > 500), read-only Skill and MCP repository markets (GitHub Stars > 1000), and offline multi-source model leaderboard charts.",
+  "description": "Star500Plugin: curated DeepSeek Harness plugins (GitHub Stars > 500) with agent prompts and bundle install, Skill repository market with local prompt copy (GitHub Stars > 1000), read-only MCP repository market, and offline multi-source model leaderboard charts.",
   "license": "MIT",
   "keywords": [
     "deepseek-harness",

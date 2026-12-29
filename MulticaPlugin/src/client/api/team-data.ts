@@ -2,7 +2,6 @@ import { useQuery, type QueryClient } from '@tanstack/react-query';
 import type { AgentView } from '../../host/modules/team/agent-service.ts';
 import type { RuntimeView } from '../../host/agent/providers/registry.ts';
 import type { SquadView } from '../../host/modules/team/squad-service.ts';
-import type { RunRecord } from '@multica/views/issues/components/issue-run-timeline';
 import type { HostCall } from '../types.ts';
 
 export type { AgentView, RuntimeView, SquadView };
@@ -52,7 +51,7 @@ export function useAgentRuns(call: HostCall, workspaceId: string | undefined, ag
   return useQuery({
     queryKey: ['team', 'agent-runs', workspaceId, agentId],
     enabled: Boolean(workspaceId && agentId),
-    queryFn: () => call<RunRecord[]>('run.list', { agentId, limit: 50 }, { workspaceId }),
+    queryFn: () => call('run.list', { agentId: agentId!, limit: 50 }, { workspaceId }),
   });
 }
 

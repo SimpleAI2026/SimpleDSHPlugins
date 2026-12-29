@@ -1,0 +1,78 @@
+category,repository,url,stars,license,github_license,traditional_ui,ai_features,archived,queried_at
+文档与知识,toeverything/AFFiNE,https://github.com/toeverything/AFFiNE,83386,主体 MIT；后端等目录另有许可,NOASSERTION,文档与白板知识库,AI 写作、生成演示文稿和思维导图,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,AppFlowy-IO/AppFlowy,https://github.com/AppFlowy-IO/AppFlowy,81002,AGPL-3.0,AGPL-3.0,文档、Wiki、项目协作工作区,定位为 AI 协作工作区,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,usememos/memos,https://github.com/usememos/memos,65324,MIT,MIT,个人笔记时间线,API 和 MCP 连接外部 AI 工具,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,siyuan-note/siyuan,https://github.com/siyuan-note/siyuan,47876,AGPL-3.0,AGPL-3.0,本地优先的知识工作区,AI 写作、问答，支持与智能体协作,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,logseq/logseq,https://github.com/logseq/logseq,46106,AGPL-3.0,AGPL-3.0,大纲式笔记与知识管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,outline/outline,https://github.com/outline/outline,41708,Business Source License 1.1（源码可用）,NOASSERTION,团队实时协作知识库,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,TriliumNext/Trilium,https://github.com/TriliumNext/Trilium,39725,AGPL-3.0,AGPL-3.0,层级化个人知识库,可选 AI 笔记助手和 MCP,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,nextcloud/server,https://github.com/nextcloud/server,38068,AGPL-3.0,AGPL-3.0,文件存储与团队协作,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+文档与知识,docmost/docmost,https://github.com/docmost/docmost,22753,AGPL-3.0,AGPL-3.0,团队 Wiki 与文档,AI 对话、写作助手、AI 问答和 MCP,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,makeplane/plane,https://github.com/makeplane/plane,64745,AGPL-3.0,AGPL-3.0,项目、工作项和项目文档,Pages 内含 AI 能力,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,odoo/odoo,https://github.com/odoo/odoo,56715,LGPLv3,NOASSERTION,ERP 与多类企业业务应用,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,calcom/cal.diy,https://github.com/calcom/cal.diy,51149,MIT,MIT,预约日程与时间安排,本次未核实；原 calcom/cal.com 已重定向至此,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,frappe/erpnext,https://github.com/frappe/erpnext,42553,GPL-3.0,GPL-3.0,企业资源计划 ERP,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,wekan/wekan,https://github.com/wekan/wekan,21204,MIT,MIT,看板管理任务,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,opf/openproject,https://github.com/opf/openproject,18631,GPL-3.0,GPL-3.0,项目与项目组合管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+项目与问题跟踪,kanboard/kanboard,https://github.com/kanboard/kanboard,10028,MIT,MIT,简洁的看板任务管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+CRM,twentyhq/twenty,https://github.com/twentyhq/twenty,62834,主体 AGPLv3；部分文件商业许可或 MIT,NOASSERTION,客户对象、视图和工作流,内置 agents，定位为面向 AI 的 CRM,no,2026-12-28T10:55:30.751502+08:00
+CRM,krayin/laravel-crm,https://github.com/krayin/laravel-crm,24437,MIT,MIT,客户、线索和销售管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+CRM,trycompai/crm,https://github.com/trycompai/crm,12529,MIT,MIT,CRM 客户记录,以 AI 智能体为优先的 CRM,no,2026-12-28T10:55:30.751502+08:00
+聊天与客服,discourse/discourse,https://github.com/discourse/discourse,48235,GPL-2.0,GPL-2.0,社区论坛,可通过插件接入 Discourse AI 聊天机器人,no,2026-12-28T10:55:30.751502+08:00
+聊天与客服,RocketChat/Rocket.Chat,https://github.com/RocketChat/Rocket.Chat,46912,主体 MIT；企业版目录另有许可,NOASSERTION,团队沟通与协作,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+聊天与客服,chatwoot/chatwoot,https://github.com/chatwoot/chatwoot,42023,主体 MIT；enterprise 目录另有许可,NOASSERTION,在线聊天、邮件等多渠道客服,Captain AI 客服智能体,no,2026-12-28T10:55:30.751502+08:00
+聊天与客服,mattermost/mattermost,https://github.com/mattermost/mattermost,39973,源码 AGPLv3 或商业许可；官方编译版另有条款,NOASSERTION,团队频道、工作流和语音,README 提及 AI 集成,no,2026-12-28T10:55:30.751502+08:00
+聊天与客服,zulip/zulip,https://github.com/zulip/zulip,26573,Apache-2.0,Apache-2.0,按主题组织的团队聊天,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,grafana/grafana,https://github.com/grafana/grafana,78619,AGPL-3.0,AGPL-3.0,指标、日志、链路监控仪表盘,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,apache/superset,https://github.com/apache/superset,76157,Apache-2.0,Apache-2.0,数据探索和可视化,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,metabase/metabase,https://github.com/metabase/metabase,51154,AGPL 与 Metabase 商业许可,NOASSERTION,数据查询、图表和仪表盘,Metabot 问答与查询辅助,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,getsentry/sentry,https://github.com/getsentry/sentry,46058,FSL-1.1-Apache-2.0（源码可用）,NOASSERTION,错误追踪和性能监控,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,PostHog/posthog,https://github.com/PostHog/posthog,41806,主体 MIT；ee 目录另有许可,NOASSERTION,产品分析、错误和会话回放,AI 分析回放；智能体可查询数据；AI 可观测,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,umami-software/umami,https://github.com/umami-software/umami,41092,MIT,MIT,网站与产品流量分析,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,langfuse/langfuse,https://github.com/langfuse/langfuse,39122,主体 MIT；ee 目录另有许可,NOASSERTION,LLM 追踪、评估和提示词管理,专为 AI 应用和智能体提供可观测与评估,no,2026-12-28T10:55:30.751502+08:00
+分析与BI,plausible/analytics,https://github.com/plausible/analytics,30247,AGPL-3.0,AGPL-3.0,注重隐私的网站分析,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+自动化与工作流,n8n-io/n8n,https://github.com/n8n-io/n8n,215767,Sustainable Use License；企业部分另有许可,NOASSERTION,可视化工作流画布,AI 工作流和多步骤智能体,no,2026-12-28T10:55:30.751502+08:00
+自动化与工作流,huginn/huginn,https://github.com/huginn/huginn,50927,MIT,MIT,配置监控事件并执行动作的自动化,规则型自动化代理；本次未核实 LLM 功能,no,2026-12-28T10:55:30.751502+08:00
+自动化与工作流,apache/airflow,https://github.com/apache/airflow,48101,Apache-2.0,Apache-2.0,数据工作流编排、调度和监控,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+自动化与工作流,kestra-io/kestra,https://github.com/kestra-io/kestra,30625,Apache-2.0,Apache-2.0,YAML 和无代码编辑器编排工作流,AI Copilot 与两种编辑器同步编辑同一流程；内置 MCP,no,2026-12-28T10:55:30.751502+08:00
+自动化与工作流,activepieces/activepieces,https://github.com/activepieces/activepieces,26337,主体 MIT；企业目录另有许可,NOASSERTION,无代码自动化流程,AI 自动化；集成组件可转为 MCP,no,2026-12-28T10:55:30.751502+08:00
+自动化与工作流,windmill-labs/windmill,https://github.com/windmill-labs/windmill,19279,Apache-2.0、AGPLv3 与商业许可混合,NOASSERTION,脚本、内部界面、定时任务和流程,可将脚本组合为 AI 智能体,no,2026-12-28T10:55:30.751502+08:00
+设计,Comfy-Org/ComfyUI,https://github.com/Comfy-Org/ComfyUI,153450,GPL-3.0,GPL-3.0,节点式生成内容编辑器,以扩散模型等内容生成为核心,no,2026-12-28T10:55:30.751502+08:00
+设计,excalidraw/excalidraw,https://github.com/excalidraw/excalidraw,138217,MIT,MIT,手绘风格白板,文字转图、线框转代码；MCP 可读写画布,no,2026-12-28T10:55:30.751502+08:00
+设计,penpot/penpot,https://github.com/penpot/penpot,63846,MPL-2.0,MPL-2.0,协作式 UI 设计,MCP 连接设计与代码,no,2026-12-28T10:55:30.751502+08:00
+设计,tldraw/tldraw,https://github.com/tldraw/tldraw,51975,tldraw 自定义许可,NOASSERTION,无限画布 SDK,提供读取和修改画布的智能体及画布聊天,no,2026-12-28T10:55:30.751502+08:00
+CMS与电商,strapi/strapi,https://github.com/strapi/strapi,73665,主体 MIT；ee 目录另有许可,NOASSERTION,无头 CMS 内容管理后台,Strapi AI：内容建模、媒体替代文本、翻译,no,2026-12-28T10:55:30.751502+08:00
+CMS与电商,TryGhost/Ghost,https://github.com/TryGhost/Ghost,56105,MIT,MIT,出版、会员、订阅和邮件通讯,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+CMS与电商,directus/directus,https://github.com/directus/directus,39588,MSCL-1.0-GPL（自定义许可）,NOASSERTION,数据库管理面板和无头 CMS,原生 MCP,no,2026-12-28T10:55:30.751502+08:00
+CMS与电商,medusajs/medusa,https://github.com/medusajs/medusa,37937,主体 MIT；企业版另有许可,NOASSERTION,电商平台,仓库简介称面向智能体和开发者,no,2026-12-28T10:55:30.751502+08:00
+CMS与电商,WordPress/WordPress,https://github.com/WordPress/WordPress,21610,GPL-2.0-or-later,NOASSERTION,网站内容管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+邮件与营销,gitroomhq/postiz-app,https://github.com/gitroomhq/postiz-app,44643,AGPL-3.0,AGPL-3.0,社交媒体内容排期,定位为智能体社交媒体排期工具,no,2026-12-28T10:55:30.751502+08:00
+邮件与营销,novuhq/novu,https://github.com/novuhq/novu,40549,主体 MIT；企业部分另有许可,NOASSERTION,多渠道通知基础设施,为产品和智能体提供统一会话,no,2026-12-28T10:55:30.751502+08:00
+邮件与营销,dubinc/dub.link,https://github.com/dubinc/dub.link,25363,主体 AGPLv3；企业目录另有许可,NOASSERTION,短链接和归因分析,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+邮件与营销,knadh/listmonk,https://github.com/knadh/listmonk,24884,AGPL-3.0,AGPL-3.0,邮件列表、订阅者和群发管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+邮件与营销,mautic/mautic,https://github.com/mautic/mautic,11293,GPL-3.0-or-later,NOASSERTION,营销自动化,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+数据库与后台,nocodb/nocodb,https://github.com/nocodb/nocodb,65860,Sustainable Use License,NOASSERTION,类表格数据库、内部应用和自动化,NocoAI 用自然语言建表、工作流和仪表盘，破坏性操作前询问,no,2026-12-28T10:55:30.751502+08:00
+数据库与后台,appsmithorg/appsmith,https://github.com/appsmithorg/appsmith,41427,Apache-2.0,Apache-2.0,管理后台、内部工具和仪表盘构建,Appsmith Agents 连接私有数据并配置自动化,no,2026-12-28T10:55:30.751502+08:00
+数据库与后台,ToolJet/ToolJet,https://github.com/ToolJet/ToolJet,41426,AGPL-3.0,AGPL-3.0,内部工具和仪表盘构建,MCP 供编码智能体构建应用,no,2026-12-28T10:55:30.751502+08:00
+数据库与后台,Budibase/budibase,https://github.com/Budibase/budibase,28494,整体 GPLv3；各包许可不同,NOASSERTION,内部应用和运营自动化,AI 智能体与自动化,no,2026-12-28T10:55:30.751502+08:00
+数据库与后台,teableio/teable,https://github.com/teableio/teable,22139,核心 AGPLv3；SDK 等 MIT,NOASSERTION,电子表格式业务数据库,AI 工作流和自定义应用,no,2026-12-28T10:55:30.751502+08:00
+数据库与后台,gristlabs/grist-core,https://github.com/gristlabs/grist-core,12261,Apache-2.0,Apache-2.0,关系型电子表格,AI 公式助手,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,supabase/supabase,https://github.com/supabase/supabase,116505,Apache-2.0,Apache-2.0,Postgres 后端管理平台,AI、向量和嵌入工具集,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,louislam/uptime-kuma,https://github.com/louislam/uptime-kuma,95995,MIT,MIT,服务可用性监控,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,hoppscotch/hoppscotch,https://github.com/hoppscotch/hoppscotch,81229,MIT,MIT,API 调试与开发,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,coollabsio/coolify,https://github.com/coollabsio/coolify,68775,Apache-2.0,Apache-2.0,应用部署管理,提供 MCP，外部智能体可操作,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,go-gitea/gitea,https://github.com/go-gitea/gitea,59888,MIT,MIT,代码托管和协作开发,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,appwrite/appwrite,https://github.com/appwrite/appwrite,59512,BSD-3-Clause,BSD-3-Clause,认证、数据库、存储、函数和托管,内置 MCP，定位为面向智能体的云平台,no,2026-12-28T10:55:30.751502+08:00
+开发者平台,keycloak/keycloak,https://github.com/keycloak/keycloak,38778,Apache-2.0,Apache-2.0,身份与访问管理,本次未核实,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,langgenius/dify,https://github.com/langgenius/dify,163843,修改版 Apache-2.0；多租户运营需商业授权,NOASSERTION,工作流、知识库、模型和发布管理,构建智能体、RAG 和对话流,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,open-webui/open-webui,https://github.com/open-webui/open-webui,162277,Open WebUI License（自定义）,NOASSERTION,自托管 AI 对话界面,可离线运行的可扩展 AI 平台,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,langflow-ai/langflow,https://github.com/langflow-ai/langflow,157557,MIT,MIT,可视化智能体流程编辑,多智能体编排、检索；流程可部署为 MCP,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,OpenHands/OpenHands,https://github.com/OpenHands/OpenHands,96535,MIT,MIT,编码智能体与自动化控制中心,运行多种编码智能体,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,infiniflow/ragflow,https://github.com/infiniflow/ragflow,95969,Apache-2.0,Apache-2.0,知识检索与上下文管理,RAG 和 Agentic RAG,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,lobehub/lobehub,https://github.com/lobehub/lobehub,86971,LobeHub Community License；分发衍生作品有商业限制,NOASSERTION,团队聊天中的智能体工作空间,团队智能体,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,Mintplex-Labs/anything-llm,https://github.com/Mintplex-Labs/anything-llm,69703,MIT,MIT,本地优先的 AI 工作区,文档问答、AI 智能体、定时任务,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,multica-ai/multica,https://github.com/multica-ai/multica,61981,Multica License；托管给第三方或商业嵌入需商业授权,NOASSERTION,团队共享任务看板,连接多种编码智能体,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,FlowiseAI/Flowise,https://github.com/FlowiseAI/Flowise,55632,Apache-2.0；企业部分商业许可,NOASSERTION,可视化智能体编排,可视化构建 AI 智能体；仓库已归档,yes,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,LibreChat-AI/LibreChat,https://github.com/LibreChat-AI/LibreChat,48660,MIT,MIT,自托管多模型聊天界面,无代码智能体构建、定时或事件触发自动化、带版本的产物,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,simstudioai/sim,https://github.com/simstudioai/sim,30385,Apache-2.0,Apache-2.0,智能体、表格、文件和实时工作仪表盘,后台智能体与工作流集成,no,2026-12-28T10:55:30.751502+08:00
+AI Agent平台,coze-dev/coze-studio,https://github.com/coze-dev/coze-studio,21872,Apache-2.0,Apache-2.0,智能体创建、调试和部署的可视化工具,提示词、RAG、插件和工作流,no,2026-12-28T10:55:30.751502+08:00

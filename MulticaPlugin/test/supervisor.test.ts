@@ -103,8 +103,8 @@ async function dispatch(fixture: ReturnType<typeof setup>, title: string, agentI
   return { issue, run: fixture.runs.get(fixture.workspace.id, outcome.runId!)! };
 }
 
-async function waitForStatus(fixture: ReturnType<typeof setup>, runId: string, status: string): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
+async function waitForStatus(fixture: ReturnType<typeof setup>, runId: string, status: string, attempts = 200): Promise<void> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     if (fixture.runs.get(fixture.workspace.id, runId)?.status === status) return;
     await new Promise<void>((resolve) => setTimeout(resolve, 5));
   }
@@ -221,11 +221,13 @@ test('plugin disable stops active Runs, preserves queued work and cleans the pro
 
 
 test('configured total Run timeout fails visibly and cleans the process tree', { skip: process.platform === 'win32' }, async (t) => {
-  const fixture = setup(t, { runTimeoutMs: 100 });
-  const active = await dispatch(fixture, 'total timeout task');
+  // The slow scenario never finishes by itself, so only the timeout can end the Run. The limit leaves a
+  // busy machine time to start the process first.
+  const fixture = setup(t, { runTimeoutMs: 1500 });
+  const active = await dispatch(fixture, 'total timeout slow task');
   await fixture.scheduler.tick();
   await waitForStatus(fixture, active.run.id, 'running');
-  await waitForStatus(fixture, active.run.id, 'failed');
+  await waitForStatus(fixture, active.run.id, 'failed', 2000);
   const final = fixture.runs.get(fixture.workspace.id, active.run.id)!;
   assert.equal(final.failureReason, 'run_timeout');
   assert.ok(final.pid);

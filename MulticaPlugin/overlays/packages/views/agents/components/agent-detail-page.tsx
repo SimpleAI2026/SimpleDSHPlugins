@@ -10,6 +10,7 @@ import { Button } from '@multica/dsh/ui/Button';
 import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { PropertyGrid } from '@multica/dsh/ui/Section';
+import { OverflowMenu } from '@multica/dsh/ui/OverflowMenu';
 import { AgentChatPanel } from '@multica/dsh/app/AgentChatPanel';
 
 export function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, onEdit, onChanged }: {
@@ -52,8 +53,11 @@ export function AgentDetailPage({ call, workspaceId, locale, agent, runtimes, on
     {error && <Notice tone="error">{error}</Notice>}
     <div className="multica-detail-actions">
       {!agent.archivedAt && <Button onClick={onEdit} disabled={pending}>{t.edit}</Button>}
-      <Button onClick={() => void duplicate()} disabled={pending}>{t.copy}</Button>
-      {agent.archivedAt ? <Button onClick={() => void action('agent.restore', { id: agent.id })} disabled={pending}>{t.restore}</Button> : <Button variant="danger" onClick={() => setConfirmArchive(true)} disabled={pending}>{t.archive}</Button>}
+      {agent.archivedAt && <Button onClick={() => void action('agent.restore', { id: agent.id })} disabled={pending}>{t.restore}</Button>}
+      <OverflowMenu label={localeRuntime.t('team.moreActions')} items={[
+        { id: 'copy', label: t.copy, disabled: pending, onSelect: () => void duplicate() },
+        ...(agent.archivedAt ? [] : [{ id: 'archive', label: t.archive, danger: true, disabled: pending, onSelect: () => setConfirmArchive(true) }]),
+      ]} />
     </div>
     <AgentChatPanel key={agent.id} call={call} workspaceId={workspaceId} agent={agent} runtime={runtime} onEditAgent={onEdit} />
     <section className="multica-team-section"><h2>{t.runtimeModel}</h2><PropertyGrid items={[

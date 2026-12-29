@@ -33,9 +33,11 @@ export interface DispatchHookInput {
   issueId: string;
   assigneeType: 'agent' | 'squad';
   assigneeId: string;
-  triggerType: 'assigned' | 'mentioned' | 'comment' | 'manual';
+  triggerType: 'assigned' | 'mentioned' | 'comment' | 'comment_wake' | 'manual';
   triggerId?: string;
   prompt: string;
+  authorized?: boolean;
+  inPlaceAuthorized?: boolean;
 }
 
 export interface IssueServiceHooks {
@@ -341,6 +343,29 @@ export class IssueService {
       results,
       succeeded: results.filter((item) => item.ok).length,
       failed: results.filter((item) => !item.ok).length,
+    };
+  }
+
+  /**
+   * Wakes the agent the issue is assigned to with a member's comment. Returns why it could not, so the
+   * comment itself is always kept. Null when the assignee is not an agent.
+   */
+  dispatchCommentWake(workspaceId: string, issueId: string, commentId: string, prompt: string, authorization: { authorized?: boolean; inPlaceAuthorized?: boolean } = {}) {
+    const issue = this.repository().byId(workspaceId, issueId);
+    if (!issue) throw new DomainError('issue_not_found', 'Issue not found');
+    if (issue.assigneeType !== 'agent' || !issue.assigneeId) return null;
+    return {
+      agentId: issue.assigneeId,
+      outcome: this.hooks.dispatch?.({
+        workspaceId,
+        issueId,
+        assigneeType: 'agent',
+        assigneeId: issue.assigneeId,
+        triggerType: 'comment_wake',
+        triggerId: commentId,
+        prompt,
+        ...authorization,
+      }) ?? { status: 'unavailable', reason: 'dispatcher_unavailable' },
     };
   }
 

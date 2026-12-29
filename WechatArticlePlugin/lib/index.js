@@ -23,7 +23,7 @@ var EXPOSED_THEMES = [
   {
     id: "default",
     name: "经典默认 (Default)",
-    description: "文颜默认公众号排版主题，简洁清晰、通用性强",
+    description: "文颜默认排版主题，简洁清晰、通用性强",
     license: "Apache-2.0 (@wenyan-md/core)",
     defaultPrimaryColor: "#3f51b5",
     defaultFontSize: 15,
@@ -215,13 +215,20 @@ function normalizeConfig(raw) {
 }
 
 // src/host/routes.ts
-import fs2 from "node:fs/promises";
-import path3 from "node:path";
+import fs3 from "node:fs/promises";
+import path4 from "node:path";
 
 // src/shared/contracts.ts
 var API_PATH = "/api/wechat-article";
-var CONTRACT_VERSION = 1;
-var COMPAT_PROFILE_VERSION = "2026-12-27-v1";
+var CONTRACT_VERSION = 2;
+var COMPAT_PROFILE_VERSION = "2026-12-28-v2";
+
+// src/shared/draft-utils.ts
+function deriveDraftTitle(markdown, fallback = "未命名文章") {
+  const match = markdown.match(/^#\s+(.+)$/m);
+  const title = match?.[1]?.replace(/\s+#+\s*$/, "").trim() ?? "";
+  return title || fallback;
+}
 
 // src/host/errors.ts
 var WxError = class extends Error {
@@ -423,8 +430,50 @@ async function readAuthorizedLocalBitmap(baseDir, relImagePath, maxImageBytes) {
   };
 }
 
-// src/host/renderer.ts
+// src/host/folders.ts
+import fs2 from "node:fs/promises";
 import path2 from "node:path";
+var MARKDOWN_RE = /\.(md|markdown)$/i;
+var MAX_FOLDER_FILES = 200;
+async function pickFolder(picker, signal) {
+  const capability = picker?.capability();
+  if (capability?.kind === "native") return { kind: "native", path: await capability.pick(signal) || null };
+  return { kind: capability?.kind === "browse" ? "browse" : "unavailable" };
+}
+async function browseFolder(picker, target, signal) {
+  const capability = picker?.capability();
+  if (capability?.kind !== "browse") throw new WxError("HOST_UNSUPPORTED", "当前环境不支持应用内浏览文件夹");
+  const listing = await capability.list(target, signal);
+  return {
+    path: listing.path,
+    crumbs: listing.crumbs.map(({ name: name2, path: p }) => ({ name: name2, path: p })),
+    entries: listing.entries.filter((entry) => !entry.hidden).map(({ name: name2, path: p }) => ({ name: name2, path: p })),
+    truncated: listing.truncated
+  };
+}
+async function listMarkdownFiles(directory) {
+  if (!path2.isAbsolute(directory)) throw new WxError("INVALID_INPUT", "文件夹路径必须是绝对路径");
+  let real;
+  let names;
+  try {
+    real = await fs2.realpath(directory);
+    const entries = await fs2.readdir(real, { withFileTypes: true });
+    names = entries.filter((e) => e.isFile() && !e.name.startsWith(".") && MARKDOWN_RE.test(e.name)).map((e) => e.name);
+  } catch (cause) {
+    throw new WxError("NOT_FOUND", `无法读取文件夹：${cause instanceof Error ? cause.message : String(cause)}`);
+  }
+  const files = [];
+  for (const name2 of names) {
+    const filePath = path2.join(real, name2);
+    const stat = await fs2.lstat(filePath).catch(() => null);
+    if (stat?.isFile()) files.push({ name: name2, path: filePath, sizeBytes: stat.size, updatedAt: stat.mtime.toISOString() });
+  }
+  files.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name));
+  return { path: real, files: files.slice(0, MAX_FOLDER_FILES), truncated: files.length > MAX_FOLDER_FILES };
+}
+
+// src/host/renderer.ts
+import path3 from "node:path";
 import { createWenyanCore } from "@wenyan-md/core";
 import { JSDOM } from "jsdom";
 
@@ -549,9 +598,20 @@ var ALLOWED_ATTRS = [
   "dominant-baseline",
   "marker-end",
   "marker-start",
+  "marker-mid",
   "aria-hidden",
   "role",
-  "focusable"
+  "focusable",
+  // 箭头尺寸与文字定位所需的几何属性
+  "markerwidth",
+  "markerheight",
+  "markerunits",
+  "refx",
+  "refy",
+  "orient",
+  "dx",
+  "dy",
+  "preserveaspectratio"
 ];
 var ALLOWED_CSS_PROPERTIES = /* @__PURE__ */ new Set([
   "color",
@@ -789,7 +849,7 @@ async function renderArticleOnHost(source, config, options = {}) {
       assets.push({ id: assetId, kind: "local-image", mimeType: "image/*", bytes: src.length, status: "embedded" });
       continue;
     }
-    const baseDir = options.authorizedImageBaseDir ?? (source.sourcePath ? path2.dirname(path2.resolve(source.sourcePath)) : void 0);
+    const baseDir = options.authorizedImageBaseDir ?? (source.sourcePath ? path3.dirname(path3.resolve(source.sourcePath)) : void 0);
     if (!baseDir) {
       img.removeAttribute("src");
       assets.push({
@@ -852,14 +912,14 @@ async function renderArticleOnHost(source, config, options = {}) {
         mimeType: "text/vnd.mermaid",
         bytes: 0,
         status: "requires-client-render",
-        reason: "Host 端不执行 Mermaid 渲染；请在 DSH 公众号排版面板中渲染图表"
+        reason: "Host 端不执行 Mermaid 渲染；请在 DSH 文章排版面板中渲染图表"
       });
     }
     diagnostics.push({
       code: "MERMAID_REQUIRES_CLIENT_RENDER",
       severity: "info",
       message: `检测到 ${mermaidCount} 个 Mermaid 图表：Host 批处理保留源码，请在文章面板中渲染成图`,
-      suggestion: "打开 DSH「公众号排版」面板载入本文即可逐块渲染 Mermaid 图表并复制 PNG"
+      suggestion: "打开 DSH「文章排版」面板载入本文即可逐块渲染 Mermaid 图表并复制 PNG"
     });
   }
   const isAddFootnote = source.linkToFootnote ?? config.linkToFootnote;
@@ -902,8 +962,50 @@ function jsonResponse(body, status = 200) {
     headers: { "content-type": "application/json; charset=utf-8" }
   });
 }
+function requireString(value, field) {
+  if (typeof value !== "string") throw new WxError("INVALID_INPUT", `${field} must be a string`);
+  return value;
+}
+function requireRevision(value) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new WxError("INVALID_INPUT", "expectedRevision must be a positive integer");
+  }
+  return value;
+}
+function parseStyle(raw) {
+  if (!raw || typeof raw !== "object") throw new WxError("INVALID_INPUT", "style must be an object");
+  const style = raw;
+  const themeId = validateThemeId(String(style.themeId ?? ""));
+  const themeParams = validateThemeParams(style.themeParams ?? {});
+  if (typeof style.linkToFootnote !== "boolean") throw new WxError("INVALID_INPUT", "style.linkToFootnote must be a boolean");
+  return { themeId, themeParams, linkToFootnote: style.linkToFootnote };
+}
+function parsePatch(raw, config) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new WxError("INVALID_INPUT", "patch must be an object");
+  const r = raw;
+  const patch = {};
+  if ("markdown" in r) patch.markdown = requireString(r.markdown, "patch.markdown");
+  if ("title" in r) patch.title = requireString(r.title, "patch.title");
+  if ("titleMode" in r) {
+    if (r.titleMode !== "auto" && r.titleMode !== "manual") throw new WxError("INVALID_INPUT", "patch.titleMode must be auto or manual");
+    patch.titleMode = r.titleMode;
+  }
+  if ("sourcePath" in r) {
+    if (r.sourcePath === null) patch.sourcePath = null;
+    else patch.sourcePath = requireString(r.sourcePath, "patch.sourcePath").trim() || void 0;
+  }
+  if ("themeId" in r) patch.themeId = validateThemeId(requireString(r.themeId, "patch.themeId"));
+  if ("themeParams" in r) patch.themeParams = validateThemeParams(r.themeParams);
+  if ("linkToFootnote" in r) {
+    if (typeof r.linkToFootnote !== "boolean") throw new WxError("INVALID_INPUT", "patch.linkToFootnote must be a boolean");
+    patch.linkToFootnote = r.linkToFootnote;
+  }
+  void config;
+  return patch;
+}
 function createWechatApiHandler(options) {
   const { config, draftStore, panelAuthorizedDirs } = options;
+  const picker = () => options.getDirectoryPicker?.();
   return async (request) => {
     let req;
     try {
@@ -918,30 +1020,58 @@ function createWechatApiHandler(options) {
       return jsonResponse({ ok: false, error: toWxErrorEnvelope(cause) }, 400);
     }
     const p = req.payload ?? {};
+    const optionalId = typeof p.id === "string" && p.id.trim() ? p.id.trim() : void 0;
     try {
       switch (req.action) {
         case "themes.list": {
           return jsonResponse({ ok: true, result: { themes: EXPOSED_THEMES, defaultTheme: config.defaultTheme } });
         }
+        case "draft.list": {
+          const state = await draftStore.getLibraryState();
+          return jsonResponse({ ok: true, result: state });
+        }
         case "draft.get": {
-          const draft = draftStore.getDraft();
-          return jsonResponse({ ok: true, revision: draft.revision, result: draft });
+          const draft = await draftStore.getDraft(optionalId);
+          const ui = await draftStore.getUi();
+          return jsonResponse({ ok: true, revision: draft?.revision, result: { draft, ui } });
+        }
+        case "draft.create": {
+          const style = p.style !== void 0 ? parseStyle(p.style) : void 0;
+          const markdown = p.markdown !== void 0 ? requireString(p.markdown, "markdown") : void 0;
+          const title = p.title !== void 0 ? requireString(p.title, "title") : void 0;
+          const sourcePath = typeof p.sourcePath === "string" && p.sourcePath.trim() ? p.sourcePath.trim() : void 0;
+          const draft = await draftStore.createDraft({ style, markdown, title, sourcePath });
+          const state = await draftStore.getLibraryState();
+          return jsonResponse({ ok: true, revision: draft.revision, result: { draft, ...state } });
         }
         case "draft.save": {
-          const themeId = validateThemeId(String(p.themeId ?? config.defaultTheme));
-          const themeParams = validateThemeParams(p.themeParams ?? {});
-          const expectedRevision = typeof p.expectedRevision === "number" ? p.expectedRevision : void 0;
-          const saved = await draftStore.saveDraft(
-            {
-              markdown: String(p.markdown ?? ""),
-              sourcePath: typeof p.sourcePath === "string" && p.sourcePath.trim() ? p.sourcePath.trim() : void 0,
-              themeId,
-              themeParams,
-              linkToFootnote: typeof p.linkToFootnote === "boolean" ? p.linkToFootnote : config.linkToFootnote
-            },
-            expectedRevision
-          );
-          return jsonResponse({ ok: true, revision: saved.revision, result: saved });
+          const expectedRevision = requireRevision(p.expectedRevision);
+          const patch = parsePatch(p.patch, config);
+          const saved = await draftStore.saveDraft(optionalId, expectedRevision, patch);
+          return jsonResponse({ ok: true, revision: saved.revision, result: { draft: saved } });
+        }
+        case "draft.rename": {
+          if (!optionalId) throw new WxError("INVALID_INPUT", "id is required");
+          const id = optionalId;
+          const expectedRevision = requireRevision(p.expectedRevision);
+          const title = requireString(p.title, "title");
+          const draft = await draftStore.renameDraft(id, expectedRevision, title);
+          return jsonResponse({ ok: true, revision: draft.revision, result: { draft } });
+        }
+        case "draft.delete": {
+          if (!optionalId) throw new WxError("INVALID_INPUT", "id is required");
+          const expectedRevision = requireRevision(p.expectedRevision);
+          const result = await draftStore.deleteDraft(optionalId, expectedRevision);
+          return jsonResponse({ ok: true, result });
+        }
+        case "draft.setActive": {
+          if (!optionalId) throw new WxError("INVALID_INPUT", "id is required");
+          const activeDraftId = await draftStore.setActive(optionalId);
+          return jsonResponse({ ok: true, result: { activeDraftId } });
+        }
+        case "prefs.save": {
+          const ui = await draftStore.saveUi({ previewDeviceId: requireString(p.previewDeviceId, "previewDeviceId") });
+          return jsonResponse({ ok: true, result: { ui } });
         }
         case "article.check": {
           const rendered = await renderArticleOnHost(
@@ -967,20 +1097,23 @@ function createWechatApiHandler(options) {
             }
           });
         }
+        case "folder.pick": {
+          return jsonResponse({ ok: true, result: await pickFolder(picker(), request.signal) });
+        }
+        case "folder.browse": {
+          const target = typeof p.path === "string" && p.path.trim() ? p.path : void 0;
+          return jsonResponse({ ok: true, result: await browseFolder(picker(), target, request.signal) });
+        }
+        case "folder.files": {
+          return jsonResponse({ ok: true, result: await listMarkdownFiles(requireString(p.path, "path")) });
+        }
         case "file.open": {
           const filePath = String(p.path ?? "").trim();
           if (!filePath) throw new WxError("INVALID_INPUT", "File path is required");
           const file = await readMarkdownFile(filePath, config.maxSourceBytes);
-          panelAuthorizedDirs.add(path3.dirname(file.realPath));
-          return jsonResponse({
-            ok: true,
-            result: {
-              path: file.realPath,
-              content: file.content,
-              version: file.version,
-              sizeBytes: file.sizeBytes
-            }
-          });
+          panelAuthorizedDirs.add(path4.dirname(file.realPath));
+          const result = await openFileIntoLibrary(draftStore, file, p);
+          return jsonResponse({ ok: true, revision: result.draft.revision, result });
         }
         case "file.save": {
           const filePath = String(p.path ?? "").trim();
@@ -988,23 +1121,36 @@ function createWechatApiHandler(options) {
           if (!filePath || !expectedVersion) {
             throw new WxError("INVALID_INPUT", "path and expectedVersion are required");
           }
+          const draftId = typeof p.draftId === "string" && p.draftId.trim() ? p.draftId.trim() : void 0;
+          let boundPath;
+          if (draftId) {
+            const draft2 = await draftStore.getDraft(draftId);
+            if (!draft2) throw new WxError("NOT_FOUND", "草稿不存在");
+            const real = await fs3.realpath(filePath).catch(() => path4.resolve(filePath));
+            if (draft2.sourcePath !== real) throw new WxError("INVALID_INPUT", "path does not match the draft source file");
+            boundPath = real;
+          }
           const saved = await replaceMarkdownIfVersion(filePath, String(p.content ?? ""), expectedVersion, config.maxSourceBytes);
-          return jsonResponse({ ok: true, result: { path: path3.resolve(filePath), ...saved } });
+          const draft = draftId && boundPath ? await draftStore.bindFile(draftId, boundPath, saved.version) : void 0;
+          return jsonResponse({ ok: true, result: { path: path4.resolve(filePath), ...saved, ...draft ? { draft } : {} } });
         }
         case "file.saveAs": {
           const filePath = String(p.path ?? "").trim();
           if (!filePath) throw new WxError("INVALID_INPUT", "path is required");
+          const draftId = typeof p.draftId === "string" && p.draftId.trim() ? p.draftId.trim() : void 0;
+          if (draftId && !await draftStore.getDraft(draftId)) throw new WxError("NOT_FOUND", "草稿不存在");
           const written = await writeNewFileCreateIfAbsent(filePath, String(p.content ?? ""));
-          const real = await fs2.realpath(written.path);
-          panelAuthorizedDirs.add(path3.dirname(real));
+          const real = await fs3.realpath(written.path);
+          panelAuthorizedDirs.add(path4.dirname(real));
           const readBack = await readMarkdownFile(real, config.maxSourceBytes);
-          return jsonResponse({ ok: true, result: { path: real, version: readBack.version, sizeBytes: readBack.sizeBytes } });
+          const draft = draftId ? await draftStore.bindFile(draftId, real, readBack.version) : void 0;
+          return jsonResponse({ ok: true, result: { path: real, version: readBack.version, sizeBytes: readBack.sizeBytes, ...draft ? { draft } : {} } });
         }
         case "asset.read": {
           const sourcePath = String(p.sourcePath ?? "").trim();
           const relImage = String(p.imagePath ?? "").trim();
           if (!sourcePath || !relImage) throw new WxError("INVALID_INPUT", "sourcePath and imagePath are required");
-          const baseDir = await fs2.realpath(path3.dirname(path3.resolve(sourcePath))).catch(() => "");
+          const baseDir = await fs3.realpath(path4.dirname(path4.resolve(sourcePath))).catch(() => "");
           if (!baseDir || !panelAuthorizedDirs.has(baseDir)) {
             throw new WxError("PATH_OUTSIDE_SCOPE", "Image directory is not authorized for panel preview");
           }
@@ -1028,10 +1174,40 @@ function createWechatApiHandler(options) {
       }
     } catch (cause) {
       const env = toWxErrorEnvelope(cause);
-      const status = env.code === "NOT_FOUND" ? 404 : env.code === "FILE_EXISTS" || env.code === "DRAFT_CONFLICT" || env.code === "STALE_VERSION" ? 409 : env.code === "PATH_OUTSIDE_SCOPE" || env.code === "SYMLINK_FORBIDDEN" ? 403 : env.code === "INVALID_INPUT" || env.code === "UNKNOWN_THEME" || env.code === "INVALID_THEME_PARAM" ? 400 : 500;
+      const status = env.code === "NOT_FOUND" ? 404 : env.code === "FILE_EXISTS" || env.code === "DRAFT_CONFLICT" || env.code === "STALE_VERSION" ? 409 : env.code === "PATH_OUTSIDE_SCOPE" || env.code === "SYMLINK_FORBIDDEN" ? 403 : env.code === "INVALID_INPUT" || env.code === "UNKNOWN_THEME" || env.code === "INVALID_THEME_PARAM" ? 400 : env.code === "STORAGE_UNAVAILABLE" ? 503 : 500;
       return jsonResponse({ ok: false, error: env }, status);
     }
   };
+}
+async function openFileIntoLibrary(store, file, p) {
+  const requested = typeof p.draftId === "string" && p.draftId ? await store.getDraft(p.draftId) : null;
+  const existing = requested?.sourcePath === file.realPath ? requested : await store.findDraftBySourcePath(file.realPath);
+  const resolution = p.resolution;
+  if (existing) {
+    if (resolution === "disk") {
+      const expectedRevision = requireRevision(p.expectedRevision);
+      await store.saveDraft(existing.id, expectedRevision, {
+        markdown: file.content,
+        sourcePath: file.realPath,
+        title: existing.titleMode === "manual" ? existing.title : deriveDraftTitle(file.content),
+        titleMode: existing.titleMode
+      });
+      const saved = await store.bindFile(existing.id, file.realPath, file.version);
+      await store.setActive(existing.id);
+      return { status: "existing", draftId: existing.id, path: file.realPath, draft: saved, file: { content: file.content, version: file.version } };
+    }
+    if (resolution === "draft") {
+      await store.setActive(existing.id);
+      const draft2 = existing.sourceVersion ? await store.getDraft(existing.id) : await store.bindFile(existing.id, file.realPath, file.version);
+      return { status: "existing", draftId: existing.id, path: file.realPath, draft: draft2, file: { content: file.content, version: file.version } };
+    }
+    if (resolution !== void 0) throw new WxError("INVALID_INPUT", `Unsupported file.open resolution: ${String(resolution)}`);
+    return { status: "existing", draftId: existing.id, path: file.realPath, draft: existing, file: { content: file.content, version: file.version } };
+  }
+  if (resolution !== void 0) throw new WxError("INVALID_INPUT", "No draft is bound to this file path");
+  const style = p.style !== void 0 ? parseStyle(p.style) : void 0;
+  const draft = await store.createDraft({ style, markdown: file.content, sourcePath: file.realPath, sourceVersion: file.version });
+  return { status: "created", draftId: draft.id, path: file.realPath, draft, file: { content: file.content, version: file.version } };
 }
 function registerWechatRoutes(ctx, options) {
   const handler = createWechatApiHandler(options);
@@ -1059,74 +1235,408 @@ function registerWechatRoutes(ctx, options) {
 }
 
 // src/host/storage.ts
-var STORAGE_SCHEMA_VERSION = 1;
-var STORAGE_DOMAIN_NAME = "dsh-wechat-article-plugin";
-function defaultDraft(defaultTheme, linkToFootnote) {
-  return {
-    markdown: "# 公众号文章标题\n\n在这里开始编写 Markdown，右侧实时预览公众号排版效果。\n\n## 示例流程图\n\n```mermaid\ngraph LR\n  A[Markdown] --> B[文颜排版]\n  B --> C[复制到公众号]\n```\n",
-    themeId: defaultTheme,
-    themeParams: {},
-    linkToFootnote,
-    revision: 1,
-    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-  };
+import { defineDomain, domainTable } from "@deepseek-ai/dsh-storage-domain";
+import { z } from "zod";
+var STORAGE_SCHEMA_VERSION = 2;
+var STORAGE_DOMAIN_NAME = "wechat_article";
+var LEGACY_DRAFT_ID = "legacy-1";
+var MAX_PREVIEW_DEVICE_ID_LENGTH = 64;
+var themeParamsSchema = z.object({ primaryColor: z.string().optional(), fontSize: z.number().optional() });
+var draftSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  titleMode: z.enum(["auto", "manual"]),
+  markdown: z.string(),
+  sourcePath: z.string().optional(),
+  sourceVersion: z.string().optional(),
+  // 不限定枚举：主题集合变化时旧草稿仍能打开。
+  themeId: z.string(),
+  themeParams: themeParamsSchema,
+  linkToFootnote: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  revision: z.number().int().positive()
+});
+var legacyDraftSchema = z.object({
+  markdown: z.string(),
+  sourcePath: z.string().optional(),
+  themeId: z.string(),
+  themeParams: themeParamsSchema,
+  linkToFootnote: z.boolean(),
+  revision: z.number(),
+  updatedAt: z.string()
+});
+var globalV2Schema = z.object({
+  schemaVersion: z.literal(2),
+  activeDraftId: z.string().nullable(),
+  ui: z.object({ previewDeviceId: z.string() }),
+  lastStyle: z.object({ themeId: z.string(), themeParams: themeParamsSchema, linkToFootnote: z.boolean() }).optional(),
+  updatedAt: z.string()
+});
+var globalSchema = z.union([globalV2Schema, legacyDraftSchema]);
+function emptyGlobal() {
+  return { schemaVersion: 2, activeDraftId: null, ui: { previewDeviceId: "auto" }, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+}
+function domainSpec(initial) {
+  return defineDomain({
+    name: STORAGE_DOMAIN_NAME,
+    version: STORAGE_SCHEMA_VERSION,
+    // v1 文件被后端接受后由 DraftStore.open 在内存里迁移并写成 v2 戳。
+    compatibleVersions: [1],
+    tables: { drafts: domainTable(draftSchema) },
+    global: { schema: globalSchema, initial }
+  });
+}
+function clone(value) {
+  return structuredClone(value);
+}
+function storageError(cause, prefix) {
+  return new WxError("STORAGE_UNAVAILABLE", `${prefix}：${cause instanceof Error ? cause.message : String(cause)}`);
 }
 var DraftStore = class {
-  handle = null;
-  draft;
+  domain = null;
+  opening = null;
+  global;
+  drafts = /* @__PURE__ */ new Map();
   closed = false;
-  service;
-  initialized = false;
+  seq = 0;
+  facility;
+  spec;
+  defaultTheme;
+  defaultLinkToFootnote;
+  maxSourceBytes;
   constructor(options) {
-    this.service = options.service;
-    this.draft = defaultDraft(options.defaultTheme, options.linkToFootnote);
+    this.facility = options.facility;
+    this.defaultTheme = options.defaultTheme;
+    this.defaultLinkToFootnote = options.linkToFootnote;
+    this.maxSourceBytes = options.maxSourceBytes;
+    this.global = emptyGlobal();
+    this.spec = domainSpec(this.global);
   }
-  async open() {
-    if (this.closed) throw new WxError("STORAGE_UNAVAILABLE", "Storage domain is closed");
-    if (this.initialized) return;
-    if (this.service && typeof this.service.open === "function") {
-      this.handle = await this.service.open(STORAGE_DOMAIN_NAME, { version: STORAGE_SCHEMA_VERSION });
-      const raw = this.handle?.get ? await this.handle.get("draft") : void 0;
-      if (raw && typeof raw === "object" && typeof raw.markdown === "string") {
-        this.draft = raw;
+  /** 打开一次并复用；失败后下一次调用会重试。 */
+  open() {
+    if (this.closed) return Promise.reject(new WxError("STORAGE_UNAVAILABLE", "Storage domain is closed"));
+    this.opening ??= this.facility.open(this.spec).then(
+      async (domain) => {
+        try {
+          await this.load(domain);
+        } catch (cause) {
+          await domain.close().catch(() => {
+          });
+          throw cause instanceof WxError ? cause : storageError(cause, "无法打开本地存储");
+        }
       }
+    ).catch((cause) => {
+      this.opening = null;
+      throw cause instanceof WxError ? cause : storageError(cause, "无法打开本地存储");
+    });
+    return this.opening;
+  }
+  async load(domain) {
+    const raw = domain.global.get();
+    const table = domain.table("drafts");
+    const drafts = /* @__PURE__ */ new Map();
+    for (const [key, value] of table.entries()) {
+      drafts.set(key, clone(value));
     }
-    this.initialized = true;
+    let global;
+    const v2 = globalV2Schema.safeParse(raw);
+    if (v2.success) {
+      global = v2.data;
+    } else {
+      const legacy = legacyDraftSchema.safeParse(raw);
+      if (!legacy.success) {
+        throw new WxError("STORAGE_UNAVAILABLE", "草稿存储格式无法识别，已保留原数据");
+      }
+      const draft = migrateLegacyDraft(legacy.data);
+      await table.put(draft.id, draft);
+      global = { schemaVersion: 2, activeDraftId: draft.id, ui: { previewDeviceId: "auto" }, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      await domain.global.set(global);
+      drafts.set(draft.id, draft);
+    }
+    if (global.activeDraftId !== null && !drafts.has(global.activeDraftId)) {
+      const recent = mostRecent(drafts);
+      global = { ...global, activeDraftId: recent?.id ?? null, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+      await domain.global.set(global);
+    }
+    this.drafts = drafts;
+    this.global = global;
+    this.domain = domain;
   }
-  getDraft() {
-    if (this.closed) throw new WxError("STORAGE_UNAVAILABLE", "Storage domain is closed");
-    return structuredClone(this.draft);
+  requireDomain() {
+    if (this.closed || !this.domain) throw new WxError("STORAGE_UNAVAILABLE", "Storage domain is closed");
+    return this.domain;
   }
-  async saveDraft(next, expectedRevision) {
-    if (this.closed) throw new WxError("STORAGE_UNAVAILABLE", "Storage domain is closed");
-    if (expectedRevision !== void 0 && expectedRevision !== this.draft.revision) {
-      throw new WxError("DRAFT_CONFLICT", "Draft was updated in another window", {
+  summaries() {
+    return [...this.drafts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)).map((d) => ({
+      id: d.id,
+      title: d.title,
+      titleMode: d.titleMode,
+      ...d.sourcePath ? { sourcePath: d.sourcePath } : {},
+      createdAt: d.createdAt,
+      updatedAt: d.updatedAt,
+      revision: d.revision
+    }));
+  }
+  async getLibraryState() {
+    await this.open();
+    return clone({ drafts: this.summaries(), activeDraftId: this.global.activeDraftId, ui: this.global.ui });
+  }
+  async listDrafts() {
+    await this.open();
+    return clone(this.summaries());
+  }
+  async getDraft(id) {
+    await this.open();
+    const target = id ?? this.global.activeDraftId;
+    if (!target) return null;
+    const draft = this.drafts.get(target);
+    return draft ? clone(draft) : null;
+  }
+  async findDraftBySourcePath(sourcePath) {
+    await this.open();
+    const matches = [...this.drafts.values()].filter((d) => d.sourcePath === sourcePath).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return matches[0] ? clone(matches[0]) : void 0;
+  }
+  async createDraft(input = {}) {
+    await this.open();
+    const domain = this.requireDomain();
+    const active = this.global.activeDraftId ? this.drafts.get(this.global.activeDraftId) : void 0;
+    const source = input.style ?? active ?? this.global.lastStyle;
+    const style = source ? { themeId: source.themeId, themeParams: clone(source.themeParams), linkToFootnote: source.linkToFootnote } : { themeId: this.defaultTheme, themeParams: {}, linkToFootnote: this.defaultLinkToFootnote };
+    const markdown = input.markdown ?? "";
+    if (Buffer.byteLength(markdown, "utf8") > this.maxSourceBytes) {
+      throw new WxError("SOURCE_TOO_LARGE", `Markdown source exceeds maxSourceBytes (${this.maxSourceBytes} bytes)`);
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let id = "";
+    do {
+      id = `draft-${Date.now().toString(36)}-${(++this.seq).toString(36)}`;
+    } while (this.drafts.has(id));
+    const title = input.title?.trim() || deriveDraftTitle(markdown);
+    const draft = {
+      id,
+      title,
+      titleMode: "auto",
+      markdown,
+      ...input.sourcePath ? { sourcePath: input.sourcePath } : {},
+      ...input.sourcePath && input.sourceVersion ? { sourceVersion: input.sourceVersion } : {},
+      ...style,
+      createdAt: now,
+      updatedAt: now,
+      revision: 1
+    };
+    const previousGlobal = this.global;
+    this.drafts.set(id, draft);
+    this.global = { ...this.global, activeDraftId: id, updatedAt: now };
+    try {
+      await domain.table("drafts").put(id, draft);
+      await domain.global.set(this.global);
+    } catch (cause) {
+      if (this.drafts.get(id) === draft) this.drafts.delete(id);
+      this.global = previousGlobal;
+      await domain.table("drafts").delete(id).catch(() => {
+      });
+      throw storageError(cause, "创建草稿失败");
+    }
+    return clone(draft);
+  }
+  async saveDraft(idInput, expectedRevision, patch) {
+    await this.open();
+    const domain = this.requireDomain();
+    const id = idInput ?? this.global.activeDraftId;
+    if (!id) throw new WxError("NOT_FOUND", "当前没有活动草稿");
+    const previous = this.drafts.get(id);
+    if (!previous) throw new WxError("NOT_FOUND", "草稿不存在");
+    if (expectedRevision !== previous.revision) {
+      throw new WxError("DRAFT_CONFLICT", "草稿已被其他窗口更新", {
         expectedRevision,
-        currentRevision: this.draft.revision,
-        currentDraft: this.draft
+        currentRevision: previous.revision,
+        currentDraft: clone(previous)
       });
     }
-    const updated = {
-      ...next,
-      revision: this.draft.revision + 1,
+    if (patch.markdown !== void 0 && Buffer.byteLength(patch.markdown, "utf8") > this.maxSourceBytes) {
+      throw new WxError("SOURCE_TOO_LARGE", `Markdown source exceeds maxSourceBytes (${this.maxSourceBytes} bytes)`);
+    }
+    const next = applyPatch(previous, patch);
+    if (next.titleMode === "manual" && !next.title.trim()) {
+      throw new WxError("INVALID_INPUT", "手动标题不能为空");
+    }
+    next.revision = previous.revision + 1;
+    next.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    this.drafts.set(id, next);
+    try {
+      await domain.table("drafts").put(id, next);
+    } catch (cause) {
+      if (this.drafts.get(id) === next) this.drafts.set(id, previous);
+      throw storageError(cause, "写入本地存储失败");
+    }
+    if (patch.themeId !== void 0 || patch.themeParams !== void 0 || patch.linkToFootnote !== void 0) {
+      await this.rememberStyle(next);
+    }
+    return clone(next);
+  }
+  /** 记住最近保存的样式；写入失败只记日志，不影响已经成功的草稿保存。 */
+  async rememberStyle(style) {
+    const domain = this.requireDomain();
+    const previous = this.global;
+    const next = {
+      ...previous,
+      lastStyle: { themeId: style.themeId, themeParams: clone(style.themeParams), linkToFootnote: style.linkToFootnote },
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    if (this.handle && typeof this.handle.set === "function") {
-      await this.handle.set("draft", updated);
+    this.global = next;
+    try {
+      await domain.global.set(next);
+    } catch (cause) {
+      if (this.global === next) this.global = previous;
+      console.warn(`[wechat-article] 记录最近样式失败：${cause instanceof Error ? cause.message : String(cause)}`);
     }
-    this.draft = updated;
-    return structuredClone(updated);
+  }
+  /** 记录草稿绑定的源文件与版本。属于元数据，不递增 revision，避免其他窗口的正文保存被误判冲突。 */
+  async bindFile(id, sourcePath, sourceVersion) {
+    await this.open();
+    const domain = this.requireDomain();
+    const previous = this.drafts.get(id);
+    if (!previous) throw new WxError("NOT_FOUND", "草稿不存在");
+    const next = { ...previous, sourcePath, sourceVersion };
+    this.drafts.set(id, next);
+    try {
+      await domain.table("drafts").put(id, next);
+    } catch (cause) {
+      if (this.drafts.get(id) === next) this.drafts.set(id, previous);
+      throw storageError(cause, "写入本地存储失败");
+    }
+    return clone(next);
+  }
+  async renameDraft(id, expectedRevision, title) {
+    const trimmed = title.trim();
+    if (!trimmed) throw new WxError("INVALID_INPUT", "草稿标题不能为空");
+    return this.saveDraft(id, expectedRevision, { title: trimmed, titleMode: "manual" });
+  }
+  async deleteDraft(id, expectedRevision) {
+    await this.open();
+    const domain = this.requireDomain();
+    const previous = this.drafts.get(id);
+    if (!previous) throw new WxError("NOT_FOUND", "草稿不存在");
+    if (expectedRevision !== previous.revision) {
+      throw new WxError("DRAFT_CONFLICT", "草稿已被其他窗口更新", {
+        expectedRevision,
+        currentRevision: previous.revision,
+        currentDraft: clone(previous)
+      });
+    }
+    const previousGlobal = this.global;
+    this.drafts.delete(id);
+    const remaining = mostRecent(this.drafts);
+    const nextActive = previousGlobal.activeDraftId === id ? remaining?.id ?? null : previousGlobal.activeDraftId;
+    const nextGlobal = nextActive !== previousGlobal.activeDraftId ? { ...previousGlobal, activeDraftId: nextActive, updatedAt: (/* @__PURE__ */ new Date()).toISOString() } : null;
+    if (nextGlobal) this.global = nextGlobal;
+    try {
+      await domain.table("drafts").delete(id);
+      if (nextGlobal) await domain.global.set(nextGlobal);
+    } catch (cause) {
+      this.drafts.set(id, previous);
+      this.global = previousGlobal;
+      await domain.table("drafts").put(id, previous).catch(() => {
+      });
+      throw storageError(cause, "删除草稿失败");
+    }
+    return clone({ drafts: this.summaries(), activeDraftId: this.global.activeDraftId });
+  }
+  async setActive(id) {
+    await this.open();
+    const domain = this.requireDomain();
+    if (!this.drafts.has(id)) throw new WxError("NOT_FOUND", "草稿不存在");
+    if (this.global.activeDraftId === id) return id;
+    const previousGlobal = this.global;
+    const nextGlobal = { ...previousGlobal, activeDraftId: id, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    this.global = nextGlobal;
+    try {
+      await domain.global.set(nextGlobal);
+    } catch (cause) {
+      this.global = previousGlobal;
+      throw storageError(cause, "切换活动草稿失败");
+    }
+    return id;
+  }
+  async getUi() {
+    await this.open();
+    return clone(this.global.ui);
+  }
+  async saveUi(patch) {
+    await this.open();
+    const domain = this.requireDomain();
+    const nextUi = { ...this.global.ui };
+    if (patch.previewDeviceId !== void 0) {
+      const value = typeof patch.previewDeviceId === "string" ? patch.previewDeviceId.trim() : "";
+      if (!value || value.length > MAX_PREVIEW_DEVICE_ID_LENGTH) {
+        throw new WxError("INVALID_INPUT", "previewDeviceId must be a non-empty short string");
+      }
+      nextUi.previewDeviceId = value;
+    }
+    if (nextUi.previewDeviceId === this.global.ui.previewDeviceId) return clone(nextUi);
+    const previousGlobal = this.global;
+    const nextGlobal = { ...previousGlobal, ui: nextUi, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    this.global = nextGlobal;
+    try {
+      await domain.global.set(nextGlobal);
+    } catch (cause) {
+      this.global = previousGlobal;
+      throw storageError(cause, "保存预览偏好失败");
+    }
+    return clone(nextUi);
   }
   async close() {
     this.closed = true;
-    const h = this.handle;
-    this.handle = null;
-    if (h && typeof h.close === "function") await h.close();
+    await this.opening?.catch(() => {
+    });
+    const domain = this.domain;
+    this.domain = null;
+    await domain?.close();
   }
 };
+function migrateLegacyDraft(legacy) {
+  const themeParams = { ...legacy.themeParams };
+  return {
+    id: LEGACY_DRAFT_ID,
+    title: deriveDraftTitle(legacy.markdown),
+    titleMode: "auto",
+    markdown: legacy.markdown,
+    ...legacy.sourcePath ? { sourcePath: legacy.sourcePath } : {},
+    themeId: legacy.themeId,
+    themeParams,
+    linkToFootnote: legacy.linkToFootnote,
+    createdAt: legacy.updatedAt,
+    updatedAt: legacy.updatedAt,
+    revision: Math.max(1, Math.trunc(legacy.revision))
+  };
+}
+function applyPatch(previous, patch) {
+  const next = { ...previous, themeParams: { ...previous.themeParams } };
+  if (patch.markdown !== void 0) next.markdown = patch.markdown;
+  if (patch.themeId !== void 0) next.themeId = patch.themeId;
+  if (patch.themeParams !== void 0) next.themeParams = { ...patch.themeParams };
+  if (patch.linkToFootnote !== void 0) next.linkToFootnote = patch.linkToFootnote;
+  if (patch.sourcePath === null) delete next.sourcePath;
+  else if (patch.sourcePath !== void 0) next.sourcePath = patch.sourcePath;
+  if (next.sourcePath !== previous.sourcePath) delete next.sourceVersion;
+  if (patch.titleMode !== void 0) next.titleMode = patch.titleMode;
+  if (patch.title !== void 0) {
+    next.title = patch.title.trim() || deriveDraftTitle(next.markdown);
+  } else if (next.titleMode === "auto" && patch.markdown !== void 0) {
+    next.title = deriveDraftTitle(next.markdown);
+  }
+  return next;
+}
+function mostRecent(drafts) {
+  return [...drafts.values()].sort(
+    (a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)
+  )[0];
+}
 
 // src/host/tools.ts
-import path4 from "node:path";
+import path5 from "node:path";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 var WRITE_TOOL_NAME = "wechat_article_convert";
 var genericOutputSchema = {
@@ -1149,7 +1659,7 @@ function presentResultView(title, result) {
   return { card: "generic", title: result.isError ? `${title}（失败）` : title };
 }
 function sanitizeOutputFilename(raw) {
-  const base = path4.basename(raw).replace(/[^a-zA-Z0-9._\u4e00-\u9fff-]/g, "-");
+  const base = path5.basename(raw).replace(/[^a-zA-Z0-9._\u4e00-\u9fff-]/g, "-");
   if (!base || base === "." || base === "..") return `wechat-article-${Date.now()}.html`;
   return base.toLowerCase().endsWith(".html") ? base : `${base}.html`;
 }
@@ -1167,7 +1677,7 @@ function registerWechatTools(ctx, config) {
     const outputFile = typeof exec.args?.outputFileName === "string" ? exec.args.outputFileName : "(auto-named .html)";
     return {
       kind: "ask",
-      reason: `WeChat Article tool "wechat_article_convert" will write a new HTML file ("${outputFile}"). Existing files are never overwritten.`,
+      reason: `Article tool "wechat_article_convert" will write a new HTML file ("${outputFile}"). Existing files are never overwritten.`,
       displayReason: {
         en: `Allow wechat_article_convert to write new HTML output file "${outputFile}"?`,
         "zh-CN": `是否允许 wechat_article_convert 生成新的公众号 HTML 文件「${outputFile}」？（不会覆盖已有文件）`
@@ -1177,10 +1687,10 @@ function registerWechatTools(ctx, config) {
   disposers.push(disposeGate);
   const getLocalWorkdir = (exec) => {
     if (exec.host !== void 0 && exec.host !== null) {
-      throw new WxError("HOST_UNSUPPORTED", "Remote execution host cannot map local WeChat Article paths");
+      throw new WxError("HOST_UNSUPPORTED", "Remote execution host cannot map local article paths");
     }
     if (typeof exec.workingDirectory === "string" && exec.workingDirectory.trim()) {
-      return path4.resolve(exec.workingDirectory.trim());
+      return path5.resolve(exec.workingDirectory.trim());
     }
     return process.cwd();
   };
@@ -1196,7 +1706,7 @@ function registerWechatTools(ctx, config) {
     const workdir = getLocalWorkdir(exec);
     const allowedInputs = [workdir, ...config.inputDirs].filter((d) => Boolean(d));
     const rawPath = String(args.sourcePath).trim();
-    const resolved = path4.isAbsolute(rawPath) ? rawPath : path4.resolve(workdir, rawPath);
+    const resolved = path5.isAbsolute(rawPath) ? rawPath : path5.resolve(workdir, rawPath);
     const contained = await isInsideAnyRoot(resolved, allowedInputs);
     if (!contained) {
       throw new WxError("PATH_OUTSIDE_SCOPE", "sourcePath must be inside session workingDirectory or configured inputDirs");
@@ -1205,7 +1715,7 @@ function registerWechatTools(ctx, config) {
     return {
       markdown: file.content,
       sourcePath: file.realPath,
-      imageBaseDir: path4.dirname(file.realPath)
+      imageBaseDir: path5.dirname(file.realPath)
     };
   };
   register(defineTool({
@@ -1213,8 +1723,8 @@ function registerWechatTools(ctx, config) {
     description: "List available audited WeChat Official Account themes and supported theme parameters.",
     parameters: {},
     output: { schema: genericOutputSchema, render: renderJson },
-    presentCall: () => presentCallView("查看公众号排版主题"),
-    presentResult: (_args, result) => presentResultView("查看公众号排版主题", result),
+    presentCall: () => presentCallView("查看文章排版主题"),
+    presentResult: (_args, result) => presentResultView("查看文章排版主题", result),
     execute: async () => {
       return toJsonResult({
         ok: true,
@@ -1235,8 +1745,8 @@ function registerWechatTools(ctx, config) {
       linkToFootnote: { type: "boolean", description: "Convert external links to footnotes (default true)" }
     },
     output: { schema: genericOutputSchema, render: renderJson },
-    presentCall: (args) => presentCallView(`公众号排版检查${args?.sourcePath ? ` · ${String(args.sourcePath)}` : ""}`),
-    presentResult: (_args, result) => presentResultView("公众号排版检查", result),
+    presentCall: (args) => presentCallView(`文章排版检查${args?.sourcePath ? ` · ${String(args.sourcePath)}` : ""}`),
+    presentResult: (_args, result) => presentResultView("文章排版检查", result),
     execute: async (args, exec) => {
       const input = await resolveInputMarkdown(args, exec);
       const themeId = validateThemeId(typeof args.themeId === "string" ? args.themeId : config.defaultTheme);
@@ -1304,8 +1814,8 @@ function registerWechatTools(ctx, config) {
         { signal: exec.signal, authorizedImageBaseDir: input.imageBaseDir }
       );
       if (exec.signal.aborted) throw new WxError("CANCELLED", "Cancelled before writing output");
-      const outRoot = config.outputDir ? path4.resolve(config.outputDir) : path4.join(workdir, "wechat-articles");
-      const defaultName = input.sourcePath ? `${path4.basename(input.sourcePath, path4.extname(input.sourcePath))}-${Date.now()}.html` : `wechat-article-${Date.now()}.html`;
+      const outRoot = config.outputDir ? path5.resolve(config.outputDir) : path5.join(workdir, "wechat-articles");
+      const defaultName = input.sourcePath ? `${path5.basename(input.sourcePath, path5.extname(input.sourcePath))}-${Date.now()}.html` : `wechat-article-${Date.now()}.html`;
       const fileName = typeof args.outputFileName === "string" && args.outputFileName.trim() ? sanitizeOutputFilename(args.outputFileName.trim()) : defaultName;
       const fsMod = await import("node:fs/promises");
       await fsMod.mkdir(outRoot, { recursive: true });
@@ -1340,25 +1850,31 @@ function registerWechatTools(ctx, config) {
 
 // src/host/index.ts
 var name = "wechat-article";
-var inject = ["tools"];
+var inject = ["tools", "storageDomain"];
 function apply(ctx, rawConfig) {
   const config = normalizeConfig(rawConfig);
-  const dshStorage = ctx.storageDomain;
   const draftStore = new DraftStore({
-    service: dshStorage,
+    facility: ctx.storageDomain,
     defaultTheme: config.defaultTheme,
-    linkToFootnote: config.linkToFootnote
+    linkToFootnote: config.linkToFootnote,
+    maxSourceBytes: config.maxSourceBytes
   });
   const panelAuthorizedDirs = /* @__PURE__ */ new Set();
   void draftStore.open().catch(() => {
   });
-  const routes = registerWechatRoutes(ctx, { config, draftStore, panelAuthorizedDirs });
+  const routes = registerWechatRoutes(ctx, {
+    config,
+    draftStore,
+    panelAuthorizedDirs,
+    // directoryPicker 是可选能力：使用时读取，不声明为启动依赖。
+    getDirectoryPicker: () => ctx.get?.("directoryPicker")
+  });
   const disposeTools = registerWechatTools(ctx, config);
-  ctx.effect(() => () => {
+  ctx.effect(() => async () => {
     disposeTools();
-    void routes.dispose();
-    void draftStore.close();
     panelAuthorizedDirs.clear();
+    await routes.dispose();
+    await draftStore.close();
   });
 }
 var index_default = { name, inject, Config, apply };

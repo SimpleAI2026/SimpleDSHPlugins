@@ -145,7 +145,8 @@ try {
     if (request.action === 'inbox.preferences.set' && failSet) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'synthetic_write_failure', message: 'Injected write failure', retryable: true } }) });
     return route.continue();
   });
-  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await page.getByRole('button', { name: 'More inbox actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Notifications', exact: true }).click();
   await page.getByRole('dialog').getByText('Injected read failure', { exact: true }).waitFor();
   failGet = false;
   await page.getByRole('dialog').getByRole('button', { name: 'Retry', exact: true }).click();

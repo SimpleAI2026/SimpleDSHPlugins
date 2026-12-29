@@ -5,7 +5,7 @@ const READ_ONLY_ACTIONS = new Set([
   'submission', 'submissions', 'tasks', 'chat_works', 'workspace_scan', 'workspace_read', 'preflight',
   'list_output_directory', 'media_submission_reference', 'novel_library_list', 'novel_library_templates',
   'novel_template_preview', 'novel_library_read', 'novel_scan', 'novel_status', 'novel_file_read',
-  'novel_committed_summary', 'novel_run_status', 'novel_session_choices',
+  'novel_committed_summary', 'novel_run_status', 'novel_session_choices', 'novel_library_pending', 'novel_library_validate_directory',
 ]);
 
 /** 用户可见的传输错误不得暴露端点路径与动作名；完整信息留在控制台。 */
@@ -101,6 +101,7 @@ export function createHostClient({
           code: data.error?.code,
           httpStatus: response.status,
           submissionUnknown: paid && data.error?.submissionUnknown === true,
+          ...(data.error?.details === undefined ? {} : { details: data.error.details }),
         });
       }
       return data;

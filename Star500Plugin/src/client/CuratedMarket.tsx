@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { EmptyState } from '../../../libs/ui/controls.tsx';
 import {
   ALL_CATEGORY,
   categoryCounts,
@@ -9,7 +10,8 @@ import {
 } from './filter.ts';
 import { installInfoFor, runInstall, type InstallOutcome, type PluginManagerRemote } from './install.ts';
 import { useMarketLayout } from './layout.ts';
-import { ExternalLink, MarketCard, MarketDialog, MarketToolbar, StarCount, type ViewMode } from './MarketViews.tsx';
+import { ExternalLink, MarketCard, MarketDialog, MarketToolbar, PromptCopyFeedback, StarCount, usePromptCopyFeedback, type ViewMode } from './MarketViews.tsx';
+import { pluginUsagePrompt } from './promptActions.ts';
 
 export interface CuratedMarketProps {
   plugins: readonly CuratedPlugin[];
@@ -264,21 +266,34 @@ function PluginCard({
     if (expanded) closeInstall();
     else onState(installed ? { ...state, collapsed: false } : { phase: 'confirm' });
   };
+  const usagePrompt = pluginUsagePrompt(plugin, installInfoFor(plugin.id));
+  const promptCopy = usePromptCopyFeedback();
 
   return (
     <MarketCard entry={plugin} description={plugin.description} href={plugin.repoUrl}
       onOpen={(card) => onOpenDetail(plugin, card)}
-      action={(
-        <button
-          type="button"
-          className={`s500-install${installed ? ' is-installed' : ''}`}
-          aria-label={`${installed ? '已安装' : '安装'} ${plugin.name}`}
-          aria-expanded={expanded}
-          disabled={state.phase === 'running'}
-          onClick={onInstallClick}
-        >
-          {installed ? '已安装' : state.phase === 'running' ? '安装中…' : '安装'}
-        </button>
+      actions={(
+        <>
+          <button
+            type="button"
+            className="s500-card-action-btn s500-prompt-copy"
+            disabled={!usagePrompt}
+            aria-describedby={promptCopy.describedByFor('usage')}
+            onClick={() => { if (usagePrompt) void promptCopy.copyPrompt('usage', usagePrompt); }}
+          >
+            {promptCopy.isCopied('usage') ? '已复制' : '使用提示词'}
+          </button>
+          <button
+            type="button"
+            className={`s500-card-action-btn s500-install${installed ? ' is-installed' : ''}`}
+            aria-label={`${installed ? '已安装' : '安装'} ${plugin.name}`}
+            aria-expanded={expanded}
+            disabled={state.phase === 'running'}
+            onClick={onInstallClick}
+          >
+            {installed ? '已安装' : state.phase === 'running' ? '安装中…' : '安装'}
+          </button>
+        </>
       )}
       meta={(
         <>
@@ -288,6 +303,7 @@ function PluginCard({
           </span>
         </>
       )}>
+      <PromptCopyFeedback state={promptCopy.state} feedbackId={promptCopy.feedbackId} />
       {expanded ? (
         <InstallPanel
           plugin={plugin}
@@ -491,18 +507,22 @@ export function CuratedMarket({ plugins, purposes, source, updatedAt, active, be
         })}
       </div>
       {visible.length === 0 ? (
-        <div className="s500-empty">
-          <p>没有匹配的插件</p>
-          <button type="button" className="s500-clear-filter" onClick={(event) => {
-            if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
-              search.current?.focus({ preventScroll: true });
-            }
-            capture();
-            setQuery('');
-            setPurpose('');
-            setCategory(ALL_CATEGORY);
-          }}>清除搜索与筛选</button>
-        </div>
+        <EmptyState
+          className="s500-empty"
+          titleAs="p"
+          title={'没有匹配的插件'}
+          action={
+              <button type="button" className="s500-clear-filter" onClick={(event) => {
+                if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+                  search.current?.focus({ preventScroll: true });
+                }
+                capture();
+                setQuery('');
+                setPurpose('');
+                setCategory(ALL_CATEGORY);
+              }}>清除搜索与筛选</button>
+          }
+        />
       ) : null}
 
       {active && detail ? (

@@ -1,10 +1,10 @@
 # Star500Plugin — 精选插件
 
-「精选插件」是一个 DeepSeek Harness（DSH）插件，提供四个一级页签：默认的「精选插件」收录 **GitHub Stars > 500** 的 DSH 插件（当前 204 个）；只读的「Skill 市场」和「MCP 市场」分别收录 **GitHub Stars > 1,000** 的 1,581 个 Skill 仓库和 634 个 MCP 仓库（各 100 个主题标签）；「模型排行」使用 Apache ECharts 离线展示多来源模型排行与领域分布。
+「精选插件」是一个 DeepSeek Harness（DSH）插件，提供四个一级页签：默认的「精选插件」收录 **GitHub Stars > 500** 的 DSH 插件（当前 204 个）；「Skill 市场」（离线仓库快照浏览与提示词复制）和只读的「MCP 市场」分别收录 **GitHub Stars > 1,000** 的 1,581 个 Skill 仓库和 634 个 MCP 仓库（各 100 个主题标签）；「模型排行」使用 Apache ECharts 离线展示多来源模型排行与领域分布。
 
 - 包名：`dsh-star500-plugin`
 - 界面名称：精选插件
-- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)、[`polish-star500-market-visuals`](../openspec/changes/polish-star500-market-visuals/proposal.md)、[`add-star500-model-leaderboard-charts`](../openspec/changes/add-star500-model-leaderboard-charts/proposal.md)
+- OpenSpec change：`openspec/changes/add-curated-plugin-market/`、`openspec/changes/improve-curated-plugin-market/`、[`add-star500-skill-market`](../openspec/changes/add-star500-skill-market/proposal.md)、[`add-star500-mcp-market`](../openspec/changes/add-star500-mcp-market/proposal.md)、[`polish-star500-market-visuals`](../openspec/changes/polish-star500-market-visuals/proposal.md)、[`add-star500-model-leaderboard-charts`](../openspec/changes/add-star500-model-leaderboard-charts/proposal.md)、[`refine-star500-market-card-actions`](../openspec/changes/refine-star500-market-card-actions/proposal.md)
 
 ## 展示内容
 
@@ -18,8 +18,9 @@
 | 分类 | CSV「市场分类」 |
 | 用途 | 策划标签，例如「写作与知识整理」或「自动化与集成」；一个插件可有多个用途 |
 | 描述 | CSV「简介」原文；卡片内完整换行，无需打开详情 |
-| 安装按钮 | 位于卡片头部右侧，与插件名称同一行 |
-| 底部 | 左侧显示 GitHub Stars，右侧显示 CSV「GitHub 仓库」跳转链接，在新窗口打开。不展示「市场页面」链接；卡片头部也不再显示 GitHub Stars |
+| 使用提示词按钮 | 位于卡片底部独立操作行左侧，尺寸与卡片标签徽标（tag）一致。点击只把提示词复制到剪贴板供 Agent 使用，不自动发送对话 |
+| 安装按钮 | 位于卡片底部独立操作行右侧，左侧为「使用提示词」；桌面尺寸与 tag 一致（12px 字号、1.4 行高、2px 8px 内边距、8px 圆角、1px 边框，约 22.8px 高），触屏／粗指针下保持至少 44×44px 点击区域。卡片头部不再显示安装按钮 |
+| 底部信息栏 | 位于底部操作行上方：左侧显示 GitHub Stars，右侧显示 CSV「GitHub 仓库」跳转链接，在新窗口打开。不展示「市场页面」链接；卡片头部也不再显示 GitHub Stars |
 
 默认卡片按内容高度排成瀑布流，窄面板自动使用单列。卡片模式中的插件名称与仓库名称可换行完整显示；搜索框旁的网格／列表图标切换视图后，列表名称和摘要仍单行缩略，打开详情可读全文。切换保留筛选条件和当前阅读条目。
 
@@ -39,12 +40,28 @@
 
 安装来源取自各插件「市场页面」（awesome-dsh-plugin.com）「安装」区块列出的命令，于 2026-12-14 抓取并存为 `src/data/install-commands.json`。2026-12-21 榜单新增的 63 个条目多数没有 awesome-dsh-plugin 市场页面：GitHub 源码命令按 CSV「GitHub 仓库」链接（含子目录）生成；插件目录 `package.json` 中的包名若已发布到 npm，且 npm 上该包的仓库指向同一 GitHub 仓库（含已改名并重定向的仓库），则优先用 npm 包。目前共 204 条，与精选数据一一对应。实际安装优先用 npm 预构建包（147 个），其次 Release 预构建包（6 个），否则用 GitHub 源码地址（51 个，含子目录 `#path:/…`）。CSV 本身没有 npm 包名或子目录路径，单靠仓库地址无法区分同一仓库里的多个插件。
 
-点击卡片上的「安装」：
+「安装」按钮位于每张卡片和列表项底部的独立操作行右侧（左侧是「使用提示词」），桌面尺寸与卡片 tag 徽标一致，触屏／粗指针环境不小于 44×44px。点击「安装」后，确认或结果面板在底部按钮区正下方的卡片内展开，不会打开详情弹窗：
+
+**「使用提示词」（底部左侧）**：只把固定格式的提示词写入系统剪贴板，供用户粘贴给 Agent 使用，不会自动切回对话、填入会话输入框、发送消息或触发插件安装：
+
+```text
+当前插件：<repoUrl>，安装方式：<githubCommand>，介绍其功能以及如何使用
+```
+
+其中 `<repoUrl>` 为该条目的 `repoUrl`（含子目录时为 `…/tree/<branch>/<subdir>` 地址），`<githubCommand>` 为安装映射中的 `githubCommand`（保留 `#path:` 子目录，不替换成 npm 包名）。例如第 1 名生成的提示词为：
+
+```text
+当前插件：https://github.com/nexu-io/open-design/tree/main/packages/dsh-runtime，安装方式：dsh plugin --profile web add github:nexu-io/open-design#path:/packages/dsh-runtime，介绍其功能以及如何使用
+```
+
+提示词复制成功后，被点击的提示词按钮短暂显示「已复制」，2 秒后恢复（重复点击重新计时，卸载时清理计时器）；剪贴板接口不可用或被拒绝时，卡片内展示完整可选择的提示词全文并提示「复制失败，请手动选择提示词」，后续复制成功会清除失败提示。提示词复制不会改变右侧「安装」按钮的状态。
+
+点击卡片底部的「安装」：
 
 - 能取到 DSH Web Client 的 `remote.pluginManager`（DSH 插件管理的 Remote 服务，提供 `installBundle`）时：卡片内展开确认区，显示将要安装的 spec；点击「确认安装」后调用 `installBundle(spec, { enabled: true })`，安装到当前 profile。成功时显示「已安装 …」，需要重启时提示重启；失败时以错误样式显示原因和诊断信息（包括需要放行的构建脚本），并列出市场页面的安装命令供手动安装。
 - 取不到该服务时：不执行任何安装，卡片内提示「当前环境没有可用的插件安装接口，未执行安装」，并列出市场页面的安装命令，可复制后手动执行。
 
-只有 `installBundle` 返回成功结果时，按钮才会变成「已安装」。安装取消或执行时接口已不可用，以普通状态提示展示原因、保留手动安装命令（接口仍可用时可重试），不显示为错误告警；真实失败才使用错误样式和 alert。卡片安装区与详情弹窗中的「复制」在写入成功后显示「已复制」；剪贴板被拒绝或不可用时提示「复制失败，请手动选择命令」，原命令保持完整可选，重新复制成功会清除失败提示。同一插件的安装尚未结束时，重复点击确认或切换、筛选视图不会再次安装。该 Remote 调用在桌面 App 中是否对第三方插件开放，尚未实测。
+只有 `installBundle` 返回成功结果时，按钮才会变成「已安装」。安装取消或执行时接口已不可用，以普通状态提示展示原因、保留手动安装命令（接口仍可用时可重试），不显示为错误告警；真实失败才使用错误样式和 alert。卡片安装区与详情弹窗中的「复制」在写入成功后显示「已复制」；剪贴板被拒绝或不可用时提示「复制失败，请手动选择命令」，原命令保持完整可选，重新复制成功会清除失败提示。同一插件的安装尚未结束时，重复点击确认或切换、筛选视图不会再次安装。自定义 Web profile 实测中 `pluginManager` Remote 可用，并会执行 DSH 自身的版本兼容门禁（不兼容时以 `role="alert"` 展示拒绝原因、不写入安装、按钮不显示「已安装」）；该 Remote 调用在桌面 App 中是否对第三方插件开放，尚未实测。
 
 ## 安装
 
@@ -75,7 +92,11 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 - 在该面板切换到「Skill 市场」。每项代表一个 GitHub 仓库，而不是一个 Skill；保留 CSV 的仓库全名、原排名、简介、Stars、Skill 数量和 GitHub 地址。卡片／列表共用排名，每页 60 个仓库，末页显示剩余项。详情显示完整简介、精确 Stars 和全部原始 Tags。
 - 筛选区默认显示「全部」「无标签」和前 20 个主题标签；「更多」可分页浏览全部 100 个主题，支持搜索显示名称或原始别名，如输入 `mcp-server` 可找到「MCP」。同一仓库在每个主题中只计一次，括号内为全榜单的仓库数。主题单选可与仓库名称／简介搜索叠加；标签搜索只改变标签选项，不改变仓库结果。
 - 卡片和详情保留 GitHub 原始标签，不用主题词替换。「无标签」只包含原始标签为空的仓库；有原始标签但未归入主题的仓库，仍可在「全部」中浏览或按仓库关键词找到。
-- 在三个市场间切换会保留各自的搜索、筛选、视图和阅读位置，两份仓库榜单还会分别保留页码。精选插件的安装进度不受切换影响。Skill 仓库仅可浏览和打开 GitHub，不代表 DSH 兼容，也不提供安装按钮、安装命令或已安装状态。
+- 在三个市场间切换会保留各自的搜索、筛选、视图和阅读位置，两份仓库榜单还会分别保留页码。精选插件的安装进度不受切换影响。
+- Skill 仓库浏览仍完全使用本地快照：浏览、搜索、筛选、翻页、切换视图、查看详情以及复制提示词都不发起网络或 Host 业务请求，也不代表 DSH 兼容。每张仓库卡片／列表项底部的独立操作行（在 Stars 与 GitHub 链接行下方，尺寸与 tag 徽标一致）提供左侧「使用提示词」和右侧「安装」两个纯文字按钮；头部和详情弹窗不放这两个按钮：
+  - 「使用提示词」只复制：`当前 Skill 仓库：<repoUrl>，介绍其中的 Skill 功能以及如何在 DSH 中使用`（`<repoUrl>` 为校验通过的 `https://github.com/<owner>/<name>` 地址）。
+  - 「安装」按钮**不直接安装 Skill**（DSH 当前没有安装 Skill 的 CLI 子命令或 Remote 接口，仓库也不是 DSH Bundle，不能调用 `installBundle`），而是复制一段供 Agent 使用的安装提示词：让 Agent 阅读仓库 README 和其中的 `SKILL.md`，将适合的 Skill 安装到 `~/.dsh/skills/<skill-name>/`（用户级）或当前项目 `.dsh/skills/<skill-name>/`（项目级），保留 `SKILL.md` 及所需附属文件，并在安装后介绍功能用法。字面量 `<skill-name>` 由 Agent 按仓库内实际 Skill 目录确定。
+  - 点击任一提示词按钮只写入剪贴板，不自动切回对话或发送消息；成功显示「已复制」并在 2 秒后恢复，剪贴板被拒绝或不可用时在卡片内显示完整可选中的提示词全文并提示「复制失败，请手动选择提示词」。Skill 的「安装」按钮绝不显示「已安装」，也不调用 `installBundle` 或 `remote.skills`；复制后是否真正安装成功取决于用户粘贴到的 Agent 会话模型与宿主文件／终端权限。MCP 市场仍不提供安装或复制按钮。
 
 ## 浏览「MCP 市场」
 

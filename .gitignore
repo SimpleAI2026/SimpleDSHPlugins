@@ -6,12 +6,22 @@ Thumbs.db
 .vscode/
 *.swp
 
+# local AI tool directories
+.claude/
+.cursor/
+.codex/
+.kimi-code/
+
 # dependencies
 node_modules/
 **/node_modules/
+.pnpm-store/
+**/.pnpm-store/
 
 # logs, caches, test output
 *.log
+!openspec/**/evidence/*.log
+.cache
 .cache/
 **/.cache/
 coverage/

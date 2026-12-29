@@ -10,6 +10,7 @@ SimpleDSHPlugins 是 **DeepSeek Harness（DSH）插件集合仓库**：按 `docs
 | --- | --- |
 | `openspec/` | **唯一活动计划**。`openspec/specs/` 是归档后的行为基线；进行中的变更在 `openspec/changes/<id>/`。 |
 | `docs/` | 设计文档与调研（含 `how-to-build-a-dsh-plugin.md`、可行性报告）。可进 Git；**不是**实施任务清单。 |
+| `libs/` | 插件公共界面源码（非 npm 包），由各插件构建时内联。**改动后须重建使用方插件，产物有变化的按 4.1 升版本**；规则见 `libs/README.md`。 |
 | `thirdparty/` | 第三方源码**留档/对照**目录。可按用户明确要求 **新增** 留档副本（如 git clone）并更新本目录 `README.md`；**禁止**修改已有对照样例、禁止在留档工作树内改业务代码或打业务补丁。 |
 | `ComfyUIPlugin/` | ComfyUI 外部客户端插件目录（仓库根占位；本轮不迁 `packages/`）。 |
 | `MotionAnythingPlugin/` | motion-anything 本地服务客户端插件目录（仓库根占位；本轮不迁 `packages/`）。 |
@@ -107,7 +108,7 @@ DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
 
 适用于仓库内所有含 `package.json` 且声明 `dsh.bundle` 的插件目录。当前正式插件为 `MyCreatorPlugin/`（`dsh-mycreator-plugin`）与 `Star500Plugin/`（`dsh-star500-plugin`）；以后新增插件同样执行。仓库根没有 `package.json`，依赖安装、lockfile 同步与 `verify` 都必须在对应插件目录内执行，不能用仓库根的 npm 命令代替。每次准备提交/发布前执行以下整体规则，不能只看当前正在改的那个插件。
 
-1. **发布内容变化必须 bump 版本。** 只要本次改动会进入插件发布物（`src/`、`lib/`、`assets/`、`locale/`、`cordis.patch.yml`、`package.json`、构建/资源脚本及其生成物），就在**同一个提交**里递增该插件包的 `version`。不要沿用旧版本号提交发布内容。只改仓库根文档、`AGENTS.md` 或 `openspec/`，且不改变任何插件包内容时，不强制 bump；不要误 bump 本次未改动的插件。
+1. **发布内容变化必须 bump 版本。** 只要本次改动会进入插件发布物（`src/`、`lib/`、`assets/`、`locale/`、`cordis.patch.yml`、`package.json`、构建/资源脚本及其生成物，以及改动 `libs/` 后发生变化的 `lib/`），就在**同一个提交**里递增该插件包的 `version`。不要沿用旧版本号提交发布内容。只改仓库根文档、`AGENTS.md` 或 `openspec/`，且不改变任何插件包内容时，不强制 bump；不要误 bump 本次未改动的插件。
 2. **版本号按语义化规则选择。** 当前处于 0.x 预览阶段：修复、资源/缩略图等非 API 修订升 PATCH；新增用户可见能力或兼容的行为扩展升 MINOR；0.x 的破坏性变更也升 MINOR 并在 README/发布说明明确写出，1.0+ 的破坏性变更升 MAJOR。依赖升级如果只是兼容维护按 PATCH，若改变了对外能力或兼容范围则按 MINOR/MAJOR 处理。
 3. **同一版本号同步到所有落点。** `<plugin>/package.json` 的 `version`、`<plugin>/package-lock.json` 顶层 `version`、`<plugin>/package-lock.json` 的 `packages[""].version` 必须一致；`docs/dsh-market-submission.md` 等发布说明、投稿草稿中的版本号与提交引用也要同步检查，不能只改 `package.json`。不要把版本只写在 README 里。
 4. **更新每个插件的依赖与引擎。** DSH 版本升级或共享依赖调整时，逐一检查所有当前插件的 `engines.dsh`、`engines.node`、`peerDependencies`、`devDependencies`、`dsh.bundle.patch`、`main`、`exports`、`files`、`scripts`：

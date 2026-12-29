@@ -17,6 +17,7 @@ function importedSpecifiers(code) {
 export function checkBundles() {
   const hostCode = readFileSync(path.join(root, 'lib/index.js'), 'utf8');
   const clientCode = readFileSync(path.join(root, 'lib/client.js'), 'utf8');
+  const workerCode = readFileSync(path.join(root, 'lib/graph-layout-worker.js'), 'utf8');
 
   if (!clientCode.includes('window.__ModuleLoader__.load({ id: "dsh-knowledge-notes-plugin", factory: (require) => {')) {
     throw new Error('Client bundle lacks DSH ModuleLoader wrapper');
@@ -37,6 +38,11 @@ export function checkBundles() {
     }
     if (spec.startsWith('@deepseek-ai/') && !PLATFORM_EXTERNALS.includes(spec)) {
       throw new Error(`Client imports undeclared DSH module ${spec}`);
+    }
+  }
+  for (const spec of importedSpecifiers(workerCode)) {
+    if (spec === 'react' || spec.startsWith('react/') || spec.startsWith('react-dom') || spec.startsWith('@deepseek-ai/') || spec === 'foam-core' || spec === 'minisearch') {
+      throw new Error(`Worker bundle imports disallowed module ${spec}`);
     }
   }
   if (/\brequire\(["']react(?:\/jsx-runtime)?["']\)|\bfrom\s+["']react(?:\/jsx-runtime)?["']/u.test(hostCode)) {

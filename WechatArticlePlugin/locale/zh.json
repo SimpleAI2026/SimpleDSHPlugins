@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "title": "文章排版",
+    "description": "把 Markdown 排版成文章，选择主题后复制到公众号。"
+  },
+  "panel": {
+    "title": "文章排版",
+    "returnToChat": "返回对话"
+  },
+  "toolbar": {
+    "new": "新建",
+    "open": "打开",
+    "save": "保存",
+    "saveAs": "另存为",
+    "copy": "复制到公众号",
+    "export": "导出 HTML",
+    "check": "兼容检查"
+  },
+  "theme": {
+    "label": "主题",
+    "primaryColor": "主色",
+    "fontSize": "字号",
+    "footnote": "外链转脚注"
+  }
+}

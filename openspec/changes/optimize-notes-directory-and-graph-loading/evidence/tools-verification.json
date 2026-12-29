@@ -1,0 +1,70 @@
+{
+  "bundlePath": "/tmp/kb-plugin-optimized/lib/index.js",
+  "actualNames": [
+    "kb_append",
+    "kb_backlinks",
+    "kb_create",
+    "kb_list",
+    "kb_read",
+    "kb_search",
+    "kb_update"
+  ],
+  "allNamesMatch": true,
+  "writeGateOk": true,
+  "readGateOk": true,
+  "readExecOk": true,
+  "gateResults": {
+    "kb_append": {
+      "nextCalled": false,
+      "askReturned": true,
+      "isAskBlock": true,
+      "passesThrough": false,
+      "reason": "Notes write tool \"kb_append\" wants to modify \"gate-probe.md\" in vault \"vault-867859b1\"."
+    },
+    "kb_backlinks": {
+      "nextCalled": true,
+      "askReturned": false,
+      "isAskBlock": false,
+      "passesThrough": true
+    },
+    "kb_create": {
+      "nextCalled": false,
+      "askReturned": true,
+      "isAskBlock": true,
+      "passesThrough": false,
+      "reason": "Notes write tool \"kb_create\" wants to modify \"gate-probe.md\" in vault \"vault-867859b1\"."
+    },
+    "kb_list": {
+      "nextCalled": true,
+      "askReturned": false,
+      "isAskBlock": false,
+      "passesThrough": true
+    },
+    "kb_read": {
+      "nextCalled": true,
+      "askReturned": false,
+      "isAskBlock": false,
+      "passesThrough": true
+    },
+    "kb_search": {
+      "nextCalled": true,
+      "askReturned": false,
+      "isAskBlock": false,
+      "passesThrough": true
+    },
+    "kb_update": {
+      "nextCalled": false,
+      "askReturned": true,
+      "isAskBlock": true,
+      "passesThrough": false,
+      "reason": "Notes write tool \"kb_update\" wants to modify \"gate-probe.md\" in vault \"vault-867859b1\"."
+    }
+  },
+  "readSummary": {
+    "kb_list": "{\"ok\":true,\"vaultId\":\"vault-867859b1\",\"revision\":2,\"count\":10,\"truncated\":false,\"entries\":[{\"path\":\"a\",\"kind\":\"folder\"},{\"path\":\"a/dup.md\",\"kind\":\"note\"},{\"path\":\"b\",\"kind\":\"folder\"},{\"path\":\"b/dup.md\",\"kind\":\"note\"},{\"path\":\"amb-src.md\",\"kind\":\"note\"},{\"path\":\"edit-me.md\",\"kind\":\"note\"},{\"path\":\"ext-target.md\",\"kind\":\"note\"},{\"path\":\"old-target.md\",\"kind\":\"note\"},{\"path\":\"ref.md\",\"kind\":\"note\"},{",
+    "kb_read": "{\"ok\":true,\"vaultId\":\"vault-867859b1\",\"revision\":2,\"path\":\"a/dup.md\",\"title\":\"Dup A\",\"version\":\"v1:1798542485700:24:304680263:6c86ea771b0bae60\",\"totalLines\":4,\"tags\":[],\"headings\":[{\"level\":1,\"text\":\"Dup A\",\"line\":1}],\"content\":\"# Dup A\\n\\nA 内容正文\\n\"}",
+    "kb_search": "{\"ok\":true,\"vaultId\":\"vault-867859b1\",\"revision\":2,\"count\":3,\"hits\":[{\"path\":\"a/dup.md\",\"title\":\"Dup A\",\"score\":13.324427558763638,\"matchedInTitle\":true,\"tags\":[],\"line\":1,\"excerpt\":\"# Dup A\"},{\"path\":\"b/dup.md\",\"title\":\"Dup B\",\"score\":13.324427558763638,\"matchedInTitle\":true,\"tags\":[],\"line\":1,\"excerpt\":\"# Dup B\"},{\"path\":\"amb-src.md\",\"title\":\"歧义来源\",\"score\":1.5288996028855202,\"matchedInTitle\":fal",
+    "kb_backlinks": "{\"ok\":true,\"vaultId\":\"vault-867859b1\",\"revision\":2,\"path\":\"old-target.md\",\"count\":2,\"backlinks\":[{\"sourcePath\":\"ref.md\",\"sourceTitle\":\"引用\",\"line\":3,\"excerpt\":\"链接 [[old-target]] 与 [[old-target|别名]]。\",\"kind\":\"wikilink\"},{\"sourcePath\":\"ref.md\",\"sourceTitle\":\"引用\",\"line\":3,\"excerpt\":\"链接 [[old-target]] 与 [[old-target|别名]]。\",\"kind\":\"wikilink\"}]}"
+  },
+  "pass": true
+}

@@ -5,13 +5,20 @@ import { KbError, toErrorEnvelope } from './errors.ts';
 import type { KnowledgeService } from './service.ts';
 
 function jsonResponse(body: KbResponse, status = 200): Response {
-  return new Response(JSON.stringify(body), {
+  return jsonTextResponse(JSON.stringify(body), status);
+}
+
+function jsonTextResponse(text: string, status = 200): Response {
+  return new Response(text, {
     status,
     headers: { 'content-type': 'application/json; charset=utf-8' },
   });
 }
 
 export function createApiHandler(service: KnowledgeService) {
+  const treeBodyCache = new Map<string, { revision: number; text: string }>();
+  const graphBodyCache = new Map<string, { revision: number; text: string }>();
+
   return async (request: Request): Promise<Response> => {
     let req: KbRequest;
     try {
@@ -34,13 +41,14 @@ export function createApiHandler(service: KnowledgeService) {
     };
 
     try {
+      if (req.action !== 'directory.pick') await service.ready();
       switch (req.action) {
         case 'vault.list': {
           const result = await service.listVaults();
           return jsonResponse({ ok: true, result });
         }
         case 'directory.pick': {
-          const result = await service.pickDirectory();
+          const result = await service.pickDirectory(request.signal);
           return jsonResponse({ ok: true, result });
         }
         case 'vault.add': {
@@ -64,6 +72,58 @@ export function createApiHandler(service: KnowledgeService) {
         case 'tree.list': {
           const vid = requireVaultId();
           const result = await service.getTree(vid, request.signal);
+          const hit = treeBodyCache.get(vid);
+          if (hit && hit.revision === result.revision) return jsonTextResponse(hit.text);
+          const text = JSON.stringify({ ok: true, vaultId: vid, revision: result.revision, result });
+          if (treeBodyCache.size > 16) treeBodyCache.clear();
+          treeBodyCache.set(vid, { revision: result.revision, text });
+          return jsonTextResponse(text);
+        }
+        case 'graph.get': {
+          const vid = requireVaultId();
+          const result = await service.graph(vid, request.signal);
+          const hit = graphBodyCache.get(vid);
+          if (hit && hit.revision === result.revision) return jsonTextResponse(hit.text);
+          const text = JSON.stringify({ ok: true, vaultId: vid, revision: result.revision, result: result.graph });
+          if (graphBodyCache.size > 16) graphBodyCache.clear();
+          graphBodyCache.set(vid, { revision: result.revision, text });
+          return jsonTextResponse(text);
+        }
+        case 'index.status': {
+          const vid = requireVaultId();
+          const result = await service.indexStatus(vid);
+          return jsonResponse({ ok: true, vaultId: vid, revision: result.revision, result });
+        }
+        case 'tags.list': {
+          const vid = requireVaultId();
+          const out = await service.listTags(vid, request.signal);
+          return jsonResponse({ ok: true, vaultId: vid, revision: out.revision, result: out.tags });
+        }
+        case 'note.stat': {
+          const vid = requireVaultId();
+          const result = await service.statNote(vid, String(p.path ?? ''), request.signal);
+          return jsonResponse({ ok: true, vaultId: vid, result });
+        }
+        case 'graph.local': {
+          const vid = requireVaultId();
+          const depth = typeof p.depth === 'number' ? p.depth : 1;
+          const result = await service.localGraph(vid, String(p.path ?? ''), depth, request.signal);
+          return jsonResponse({ ok: true, vaultId: vid, result });
+        }
+        case 'graph.layout': {
+          const vid = requireVaultId();
+          const result = await service.graphLayout(vid, p.force === true, request.signal);
+          return jsonResponse({ ok: true, vaultId: vid, revision: result.graphRevision, result });
+        }
+        case 'note.resolveLink': {
+          const vid = requireVaultId();
+          const targets = Array.isArray(p.targets) ? p.targets.filter((t): t is string => typeof t === 'string') : [];
+          const result = await service.resolveLinkTargets(vid, targets, request.signal);
+          return jsonResponse({ ok: true, vaultId: vid, result });
+        }
+        case 'folder.create': {
+          const vid = requireVaultId();
+          const result = await service.createFolder(vid, String(p.path ?? ''));
           return jsonResponse({ ok: true, vaultId: vid, revision: result.revision, result });
         }
         case 'index.refresh': {
@@ -126,7 +186,7 @@ export function createApiHandler(service: KnowledgeService) {
         case 'note.quickOpen': {
           const vid = requireVaultId();
           const limit = typeof p.limit === 'number' ? Math.min(Math.max(1, p.limit), 50) : 20;
-          const result = await service.quickOpen(vid, String(p.query ?? ''), limit, request.signal);
+          const result = await service.quickOpen(vid, String(p.query ?? ''), limit, request.signal, p.forCompletion === true);
           return jsonResponse({ ok: true, vaultId: vid, revision: result.revision, result: result.hits });
         }
         case 'note.backlinks': {
@@ -158,7 +218,9 @@ export function createApiHandler(service: KnowledgeService) {
               ? 403
               : env.code === 'INVALID_INPUT'
                 ? 400
-                : 500;
+                : env.code === 'STORAGE_UNAVAILABLE'
+                  ? 503
+                  : 500;
       return jsonResponse({ ok: false, vaultId, error: env }, status);
     }
   };

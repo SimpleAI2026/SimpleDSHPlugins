@@ -12,6 +12,7 @@ import { Badge } from '@multica/dsh/ui/Badge';
 import { ConfirmDialog } from '@multica/dsh/ui/ConfirmDialog';
 import { Notice } from '@multica/dsh/ui/Notice';
 import { TextField } from '@multica/dsh/ui/TextField';
+import { OverflowMenu } from '@multica/dsh/ui/OverflowMenu';
 
 export function SquadDetailPage({ call, workspaceId, locale, squad, agents, runtimes = [], editing, onEdit, onClose, onSaved, onArchived }: {
   call: HostCall;
@@ -107,7 +108,7 @@ export function SquadDetailPage({ call, workspaceId, locale, squad, agents, runt
     {!squad.leaderAvailable && !squad.archivedAt && <Notice tone="warning">{t.leaderUnavailable}: {squad.leaderUnavailableReason ? localeRuntime.t(`team.reason.${squad.leaderUnavailableReason}`) : t.unavailable}</Notice>}
     {!squad.archivedAt && currentLeader?.permissionMode === 'default' && <Notice tone="info">{localeRuntime.t('team.delegationDefaultPermission')}</Notice>}
     {error && <Notice tone="error">{error}</Notice>}
-    <div className="multica-detail-actions">{!squad.archivedAt && <><Button onClick={onEdit}>{t.edit}</Button><Button variant="danger" disabled={saving} onClick={() => setConfirmArchive(true)}>{t.archive}</Button></>}</div>
+    <div className="multica-detail-actions">{!squad.archivedAt && <><Button onClick={onEdit}>{t.edit}</Button><OverflowMenu label={localeRuntime.t('team.moreActions')} items={[{ id: 'archive', label: t.archive, danger: true, disabled: saving, onSelect: () => setConfirmArchive(true) }]} /></>}</div>
     <section className="multica-team-section"><h2>{t.members}</h2><ul className="multica-run-summary-list">{squad.members.map((member) => <li key={member.id}><Badge tone={member.runtimeStatus === 'online' ? 'success' : member.runtimeStatus === 'offline' ? 'danger' : 'neutral'}>{member.runtimeStatus ? t[member.runtimeStatus] : t.unavailable}</Badge><div><strong>{member.name}{member.leader ? ` · ${t.leader}` : ''}</strong><small>{memberFacts(member.id, agents, runtimes) ?? (member.archivedAt ? t.archived : '—')}</small></div></li>)}</ul></section>
     {confirmArchive && <ConfirmDialog title={t.confirmArchiveSquad} onClose={() => setConfirmArchive(false)} confirmLabel={t.archive} onConfirm={archive}><p>{localeRuntime.t('team.archiveSquadBody', { name: squad.name })}</p></ConfirmDialog>}
   </article>;

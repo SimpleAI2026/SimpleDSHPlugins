@@ -8,12 +8,21 @@ import { useMulticaLocale } from '@multica/dsh/app/locale';
 
 interface Mention { type: 'member' | 'agent'; id: string }
 
-export function CommentInput({ assignees, parentId, onCancelReply, onSend, primary }: {
+/** The agent an unmentioned comment can wake, or why it cannot. */
+export interface CommentWake {
+  name: string;
+  unavailable: 'closed' | 'blocked' | 'archived' | null;
+}
+
+export function CommentInput({ inert, assignees, parentId, onCancelReply, onSend, primary, wake }: {
   assignees: AssigneeOption[];
   parentId: string | null;
   onCancelReply: () => void;
-  onSend: (content: string, parentId: string | null, mentions: Mention[]) => Promise<void>;
+  onSend: (content: string, parentId: string | null, mentions: Mention[], wakeAssignee: boolean) => Promise<void>;
   primary?: boolean;
+  wake?: CommentWake | null;
+  /** Why the issue starts no run at all, mentions included. */
+  inert?: 'closed' | 'blocked' | null;
 }) {
   const locale = useMulticaLocale();
   const [content, setContent] = useState('');
@@ -22,6 +31,9 @@ export function CommentInput({ assignees, parentId, onCancelReply, onSend, prima
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [wakeChecked, setWakeChecked] = useState(false);
+  const mentionedAgents = mentions.filter((item) => item.type === 'agent').map((item) => ({ ...item, name: assignees.find((option) => option.type === 'agent' && option.id === item.id)?.name ?? item.id.slice(0, 8) }));
+  const offerWake = wake && !wake.unavailable && mentionedAgents.length === 0;
 
   function addMention(value: string) {
     setMention(value);
@@ -36,7 +48,7 @@ export function CommentInput({ assignees, parentId, onCancelReply, onSend, prima
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError('');
-    try { await onSend(content, parentId, mentions); setContent(''); setMentions([]); onCancelReply(); }
+    try { await onSend(content, parentId, mentions, Boolean(offerWake && wakeChecked)); setContent(''); setMentions([]); setWakeChecked(false); onCancelReply(); }
     catch (cause) { setError(locale.errorMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -50,6 +62,9 @@ export function CommentInput({ assignees, parentId, onCancelReply, onSend, prima
       </div>
       {preview ? <Markdown>{content}</Markdown> : <textarea aria-label={locale.t('comment.placeholderAria')} value={content} onChange={(event) => setContent(event.target.value)} rows={3} placeholder={locale.t('comment.placeholder')} />}
       {error && <Notice tone="error">{error}</Notice>}
+      {mentionedAgents.length > 0 && <p className="multica-wake-preview">{locale.t(inert ? `comment.mentionWontRun.${inert}` : 'comment.willWake')}{mentionedAgents.map((item) => <button type="button" key={item.id} className="multica-wake-chip" aria-label={locale.t('comment.removeMention', { name: item.name })} onClick={() => setMentions((current) => current.filter((mentioned) => !(mentioned.type === 'agent' && mentioned.id === item.id)))}>{item.name} ×</button>)}</p>}
+      {offerWake && <label className="multica-wake-option"><input type="checkbox" checked={wakeChecked} disabled={busy} onChange={(event) => setWakeChecked(event.target.checked)} />{locale.t('comment.wake', { name: wake.name })}</label>}
+      {wake?.unavailable && mentionedAgents.length === 0 && <p className="multica-wake-preview">{locale.t(`comment.wakeUnavailable.${wake.unavailable}`)}</p>}
       <div className="multica-composer-actions"><Button type="submit" variant={primary && content.trim() ? 'primary' : 'secondary'} size="sm" busy={busy} disabled={!content.trim()}>{busy ? locale.t('comment.sending') : locale.t(parentId ? 'comment.reply' : 'comment.submit')}</Button></div>
     </form>
   );

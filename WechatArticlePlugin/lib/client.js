@@ -124,7 +124,7 @@ var require_mark = __commonJS({
       this.column = column2;
     }
     Mark.prototype.getSnippet = function getSnippet(indent, maxLength) {
-      var head2, start3, tail, end2, snippet2;
+      var head2, start3, tail2, end2, snippet2;
       if (!this.buffer) return null;
       indent = indent || 4;
       maxLength = maxLength || 75;
@@ -138,18 +138,18 @@ var require_mark = __commonJS({
           break;
         }
       }
-      tail = "";
+      tail2 = "";
       end2 = this.position;
       while (end2 < this.buffer.length && "\0\r\n\u2028\u2029".indexOf(this.buffer.charAt(end2)) === -1) {
         end2 += 1;
         if (end2 - this.position > maxLength / 2 - 1) {
-          tail = " ... ";
+          tail2 = " ... ";
           end2 -= 5;
           break;
         }
       }
       snippet2 = this.buffer.slice(start3, end2);
-      return common2.repeat(" ", indent) + head2 + snippet2 + tail + "\n" + common2.repeat(" ", indent + this.position - start3 + head2.length) + "^";
+      return common2.repeat(" ", indent) + head2 + snippet2 + tail2 + "\n" + common2.repeat(" ", indent + this.position - start3 + head2.length) + "^";
     };
     Mark.prototype.toString = function toString6(compact2) {
       var snippet2, where = "";
@@ -837,7 +837,7 @@ var require_binary = __commonJS({
       return result;
     }
     function representYamlBinary2(object4) {
-      var result = "", bits = 0, idx, tail, max10 = object4.length, map6 = BASE64_MAP2;
+      var result = "", bits = 0, idx, tail2, max10 = object4.length, map6 = BASE64_MAP2;
       for (idx = 0; idx < max10; idx++) {
         if (idx % 3 === 0 && idx) {
           result += map6[bits >> 18 & 63];
@@ -847,18 +847,18 @@ var require_binary = __commonJS({
         }
         bits = (bits << 8) + object4[idx];
       }
-      tail = max10 % 3;
-      if (tail === 0) {
+      tail2 = max10 % 3;
+      if (tail2 === 0) {
         result += map6[bits >> 18 & 63];
         result += map6[bits >> 12 & 63];
         result += map6[bits >> 6 & 63];
         result += map6[bits & 63];
-      } else if (tail === 2) {
+      } else if (tail2 === 2) {
         result += map6[bits >> 10 & 63];
         result += map6[bits >> 4 & 63];
         result += map6[bits << 2 & 63];
         result += map6[64];
-      } else if (tail === 1) {
+      } else if (tail2 === 1) {
         result += map6[bits >> 2 & 63];
         result += map6[bits << 4 & 63];
         result += map6[64];
@@ -1039,18 +1039,18 @@ var require_regexp = __commonJS({
     function resolveJavascriptRegExp(data5) {
       if (data5 === null) return false;
       if (data5.length === 0) return false;
-      var regexp = data5, tail = /\/([gim]*)$/.exec(data5), modifiers = "";
+      var regexp = data5, tail2 = /\/([gim]*)$/.exec(data5), modifiers = "";
       if (regexp[0] === "/") {
-        if (tail) modifiers = tail[1];
+        if (tail2) modifiers = tail2[1];
         if (modifiers.length > 3) return false;
         if (regexp[regexp.length - modifiers.length - 1] !== "/") return false;
       }
       return true;
     }
     function constructJavascriptRegExp(data5) {
-      var regexp = data5, tail = /\/([gim]*)$/.exec(data5), modifiers = "";
+      var regexp = data5, tail2 = /\/([gim]*)$/.exec(data5), modifiers = "";
       if (regexp[0] === "/") {
-        if (tail) modifiers = tail[1];
+        if (tail2) modifiers = tail2[1];
         regexp = regexp.slice(1, regexp.length - modifiers.length - 1);
       }
       return new RegExp(regexp, modifiers);
@@ -3182,7 +3182,7 @@ var require_util = __commonJS({
       return path4;
     });
     exports2.normalize = normalize4;
-    function join(aRoot, aPath) {
+    function join2(aRoot, aPath) {
       if (aRoot === "") {
         aRoot = ".";
       }
@@ -3214,7 +3214,7 @@ var require_util = __commonJS({
       }
       return joined;
     }
-    exports2.join = join;
+    exports2.join = join2;
     exports2.isAbsolute = function(aPath) {
       return aPath.charAt(0) === "/" || urlRegexp.test(aPath);
     };
@@ -3428,7 +3428,7 @@ var require_util = __commonJS({
             parsed.path = parsed.path.substring(0, index2 + 1);
           }
         }
-        sourceURL = join(urlGenerate(parsed), sourceURL);
+        sourceURL = join2(urlGenerate(parsed), sourceURL);
       }
       return normalize4(sourceURL);
     }
@@ -78083,7 +78083,7 @@ var require_menclose3 = __commonJS({
           "stroke-width": this.fixed(t4)
         });
       };
-      SVGmenclose2.prototype.path = function(join) {
+      SVGmenclose2.prototype.path = function(join2) {
         var _this = this;
         var P3 = [];
         for (var _i = 1; _i < arguments.length; _i++) {
@@ -78095,7 +78095,7 @@ var require_menclose3 = __commonJS({
           }).join(" "),
           style: { "stroke-width": this.fixed(this.thickness) },
           "stroke-linecap": "round",
-          "stroke-linejoin": join,
+          "stroke-linejoin": join2,
           fill: "none"
         });
       };
@@ -99261,8 +99261,8 @@ var init_hex = __esm({
           a: hasAlpha ? (dec & mask) * multiplier / 255 : 1
         }, color2);
       },
-      stringify: (channels2) => {
-        const { r: r2, g: g2, b: b11, a: a3 } = channels2;
+      stringify: (channels3) => {
+        const { r: r2, g: g2, b: b11, a: a3 } = channels3;
         if (a3 < 1) {
           return `#${DEC2HEX[Math.round(r2)]}${DEC2HEX[Math.round(g2)]}${DEC2HEX[Math.round(b11)]}${DEC2HEX[Math.round(a3 * 255)]}`;
         } else {
@@ -99316,8 +99316,8 @@ var init_hsl = __esm({
           a: a3 ? utils_default.channel.clamp.a(isAlphaPercentage ? parseFloat(a3) / 100 : parseFloat(a3)) : 1
         }, color2);
       },
-      stringify: (channels2) => {
-        const { h: h2, s: s3, l: l4, a: a3 } = channels2;
+      stringify: (channels3) => {
+        const { h: h2, s: s3, l: l4, a: a3 } = channels3;
         if (a3 < 1) {
           return `hsla(${utils_default.lang.round(h2)}, ${utils_default.lang.round(s3)}%, ${utils_default.lang.round(l4)}%, ${a3})`;
         } else {
@@ -99493,8 +99493,8 @@ var init_keyword = __esm({
           return;
         return hex_default.parse(hex2);
       },
-      stringify: (channels2) => {
-        const hex2 = hex_default.stringify(channels2);
+      stringify: (channels3) => {
+        const hex2 = hex_default.stringify(channels3);
         for (const name51 in Keyword.colors) {
           if (Keyword.colors[name51] === hex2)
             return name51;
@@ -99531,8 +99531,8 @@ var init_rgb = __esm({
           a: a3 ? utils_default.channel.clamp.a(isAlphaPercentage ? parseFloat(a3) / 100 : parseFloat(a3)) : 1
         }, color2);
       },
-      stringify: (channels2) => {
-        const { r: r2, g: g2, b: b11, a: a3 } = channels2;
+      stringify: (channels3) => {
+        const { r: r2, g: g2, b: b11, a: a3 } = channels3;
         if (a3 < 1) {
           return `rgba(${utils_default.lang.round(r2)}, ${utils_default.lang.round(g2)}, ${utils_default.lang.round(b11)}, ${utils_default.lang.round(a3)})`;
         } else {
@@ -99567,20 +99567,20 @@ var init_color = __esm({
       parse: (color2) => {
         if (typeof color2 !== "string")
           return color2;
-        const channels2 = hex_default.parse(color2) || rgb_default.parse(color2) || hsl_default.parse(color2) || keyword_default.parse(color2);
-        if (channels2)
-          return channels2;
+        const channels3 = hex_default.parse(color2) || rgb_default.parse(color2) || hsl_default.parse(color2) || keyword_default.parse(color2);
+        if (channels3)
+          return channels3;
         throw new Error(`Unsupported color format: "${color2}"`);
       },
-      stringify: (channels2) => {
-        if (!channels2.changed && channels2.color)
-          return channels2.color;
-        if (channels2.type.is(TYPE.HSL) || channels2.data.r === void 0) {
-          return hsl_default.stringify(channels2);
-        } else if (channels2.a < 1 || !Number.isInteger(channels2.r) || !Number.isInteger(channels2.g) || !Number.isInteger(channels2.b)) {
-          return rgb_default.stringify(channels2);
+      stringify: (channels3) => {
+        if (!channels3.changed && channels3.color)
+          return channels3.color;
+        if (channels3.type.is(TYPE.HSL) || channels3.data.r === void 0) {
+          return hsl_default.stringify(channels3);
+        } else if (channels3.a < 1 || !Number.isInteger(channels3.r) || !Number.isInteger(channels3.g) || !Number.isInteger(channels3.b)) {
+          return rgb_default.stringify(channels3);
         } else {
-          return hex_default.stringify(channels2);
+          return hex_default.stringify(channels3);
         }
       }
     };
@@ -99594,10 +99594,10 @@ var init_change = __esm({
   "node_modules/khroma/dist/methods/change.js"() {
     init_utils();
     init_color();
-    change = (color2, channels2) => {
+    change = (color2, channels3) => {
       const ch = color_default.parse(color2);
-      for (const c4 in channels2) {
-        ch[c4] = utils_default.channel.clamp[c4](channels2[c4]);
+      for (const c4 in channels3) {
+        ch[c4] = utils_default.channel.clamp[c4](channels3[c4]);
       }
       return color_default.stringify(ch);
     };
@@ -99616,13 +99616,13 @@ var init_rgba = __esm({
     rgba = (r2, g2, b11 = 0, a3 = 1) => {
       if (typeof r2 !== "number")
         return change_default(r2, { a: g2 });
-      const channels2 = reusable_default.set({
+      const channels3 = reusable_default.set({
         r: utils_default.channel.clamp.r(r2),
         g: utils_default.channel.clamp.g(g2),
         b: utils_default.channel.clamp.b(b11),
         a: utils_default.channel.clamp.a(a3)
       });
-      return color_default.stringify(channels2);
+      return color_default.stringify(channels3);
     };
     rgba_default = rgba;
   }
@@ -99687,12 +99687,12 @@ var init_adjust_channel = __esm({
     init_utils();
     init_color();
     adjustChannel = (color2, channel2, amount) => {
-      const channels2 = color_default.parse(color2);
-      const amountCurrent = channels2[channel2];
+      const channels3 = color_default.parse(color2);
+      const amountCurrent = channels3[channel2];
       const amountNext = utils_default.channel.clamp[channel2](amountCurrent + amount);
       if (amountCurrent !== amountNext)
-        channels2[channel2] = amountNext;
-      return color_default.stringify(channels2);
+        channels3[channel2] = amountNext;
+      return color_default.stringify(channels3);
     };
     adjust_channel_default = adjustChannel;
   }
@@ -99740,13 +99740,13 @@ var init_adjust = __esm({
   "node_modules/khroma/dist/methods/adjust.js"() {
     init_color();
     init_change();
-    adjust = (color2, channels2) => {
+    adjust = (color2, channels3) => {
       const ch = color_default.parse(color2);
       const changes = {};
-      for (const c4 in channels2) {
-        if (!channels2[c4])
+      for (const c4 in channels3) {
+        if (!channels3[c4])
           continue;
-        changes[c4] = ch[c4] + channels2[c4];
+        changes[c4] = ch[c4] + channels3[c4];
       }
       return change_default(color2, changes);
     };
@@ -100780,9 +100780,9 @@ function createDOMPurify() {
         }
         if (stringIndexOf(MARKER_HEAD_CHARS, first3) !== -1) leadingChars += first3;
         if (previousText) {
-          const tail = previousText.data;
-          const boundary = tail[tail.length - 1] + data5[0];
-          if (regExpTest(TMPL_MARKER, boundary)) previousText.data = _stripTemplateExpressions(tail + data5[0]);
+          const tail2 = previousText.data;
+          const boundary = tail2[tail2.length - 1] + data5[0];
+          if (regExpTest(TMPL_MARKER, boundary)) previousText.data = _stripTemplateExpressions(tail2 + data5[0]);
         }
         previousText = currentNode;
       }
@@ -103001,19 +103001,19 @@ var init_katex = __esm({
        * Report nonstrict (non-LaTeX-compatible) input.
        * Can safely not be called if `this.strict` is false in JavaScript.
        */
-      reportNonstrict(errorCode, errorMsg, token2) {
+      reportNonstrict(errorCode2, errorMsg, token2) {
         var strict = this.strict;
         if (typeof strict === "function") {
-          strict = strict(errorCode, errorMsg, token2);
+          strict = strict(errorCode2, errorMsg, token2);
         }
         if (!strict || strict === "ignore") {
           return;
         } else if (strict === true || strict === "error") {
-          throw new ParseError("LaTeX-incompatible input and strict mode is set to 'error': " + (errorMsg + " [" + errorCode + "]"), token2);
+          throw new ParseError("LaTeX-incompatible input and strict mode is set to 'error': " + (errorMsg + " [" + errorCode2 + "]"), token2);
         } else if (strict === "warn") {
-          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to 'warn': " + (errorMsg + " [" + errorCode + "]"));
+          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to 'warn': " + (errorMsg + " [" + errorCode2 + "]"));
         } else {
-          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to " + ("unrecognized '" + strict + "': " + errorMsg + " [" + errorCode + "]"));
+          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to " + ("unrecognized '" + strict + "': " + errorMsg + " [" + errorCode2 + "]"));
         }
       }
       /**
@@ -103024,11 +103024,11 @@ var init_katex = __esm({
        * "warn" prints a warning and returns `false`.
        * This is for the second category of `errorCode`s listed in the README.
        */
-      useStrictBehavior(errorCode, errorMsg, token2) {
+      useStrictBehavior(errorCode2, errorMsg, token2) {
         var strict = this.strict;
         if (typeof strict === "function") {
           try {
-            strict = strict(errorCode, errorMsg, token2);
+            strict = strict(errorCode2, errorMsg, token2);
           } catch (error3) {
             strict = "error";
           }
@@ -103038,10 +103038,10 @@ var init_katex = __esm({
         } else if (strict === true || strict === "error") {
           return true;
         } else if (strict === "warn") {
-          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to 'warn': " + (errorMsg + " [" + errorCode + "]"));
+          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to 'warn': " + (errorMsg + " [" + errorCode2 + "]"));
           return false;
         } else {
-          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to " + ("unrecognized '" + strict + "': " + errorMsg + " [" + errorCode + "]"));
+          typeof console !== "undefined" && console.warn("LaTeX-incompatible input and strict mode is set to " + ("unrecognized '" + strict + "': " + errorMsg + " [" + errorCode2 + "]"));
           return false;
         }
       }
@@ -123287,8 +123287,8 @@ var init_d3_color = __esm({
       yellowgreen: 10145074
     };
     define2(Color2, color, {
-      copy(channels2) {
-        return Object.assign(new this.constructor(), this, channels2);
+      copy(channels3) {
+        return Object.assign(new this.constructor(), this, channels3);
       },
       displayable() {
         return this.rgb().displayable();
@@ -124547,15 +124547,15 @@ function transition_transition() {
 function transition_end() {
   var on0, on1, that = this, id33 = that._id, size4 = that.size();
   return new Promise(function(resolve2, reject3) {
-    var cancel = { value: reject3 }, end2 = { value: function() {
+    var cancel2 = { value: reject3 }, end2 = { value: function() {
       if (--size4 === 0) resolve2();
     } };
     that.each(function() {
       var schedule2 = set2(this, id33), on3 = schedule2.on;
       if (on3 !== on0) {
         on1 = (on0 = on3).copy();
-        on1._.cancel.push(cancel);
-        on1._.interrupt.push(cancel);
+        on1._.cancel.push(cancel2);
+        on1._.interrupt.push(cancel2);
         on1._.end.push(end2);
       }
       schedule2.on = on1;
@@ -129738,18 +129738,18 @@ function YAMLException$1(reason, mark) {
 }
 function getLine(buffer, lineStart, lineEnd, position5, maxLineLength) {
   var head2 = "";
-  var tail = "";
+  var tail2 = "";
   var maxHalfLength = Math.floor(maxLineLength / 2) - 1;
   if (position5 - lineStart > maxHalfLength) {
     head2 = " ... ";
     lineStart = position5 - maxHalfLength + head2.length;
   }
   if (lineEnd - position5 > maxHalfLength) {
-    tail = " ...";
-    lineEnd = position5 + maxHalfLength - tail.length;
+    tail2 = " ...";
+    lineEnd = position5 + maxHalfLength - tail2.length;
   }
   return {
-    str: head2 + buffer.slice(lineStart, lineEnd).replace(/\t/g, "→") + tail,
+    str: head2 + buffer.slice(lineStart, lineEnd).replace(/\t/g, "→") + tail2,
     pos: position5 - lineStart + head2.length
     // relative position
   };
@@ -130134,7 +130134,7 @@ function constructYamlBinary(data5) {
   return new Uint8Array(result);
 }
 function representYamlBinary(object4) {
-  var result = "", bits = 0, idx, tail, max10 = object4.length, map23 = BASE64_MAP;
+  var result = "", bits = 0, idx, tail2, max10 = object4.length, map23 = BASE64_MAP;
   for (idx = 0; idx < max10; idx++) {
     if (idx % 3 === 0 && idx) {
       result += map23[bits >> 18 & 63];
@@ -130144,18 +130144,18 @@ function representYamlBinary(object4) {
     }
     bits = (bits << 8) + object4[idx];
   }
-  tail = max10 % 3;
-  if (tail === 0) {
+  tail2 = max10 % 3;
+  if (tail2 === 0) {
     result += map23[bits >> 18 & 63];
     result += map23[bits >> 12 & 63];
     result += map23[bits >> 6 & 63];
     result += map23[bits & 63];
-  } else if (tail === 2) {
+  } else if (tail2 === 2) {
     result += map23[bits >> 10 & 63];
     result += map23[bits >> 4 & 63];
     result += map23[bits << 2 & 63];
     result += map23[64];
-  } else if (tail === 1) {
+  } else if (tail2 === 1) {
     result += map23[bits >> 2 & 63];
     result += map23[bits << 4 & 63];
     result += map23[64];
@@ -144318,7 +144318,7 @@ var init_chunk_ENJZ2VHE = __esm({
       const { handDrawnSeed } = getConfig2();
       let points = edge.points;
       let pointsHasChanged = false;
-      const tail = startNode;
+      const tail2 = startNode;
       var head2 = endNode;
       const edgeClassStyles = [];
       for (const key in edge.cssCompiledStyles) {
@@ -144327,10 +144327,10 @@ var init_chunk_ENJZ2VHE = __esm({
         }
         edgeClassStyles.push(edge.cssCompiledStyles[key]);
       }
-      log.debug("UIO intersect check", edge.points, head2.x, tail.x);
-      if (head2.intersect && tail.intersect && !skipIntersect) {
+      log.debug("UIO intersect check", edge.points, head2.x, tail2.x);
+      if (head2.intersect && tail2.intersect && !skipIntersect) {
         points = points.slice(1, edge.points.length - 1);
-        points.unshift(tail.intersect(points[0]));
+        points.unshift(tail2.intersect(points[0]));
         log.debug(
           "Last point UIO",
           edge.start,
@@ -144860,13 +144860,13 @@ var init_toInteger = __esm({
 });
 
 // node_modules/lodash-es/_WeakMap.js
-var WeakMap, WeakMap_default;
+var WeakMap2, WeakMap_default;
 var init_WeakMap = __esm({
   "node_modules/lodash-es/_WeakMap.js"() {
     init_getNative();
     init_root();
-    WeakMap = getNative_default(root_default, "WeakMap");
-    WeakMap_default = WeakMap;
+    WeakMap2 = getNative_default(root_default, "WeakMap");
+    WeakMap_default = WeakMap2;
   }
 });
 
@@ -151721,7 +151721,7 @@ function requireDebounce() {
       lastArgs = lastThis = void 0;
       return result;
     }
-    function cancel() {
+    function cancel2() {
       if (timerId !== void 0) {
         clearTimeout(timerId);
       }
@@ -151751,7 +151751,7 @@ function requireDebounce() {
       }
       return result;
     }
-    debounced.cancel = cancel;
+    debounced.cancel = cancel2;
     debounced.flush = flush;
     return debounced;
   }
@@ -198867,7 +198867,7 @@ function validateLookahead(options3) {
     tokenTypes: options3.tokenTypes,
     grammarName: options3.grammarName
   });
-  return map_default2(lookaheadValidationErrorMessages, (errorMessage) => Object.assign({ type: ParserDefinitionErrorType.CUSTOM_LOOKAHEAD_VALIDATION }, errorMessage));
+  return map_default2(lookaheadValidationErrorMessages, (errorMessage2) => Object.assign({ type: ParserDefinitionErrorType.CUSTOM_LOOKAHEAD_VALIDATION }, errorMessage2));
 }
 function validateGrammar(topLevels, tokenTypes2, errMsgProvider, grammarName) {
   const duplicateErrors = flatMap_default(topLevels, (currTopLevel) => validateDuplicateProductions(currTopLevel, errMsgProvider));
@@ -200529,8 +200529,8 @@ function ruleRef(atn, currentRule, nonTerminal) {
   const right3 = newState(atn, currentRule, nonTerminal, {
     type: ATN_BASIC
   });
-  const call = new RuleTransition(start3, rule, right3);
-  addTransition(left3, call);
+  const call2 = new RuleTransition(start3, rule, right3);
+  addTransition(left3, call2);
   return {
     left: left3,
     right: right3
@@ -202261,7 +202261,7 @@ function isTreemap(item) {
 function isWardley(item) {
   return reflection2.isInstance(item, Wardley.$type);
 }
-var __create2, __defProp3, __getOwnPropDesc2, __getOwnPropNames2, __getProtoOf2, __hasOwnProp2, __name2, __esm2, __commonJS2, __export3, __copyProps2, __reExport, __toESM2, __toCommonJS2, main_exports, DocumentUri, URI, integer4, uinteger, Position, Range, Location, LocationLink, Color3, ColorInformation, ColorPresentation, FoldingRangeKind, FoldingRange, DiagnosticRelatedInformation, DiagnosticSeverity, DiagnosticTag, CodeDescription, Diagnostic, Command, TextEdit, ChangeAnnotation, ChangeAnnotationIdentifier, AnnotatedTextEdit, TextDocumentEdit, CreateFile, RenameFile, DeleteFile, WorkspaceEdit, TextEditChangeImpl, ChangeAnnotations, WorkspaceChange, TextDocumentIdentifier, VersionedTextDocumentIdentifier, OptionalVersionedTextDocumentIdentifier, TextDocumentItem, MarkupKind, MarkupContent, CompletionItemKind, InsertTextFormat, CompletionItemTag, InsertReplaceEdit, InsertTextMode, CompletionItemLabelDetails, CompletionItem, CompletionList, MarkedString, Hover, ParameterInformation, SignatureInformation, DocumentHighlightKind, DocumentHighlight, SymbolKind, SymbolTag, SymbolInformation, WorkspaceSymbol, DocumentSymbol, CodeActionKind, CodeActionTriggerKind, CodeActionContext, CodeAction, CodeLens, FormattingOptions, DocumentLink, SelectionRange, SemanticTokenTypes, SemanticTokenModifiers, SemanticTokens, InlineValueText, InlineValueVariableLookup, InlineValueEvaluatableExpression, InlineValueContext, InlayHintKind, InlayHintLabelPart, InlayHint, StringValue, InlineCompletionItem, InlineCompletionList, InlineCompletionTriggerKind, SelectedCompletionInfo, InlineCompletionContext, WorkspaceFolder, EOL2, TextDocument, FullTextDocument, Is, init_main, require_ral, require_is, require_events, require_cancellation, require_messages, require_linkedMap, require_disposable, require_sharedArrayCancellation, require_semaphore, require_messageReader, require_messageWriter, require_messageBuffer, require_connection, require_api, require_ril, require_main, require_browser, require_messages2, require_is2, require_protocol_implementation, require_protocol_typeDefinition, require_protocol_workspaceFolder, require_protocol_configuration, require_protocol_colorProvider, require_protocol_foldingRange, require_protocol_declaration, require_protocol_selectionRange, require_protocol_progress, require_protocol_callHierarchy, require_protocol_semanticTokens, require_protocol_showDocument, require_protocol_linkedEditingRange, require_protocol_fileOperations, require_protocol_moniker, require_protocol_typeHierarchy, require_protocol_inlineValue, require_protocol_inlayHint, require_protocol_diagnostic, require_protocol_notebook, require_protocol_inlineCompletion, require_protocol, require_connection2, require_api2, require_main2, lib_exports, cst_utils_exports, AbstractAstReflection, StreamImpl, EMPTY_STREAM, DONE_RESULT, TreeStreamImpl, Reduction, ast_utils_exports, ast_exports, LangiumGrammarTerminals, AbstractElement, AbstractParserRule, AbstractRule, AbstractType, Action, Alternatives, ArrayLiteral, ArrayType, Assignment, BooleanLiteral, CharacterRange, Condition, Conjunction, CrossReference, Disjunction, EndOfFile, Grammar, GrammarImport, Group, InferredType, InfixRule, InfixRuleOperatorList, InfixRuleOperators, Interface, Keyword2, NamedArgument, NegatedToken, Negation, NumberLiteral, Parameter, ParameterReference, ParserRule, ReferenceType, RegexToken, ReturnType, RuleCall, SimpleType, StringLiteral, TerminalAlternatives, TerminalElement, TerminalGroup, TerminalRule, TerminalRuleCall, Type3, TypeAttribute, TypeDefinition, UnionType, UnorderedGroup, UntilToken, ValueLiteral, Wildcard, LangiumGrammarAstReflection, reflection, RangeComparison, DefaultNameRegexp, grammar_utils_exports, ErrorWithLocation, regexp_utils_exports, digitsCharCodes, wordCharCodes, whitespaceCodes, hexDigitPattern, decimalPattern, decimalPatternNoZero, RegExpParser, BaseRegExpVisitor, NEWLINE_REGEXP, regexpParser, TerminalRegExpVisitor, visitor, whitespaceCharacters, WILDCARD, freeGlobal2, freeGlobal_default2, freeSelf2, root3, root_default2, Symbol22, Symbol_default2, objectProto20, hasOwnProperty21, nativeObjectToString3, symToStringTag3, getRawTag_default2, objectProto22, nativeObjectToString22, objectToString_default2, nullTag2, undefinedTag2, symToStringTag22, baseGetTag_default2, isObjectLike_default2, symbolTag5, isSymbol_default2, arrayMap_default2, isArray2, isArray_default2, INFINITY6, symbolProto4, symbolToString3, baseToString_default2, reWhitespace2, trimmedEndIndex_default2, reTrimStart2, baseTrim_default2, isObject_default2, NAN2, reIsBadHex2, reIsBinary2, reIsOctal2, freeParseInt2, toNumber_default2, INFINITY22, MAX_INTEGER2, toFinite_default2, toInteger_default2, identity_default2, asyncTag2, funcTag4, genTag3, proxyTag2, isFunction_default2, coreJsData2, coreJsData_default2, maskSrcKey2, isMasked_default2, funcProto4, funcToString4, toSource_default2, reRegExpChar2, reIsHostCtor2, funcProto22, objectProto32, funcToString22, hasOwnProperty22, reIsNative2, baseIsNative_default2, getValue_default2, getNative_default2, WeakMap2, WeakMap_default2, objectCreate2, baseCreate2, baseCreate_default2, apply_default2, noop_default2, copyArray_default2, HOT_COUNT2, HOT_SPAN2, nativeNow2, shortOut_default2, constant_default2, defineProperty2, defineProperty_default2, baseSetToString2, baseSetToString_default2, setToString2, setToString_default2, arrayEach_default2, baseFindIndex_default2, baseIsNaN_default2, strictIndexOf_default2, baseIndexOf_default2, arrayIncludes_default2, MAX_SAFE_INTEGER3, reIsUint2, isIndex_default2, baseAssignValue_default2, eq_default2, objectProto42, hasOwnProperty32, assignValue_default2, copyObject_default2, nativeMax4, overRest_default2, baseRest_default2, MAX_SAFE_INTEGER22, isLength_default2, isArrayLike_default2, isIterateeCall_default2, createAssigner_default2, objectProto52, isPrototype_default2, baseTimes_default2, argsTag5, baseIsArguments_default2, objectProto62, hasOwnProperty42, propertyIsEnumerable3, isArguments2, isArguments_default2, stubFalse_default2, freeExports4, freeModule4, moduleExports4, Buffer22, nativeIsBuffer2, isBuffer2, isBuffer_default2, argsTag22, arrayTag4, boolTag5, dateTag5, errorTag4, funcTag22, mapTag9, numberTag5, objectTag6, regexpTag5, setTag9, stringTag6, weakMapTag4, arrayBufferTag5, dataViewTag6, float32Tag4, float64Tag4, int8Tag4, int16Tag4, int32Tag4, uint8Tag4, uint8ClampedTag4, uint16Tag4, uint32Tag4, typedArrayTags2, baseIsTypedArray_default2, baseUnary_default2, freeExports22, freeModule22, moduleExports22, freeProcess2, nodeUtil2, nodeUtil_default2, nodeIsTypedArray2, isTypedArray2, isTypedArray_default2, objectProto72, hasOwnProperty52, arrayLikeKeys_default2, overArg_default2, nativeKeys2, nativeKeys_default2, objectProto82, hasOwnProperty62, baseKeys_default2, keys_default2, objectProto92, hasOwnProperty72, assign6, assign_default, nativeKeysIn_default2, objectProto102, hasOwnProperty82, baseKeysIn_default2, keysIn_default2, reIsDeepProp2, reIsPlainProp2, isKey_default2, nativeCreate2, nativeCreate_default2, hashClear_default2, hashDelete_default2, HASH_UNDEFINED4, objectProto112, hasOwnProperty92, hashGet_default2, objectProto122, hasOwnProperty102, hashHas_default2, HASH_UNDEFINED22, hashSet_default2, Hash_default2, listCacheClear_default2, assocIndexOf_default2, arrayProto2, splice2, listCacheDelete_default2, listCacheGet_default2, listCacheHas_default2, listCacheSet_default2, ListCache_default2, Map22, Map_default2, mapCacheClear_default2, isKeyable_default2, getMapData_default2, mapCacheDelete_default2, mapCacheGet_default2, mapCacheHas_default2, mapCacheSet_default2, MapCache_default2, FUNC_ERROR_TEXT2, memoize_default2, MAX_MEMOIZE_SIZE2, memoizeCapped_default2, rePropName2, reEscapeChar2, stringToPath2, stringToPath_default2, toString_default2, castPath_default2, INFINITY32, toKey_default2, baseGet_default2, get_default2, arrayPush_default2, spreadableSymbol2, isFlattenable_default2, baseFlatten_default2, flatten_default2, getPrototype2, getPrototype_default2, baseSlice_default, arrayReduce_default2, stackClear_default2, stackDelete_default2, stackGet_default2, stackHas_default2, LARGE_ARRAY_SIZE3, stackSet_default2, Stack_default2, baseAssign_default2, baseAssignIn_default2, freeExports32, freeModule32, moduleExports32, Buffer32, allocUnsafe2, cloneBuffer_default2, arrayFilter_default2, stubArray_default2, objectProto132, propertyIsEnumerable22, nativeGetSymbols3, getSymbols2, getSymbols_default2, copySymbols_default2, nativeGetSymbols22, getSymbolsIn2, getSymbolsIn_default2, copySymbolsIn_default2, baseGetAllKeys_default2, getAllKeys_default2, getAllKeysIn_default2, DataView3, DataView_default2, Promise22, Promise_default2, Set22, Set_default2, mapTag22, objectTag22, promiseTag2, setTag22, weakMapTag22, dataViewTag22, dataViewCtorString2, mapCtorString2, promiseCtorString2, setCtorString2, weakMapCtorString2, getTag2, getTag_default2, objectProto142, hasOwnProperty112, initCloneArray_default2, Uint8Array22, Uint8Array_default2, cloneArrayBuffer_default2, cloneDataView_default2, reFlags2, cloneRegExp_default2, symbolProto22, symbolValueOf3, cloneSymbol_default2, cloneTypedArray_default2, boolTag22, dateTag22, mapTag32, numberTag22, regexpTag22, setTag32, stringTag22, symbolTag22, arrayBufferTag22, dataViewTag32, float32Tag22, float64Tag22, int8Tag22, int16Tag22, int32Tag22, uint8Tag22, uint8ClampedTag22, uint16Tag22, uint32Tag22, initCloneByTag_default2, initCloneObject_default2, mapTag42, baseIsMap_default2, nodeIsMap2, isMap2, isMap_default2, setTag42, baseIsSet_default2, nodeIsSet2, isSet2, isSet_default2, CLONE_DEEP_FLAG3, CLONE_FLAT_FLAG2, CLONE_SYMBOLS_FLAG4, argsTag32, arrayTag22, boolTag32, dateTag32, errorTag22, funcTag32, genTag22, mapTag52, numberTag32, objectTag32, regexpTag32, setTag52, stringTag32, symbolTag32, weakMapTag32, arrayBufferTag32, dataViewTag42, float32Tag32, float64Tag32, int8Tag32, int16Tag32, int32Tag32, uint8Tag32, uint8ClampedTag32, uint16Tag32, uint32Tag32, cloneableTags2, baseClone_default2, CLONE_SYMBOLS_FLAG22, clone_default2, compact_default, HASH_UNDEFINED32, setCacheAdd_default2, setCacheHas_default2, SetCache_default2, arraySome_default2, cacheHas_default2, COMPARE_PARTIAL_FLAG7, COMPARE_UNORDERED_FLAG5, equalArrays_default2, mapToArray_default2, setToArray_default2, COMPARE_PARTIAL_FLAG22, COMPARE_UNORDERED_FLAG22, boolTag42, dateTag42, errorTag32, mapTag62, numberTag42, regexpTag42, setTag62, stringTag42, symbolTag42, arrayBufferTag42, dataViewTag52, symbolProto32, symbolValueOf22, equalByTag_default2, COMPARE_PARTIAL_FLAG32, objectProto152, hasOwnProperty122, equalObjects_default2, COMPARE_PARTIAL_FLAG42, argsTag42, arrayTag32, objectTag42, objectProto162, hasOwnProperty132, baseIsEqualDeep_default2, baseIsEqual_default2, COMPARE_PARTIAL_FLAG52, COMPARE_UNORDERED_FLAG32, baseIsMatch_default2, isStrictComparable_default2, getMatchData_default2, matchesStrictComparable_default2, baseMatches_default2, baseHasIn_default2, hasPath_default2, hasIn_default2, COMPARE_PARTIAL_FLAG62, COMPARE_UNORDERED_FLAG42, baseMatchesProperty_default2, baseProperty_default2, basePropertyDeep_default2, property_default2, baseIteratee_default2, arrayAggregator_default, createBaseFor_default2, baseFor2, baseFor_default2, baseForOwn_default2, createBaseEach_default2, baseEach2, baseEach_default2, baseAggregator_default, createAggregator_default, objectProto172, hasOwnProperty142, defaults4, defaults_default2, isArrayLikeObject_default2, arrayIncludesWith_default2, LARGE_ARRAY_SIZE22, baseDifference_default, difference, difference_default, last_default2, drop_default, dropRight_default, castFunction_default2, forEach_default2, arrayEvery_default, baseEvery_default, every_default, baseFilter_default2, filter_default2, createFind_default2, nativeMax22, findIndex_default2, find4, find_default2, head_default, baseMap_default2, map_default2, flatMap_default, objectProto182, hasOwnProperty152, groupBy, groupBy_default, objectProto192, hasOwnProperty162, baseHas_default2, has_default2, stringTag52, isString_default2, baseValues_default2, values_default2, nativeMax32, includes_default, nativeMax42, indexOf_default, mapTag72, setTag72, objectProto202, hasOwnProperty172, isEmpty_default2, regexpTag52, baseIsRegExp_default, nodeIsRegExp, isRegExp, isRegExp_default, isUndefined_default2, FUNC_ERROR_TEXT22, negate_default, baseSet_default2, basePickBy_default2, pickBy_default, baseReduce_default2, reduce_default2, reject_default, baseSome_default, some_default, INFINITY42, createSet2, createSet_default2, LARGE_ARRAY_SIZE32, baseUniq_default2, uniq_default, AbstractProduction, NonTerminal, Rule, Alternative, Option2, RepetitionMandatory, RepetitionMandatoryWithSeparator, Repetition, RepetitionWithSeparator, Alternation, Terminal, GAstVisitor, RestWalker, IN, ResyncFollowsWalker, regExpAstCache, regExpParser, complementErrorMessage, failedOptimizationPrefixMsg, CharCodeFinder, PATTERN, DEFAULT_MODE, MODES, end_of_input, start_of_input, LineTerminatorOptimizedTester, minOptimizationVal, charCodeToOptimizedIdxMap, tokenShortNameIdx, tokenIdxToClass, defaultLexerErrorProvider, LexerDefinitionErrorType, DEFAULT_LEXER_CONFIG, Lexer3, PARENT, CATEGORIES, LABEL, GROUP, PUSH_MODE, POP_MODE, LONGER_ALT, LINE_BREAKS, START_CHARS_HINT, EOF4, defaultParserErrorProvider, defaultGrammarResolverErrorProvider, defaultGrammarValidatorErrorProvider, GastRefResolverVisitor, AbstractNextPossibleTokensWalker, NextAfterTokenWalker, AbstractNextTerminalAfterProductionWalker, NextTerminalAfterManyWalker, NextTerminalAfterManySepWalker, NextTerminalAfterAtLeastOneWalker, NextTerminalAfterAtLeastOneSepWalker, PROD_TYPE, RestDefinitionFinderWalker, InsideDefinitionFinderVisitor, OccurrenceValidationCollector, OrCollector, RepetitionCollector, MISMATCHED_TOKEN_EXCEPTION, NO_VIABLE_ALT_EXCEPTION, EARLY_EXIT_EXCEPTION, NOT_ALL_INPUT_PARSED_EXCEPTION, RECOGNITION_EXCEPTION_NAMES, RecognitionException, MismatchedTokenException, NoViableAltException, NotAllInputParsedException, EarlyExitException, EOF_FOLLOW_KEY, IN_RULE_RECOVERY_EXCEPTION, InRuleRecoveryException, Recoverable, BITS_FOR_METHOD_TYPE, BITS_FOR_OCCURRENCE_IDX, BITS_FOR_ALT_IDX, OR_IDX, OPTION_IDX, MANY_IDX, AT_LEAST_ONE_IDX, MANY_SEP_IDX, AT_LEAST_ONE_SEP_IDX, BITS_START_FOR_ALT_IDX, LLkLookaheadStrategy, LooksAhead, DslMethodsCollectorVisitor, collectorVisitor, NAME, CstVisitorDefinitionError, TreeBuilder, LexerAdapter, RecognizerApi, RecognizerEngine, ErrorHandler, ContentAssist, RECORDING_NULL_OBJECT, HANDLE_SEPARATOR, MAX_METHOD_IDX, RFT, RECORDING_PHASE_TOKEN, RECORDING_PHASE_CSTNODE, GastRecorder, PerformanceTracer, END_OF_FILE, DEFAULT_PARSER_CONFIG, DEFAULT_RULE_CONFIG, ParserDefinitionErrorType, Parser2, EmbeddedActionsParser, arrayMap_default22, listCacheClear_default22, eq_default22, assocIndexOf_default22, arrayProto22, splice22, listCacheDelete_default22, listCacheGet_default22, listCacheHas_default22, listCacheSet_default22, ListCache_default22, stackClear_default22, stackDelete_default22, stackGet_default22, stackHas_default22, freeGlobal22, freeGlobal_default22, freeSelf22, root22, root_default22, Symbol3, Symbol_default22, objectProto21, hasOwnProperty182, nativeObjectToString32, symToStringTag32, getRawTag_default22, objectProto222, nativeObjectToString4, objectToString_default22, nullTag22, undefinedTag22, symToStringTag4, baseGetTag_default22, isObject_default22, asyncTag22, funcTag42, genTag32, proxyTag22, isFunction_default22, coreJsData22, coreJsData_default22, maskSrcKey22, isMasked_default22, funcProto32, funcToString32, toSource_default22, reRegExpChar22, reIsHostCtor22, funcProto42, objectProto23, funcToString42, hasOwnProperty192, reIsNative22, baseIsNative_default22, getValue_default22, getNative_default22, Map3, Map_default22, nativeCreate22, nativeCreate_default22, hashClear_default22, hashDelete_default22, HASH_UNDEFINED42, objectProto24, hasOwnProperty202, hashGet_default22, objectProto25, hasOwnProperty212, hashHas_default22, HASH_UNDEFINED5, hashSet_default22, Hash_default22, mapCacheClear_default22, isKeyable_default22, getMapData_default22, mapCacheDelete_default22, mapCacheGet_default22, mapCacheHas_default22, mapCacheSet_default22, MapCache_default22, LARGE_ARRAY_SIZE4, stackSet_default22, Stack_default22, HASH_UNDEFINED6, setCacheAdd_default22, setCacheHas_default22, SetCache_default22, arraySome_default22, cacheHas_default22, COMPARE_PARTIAL_FLAG72, COMPARE_UNORDERED_FLAG52, equalArrays_default22, Uint8Array3, Uint8Array_default22, mapToArray_default22, setToArray_default22, COMPARE_PARTIAL_FLAG8, COMPARE_UNORDERED_FLAG6, boolTag52, dateTag52, errorTag42, mapTag82, numberTag52, regexpTag6, setTag82, stringTag62, symbolTag52, arrayBufferTag52, dataViewTag62, symbolProto42, symbolValueOf32, equalByTag_default22, arrayPush_default22, isArray22, isArray_default22, baseGetAllKeys_default22, arrayFilter_default22, stubArray_default22, objectProto26, propertyIsEnumerable32, nativeGetSymbols32, getSymbols22, getSymbols_default22, baseTimes_default22, isObjectLike_default22, argsTag52, baseIsArguments_default22, objectProto27, hasOwnProperty222, propertyIsEnumerable4, isArguments22, isArguments_default22, stubFalse_default22, freeExports42, freeModule42, moduleExports42, Buffer4, nativeIsBuffer22, isBuffer22, isBuffer_default22, MAX_SAFE_INTEGER32, reIsUint22, isIndex_default22, MAX_SAFE_INTEGER4, isLength_default22, argsTag6, arrayTag42, boolTag6, dateTag6, errorTag5, funcTag5, mapTag92, numberTag6, objectTag52, regexpTag7, setTag92, stringTag7, weakMapTag42, arrayBufferTag6, dataViewTag7, float32Tag42, float64Tag42, int8Tag42, int16Tag42, int32Tag42, uint8Tag42, uint8ClampedTag42, uint16Tag42, uint32Tag42, typedArrayTags22, baseIsTypedArray_default22, baseUnary_default22, freeExports5, freeModule5, moduleExports5, freeProcess22, nodeUtil22, nodeUtil_default22, nodeIsTypedArray22, isTypedArray22, isTypedArray_default22, objectProto28, hasOwnProperty23, arrayLikeKeys_default22, objectProto29, isPrototype_default22, overArg_default22, nativeKeys22, nativeKeys_default22, objectProto30, hasOwnProperty24, baseKeys_default22, isArrayLike_default22, keys_default22, getAllKeys_default22, COMPARE_PARTIAL_FLAG9, objectProto31, hasOwnProperty25, equalObjects_default22, DataView22, DataView_default22, Promise3, Promise_default22, Set32, Set_default22, WeakMap22, WeakMap_default22, mapTag10, objectTag62, promiseTag22, setTag10, weakMapTag5, dataViewTag8, dataViewCtorString22, mapCtorString22, promiseCtorString22, setCtorString22, weakMapCtorString22, getTag22, getTag_default22, COMPARE_PARTIAL_FLAG10, argsTag7, arrayTag5, objectTag7, objectProto322, hasOwnProperty26, baseIsEqualDeep_default22, baseIsEqual_default22, COMPARE_PARTIAL_FLAG11, COMPARE_UNORDERED_FLAG7, baseIsMatch_default22, isStrictComparable_default22, getMatchData_default22, matchesStrictComparable_default22, baseMatches_default22, symbolTag6, isSymbol_default22, reIsDeepProp22, reIsPlainProp22, isKey_default22, FUNC_ERROR_TEXT3, memoize_default22, MAX_MEMOIZE_SIZE22, memoizeCapped_default22, rePropName22, reEscapeChar22, stringToPath22, stringToPath_default22, INFINITY52, symbolProto5, symbolToString22, baseToString_default22, toString_default22, castPath_default22, INFINITY62, toKey_default22, baseGet_default22, get_default22, baseHasIn_default22, hasPath_default22, hasIn_default22, COMPARE_PARTIAL_FLAG12, COMPARE_UNORDERED_FLAG8, baseMatchesProperty_default22, identity_default22, baseProperty_default22, basePropertyDeep_default22, property_default22, baseIteratee_default22, createBaseFor_default22, baseFor22, baseFor_default22, baseForOwn_default22, createBaseEach_default22, baseEach22, baseEach_default22, baseMap_default22, map_default22, baseFilter_default22, filter_default22, ATN_BASIC, ATN_RULE_START, ATN_PLUS_BLOCK_START, ATN_STAR_BLOCK_START, ATN_RULE_STOP, ATN_BLOCK_END, ATN_STAR_LOOP_BACK, ATN_STAR_LOOP_ENTRY, ATN_PLUS_LOOP_BACK, ATN_LOOP_END, AbstractTransition, AtomTransition, EpsilonTransition, RuleTransition, DFA_ERROR, ATNConfigSet, baseExtremum_default2, baseLt_default2, min_default2, spreadableSymbol22, isFlattenable_default22, baseFlatten_default22, flatMap_default2, baseFindIndex_default22, baseIsNaN_default22, strictIndexOf_default22, baseIndexOf_default22, arrayIncludes_default22, arrayIncludesWith_default22, noop_default22, INFINITY7, createSet22, createSet_default22, LARGE_ARRAY_SIZE5, baseUniq_default22, uniqBy_default, flatten_default22, arrayEach_default22, castFunction_default22, forEach_default22, mapTag11, setTag11, objectProto33, hasOwnProperty27, isEmpty_default22, arrayReduce_default22, baseReduce_default22, reduce_default22, PredicateSet, EMPTY_PREDICATES, LLStarLookaheadStrategy, CstNodeBuilder, AbstractCstNode, LeafCstNodeImpl, CompositeCstNodeImpl, CstNodeContainer, RootCstNodeImpl, DatatypeSymbol, ruleSuffix, withRuleSuffix, AbstractLangiumParser, LangiumParser, AbstractParserErrorMessageProvider, LangiumParserErrorMessageProvider, LangiumCompletionParser, defaultConfig3, ChevrotainWrapper, ProfilerWrapper, DefaultTokenBuilder, DefaultValueConverter, ValueConverter, cancellation_exports, lastTick, globalInterruptionPeriod, OperationCancelled, Deferred, FullTextDocument2, TextDocument2, LIB, URI2, Utils2, UriUtils, UriTrie, DocumentState, DefaultLangiumDocumentFactory, DefaultLangiumDocuments, RefResolving, DefaultLinker, DefaultNameProvider, DefaultReferences, MultiMap, BiMap, DefaultScopeComputation, StreamScope, MapScope, MultiMapScope, EMPTY_SCOPE, DisposableCache, SimpleCache, ContextCache, DocumentCache, WorkspaceCache, DefaultScopeProvider, DefaultJsonSerializer, DefaultServiceRegistry, ValidationCategory, ValidationRegistry, VALIDATE_EACH_NODE, DefaultDocumentValidator, DocumentValidator, DefaultAstNodeDescriptionProvider, DefaultReferenceDescriptionProvider, DefaultAstNodeLocator, event_exports, DefaultConfigurationProvider, import_vscode_languageserver_protocol, Disposable, DefaultDocumentBuilder, DefaultIndexManager, DefaultWorkspaceManager, DefaultLexerErrorMessageProvider, DEFAULT_TOKENIZE_OPTIONS, DefaultLexer, tagRegex, inlineTagRegex, nonWhitespaceRegex, whitespaceEndRegex, JSDocCommentImpl, JSDocTagImpl, JSDocTextImpl, JSDocLineImpl, JSDocDocumentationProvider, DefaultCommentProvider, DefaultAsyncParser, AbstractThreadedAsyncParser, ParserWorker, DefaultWorkspaceLock, DefaultHydrator, Module, isProxy, __requested__, indentationBuilderDefaultOptions, LexingMode, IndentationAwareTokenBuilder, IndentationAwareLexer, utils_exports, EmptyFileSystemProvider, EmptyFileSystem, minimalGrammarModule, minimalSharedGrammarModule, DefaultLangiumProfiler, ProfilingTask, ArchitectureGrammar, CynefinGrammar, EventModeling, GitGraphGrammar, InfoGrammar, PacketGrammar, PieGrammar, RadarGrammar, RailroadAbnfGrammar, RailroadEbnfGrammar, RailroadGrammar, RailroadPegGrammar, TreemapGrammar, TreeViewGrammar, WardleyGrammar, MermaidTerminals, AbnfAlternation, AbnfConcatenation, AbnfElement, AbnfGroup, AbnfNumVal, AbnfOptionalGroup, AbnfPrimary, AbnfRule, AbnfRuleName, AbnfStringLiteral, Accelerator, Alignment, Anchor2, Annotation, Annotations, Architecture, Axis, Branch, Checkout, CherryPicking, ClassDefStatement, Commit, Common, Component, Curve, Cynefin, Deaccelerator, Decorator, Direction, DomainBlock, DomainItem, EbnfChoice, EbnfExceptionPostfix, EbnfGroup, EbnfNonTerminal, EbnfOneOrMorePostfix, EbnfOptional, EbnfOptionalPostfix, EbnfPostfix, EbnfPrimary, EbnfRepetition, EbnfRule, EbnfSequence, EbnfSpecial, EbnfTerm, EbnfTerminal, EbnfZeroOrMorePostfix, Edge, EmDataEntity, EmFrame, EmGwt, EmGwtStatement, EmModelEntity, EmNoteEntity, EmResetFrame, EmTimeFrame, Entry, EventModel, Evolution, EvolutionStage, Evolve, GitGraph, Group2, Info, Item, Junction, Label, Leaf, Link, Merge, Note, Option22, Packet, PacketBlock, PegAny, PegGroup, PegIdentifier, PegLiteral, PegOrderedChoice, PegPrefix, PegPrimary, PegRule, PegSequence, PegSuffix, Pie, PieSection, Pipeline, PipelineComponent, Radar, Railroad, RailroadAbnf, RailroadChoiceExpr, RailroadEbnf, RailroadExpression, RailroadNonTerminalExpr, RailroadOneOrMoreExpr, RailroadOptionalExpr, RailroadPeg, RailroadRule, RailroadSequenceExpr, RailroadSpecialExpr, RailroadTerminalExpr, RailroadZeroOrMoreExpr, Section, Service, Size, Statement, Transition2, Treemap, TreemapRow, TreeNode2, TreeView, Wardley, MermaidAstReflection, reflection2, loadedArchitectureGrammarGrammar, ArchitectureGrammarGrammar, loadedCynefinGrammarGrammar, CynefinGrammarGrammar, loadedEventModelingGrammar, EventModelingGrammar, loadedGitGraphGrammarGrammar, GitGraphGrammarGrammar, loadedInfoGrammarGrammar, InfoGrammarGrammar, loadedPacketGrammarGrammar, PacketGrammarGrammar, loadedPieGrammarGrammar, PieGrammarGrammar, loadedRadarGrammarGrammar, RadarGrammarGrammar, loadedRailroadAbnfGrammarGrammar, RailroadAbnfGrammarGrammar, loadedRailroadEbnfGrammarGrammar, RailroadEbnfGrammarGrammar, loadedRailroadGrammarGrammar, RailroadGrammarGrammar, loadedRailroadPegGrammarGrammar, RailroadPegGrammarGrammar, loadedTreemapGrammarGrammar, TreemapGrammarGrammar, loadedTreeViewGrammarGrammar, TreeViewGrammarGrammar, loadedWardleyGrammarGrammar, WardleyGrammarGrammar, ArchitectureGrammarLanguageMetaData, CynefinGrammarLanguageMetaData, EventModelingLanguageMetaData, GitGraphGrammarLanguageMetaData, InfoGrammarLanguageMetaData, PacketGrammarLanguageMetaData, PieGrammarLanguageMetaData, RadarGrammarLanguageMetaData, RailroadAbnfGrammarLanguageMetaData, RailroadEbnfGrammarLanguageMetaData, RailroadGrammarLanguageMetaData, RailroadPegGrammarLanguageMetaData, TreemapGrammarLanguageMetaData, TreeViewGrammarLanguageMetaData, WardleyGrammarLanguageMetaData, MermaidGeneratedSharedModule, ArchitectureGrammarGeneratedModule, CynefinGrammarGeneratedModule, EventModelingGeneratedModule, GitGraphGrammarGeneratedModule, InfoGrammarGeneratedModule, PacketGrammarGeneratedModule, PieGrammarGeneratedModule, RadarGrammarGeneratedModule, RailroadAbnfGrammarGeneratedModule, RailroadEbnfGrammarGeneratedModule, RailroadGrammarGeneratedModule, RailroadPegGrammarGeneratedModule, TreemapGrammarGeneratedModule, TreeViewGrammarGeneratedModule, WardleyGrammarGeneratedModule, accessibilityDescrRegex, accessibilityTitleRegex, titleRegex, rulesRegexes, AbstractMermaidValueConverter, CommonValueConverter, AbstractMermaidTokenBuilder, CommonTokenBuilder;
+var __create2, __defProp3, __getOwnPropDesc2, __getOwnPropNames2, __getProtoOf2, __hasOwnProp2, __name2, __esm2, __commonJS2, __export3, __copyProps2, __reExport, __toESM2, __toCommonJS2, main_exports, DocumentUri, URI, integer4, uinteger, Position, Range, Location, LocationLink, Color3, ColorInformation, ColorPresentation, FoldingRangeKind, FoldingRange, DiagnosticRelatedInformation, DiagnosticSeverity, DiagnosticTag, CodeDescription, Diagnostic, Command, TextEdit, ChangeAnnotation, ChangeAnnotationIdentifier, AnnotatedTextEdit, TextDocumentEdit, CreateFile, RenameFile, DeleteFile, WorkspaceEdit, TextEditChangeImpl, ChangeAnnotations, WorkspaceChange, TextDocumentIdentifier, VersionedTextDocumentIdentifier, OptionalVersionedTextDocumentIdentifier, TextDocumentItem, MarkupKind, MarkupContent, CompletionItemKind, InsertTextFormat, CompletionItemTag, InsertReplaceEdit, InsertTextMode, CompletionItemLabelDetails, CompletionItem, CompletionList, MarkedString, Hover, ParameterInformation, SignatureInformation, DocumentHighlightKind, DocumentHighlight, SymbolKind, SymbolTag, SymbolInformation, WorkspaceSymbol, DocumentSymbol, CodeActionKind, CodeActionTriggerKind, CodeActionContext, CodeAction, CodeLens, FormattingOptions, DocumentLink, SelectionRange, SemanticTokenTypes, SemanticTokenModifiers, SemanticTokens, InlineValueText, InlineValueVariableLookup, InlineValueEvaluatableExpression, InlineValueContext, InlayHintKind, InlayHintLabelPart, InlayHint, StringValue, InlineCompletionItem, InlineCompletionList, InlineCompletionTriggerKind, SelectedCompletionInfo, InlineCompletionContext, WorkspaceFolder, EOL2, TextDocument, FullTextDocument, Is, init_main, require_ral, require_is, require_events, require_cancellation, require_messages, require_linkedMap, require_disposable, require_sharedArrayCancellation, require_semaphore, require_messageReader, require_messageWriter, require_messageBuffer, require_connection, require_api, require_ril, require_main, require_browser, require_messages2, require_is2, require_protocol_implementation, require_protocol_typeDefinition, require_protocol_workspaceFolder, require_protocol_configuration, require_protocol_colorProvider, require_protocol_foldingRange, require_protocol_declaration, require_protocol_selectionRange, require_protocol_progress, require_protocol_callHierarchy, require_protocol_semanticTokens, require_protocol_showDocument, require_protocol_linkedEditingRange, require_protocol_fileOperations, require_protocol_moniker, require_protocol_typeHierarchy, require_protocol_inlineValue, require_protocol_inlayHint, require_protocol_diagnostic, require_protocol_notebook, require_protocol_inlineCompletion, require_protocol, require_connection2, require_api2, require_main2, lib_exports, cst_utils_exports, AbstractAstReflection, StreamImpl, EMPTY_STREAM, DONE_RESULT, TreeStreamImpl, Reduction, ast_utils_exports, ast_exports, LangiumGrammarTerminals, AbstractElement, AbstractParserRule, AbstractRule, AbstractType, Action, Alternatives, ArrayLiteral, ArrayType, Assignment, BooleanLiteral, CharacterRange, Condition, Conjunction, CrossReference, Disjunction, EndOfFile, Grammar, GrammarImport, Group, InferredType, InfixRule, InfixRuleOperatorList, InfixRuleOperators, Interface, Keyword2, NamedArgument, NegatedToken, Negation, NumberLiteral, Parameter, ParameterReference, ParserRule, ReferenceType, RegexToken, ReturnType, RuleCall, SimpleType, StringLiteral, TerminalAlternatives, TerminalElement, TerminalGroup, TerminalRule, TerminalRuleCall, Type3, TypeAttribute, TypeDefinition, UnionType, UnorderedGroup, UntilToken, ValueLiteral, Wildcard, LangiumGrammarAstReflection, reflection, RangeComparison, DefaultNameRegexp, grammar_utils_exports, ErrorWithLocation, regexp_utils_exports, digitsCharCodes, wordCharCodes, whitespaceCodes, hexDigitPattern, decimalPattern, decimalPatternNoZero, RegExpParser, BaseRegExpVisitor, NEWLINE_REGEXP, regexpParser, TerminalRegExpVisitor, visitor, whitespaceCharacters, WILDCARD, freeGlobal2, freeGlobal_default2, freeSelf2, root3, root_default2, Symbol22, Symbol_default2, objectProto20, hasOwnProperty21, nativeObjectToString3, symToStringTag3, getRawTag_default2, objectProto22, nativeObjectToString22, objectToString_default2, nullTag2, undefinedTag2, symToStringTag22, baseGetTag_default2, isObjectLike_default2, symbolTag5, isSymbol_default2, arrayMap_default2, isArray2, isArray_default2, INFINITY6, symbolProto4, symbolToString3, baseToString_default2, reWhitespace2, trimmedEndIndex_default2, reTrimStart2, baseTrim_default2, isObject_default2, NAN2, reIsBadHex2, reIsBinary2, reIsOctal2, freeParseInt2, toNumber_default2, INFINITY22, MAX_INTEGER2, toFinite_default2, toInteger_default2, identity_default2, asyncTag2, funcTag4, genTag3, proxyTag2, isFunction_default2, coreJsData2, coreJsData_default2, maskSrcKey2, isMasked_default2, funcProto4, funcToString4, toSource_default2, reRegExpChar2, reIsHostCtor2, funcProto22, objectProto32, funcToString22, hasOwnProperty22, reIsNative2, baseIsNative_default2, getValue_default2, getNative_default2, WeakMap3, WeakMap_default2, objectCreate2, baseCreate2, baseCreate_default2, apply_default2, noop_default2, copyArray_default2, HOT_COUNT2, HOT_SPAN2, nativeNow2, shortOut_default2, constant_default2, defineProperty2, defineProperty_default2, baseSetToString2, baseSetToString_default2, setToString2, setToString_default2, arrayEach_default2, baseFindIndex_default2, baseIsNaN_default2, strictIndexOf_default2, baseIndexOf_default2, arrayIncludes_default2, MAX_SAFE_INTEGER3, reIsUint2, isIndex_default2, baseAssignValue_default2, eq_default2, objectProto42, hasOwnProperty32, assignValue_default2, copyObject_default2, nativeMax4, overRest_default2, baseRest_default2, MAX_SAFE_INTEGER22, isLength_default2, isArrayLike_default2, isIterateeCall_default2, createAssigner_default2, objectProto52, isPrototype_default2, baseTimes_default2, argsTag5, baseIsArguments_default2, objectProto62, hasOwnProperty42, propertyIsEnumerable3, isArguments2, isArguments_default2, stubFalse_default2, freeExports4, freeModule4, moduleExports4, Buffer22, nativeIsBuffer2, isBuffer2, isBuffer_default2, argsTag22, arrayTag4, boolTag5, dateTag5, errorTag4, funcTag22, mapTag9, numberTag5, objectTag6, regexpTag5, setTag9, stringTag6, weakMapTag4, arrayBufferTag5, dataViewTag6, float32Tag4, float64Tag4, int8Tag4, int16Tag4, int32Tag4, uint8Tag4, uint8ClampedTag4, uint16Tag4, uint32Tag4, typedArrayTags2, baseIsTypedArray_default2, baseUnary_default2, freeExports22, freeModule22, moduleExports22, freeProcess2, nodeUtil2, nodeUtil_default2, nodeIsTypedArray2, isTypedArray2, isTypedArray_default2, objectProto72, hasOwnProperty52, arrayLikeKeys_default2, overArg_default2, nativeKeys2, nativeKeys_default2, objectProto82, hasOwnProperty62, baseKeys_default2, keys_default2, objectProto92, hasOwnProperty72, assign6, assign_default, nativeKeysIn_default2, objectProto102, hasOwnProperty82, baseKeysIn_default2, keysIn_default2, reIsDeepProp2, reIsPlainProp2, isKey_default2, nativeCreate2, nativeCreate_default2, hashClear_default2, hashDelete_default2, HASH_UNDEFINED4, objectProto112, hasOwnProperty92, hashGet_default2, objectProto122, hasOwnProperty102, hashHas_default2, HASH_UNDEFINED22, hashSet_default2, Hash_default2, listCacheClear_default2, assocIndexOf_default2, arrayProto2, splice2, listCacheDelete_default2, listCacheGet_default2, listCacheHas_default2, listCacheSet_default2, ListCache_default2, Map22, Map_default2, mapCacheClear_default2, isKeyable_default2, getMapData_default2, mapCacheDelete_default2, mapCacheGet_default2, mapCacheHas_default2, mapCacheSet_default2, MapCache_default2, FUNC_ERROR_TEXT2, memoize_default2, MAX_MEMOIZE_SIZE2, memoizeCapped_default2, rePropName2, reEscapeChar2, stringToPath2, stringToPath_default2, toString_default2, castPath_default2, INFINITY32, toKey_default2, baseGet_default2, get_default2, arrayPush_default2, spreadableSymbol2, isFlattenable_default2, baseFlatten_default2, flatten_default2, getPrototype2, getPrototype_default2, baseSlice_default, arrayReduce_default2, stackClear_default2, stackDelete_default2, stackGet_default2, stackHas_default2, LARGE_ARRAY_SIZE3, stackSet_default2, Stack_default2, baseAssign_default2, baseAssignIn_default2, freeExports32, freeModule32, moduleExports32, Buffer32, allocUnsafe2, cloneBuffer_default2, arrayFilter_default2, stubArray_default2, objectProto132, propertyIsEnumerable22, nativeGetSymbols3, getSymbols2, getSymbols_default2, copySymbols_default2, nativeGetSymbols22, getSymbolsIn2, getSymbolsIn_default2, copySymbolsIn_default2, baseGetAllKeys_default2, getAllKeys_default2, getAllKeysIn_default2, DataView3, DataView_default2, Promise22, Promise_default2, Set22, Set_default2, mapTag22, objectTag22, promiseTag2, setTag22, weakMapTag22, dataViewTag22, dataViewCtorString2, mapCtorString2, promiseCtorString2, setCtorString2, weakMapCtorString2, getTag2, getTag_default2, objectProto142, hasOwnProperty112, initCloneArray_default2, Uint8Array22, Uint8Array_default2, cloneArrayBuffer_default2, cloneDataView_default2, reFlags2, cloneRegExp_default2, symbolProto22, symbolValueOf3, cloneSymbol_default2, cloneTypedArray_default2, boolTag22, dateTag22, mapTag32, numberTag22, regexpTag22, setTag32, stringTag22, symbolTag22, arrayBufferTag22, dataViewTag32, float32Tag22, float64Tag22, int8Tag22, int16Tag22, int32Tag22, uint8Tag22, uint8ClampedTag22, uint16Tag22, uint32Tag22, initCloneByTag_default2, initCloneObject_default2, mapTag42, baseIsMap_default2, nodeIsMap2, isMap2, isMap_default2, setTag42, baseIsSet_default2, nodeIsSet2, isSet2, isSet_default2, CLONE_DEEP_FLAG3, CLONE_FLAT_FLAG2, CLONE_SYMBOLS_FLAG4, argsTag32, arrayTag22, boolTag32, dateTag32, errorTag22, funcTag32, genTag22, mapTag52, numberTag32, objectTag32, regexpTag32, setTag52, stringTag32, symbolTag32, weakMapTag32, arrayBufferTag32, dataViewTag42, float32Tag32, float64Tag32, int8Tag32, int16Tag32, int32Tag32, uint8Tag32, uint8ClampedTag32, uint16Tag32, uint32Tag32, cloneableTags2, baseClone_default2, CLONE_SYMBOLS_FLAG22, clone_default2, compact_default, HASH_UNDEFINED32, setCacheAdd_default2, setCacheHas_default2, SetCache_default2, arraySome_default2, cacheHas_default2, COMPARE_PARTIAL_FLAG7, COMPARE_UNORDERED_FLAG5, equalArrays_default2, mapToArray_default2, setToArray_default2, COMPARE_PARTIAL_FLAG22, COMPARE_UNORDERED_FLAG22, boolTag42, dateTag42, errorTag32, mapTag62, numberTag42, regexpTag42, setTag62, stringTag42, symbolTag42, arrayBufferTag42, dataViewTag52, symbolProto32, symbolValueOf22, equalByTag_default2, COMPARE_PARTIAL_FLAG32, objectProto152, hasOwnProperty122, equalObjects_default2, COMPARE_PARTIAL_FLAG42, argsTag42, arrayTag32, objectTag42, objectProto162, hasOwnProperty132, baseIsEqualDeep_default2, baseIsEqual_default2, COMPARE_PARTIAL_FLAG52, COMPARE_UNORDERED_FLAG32, baseIsMatch_default2, isStrictComparable_default2, getMatchData_default2, matchesStrictComparable_default2, baseMatches_default2, baseHasIn_default2, hasPath_default2, hasIn_default2, COMPARE_PARTIAL_FLAG62, COMPARE_UNORDERED_FLAG42, baseMatchesProperty_default2, baseProperty_default2, basePropertyDeep_default2, property_default2, baseIteratee_default2, arrayAggregator_default, createBaseFor_default2, baseFor2, baseFor_default2, baseForOwn_default2, createBaseEach_default2, baseEach2, baseEach_default2, baseAggregator_default, createAggregator_default, objectProto172, hasOwnProperty142, defaults4, defaults_default2, isArrayLikeObject_default2, arrayIncludesWith_default2, LARGE_ARRAY_SIZE22, baseDifference_default, difference, difference_default, last_default2, drop_default, dropRight_default, castFunction_default2, forEach_default2, arrayEvery_default, baseEvery_default, every_default, baseFilter_default2, filter_default2, createFind_default2, nativeMax22, findIndex_default2, find4, find_default2, head_default, baseMap_default2, map_default2, flatMap_default, objectProto182, hasOwnProperty152, groupBy, groupBy_default, objectProto192, hasOwnProperty162, baseHas_default2, has_default2, stringTag52, isString_default2, baseValues_default2, values_default2, nativeMax32, includes_default, nativeMax42, indexOf_default, mapTag72, setTag72, objectProto202, hasOwnProperty172, isEmpty_default2, regexpTag52, baseIsRegExp_default, nodeIsRegExp, isRegExp, isRegExp_default, isUndefined_default2, FUNC_ERROR_TEXT22, negate_default, baseSet_default2, basePickBy_default2, pickBy_default, baseReduce_default2, reduce_default2, reject_default, baseSome_default, some_default, INFINITY42, createSet2, createSet_default2, LARGE_ARRAY_SIZE32, baseUniq_default2, uniq_default, AbstractProduction, NonTerminal, Rule, Alternative, Option2, RepetitionMandatory, RepetitionMandatoryWithSeparator, Repetition, RepetitionWithSeparator, Alternation, Terminal, GAstVisitor, RestWalker, IN, ResyncFollowsWalker, regExpAstCache, regExpParser, complementErrorMessage, failedOptimizationPrefixMsg, CharCodeFinder, PATTERN, DEFAULT_MODE, MODES, end_of_input, start_of_input, LineTerminatorOptimizedTester, minOptimizationVal, charCodeToOptimizedIdxMap, tokenShortNameIdx, tokenIdxToClass, defaultLexerErrorProvider, LexerDefinitionErrorType, DEFAULT_LEXER_CONFIG, Lexer3, PARENT, CATEGORIES, LABEL, GROUP, PUSH_MODE, POP_MODE, LONGER_ALT, LINE_BREAKS, START_CHARS_HINT, EOF4, defaultParserErrorProvider, defaultGrammarResolverErrorProvider, defaultGrammarValidatorErrorProvider, GastRefResolverVisitor, AbstractNextPossibleTokensWalker, NextAfterTokenWalker, AbstractNextTerminalAfterProductionWalker, NextTerminalAfterManyWalker, NextTerminalAfterManySepWalker, NextTerminalAfterAtLeastOneWalker, NextTerminalAfterAtLeastOneSepWalker, PROD_TYPE, RestDefinitionFinderWalker, InsideDefinitionFinderVisitor, OccurrenceValidationCollector, OrCollector, RepetitionCollector, MISMATCHED_TOKEN_EXCEPTION, NO_VIABLE_ALT_EXCEPTION, EARLY_EXIT_EXCEPTION, NOT_ALL_INPUT_PARSED_EXCEPTION, RECOGNITION_EXCEPTION_NAMES, RecognitionException, MismatchedTokenException, NoViableAltException, NotAllInputParsedException, EarlyExitException, EOF_FOLLOW_KEY, IN_RULE_RECOVERY_EXCEPTION, InRuleRecoveryException, Recoverable, BITS_FOR_METHOD_TYPE, BITS_FOR_OCCURRENCE_IDX, BITS_FOR_ALT_IDX, OR_IDX, OPTION_IDX, MANY_IDX, AT_LEAST_ONE_IDX, MANY_SEP_IDX, AT_LEAST_ONE_SEP_IDX, BITS_START_FOR_ALT_IDX, LLkLookaheadStrategy, LooksAhead, DslMethodsCollectorVisitor, collectorVisitor, NAME, CstVisitorDefinitionError, TreeBuilder, LexerAdapter, RecognizerApi, RecognizerEngine, ErrorHandler, ContentAssist, RECORDING_NULL_OBJECT, HANDLE_SEPARATOR, MAX_METHOD_IDX, RFT, RECORDING_PHASE_TOKEN, RECORDING_PHASE_CSTNODE, GastRecorder, PerformanceTracer, END_OF_FILE, DEFAULT_PARSER_CONFIG, DEFAULT_RULE_CONFIG, ParserDefinitionErrorType, Parser2, EmbeddedActionsParser, arrayMap_default22, listCacheClear_default22, eq_default22, assocIndexOf_default22, arrayProto22, splice22, listCacheDelete_default22, listCacheGet_default22, listCacheHas_default22, listCacheSet_default22, ListCache_default22, stackClear_default22, stackDelete_default22, stackGet_default22, stackHas_default22, freeGlobal22, freeGlobal_default22, freeSelf22, root22, root_default22, Symbol3, Symbol_default22, objectProto21, hasOwnProperty182, nativeObjectToString32, symToStringTag32, getRawTag_default22, objectProto222, nativeObjectToString4, objectToString_default22, nullTag22, undefinedTag22, symToStringTag4, baseGetTag_default22, isObject_default22, asyncTag22, funcTag42, genTag32, proxyTag22, isFunction_default22, coreJsData22, coreJsData_default22, maskSrcKey22, isMasked_default22, funcProto32, funcToString32, toSource_default22, reRegExpChar22, reIsHostCtor22, funcProto42, objectProto23, funcToString42, hasOwnProperty192, reIsNative22, baseIsNative_default22, getValue_default22, getNative_default22, Map3, Map_default22, nativeCreate22, nativeCreate_default22, hashClear_default22, hashDelete_default22, HASH_UNDEFINED42, objectProto24, hasOwnProperty202, hashGet_default22, objectProto25, hasOwnProperty212, hashHas_default22, HASH_UNDEFINED5, hashSet_default22, Hash_default22, mapCacheClear_default22, isKeyable_default22, getMapData_default22, mapCacheDelete_default22, mapCacheGet_default22, mapCacheHas_default22, mapCacheSet_default22, MapCache_default22, LARGE_ARRAY_SIZE4, stackSet_default22, Stack_default22, HASH_UNDEFINED6, setCacheAdd_default22, setCacheHas_default22, SetCache_default22, arraySome_default22, cacheHas_default22, COMPARE_PARTIAL_FLAG72, COMPARE_UNORDERED_FLAG52, equalArrays_default22, Uint8Array3, Uint8Array_default22, mapToArray_default22, setToArray_default22, COMPARE_PARTIAL_FLAG8, COMPARE_UNORDERED_FLAG6, boolTag52, dateTag52, errorTag42, mapTag82, numberTag52, regexpTag6, setTag82, stringTag62, symbolTag52, arrayBufferTag52, dataViewTag62, symbolProto42, symbolValueOf32, equalByTag_default22, arrayPush_default22, isArray22, isArray_default22, baseGetAllKeys_default22, arrayFilter_default22, stubArray_default22, objectProto26, propertyIsEnumerable32, nativeGetSymbols32, getSymbols22, getSymbols_default22, baseTimes_default22, isObjectLike_default22, argsTag52, baseIsArguments_default22, objectProto27, hasOwnProperty222, propertyIsEnumerable4, isArguments22, isArguments_default22, stubFalse_default22, freeExports42, freeModule42, moduleExports42, Buffer4, nativeIsBuffer22, isBuffer22, isBuffer_default22, MAX_SAFE_INTEGER32, reIsUint22, isIndex_default22, MAX_SAFE_INTEGER4, isLength_default22, argsTag6, arrayTag42, boolTag6, dateTag6, errorTag5, funcTag5, mapTag92, numberTag6, objectTag52, regexpTag7, setTag92, stringTag7, weakMapTag42, arrayBufferTag6, dataViewTag7, float32Tag42, float64Tag42, int8Tag42, int16Tag42, int32Tag42, uint8Tag42, uint8ClampedTag42, uint16Tag42, uint32Tag42, typedArrayTags22, baseIsTypedArray_default22, baseUnary_default22, freeExports5, freeModule5, moduleExports5, freeProcess22, nodeUtil22, nodeUtil_default22, nodeIsTypedArray22, isTypedArray22, isTypedArray_default22, objectProto28, hasOwnProperty23, arrayLikeKeys_default22, objectProto29, isPrototype_default22, overArg_default22, nativeKeys22, nativeKeys_default22, objectProto30, hasOwnProperty24, baseKeys_default22, isArrayLike_default22, keys_default22, getAllKeys_default22, COMPARE_PARTIAL_FLAG9, objectProto31, hasOwnProperty25, equalObjects_default22, DataView22, DataView_default22, Promise3, Promise_default22, Set32, Set_default22, WeakMap22, WeakMap_default22, mapTag10, objectTag62, promiseTag22, setTag10, weakMapTag5, dataViewTag8, dataViewCtorString22, mapCtorString22, promiseCtorString22, setCtorString22, weakMapCtorString22, getTag22, getTag_default22, COMPARE_PARTIAL_FLAG10, argsTag7, arrayTag5, objectTag7, objectProto322, hasOwnProperty26, baseIsEqualDeep_default22, baseIsEqual_default22, COMPARE_PARTIAL_FLAG11, COMPARE_UNORDERED_FLAG7, baseIsMatch_default22, isStrictComparable_default22, getMatchData_default22, matchesStrictComparable_default22, baseMatches_default22, symbolTag6, isSymbol_default22, reIsDeepProp22, reIsPlainProp22, isKey_default22, FUNC_ERROR_TEXT3, memoize_default22, MAX_MEMOIZE_SIZE22, memoizeCapped_default22, rePropName22, reEscapeChar22, stringToPath22, stringToPath_default22, INFINITY52, symbolProto5, symbolToString22, baseToString_default22, toString_default22, castPath_default22, INFINITY62, toKey_default22, baseGet_default22, get_default22, baseHasIn_default22, hasPath_default22, hasIn_default22, COMPARE_PARTIAL_FLAG12, COMPARE_UNORDERED_FLAG8, baseMatchesProperty_default22, identity_default22, baseProperty_default22, basePropertyDeep_default22, property_default22, baseIteratee_default22, createBaseFor_default22, baseFor22, baseFor_default22, baseForOwn_default22, createBaseEach_default22, baseEach22, baseEach_default22, baseMap_default22, map_default22, baseFilter_default22, filter_default22, ATN_BASIC, ATN_RULE_START, ATN_PLUS_BLOCK_START, ATN_STAR_BLOCK_START, ATN_RULE_STOP, ATN_BLOCK_END, ATN_STAR_LOOP_BACK, ATN_STAR_LOOP_ENTRY, ATN_PLUS_LOOP_BACK, ATN_LOOP_END, AbstractTransition, AtomTransition, EpsilonTransition, RuleTransition, DFA_ERROR, ATNConfigSet, baseExtremum_default2, baseLt_default2, min_default2, spreadableSymbol22, isFlattenable_default22, baseFlatten_default22, flatMap_default2, baseFindIndex_default22, baseIsNaN_default22, strictIndexOf_default22, baseIndexOf_default22, arrayIncludes_default22, arrayIncludesWith_default22, noop_default22, INFINITY7, createSet22, createSet_default22, LARGE_ARRAY_SIZE5, baseUniq_default22, uniqBy_default, flatten_default22, arrayEach_default22, castFunction_default22, forEach_default22, mapTag11, setTag11, objectProto33, hasOwnProperty27, isEmpty_default22, arrayReduce_default22, baseReduce_default22, reduce_default22, PredicateSet, EMPTY_PREDICATES, LLStarLookaheadStrategy, CstNodeBuilder, AbstractCstNode, LeafCstNodeImpl, CompositeCstNodeImpl, CstNodeContainer, RootCstNodeImpl, DatatypeSymbol, ruleSuffix, withRuleSuffix, AbstractLangiumParser, LangiumParser, AbstractParserErrorMessageProvider, LangiumParserErrorMessageProvider, LangiumCompletionParser, defaultConfig3, ChevrotainWrapper, ProfilerWrapper, DefaultTokenBuilder, DefaultValueConverter, ValueConverter, cancellation_exports, lastTick, globalInterruptionPeriod, OperationCancelled, Deferred, FullTextDocument2, TextDocument2, LIB, URI2, Utils2, UriUtils, UriTrie, DocumentState, DefaultLangiumDocumentFactory, DefaultLangiumDocuments, RefResolving, DefaultLinker, DefaultNameProvider, DefaultReferences, MultiMap, BiMap, DefaultScopeComputation, StreamScope, MapScope, MultiMapScope, EMPTY_SCOPE, DisposableCache, SimpleCache, ContextCache, DocumentCache, WorkspaceCache, DefaultScopeProvider, DefaultJsonSerializer, DefaultServiceRegistry, ValidationCategory, ValidationRegistry, VALIDATE_EACH_NODE, DefaultDocumentValidator, DocumentValidator, DefaultAstNodeDescriptionProvider, DefaultReferenceDescriptionProvider, DefaultAstNodeLocator, event_exports, DefaultConfigurationProvider, import_vscode_languageserver_protocol, Disposable, DefaultDocumentBuilder, DefaultIndexManager, DefaultWorkspaceManager, DefaultLexerErrorMessageProvider, DEFAULT_TOKENIZE_OPTIONS, DefaultLexer, tagRegex, inlineTagRegex, nonWhitespaceRegex, whitespaceEndRegex, JSDocCommentImpl, JSDocTagImpl, JSDocTextImpl, JSDocLineImpl, JSDocDocumentationProvider, DefaultCommentProvider, DefaultAsyncParser, AbstractThreadedAsyncParser, ParserWorker, DefaultWorkspaceLock, DefaultHydrator, Module, isProxy, __requested__, indentationBuilderDefaultOptions, LexingMode, IndentationAwareTokenBuilder, IndentationAwareLexer, utils_exports, EmptyFileSystemProvider, EmptyFileSystem, minimalGrammarModule, minimalSharedGrammarModule, DefaultLangiumProfiler, ProfilingTask, ArchitectureGrammar, CynefinGrammar, EventModeling, GitGraphGrammar, InfoGrammar, PacketGrammar, PieGrammar, RadarGrammar, RailroadAbnfGrammar, RailroadEbnfGrammar, RailroadGrammar, RailroadPegGrammar, TreemapGrammar, TreeViewGrammar, WardleyGrammar, MermaidTerminals, AbnfAlternation, AbnfConcatenation, AbnfElement, AbnfGroup, AbnfNumVal, AbnfOptionalGroup, AbnfPrimary, AbnfRule, AbnfRuleName, AbnfStringLiteral, Accelerator, Alignment, Anchor2, Annotation, Annotations, Architecture, Axis, Branch, Checkout, CherryPicking, ClassDefStatement, Commit, Common, Component, Curve, Cynefin, Deaccelerator, Decorator, Direction, DomainBlock, DomainItem, EbnfChoice, EbnfExceptionPostfix, EbnfGroup, EbnfNonTerminal, EbnfOneOrMorePostfix, EbnfOptional, EbnfOptionalPostfix, EbnfPostfix, EbnfPrimary, EbnfRepetition, EbnfRule, EbnfSequence, EbnfSpecial, EbnfTerm, EbnfTerminal, EbnfZeroOrMorePostfix, Edge, EmDataEntity, EmFrame, EmGwt, EmGwtStatement, EmModelEntity, EmNoteEntity, EmResetFrame, EmTimeFrame, Entry, EventModel, Evolution, EvolutionStage, Evolve, GitGraph, Group2, Info, Item, Junction, Label, Leaf, Link, Merge, Note, Option22, Packet, PacketBlock, PegAny, PegGroup, PegIdentifier, PegLiteral, PegOrderedChoice, PegPrefix, PegPrimary, PegRule, PegSequence, PegSuffix, Pie, PieSection, Pipeline, PipelineComponent, Radar, Railroad, RailroadAbnf, RailroadChoiceExpr, RailroadEbnf, RailroadExpression, RailroadNonTerminalExpr, RailroadOneOrMoreExpr, RailroadOptionalExpr, RailroadPeg, RailroadRule, RailroadSequenceExpr, RailroadSpecialExpr, RailroadTerminalExpr, RailroadZeroOrMoreExpr, Section, Service, Size, Statement, Transition2, Treemap, TreemapRow, TreeNode2, TreeView, Wardley, MermaidAstReflection, reflection2, loadedArchitectureGrammarGrammar, ArchitectureGrammarGrammar, loadedCynefinGrammarGrammar, CynefinGrammarGrammar, loadedEventModelingGrammar, EventModelingGrammar, loadedGitGraphGrammarGrammar, GitGraphGrammarGrammar, loadedInfoGrammarGrammar, InfoGrammarGrammar, loadedPacketGrammarGrammar, PacketGrammarGrammar, loadedPieGrammarGrammar, PieGrammarGrammar, loadedRadarGrammarGrammar, RadarGrammarGrammar, loadedRailroadAbnfGrammarGrammar, RailroadAbnfGrammarGrammar, loadedRailroadEbnfGrammarGrammar, RailroadEbnfGrammarGrammar, loadedRailroadGrammarGrammar, RailroadGrammarGrammar, loadedRailroadPegGrammarGrammar, RailroadPegGrammarGrammar, loadedTreemapGrammarGrammar, TreemapGrammarGrammar, loadedTreeViewGrammarGrammar, TreeViewGrammarGrammar, loadedWardleyGrammarGrammar, WardleyGrammarGrammar, ArchitectureGrammarLanguageMetaData, CynefinGrammarLanguageMetaData, EventModelingLanguageMetaData, GitGraphGrammarLanguageMetaData, InfoGrammarLanguageMetaData, PacketGrammarLanguageMetaData, PieGrammarLanguageMetaData, RadarGrammarLanguageMetaData, RailroadAbnfGrammarLanguageMetaData, RailroadEbnfGrammarLanguageMetaData, RailroadGrammarLanguageMetaData, RailroadPegGrammarLanguageMetaData, TreemapGrammarLanguageMetaData, TreeViewGrammarLanguageMetaData, WardleyGrammarLanguageMetaData, MermaidGeneratedSharedModule, ArchitectureGrammarGeneratedModule, CynefinGrammarGeneratedModule, EventModelingGeneratedModule, GitGraphGrammarGeneratedModule, InfoGrammarGeneratedModule, PacketGrammarGeneratedModule, PieGrammarGeneratedModule, RadarGrammarGeneratedModule, RailroadAbnfGrammarGeneratedModule, RailroadEbnfGrammarGeneratedModule, RailroadGrammarGeneratedModule, RailroadPegGrammarGeneratedModule, TreemapGrammarGeneratedModule, TreeViewGrammarGeneratedModule, WardleyGrammarGeneratedModule, accessibilityDescrRegex, accessibilityTitleRegex, titleRegex, rulesRegexes, AbstractMermaidValueConverter, CommonValueConverter, AbstractMermaidTokenBuilder, CommonTokenBuilder;
 var init_chunk_FOHPRMQF = __esm({
   "node_modules/@mermaid-js/parser/dist/chunks/mermaid-parser.core/chunk-FOHPRMQF.mjs"() {
     __create2 = Object.create;
@@ -211656,8 +211656,8 @@ ${JSON.stringify(message, null, 4)}`);
     getValue_default2 = getValue3;
     __name2(getNative2, "getNative");
     getNative_default2 = getNative2;
-    WeakMap2 = getNative_default2(root_default2, "WeakMap");
-    WeakMap_default2 = WeakMap2;
+    WeakMap3 = getNative_default2(root_default2, "WeakMap");
+    WeakMap_default2 = WeakMap3;
     objectCreate2 = Object.create;
     baseCreate2 = /* @__PURE__ */ function() {
       function object4() {
@@ -218727,10 +218727,10 @@ Make sure that all grammar rule definitions are done before 'performSelfAnalysis
             }
           } catch (err) {
             console.error(`An error occurred while resolving reference to '${ref.$refText}':`, err);
-            const errorMessage = err.message ?? String(err);
+            const errorMessage2 = err.message ?? String(err);
             ref._ref = {
               info: refInfo,
-              message: `An error occurred while resolving reference to '${ref.$refText}': ${errorMessage}`
+              message: `An error occurred while resolving reference to '${ref.$refText}': ${errorMessage2}`
             };
           }
           document2.references.push(ref);
@@ -218887,11 +218887,11 @@ Make sure that all grammar rule definitions are done before 'performSelfAnalysis
           }
         } catch (err) {
           console.error(`An error occurred while resolving reference to '${refInfo.reference.$refText}':`, err);
-          const errorMessage = err.message ?? String(err);
+          const errorMessage2 = err.message ?? String(err);
           return {
             error: {
               info: refInfo,
-              message: `An error occurred while resolving reference to '${refInfo.reference.$refText}': ${errorMessage}`
+              message: `An error occurred while resolving reference to '${refInfo.reference.$refText}': ${errorMessage2}`
             }
           };
         }
@@ -254725,11 +254725,11 @@ var init_blockDiagram_DXYQGD6D = __esm({
       let points = edge.points;
       log.debug("abc88 InsertEdge: edge=", edge, "e=", e3);
       let pointsHasChanged = false;
-      const tail = graph.node(e3.v);
+      const tail2 = graph.node(e3.v);
       var head2 = graph.node(e3.w);
-      if (head2?.intersect && tail?.intersect) {
+      if (head2?.intersect && tail2?.intersect) {
         points = points.slice(1, edge.points.length - 1);
-        points.unshift(tail.intersect(points[0]));
+        points.unshift(tail2.intersect(points[0]));
         points.push(head2.intersect(points[points.length - 1]));
       }
       if (edge.toCluster) {
@@ -271252,16 +271252,501 @@ var index_exports = {};
 __export(index_exports, {
   PANEL_KEY: () => PANEL_KEY,
   PANEL_LABEL: () => PANEL_LABEL,
+  UI_SCOPE: () => UI_SCOPE,
   apply: () => apply5,
   default: () => index_default,
   inject: () => inject2,
   name: () => name50
 });
 module.exports = __toCommonJS(index_exports);
-var import_react2 = require("react");
+
+// ../libs/ui/style.ts
+function scopeCss(css, scope) {
+  return css.replaceAll("__SCOPE__", scope);
+}
+var styleOwners = /* @__PURE__ */ new WeakMap();
+function installStyle({ id: id33, plugin: plugin25, css }) {
+  if (typeof document === "undefined") return () => {
+  };
+  let tag2 = document.getElementById(id33);
+  if (!tag2) {
+    tag2 = document.createElement("style");
+    tag2.id = id33;
+    tag2.dataset.plugin = plugin25;
+    document.head.appendChild(tag2);
+  }
+  tag2.textContent = css;
+  const element3 = tag2;
+  const owner = {};
+  const owners = styleOwners.get(element3) ?? /* @__PURE__ */ new Set();
+  styleOwners.set(element3, owners);
+  owners.add(owner);
+  return () => {
+    owners.delete(owner);
+    if (owners.size === 0) element3.remove();
+  };
+}
+
+// ../libs/client/panel.ts
+function registerPanel(ctx, options3) {
+  const context = ctx;
+  const slots = context.slots;
+  const returnToChat = () => {
+    const layout7 = context.get?.("layout");
+    layout7?.selectPanel(null);
+  };
+  const Panel = () => options3.render(returnToChat);
+  context.effect(() => installStyle({ id: `${options3.plugin}-style`, plugin: options3.plugin, css: options3.css }));
+  slots.inject("main", () => slots.register({ name: "main", key: options3.panelKey, order: 0 }, Panel));
+  slots.inject(
+    "sidebar.panellist",
+    () => slots.register({ name: "sidebar.panellist", id: options3.panelKey, order: options3.order, label: () => options3.label }, options3.icon)
+  );
+}
+
+// ../libs/ui/components.css
+var components_default = ':where([data-dshx="__SCOPE__"]) {\n  font-family: var(--dshx-font);\n  color: var(--dshx-text);\n  -webkit-font-smoothing: antialiased;\n\n  & *, & *::before, & *::after { box-sizing: border-box; }\n\n  & :focus-visible {\n    outline: 2px solid var(--dshx-accent);\n    outline-offset: 2px;\n  }\n\n  /* 工具栏：半透明毛玻璃 */\n  & .dshx-toolbar {\n    position: relative;\n    z-index: 5;\n    display: flex;\n    align-items: center;\n    gap: var(--dshx-space-2);\n    min-height: 52px;\n    padding: var(--dshx-space-2) var(--dshx-space-4);\n    border-bottom: 1px solid var(--dshx-separator);\n    background: color-mix(in srgb, var(--dshx-bg) 76%, transparent);\n    backdrop-filter: saturate(180%) blur(20px);\n    -webkit-backdrop-filter: saturate(180%) blur(20px);\n  }\n  & .dshx-toolbar-title {\n    margin: 0 var(--dshx-space-2) 0 0;\n    font-size: 17px;\n    font-weight: 600;\n    letter-spacing: -0.01em;\n    white-space: nowrap;\n  }\n  & .dshx-toolbar-spacer { flex: 1; min-width: 0; }\n\n  & .dshx-icon { flex-shrink: 0; }\n\n  /* 按钮 */\n  & .dshx-btn {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    gap: 6px;\n    flex-shrink: 0;\n    border: 0;\n    border-radius: var(--dshx-radius-sm);\n    font: inherit;\n    font-size: 13px;\n    font-weight: 500;\n    line-height: 1;\n    white-space: nowrap;\n    cursor: pointer;\n    color: var(--dshx-text);\n    background: var(--dshx-fill);\n    transition: background var(--dshx-dur) var(--dshx-ease), color var(--dshx-dur) var(--dshx-ease), transform var(--dshx-dur) var(--dshx-ease), opacity var(--dshx-dur) var(--dshx-ease);\n  }\n  & .dshx-btn-label { display: inline-flex; align-items: center; gap: 6px; }\n  & .dshx-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }\n  & .dshx-btn-md { height: 32px; padding: 0 12px; }\n  & .dshx-btn-lg { height: 36px; padding: 0 16px; }\n  & .dshx-btn:hover:not(:disabled) { background: var(--dshx-fill-strong); }\n  & .dshx-btn:active:not(:disabled) { transform: scale(0.97); }\n  & .dshx-btn:disabled { opacity: 0.4; cursor: default; }\n  & .dshx-btn-primary { color: var(--dshx-on-accent); background: var(--dshx-accent); }\n  & .dshx-btn-primary:hover:not(:disabled) { background: var(--dshx-accent-hover); }\n  & .dshx-btn-quiet { background: transparent; }\n  & .dshx-btn-danger { color: var(--dshx-danger); background: color-mix(in srgb, var(--dshx-danger) 10%, transparent); }\n  & .dshx-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--dshx-danger) 16%, transparent); }\n  & .dshx-btn-icon { width: 32px; padding: 0; background: transparent; color: var(--dshx-text-2); }\n  & .dshx-btn-icon.dshx-btn-sm { width: 26px; }\n  & .dshx-btn-spinner {\n    width: 12px;\n    height: 12px;\n    border: 1.5px solid currentColor;\n    border-right-color: transparent;\n    border-radius: 50%;\n    animation: dshx-__SCOPE__-spin 700ms linear infinite;\n  }\n\n  /* 分段控件 */\n  & .dshx-segmented {\n    display: inline-flex;\n    flex-shrink: 0;\n    gap: 2px;\n    padding: 2px;\n    border-radius: 9px;\n    background: var(--dshx-fill);\n  }\n  & .dshx-segmented-item {\n    height: 28px;\n    padding: 0 12px;\n    border: 0;\n    border-radius: 7px;\n    font: inherit;\n    font-size: 12px;\n    font-weight: 500;\n    white-space: nowrap;\n    cursor: pointer;\n    color: var(--dshx-text-2);\n    background: transparent;\n    transition: background var(--dshx-dur) var(--dshx-ease), color var(--dshx-dur) var(--dshx-ease), box-shadow var(--dshx-dur) var(--dshx-ease);\n  }\n  & .dshx-segmented-sm .dshx-segmented-item { height: 24px; padding: 0 9px; }\n  & .dshx-segmented-item:hover:not(:disabled) { color: var(--dshx-text); }\n  & .dshx-segmented-item[aria-pressed="true"] {\n    color: var(--dshx-text);\n    font-weight: 600;\n    background: var(--dshx-segment-active);\n    box-shadow: var(--dshx-shadow-raised);\n  }\n\n  /* 表单 */\n  & .dshx-form { display: flex; flex-direction: column; gap: 6px; margin: 0; }\n  & .dshx-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }\n  & .dshx-field-label { font-size: 12px; font-weight: 500; color: var(--dshx-text-2); }\n  & .dshx-field-hint { font-size: 12px; color: var(--dshx-text-2); }\n  & .dshx-field-error { font-size: 12px; color: var(--dshx-danger); }\n  & .dshx-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }\n  & .dshx-input, & .dshx-select {\n    height: 32px;\n    min-width: 0;\n    border: 1px solid var(--dshx-separator);\n    border-radius: var(--dshx-radius-sm);\n    font: inherit;\n    font-size: 13px;\n    color: var(--dshx-text);\n    background: var(--dshx-surface);\n    transition: border-color var(--dshx-dur) var(--dshx-ease), box-shadow var(--dshx-dur) var(--dshx-ease);\n  }\n  & .dshx-input { width: 100%; padding: 0 10px; }\n  & .dshx-input:focus, & .dshx-select:focus-visible {\n    outline: none;\n    border-color: var(--dshx-accent);\n    box-shadow: 0 0 0 3px var(--dshx-accent-soft);\n  }\n  & .dshx-select-control { position: relative; display: inline-flex; min-width: 0; }\n  & .dshx-select { width: 100%; padding: 0 28px 0 10px; appearance: none; -webkit-appearance: none; cursor: pointer; }\n  & .dshx-select-control > .dshx-icon { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); pointer-events: none; color: var(--dshx-text-2); }\n\n  /* 提示条 */\n  & .dshx-notice {\n    display: flex;\n    align-items: center;\n    gap: var(--dshx-space-3);\n    padding: 8px 8px 8px 14px;\n    border: 1px solid var(--dshx-separator);\n    border-radius: var(--dshx-radius-md);\n    font-size: 13px;\n    line-height: 1.45;\n    background: var(--dshx-surface);\n  }\n  & .dshx-notice > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }\n  & .dshx-notice-actions { display: flex; flex-wrap: wrap; gap: var(--dshx-space-2); }\n  & .dshx-banner-success { border-color: color-mix(in srgb, var(--dshx-success) 40%, transparent); }\n  & .dshx-banner-warning { border-color: color-mix(in srgb, var(--dshx-warn) 50%, transparent); }\n  & .dshx-banner-error { border-color: color-mix(in srgb, var(--dshx-danger) 50%, transparent); }\n\n  /* 浮动提示：覆盖在内容上方，不推动布局 */\n  & .dshx-toasts {\n    position: absolute;\n    left: 50%;\n    bottom: var(--dshx-space-4);\n    z-index: 20;\n    display: flex;\n    flex-direction: column;\n    gap: var(--dshx-space-2);\n    width: max-content;\n    max-width: min(560px, calc(100% - 32px));\n    transform: translateX(-50%);\n  }\n  & .dshx-toasts .dshx-notice { box-shadow: var(--dshx-shadow-float); animation: dshx-__SCOPE__-rise var(--dshx-dur) var(--dshx-ease); }\n\n  /* 空状态 */\n  & .dshx-empty-state {\n    display: flex;\n    flex: 1;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    gap: var(--dshx-space-2);\n    padding: var(--dshx-space-6);\n    text-align: center;\n  }\n  & .dshx-empty-state h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }\n  & .dshx-empty-state p { margin: 0 0 var(--dshx-space-2); max-width: 36em; font-size: 13px; line-height: 1.6; color: var(--dshx-text-2); }\n  & .dshx-empty-state-icon {\n    display: inline-flex;\n    align-items: center;\n    justify-content: center;\n    width: 56px;\n    height: 56px;\n    margin-bottom: var(--dshx-space-2);\n    border-radius: var(--dshx-radius-lg);\n    color: var(--dshx-text-2);\n    background: var(--dshx-fill);\n  }\n\n  /* 弹窗（遮罩节点自身带作用域属性） */\n  &.dshx-backdrop {\n    position: fixed;\n    inset: 0;\n    z-index: 1000;\n    display: flex;\n    align-items: flex-start;\n    justify-content: center;\n    padding: 16vh 16px 16px;\n    background: rgba(0, 0, 0, 0.28);\n    animation: dshx-__SCOPE__-fade var(--dshx-dur) var(--dshx-ease);\n  }\n  & .dshx-dialog {\n    display: flex;\n    flex-direction: column;\n    gap: var(--dshx-space-3);\n    width: min(440px, 100%);\n    max-height: 100%;\n    overflow: auto;\n    padding: 20px;\n    border: 1px solid var(--dshx-separator);\n    border-radius: var(--dshx-radius-lg);\n    background: var(--dshx-surface);\n    box-shadow: var(--dshx-shadow-float);\n    animation: dshx-__SCOPE__-rise var(--dshx-dur) var(--dshx-ease);\n  }\n  & .dshx-dialog-title { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }\n  & .dshx-dialog-desc { margin: 0; font-size: 13px; line-height: 1.55; color: var(--dshx-text-2); overflow-wrap: anywhere; }\n  & .dshx-dialog-footer { display: flex; justify-content: flex-end; gap: var(--dshx-space-2); margin-top: var(--dshx-space-2); }\n\n  /* 下拉菜单与设置浮层 */\n  & .dshx-popover-anchor { position: relative; display: inline-flex; }\n  & .dshx-popover {\n    position: absolute;\n    top: calc(100% + 6px);\n    z-index: 30;\n    display: flex;\n    flex-direction: column;\n    gap: 2px;\n    min-width: 200px;\n    padding: 6px;\n    border: 1px solid var(--dshx-separator);\n    border-radius: var(--dshx-radius-md);\n    background: var(--dshx-surface);\n    box-shadow: var(--dshx-shadow-float);\n    animation: dshx-__SCOPE__-rise var(--dshx-dur) var(--dshx-ease);\n  }\n  & .dshx-popover-start { left: 0; }\n  & .dshx-popover-end { right: 0; }\n  & .dshx-menu-item {\n    display: flex;\n    align-items: center;\n    gap: var(--dshx-space-2);\n    width: 100%;\n    height: 32px;\n    padding: 0 10px;\n    border: 0;\n    border-radius: var(--dshx-radius-sm);\n    font: inherit;\n    font-size: 13px;\n    text-align: left;\n    white-space: nowrap;\n    cursor: pointer;\n    color: var(--dshx-text);\n    background: transparent;\n  }\n  & .dshx-menu-item:hover:not(:disabled), & .dshx-menu-item:focus-visible { background: var(--dshx-fill-strong); }\n  & .dshx-menu-item:disabled { opacity: 0.4; cursor: default; }\n\n  @media (prefers-reduced-transparency: reduce) {\n    & .dshx-toolbar { background: var(--dshx-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }\n  }\n\n  @media (prefers-reduced-motion: reduce) {\n    /* 需要压过各控件与插件自身的过渡声明 */\n    & *, & *::before, & *::after, &.dshx-backdrop { animation: none !important; transition: none !important; }\n    & .dshx-btn:active:not(:disabled) { transform: none; }\n    /* 进行中指示器保留缓慢旋转，否则看不出仍在处理 */\n    & .dshx-btn-spinner { animation: dshx-__SCOPE__-spin 1400ms linear infinite !important; }\n  }\n}\n\n@keyframes dshx-__SCOPE__-spin { to { transform: rotate(360deg); } }\n@keyframes dshx-__SCOPE__-fade { from { opacity: 0; } }\n@keyframes dshx-__SCOPE__-rise { from { opacity: 0; transform: translateY(6px) scale(0.985); } }\n';
+
+// ../libs/ui/tokens.css
+var tokens_default = '/* 颜色沿用 DSH 令牌以跟随深浅主题；强调色为 DSH 品牌色。 */\n:where([data-dshx="__SCOPE__"]) {\n  --dshx-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;\n  --dshx-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;\n\n  --dshx-bg: var(--dsw-alias-bg-base, #ffffff);\n  --dshx-surface: var(--dsw-alias-bg-layer-1, #ffffff);\n  --dshx-text: var(--dsw-alias-label-primary, #1d1d1f);\n  --dshx-text-2: var(--dsw-alias-label-secondary, #62626a);\n  --dshx-separator: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));\n  --dshx-fill: color-mix(in srgb, var(--dshx-text) 5%, transparent);\n  --dshx-fill-strong: color-mix(in srgb, var(--dshx-text) 9%, transparent);\n  --dshx-segment-active: var(--dshx-surface);\n\n  --dshx-accent: var(--dsw-alias-brand-primary, #3d55d9);\n  /* 品牌色在深色主题下接近白色，文字必须取与之对比的底色。 */\n  --dshx-on-accent: var(--dsw-alias-label-on-accent, var(--dsw-alias-bg-base, #ffffff));\n  --dshx-accent-hover: color-mix(in srgb, var(--dshx-accent) 84%, var(--dshx-bg));\n  --dshx-accent-soft: color-mix(in srgb, var(--dshx-accent) 9%, transparent);\n  /* 宿主的全局焦点环读取这个变量，面板内改用品牌色。 */\n  --dsw-focus-ring-color: var(--dshx-accent);\n  --dshx-link: var(--dsw-alias-link, #2f6bd8);\n\n  --dshx-danger: var(--dsw-alias-state-error-primary, #d70015);\n  --dshx-warn: var(--dsw-alias-state-warn-primary, #a05a00);\n  --dshx-success: var(--dsw-alias-state-success-primary, #1d7a3a);\n\n  --dshx-space-1: 4px;\n  --dshx-space-2: 8px;\n  --dshx-space-3: 12px;\n  --dshx-space-4: 16px;\n  --dshx-space-6: 24px;\n  --dshx-radius-sm: 8px;\n  --dshx-radius-md: 12px;\n  --dshx-radius-lg: 16px;\n  --dshx-radius-pill: 999px;\n  --dshx-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.06);\n  --dshx-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.1);\n  --dshx-dur: 180ms;\n  --dshx-ease: cubic-bezier(0.25, 0.1, 0.25, 1);\n\n  /* 深色下层级底色彼此接近，选中块需要单独提亮。 */\n  :where(body[data-ds-dark-theme]) & {\n    --dshx-segment-active: color-mix(in srgb, var(--dshx-text) 18%, var(--dshx-bg));\n  }\n}\n';
+
+// ../libs/ui/styles.ts
+var sharedCss = (scope) => scopeCss(`${tokens_default}
+${components_default}`, scope);
 
 // src/client/WechatWorkbench.tsx
+var import_react12 = require("react");
+
+// ../libs/ui/controls.tsx
 var import_react = require("react");
+var import_jsx_runtime = require("react/jsx-runtime");
+var join = (...parts) => parts.filter(Boolean).join(" ");
+var Button = (0, import_react.forwardRef)(function Button2({ variant = "secondary", size: size4 = "md", busy = false, disabled, className = "", classPrefix: p3 = "dshx", children: children2, type: type3 = "button", ...props }, ref) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { ref, type: type3, className: join(`${p3}-btn`, `${p3}-btn-${variant}`, `${p3}-btn-${size4}`, className), disabled: disabled || busy, "aria-busy": busy || void 0, ...props, children: [
+    busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `${p3}-btn-spinner`, "aria-hidden": "true" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `${p3}-btn-label`, children: children2 })
+  ] });
+});
+function SegmentedControl({ options: options3, value: value3, onChange, ariaLabel, size: size4 = "md", className = "", classPrefix: p3 = "dshx", classNames, rootProps }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ...rootProps, role: "group", "aria-label": ariaLabel, className: classNames?.root ?? join(`${p3}-segmented`, `${p3}-segmented-${size4}`, className), children: options3.map((option2) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    "button",
+    {
+      ...option2.buttonProps,
+      type: "button",
+      className: option2.buttonProps?.className ?? (classNames ? classNames.item : `${p3}-segmented-item`),
+      "aria-pressed": value3 === option2.value,
+      disabled: option2.disabled,
+      onClick: () => onChange(option2.value),
+      children: option2.label
+    },
+    option2.value
+  )) });
+}
+function Notice({ tone = "info", title: title2, children: children2, actions, onDismiss, dismissLabel = "关闭", dismissIcon = "×", classPrefix: p3 = "dshx" }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: `${p3}-notice ${p3}-banner-${tone}`, role: tone === "error" ? "alert" : "status", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+      title2 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { className: `${p3}-notice-title`, children: title2 }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `${p3}-notice-body`, children: children2 })
+    ] }),
+    actions ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `${p3}-notice-actions`, children: actions }) : null,
+    onDismiss ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, { classPrefix: p3, variant: "icon", "aria-label": dismissLabel, onClick: onDismiss, children: dismissIcon }) : null
+  ] });
+}
+
+// ../libs/ui/dialog.tsx
+var import_react4 = require("react");
+var import_react_dom = require("react-dom");
+
+// ../libs/ui/focus.ts
+var import_react2 = require("react");
+var dialogStack = [];
+var FOCUSABLE = "button, input, textarea, select, summary, a[href], [tabindex]";
+function composedParent(node2) {
+  if (node2.assignedSlot) return node2.assignedSlot;
+  if (node2.parentElement) return node2.parentElement;
+  const parent4 = node2.parentNode;
+  return parent4 && parent4.nodeType === 11 ? parent4.host ?? null : null;
+}
+function collectFocusable(node2, found) {
+  const element3 = node2;
+  const assigned = element3.localName === "slot" ? element3.assignedElements() : [];
+  const children2 = element3.shadowRoot ? element3.shadowRoot.children : assigned.length ? assigned : node2.children;
+  for (const child of Array.from(children2)) {
+    if (child.matches(FOCUSABLE)) found.push(child);
+    collectFocusable(child, found);
+  }
+}
+function isReachable(item, root4) {
+  if (item.tabIndex < 0 || item.matches(':disabled, input[type="hidden"]')) return false;
+  const view = item.ownerDocument.defaultView;
+  let inside = true;
+  for (let node2 = item; node2; node2 = composedParent(node2)) {
+    if (node2.matches('[hidden], [inert], [aria-hidden="true"]')) return false;
+    if (node2 === root4) inside = false;
+    if (!inside) continue;
+    const style3 = view?.getComputedStyle(node2);
+    if (style3 && (style3.display === "none" || style3.visibility === "hidden")) return false;
+  }
+  return true;
+}
+function focusableIn(root4) {
+  if (!root4) return [];
+  const found = [];
+  collectFocusable(root4, found);
+  return found.filter((item) => isReachable(item, root4));
+}
+function deepActiveElement(doc) {
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+function useDialogFocus(options3) {
+  const ref = (0, import_react2.useRef)(null);
+  const tokenRef2 = (0, import_react2.useRef)(Symbol("dialog"));
+  const optionsRef = (0, import_react2.useRef)(options3);
+  optionsRef.current = options3;
+  const open2 = options3.open ?? true;
+  (0, import_react2.useEffect)(() => {
+    if (!open2) return void 0;
+    const token2 = tokenRef2.current;
+    const dialog = ref.current;
+    if (!dialog) return void 0;
+    const doc = dialog.ownerDocument;
+    const view = doc.defaultView ?? window;
+    const previous = deepActiveElement(doc);
+    dialogStack.push(token2);
+    const preferred = optionsRef.current.initialFocus?.(dialog);
+    const usable = preferred && doc.contains(preferred) && !preferred.matches(":disabled") ? preferred : null;
+    (usable ?? focusableIn(dialog)[0] ?? dialog).focus();
+    const onKeyDown = (event3) => {
+      const key = event3;
+      if (key.defaultPrevented || key.isComposing || key.keyCode === 229 || dialogStack[dialogStack.length - 1] !== token2) return;
+      const current = optionsRef.current;
+      if (key.key === "Escape") {
+        if (current.keepOpenOnEscape?.(dialog)) return;
+        key.preventDefault();
+        if (!current.busy) current.onClose();
+        return;
+      }
+      if (key.key !== "Tab") return;
+      const items = [...focusableIn(dialog), ...(current.extraRoots?.() ?? []).flatMap((root4) => focusableIn(root4))];
+      const active = deepActiveElement(doc);
+      const index2 = active ? items.indexOf(active) : -1;
+      const last4 = items.length - 1;
+      let next3;
+      if (current.manualTab) {
+        next3 = index2 < 0 ? key.shiftKey ? last4 : 0 : (index2 + (key.shiftKey ? -1 : 1) + items.length) % items.length;
+      } else if (index2 < 0) {
+        next3 = key.shiftKey ? last4 : 0;
+      } else if (index2 === (key.shiftKey ? 0 : last4)) {
+        next3 = key.shiftKey ? last4 : 0;
+      } else {
+        return;
+      }
+      key.preventDefault();
+      (items[next3] ?? dialog).focus();
+    };
+    const target = optionsRef.current.listenOn === "document" ? doc : view;
+    target.addEventListener("keydown", onKeyDown);
+    return () => {
+      target.removeEventListener("keydown", onKeyDown);
+      const index2 = dialogStack.lastIndexOf(token2);
+      if (index2 >= 0) dialogStack.splice(index2, 1);
+      const usableTarget = (element3) => element3?.isConnected && !element3.matches(":disabled") && !element3.closest("[hidden]") ? element3 : null;
+      const target_ = usableTarget(optionsRef.current.restoreTarget?.()) ?? usableTarget(previous) ?? optionsRef.current.restoreFallback?.();
+      target_?.focus({ preventScroll: true });
+    };
+  }, [open2]);
+  return { ref, isTop: () => dialogStack[dialogStack.length - 1] === tokenRef2.current };
+}
+
+// ../libs/ui/scope.ts
+var import_react3 = require("react");
+var ScopeContext = (0, import_react3.createContext)("");
+function UiScope({ scope, children: children2 }) {
+  return (0, import_react3.createElement)(ScopeContext.Provider, { value: scope }, children2);
+}
+var useUiScope = () => (0, import_react3.useContext)(ScopeContext);
+
+// ../libs/ui/dialog.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
+function Modal({ title: title2, description, children: children2, footer, onClose, busy = false, dismissOnBackdrop = true, initialFocusRef }) {
+  const scope = useUiScope();
+  const titleId = (0, import_react4.useId)();
+  const descId = `${titleId}-desc`;
+  const { ref, isTop } = useDialogFocus({ onClose, busy, manualTab: true, initialFocus: () => initialFocusRef?.current });
+  return (0, import_react_dom.createPortal)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      "div",
+      {
+        className: "dshx-backdrop",
+        "data-dshx": scope,
+        onMouseDown: (event3) => {
+          if (dismissOnBackdrop && !busy && event3.target === event3.currentTarget && isTop()) onClose();
+        },
+        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { ref, className: "dshx-dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, "aria-describedby": description ? descId : void 0, "aria-busy": busy || void 0, tabIndex: -1, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { id: titleId, className: "dshx-dialog-title", children: title2 }),
+          description ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { id: descId, className: "dshx-dialog-desc", children: description }) : null,
+          children2,
+          footer ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dshx-dialog-footer", children: footer }) : null
+        ] })
+      }
+    ),
+    document.body
+  );
+}
+var cancel = (request) => {
+  if (request?.kind === "prompt") request.resolve(null);
+  else request?.resolve(false);
+};
+function PromptDialog({ options: options3, onDone }) {
+  const [value3, setValue] = (0, import_react4.useState)(options3.defaultValue ?? "");
+  const inputRef = (0, import_react4.useRef)(null);
+  const formId = (0, import_react4.useId)();
+  const inputId = `${formId}-input`;
+  (0, import_react4.useEffect)(() => {
+    inputRef.current?.select();
+  }, []);
+  const submit = (event3) => {
+    event3.preventDefault();
+    if (value3.trim()) onDone(value3.trim());
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    Modal,
+    {
+      title: options3.title,
+      description: options3.description,
+      onClose: () => onDone(null),
+      dismissOnBackdrop: false,
+      initialFocusRef: inputRef,
+      footer: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { onClick: () => onDone(null), children: "取消" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { variant: "primary", type: "submit", form: formId, disabled: !value3.trim(), children: options3.confirmLabel ?? "确定" })
+      ] }),
+      children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("form", { id: formId, className: "dshx-form", onSubmit: submit, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("label", { className: "dshx-field-label", htmlFor: inputId, children: options3.label }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          "input",
+          {
+            ref: inputRef,
+            id: inputId,
+            className: "dshx-input",
+            value: value3,
+            placeholder: options3.placeholder,
+            spellCheck: false,
+            onChange: (event3) => setValue(event3.target.value),
+            onKeyDown: (event3) => {
+              if (event3.key === "Enter" && event3.nativeEvent.isComposing) event3.preventDefault();
+            }
+          }
+        )
+      ] })
+    }
+  );
+}
+function ConfirmPrompt({ options: options3, onDone }) {
+  const cancelRef = (0, import_react4.useRef)(null);
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    Modal,
+    {
+      title: options3.title,
+      description: options3.description,
+      onClose: () => onDone(false),
+      initialFocusRef: cancelRef,
+      footer: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { ref: cancelRef, onClick: () => onDone(false), children: "取消" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Button, { variant: options3.tone === "danger" ? "danger" : "primary", onClick: () => onDone(true), children: options3.confirmLabel ?? "确定" })
+      ] })
+    }
+  );
+}
+function useDialogs() {
+  const [request, setRequest] = (0, import_react4.useState)(null);
+  const pending = (0, import_react4.useRef)(null);
+  const open2 = (0, import_react4.useCallback)((next3) => {
+    cancel(pending.current);
+    pending.current = next3;
+    setRequest(next3);
+  }, []);
+  (0, import_react4.useEffect)(() => () => {
+    cancel(pending.current);
+    pending.current = null;
+  }, []);
+  const prompt = (0, import_react4.useCallback)((options3) => new Promise((resolve2) => open2({ kind: "prompt", options: options3, resolve: resolve2 })), [open2]);
+  const confirm = (0, import_react4.useCallback)((options3) => new Promise((resolve2) => open2({ kind: "confirm", options: options3, resolve: resolve2 })), [open2]);
+  const finish = () => {
+    pending.current = null;
+    setRequest(null);
+  };
+  let element3 = null;
+  if (request?.kind === "prompt") {
+    element3 = /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PromptDialog, { options: request.options, onDone: (value3) => {
+      finish();
+      request.resolve(value3);
+    } }, request.options.title);
+  } else if (request?.kind === "confirm") {
+    element3 = /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ConfirmPrompt, { options: request.options, onDone: (value3) => {
+      finish();
+      request.resolve(value3);
+    } });
+  }
+  return { prompt, confirm, element: element3 };
+}
+
+// ../libs/ui/icons.tsx
+var import_jsx_runtime3 = require("react/jsx-runtime");
+var PATHS = {
+  plus: "M12 5v14M5 12h14",
+  search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM20 20l-4.6-4.6",
+  refresh: "M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5",
+  close: "M6 6l12 12M18 6 6 18",
+  check: "M5 12.5 10 17.5 19 7",
+  "chevron-right": "M9 5l7 7-7 7",
+  "chevron-down": "M6 9l6 6 6-6",
+  "arrow-left": "M19 12H5M11 6l-6 6 6 6",
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+  file: "M6 3h8l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v5h5",
+  warning: "M12 4 2.8 19.5h18.4ZM12 10v4.5M12 17.2v.1",
+  book: "M5 19.5v-14A2.5 2.5 0 0 1 7.5 3H19v18H7.5A2.5 2.5 0 0 1 5 18.5 2.5 2.5 0 0 1 7.500 16H19",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
+  restore: "M4 9h10a6 6 0 0 1 0 12H9M4 9l4-4M4 9l4 4",
+  edit: "M4 20h4L19 9l-4-4L4 16ZM13.5 6.5l4 4",
+  sidebar: "M4 5h16v14H4ZM15 5v14",
+  copy: "M9 9h11v11H9ZM5 15H4V4h11v1",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  sliders: "M4 7h9M17 7h3M15 4.500v5M4 17h3M11 17h9M9 14.500v5"
+};
+function Icon({ name: name51, size: size4 = 16 }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("svg", { className: "dshx-icon", width: size4, height: size4, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("path", { d: PATHS[name51] }) });
+}
+
+// ../libs/ui/toast.tsx
+var import_react5 = require("react");
+var import_jsx_runtime4 = require("react/jsx-runtime");
+var AUTO_DISMISS_MS = 3200;
+function useToasts() {
+  const [items, setItems] = (0, import_react5.useState)([]);
+  const nextId2 = (0, import_react5.useRef)(0);
+  const timers = (0, import_react5.useRef)(/* @__PURE__ */ new Set());
+  const dismiss = (0, import_react5.useCallback)((id33) => setItems((list2) => list2.filter((item) => item.id !== id33)), []);
+  const show2 = (0, import_react5.useCallback)((tone, text5) => {
+    const id33 = ++nextId2.current;
+    setItems((list2) => [...list2.filter((item) => item.text !== text5), { id: id33, tone, text: text5 }].slice(-3));
+    if (tone === "success" || tone === "info") {
+      const timer3 = window.setTimeout(() => {
+        timers.current.delete(timer3);
+        dismiss(id33);
+      }, AUTO_DISMISS_MS);
+      timers.current.add(timer3);
+    }
+  }, [dismiss]);
+  (0, import_react5.useEffect)(() => () => {
+    for (const timer3 of timers.current) window.clearTimeout(timer3);
+  }, []);
+  const element3 = items.length === 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "dshx-toasts", children: items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Notice, { tone: item.tone, dismissIcon: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Icon, { name: "close", size: 14 }), onDismiss: () => dismiss(item.id), children: item.text }, item.id)) });
+  return { show: show2, element: element3 };
+}
+
+// ../libs/ui/use-busy.ts
+var import_react6 = require("react");
+function useBusy() {
+  const running = (0, import_react6.useRef)(/* @__PURE__ */ new Set());
+  const [keys3, setKeys] = (0, import_react6.useState)(/* @__PURE__ */ new Set());
+  const run5 = (0, import_react6.useCallback)(async (key, task) => {
+    if (running.current.has(key)) return;
+    running.current.add(key);
+    setKeys(new Set(running.current));
+    try {
+      await task();
+    } finally {
+      running.current.delete(key);
+      setKeys(new Set(running.current));
+    }
+  }, []);
+  return { isBusy: (key) => keys3.has(key), run: run5 };
+}
+
+// ../libs/ui/use-narrow.ts
+var import_react7 = require("react");
+function useNarrow(ref, threshold = 900) {
+  const [narrow, setNarrow] = (0, import_react7.useState)(false);
+  (0, import_react7.useEffect)(() => {
+    const element3 = ref.current;
+    if (!element3 || typeof ResizeObserver === "undefined") return void 0;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setNarrow(entry.contentRect.width < threshold);
+    });
+    observer.observe(element3);
+    return () => observer.disconnect();
+  }, [ref, threshold]);
+  return narrow;
+}
+
+// src/shared/devices.ts
+var DEFAULT_PREVIEW_DEVICE_ID = "auto";
+var PREVIEW_DEVICE_GROUPS = [
+  { id: "responsive", label: "自适应" },
+  { id: "mobile", label: "移动设备" },
+  { id: "foldable", label: "可折叠设备" },
+  { id: "tablet-desktop", label: "平板电脑和桌面设备" },
+  { id: "smart-display", label: "智能显示屏" },
+  { id: "pc", label: "PC" }
+];
+var PREVIEW_DEVICES = [
+  { id: DEFAULT_PREVIEW_DEVICE_ID, label: "自适应", group: "responsive", frame: "none" },
+  { id: "iphone-se", label: "iPhone SE", group: "mobile", width: 375, height: 667, frame: "classic" },
+  { id: "iphone-16", label: "iPhone 16", group: "mobile", width: 393, height: 852, frame: "island" },
+  { id: "iphone-16-pro-max", label: "iPhone 16 Pro Max", group: "mobile", width: 440, height: 956, frame: "island" },
+  { id: "pixel-9", label: "Pixel 9", group: "mobile", width: 412, height: 923, frame: "punch" },
+  { id: "pixel-9-pro", label: "Pixel 9 Pro", group: "mobile", width: 427, height: 960, frame: "punch" },
+  { id: "pixel-10", label: "Pixel 10", group: "mobile", width: 412, height: 923, frame: "punch" },
+  { id: "galaxy-a55", label: "Samsung Galaxy A55", group: "mobile", width: 384, height: 854, frame: "punch" },
+  { id: "pixel-9-pro-fold", label: "Pixel 9 Pro Fold", group: "foldable", width: 412, height: 892, frame: "foldable" },
+  { id: "galaxy-z-fold-6", label: "Galaxy Z Fold 6", group: "foldable", width: 412, height: 904, frame: "foldable" },
+  { id: "ipad-mini", label: "iPad Mini", group: "tablet-desktop", width: 744, height: 1133, frame: "tablet" },
+  { id: "ipad-pro-13", label: "iPad Pro 13", group: "tablet-desktop", width: 1032, height: 1376, frame: "tablet" },
+  { id: "surface-pro-10", label: "Surface Pro 10", group: "tablet-desktop", width: 1368, height: 912, frame: "surface" },
+  { id: "nest-hub-max", label: "Nest Hub Max", group: "smart-display", width: 1024, height: 600, frame: "smart-display" },
+  { id: "pc-wide", label: "PC 宽屏", group: "pc", width: 1440, height: 900, frame: "desktop" },
+  { id: "pc-narrow", label: "PC 窄屏", group: "pc", width: 1024, height: 768, frame: "desktop" }
+];
+function getPreviewDevice(id33) {
+  return PREVIEW_DEVICES.find((device) => device.id === id33) ?? PREVIEW_DEVICES[0];
+}
+var even = (value3) => ({ top: value3, right: value3, bottom: value3, left: value3 });
+var DESKTOP_TITLEBAR_HEIGHT = 28;
+var FRAME_SPECS = {
+  island: { bezel: even(12), safeTop: 50, safeBottom: 28, side: 3, base: 0 },
+  punch: { bezel: even(11), safeTop: 36, safeBottom: 22, side: 3, base: 0 },
+  classic: { bezel: { top: 72, right: 14, bottom: 76, left: 14 }, safeTop: 20, safeBottom: 0, side: 3, base: 0 },
+  foldable: { bezel: { top: 10, right: 12, bottom: 10, left: 12 }, safeTop: 36, safeBottom: 22, side: 3, base: 0 },
+  tablet: { bezel: even(18), safeTop: 24, safeBottom: 0, side: 3, base: 0 },
+  surface: { bezel: even(16), safeTop: 0, safeBottom: 0, side: 0, base: 22 },
+  "smart-display": { bezel: even(24), safeTop: 0, safeBottom: 0, side: 0, base: 44 },
+  desktop: { bezel: { top: 8 + DESKTOP_TITLEBAR_HEIGHT, right: 8, bottom: 8, left: 8 }, safeTop: 0, safeBottom: 0, side: 0, base: 0 }
+};
+function getFrameDimensions(device) {
+  if (device.frame === "none" || !device.width || !device.height) return null;
+  const { bezel, side, base } = FRAME_SPECS[device.frame];
+  return {
+    width: device.width + bezel.left + bezel.right + side * 2,
+    height: device.height + bezel.top + bezel.bottom + base
+  };
+}
+function formatDeviceSize(device) {
+  return device.width && device.height ? `${device.width} × ${device.height}` : "";
+}
+function computeFitScale(availW, availH, frameW, frameH) {
+  if (!Number.isFinite(availW) || !Number.isFinite(availH) || !Number.isFinite(frameW) || !Number.isFinite(frameH)) return 1;
+  if (availW <= 0 || availH <= 0 || frameW <= 0 || frameH <= 0) return 1;
+  return Math.min(1, availW / frameW, availH / frameH);
+}
+function devicesByGroup() {
+  return PREVIEW_DEVICE_GROUPS.map((group2) => ({
+    group: group2,
+    devices: PREVIEW_DEVICES.filter((device) => device.group === group2.id)
+  }));
+}
 
 // node_modules/@wenyan-md/core/dist/core.js
 var import_front_matter = __toESM(require_front_matter(), 1);
@@ -272874,10 +273359,10 @@ function createParser(config5) {
     getLocationFromList(list2) {
       if (needPositions) {
         const head2 = this.getFirstListNode(list2);
-        const tail = this.getLastListNode(list2);
+        const tail2 = this.getLastListNode(list2);
         return locationMap.getLocationRange(
           head2 !== null ? head2.loc.start.offset - locationMap.startOffset : this.tokenStart,
-          tail !== null ? tail.loc.end.offset - locationMap.startOffset : this.tokenStart,
+          tail2 !== null ? tail2.loc.end.offset - locationMap.startOffset : this.tokenStart,
           filename
         );
       }
@@ -273350,13 +273835,13 @@ function getTypesFromConfig(config5) {
 function createTypeIterator(config5, reverse2) {
   const fields = config5.fields.slice();
   const contextName = config5.context;
-  const useContext = typeof contextName === "string";
+  const useContext2 = typeof contextName === "string";
   if (reverse2) {
     fields.reverse();
   }
   return function(node2, context, walk3, walkReducer) {
     let prevContextValue;
-    if (useContext) {
+    if (useContext2) {
       prevContextValue = context[contextName];
       context[contextName] = node2;
     }
@@ -273373,7 +273858,7 @@ function createTypeIterator(config5, reverse2) {
         }
       }
     }
-    if (useContext) {
+    if (useContext2) {
       context[contextName] = prevContextValue;
     }
   };
@@ -283807,7 +284292,7 @@ function replaceCSSVariables(css) {
   });
   return modifiedCSS.replace(/:root\s*\{[^}]*\}/g, "");
 }
-async function resolveCssContent(directCss, id33, finder, fallbackFinder, errorMessage) {
+async function resolveCssContent(directCss, id33, finder, fallbackFinder, errorMessage2) {
   if (directCss) {
     return replaceCSSVariables(directCss);
   }
@@ -283816,7 +284301,7 @@ async function resolveCssContent(directCss, id33, finder, fallbackFinder, errorM
     theme = fallbackFinder(id33);
   }
   if (!theme) {
-    throw new Error(errorMessage);
+    throw new Error(errorMessage2);
   }
   const rawCss = await theme.getCss();
   return replaceCSSVariables(rawCss);
@@ -285438,7 +285923,7 @@ var EXPOSED_THEMES = [
   {
     id: "default",
     name: "经典默认 (Default)",
-    description: "文颜默认公众号排版主题，简洁清晰、通用性强",
+    description: "文颜默认排版主题，简洁清晰、通用性强",
     license: "Apache-2.0 (@wenyan-md/core)",
     defaultPrimaryColor: "#3f51b5",
     defaultFontSize: 15,
@@ -285575,39 +286060,800 @@ async function getResolvedThemeBundle(themeId, params) {
   return { themeId: validId, themeCss, hlThemeCss };
 }
 
-// src/shared/contracts.ts
-var API_PATH = "/api/wechat-article";
-var CONTRACT_VERSION = 1;
-var COMPAT_PROFILE_VERSION = "2026-12-27-v1";
-
-// src/client/api.ts
-var WxClientError = class extends Error {
+// ../libs/client/api.ts
+var ApiClientError = class extends Error {
   code;
   details;
-  constructor(env) {
-    super(env.message);
-    this.name = "WxClientError";
-    this.code = env.code;
-    this.details = env.details;
+  constructor(envelope) {
+    super(envelope.message);
+    this.name = "ApiClientError";
+    this.code = envelope.code;
+    this.details = envelope.details;
   }
 };
-async function callWx(action, payload = {}, signal) {
-  const response = await fetch(API_PATH, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ contractVersion: CONTRACT_VERSION, action, payload }),
-    signal
-  });
-  let body;
-  try {
-    body = await response.json();
-  } catch {
-    throw new WxClientError({ code: "INTERNAL_ERROR", message: `Host returned HTTP ${response.status}` });
+function createApiClient({ path: path4, contractVersion }) {
+  return async function call2(action, payload = {}, options3 = {}) {
+    const response = await fetch(path4, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ contractVersion, action, vaultId: options3.vaultId, payload }),
+      signal: options3.signal
+    });
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new ApiClientError({
+        code: "INTERNAL_ERROR",
+        message: response.status === 404 ? "插件服务未启动（HTTP 404）。请在插件页确认插件已启用并重启 DSH。" : `服务返回了无法识别的内容（HTTP ${response.status}）`
+      });
+    }
+    if (!response.ok || !body.ok) {
+      throw new ApiClientError(body.error ?? { code: "INTERNAL_ERROR", message: `HTTP ${response.status}` });
+    }
+    return { result: body.result, revision: body.revision, vaultId: body.vaultId };
+  };
+}
+
+// src/shared/contracts.ts
+var API_PATH = "/api/wechat-article";
+var CONTRACT_VERSION = 2;
+var COMPAT_PROFILE_VERSION = "2026-12-28-v2";
+
+// src/client/api.ts
+var call = createApiClient({ path: API_PATH, contractVersion: CONTRACT_VERSION });
+var callWx = (action, payload = {}, signal) => call(action, payload, { signal });
+
+// ../libs/ui/popover.tsx
+var import_react8 = require("react");
+var import_react_dom2 = require("react-dom");
+var import_jsx_runtime5 = require("react/jsx-runtime");
+function computePopoverPosition({ anchor: anchor2, width: width3, height: height2, viewportWidth, viewportHeight, align, gap = 6, margin = 8 }) {
+  const below = Math.max(0, viewportHeight - anchor2.bottom - gap - margin);
+  const above = Math.max(0, anchor2.top - gap - margin);
+  const placement = height2 <= below || below >= above ? "below" : "above";
+  const maxHeight = placement === "below" ? below : above;
+  const top2 = placement === "below" ? anchor2.bottom + gap : anchor2.top - gap - Math.min(height2, maxHeight);
+  const wanted = align === "end" ? anchor2.right - width3 : anchor2.left;
+  const left3 = Math.max(margin, Math.min(wanted, viewportWidth - width3 - margin));
+  return { left: left3, top: top2, maxHeight, placement };
+}
+var ITEMS = '[role="menuitem"], [role="option"]';
+function Popover({ label, trigger, triggerClassName = "dshx-btn dshx-btn-secondary dshx-btn-md", align = "start", role = "dialog", children: children2 }) {
+  const [open2, setOpen] = (0, import_react8.useState)(false);
+  const [position5, setPosition] = (0, import_react8.useState)(null);
+  const rootRef = (0, import_react8.useRef)(null);
+  const popupRef = (0, import_react8.useRef)(null);
+  const triggerRef = (0, import_react8.useRef)(null);
+  const panelId = (0, import_react8.useId)();
+  const scope = useUiScope();
+  const close2 = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+  (0, import_react8.useLayoutEffect)(() => {
+    if (!open2) {
+      setPosition(null);
+      return;
+    }
+    const button = triggerRef.current;
+    const popup = popupRef.current;
+    if (!button || !popup) return;
+    const view = button.ownerDocument.defaultView;
+    if (!view) return;
+    setPosition(computePopoverPosition({
+      anchor: button.getBoundingClientRect(),
+      width: popup.offsetWidth,
+      height: popup.offsetHeight,
+      viewportWidth: view.innerWidth,
+      viewportHeight: view.innerHeight,
+      align
+    }));
+  }, [open2, align]);
+  const positioned = position5 !== null;
+  (0, import_react8.useEffect)(() => {
+    if (!open2 || !positioned) return;
+    const popup = popupRef.current;
+    const target = popup?.querySelector('[aria-selected="true"]') ?? popup?.querySelector(":is(button, input, select):not(:disabled)");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "nearest" });
+  }, [open2, positioned]);
+  (0, import_react8.useEffect)(() => {
+    if (!open2) return void 0;
+    const doc = rootRef.current?.ownerDocument ?? document;
+    const view = doc.defaultView;
+    const inside = (node2) => Boolean(rootRef.current?.contains(node2) || popupRef.current?.contains(node2));
+    const onPointerDown = (event3) => {
+      if (!inside(event3.target)) setOpen(false);
+    };
+    const onScroll = (event3) => {
+      const target = event3.target;
+      if (target === doc || !popupRef.current?.contains(target) && target.contains?.(rootRef.current)) setOpen(false);
+    };
+    const onResize = () => setOpen(false);
+    doc.addEventListener("pointerdown", onPointerDown);
+    doc.addEventListener("scroll", onScroll, true);
+    view?.addEventListener("resize", onResize);
+    return () => {
+      doc.removeEventListener("pointerdown", onPointerDown);
+      doc.removeEventListener("scroll", onScroll, true);
+      view?.removeEventListener("resize", onResize);
+    };
+  }, [open2]);
+  const onKeyDown = (event3) => {
+    if (!open2) return;
+    if (event3.key === "Escape") {
+      event3.preventDefault();
+      event3.stopPropagation();
+      close2();
+      return;
+    }
+    if (role === "dialog") return;
+    if (event3.key === "Tab") {
+      event3.preventDefault();
+      close2();
+      return;
+    }
+    const popup = popupRef.current;
+    if (!popup || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event3.key)) return;
+    const items = Array.from(popup.querySelectorAll(ITEMS)).filter((item) => !item.matches(":disabled"));
+    if (items.length === 0) return;
+    event3.preventDefault();
+    const index2 = items.indexOf(popup.ownerDocument.activeElement);
+    const last4 = items.length - 1;
+    const next3 = event3.key === "Home" ? 0 : event3.key === "End" ? last4 : event3.key === "ArrowDown" ? index2 < 0 || index2 === last4 ? 0 : index2 + 1 : index2 <= 0 ? last4 : index2 - 1;
+    items[next3].focus();
+    items[next3].scrollIntoView?.({ block: "nearest" });
+  };
+  const style3 = position5 ? { position: "fixed", left: position5.left, top: position5.top, right: "auto", maxHeight: position5.maxHeight, overflowY: "auto", zIndex: 1100 } : { position: "fixed", left: 0, top: 0, right: "auto", visibility: "hidden", zIndex: 1100 };
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { ref: rootRef, className: "dshx-popover-anchor", onKeyDown, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { ref: triggerRef, type: "button", className: triggerClassName, "aria-label": label, title: label, "aria-haspopup": role, "aria-expanded": open2, "aria-controls": open2 ? panelId : void 0, onClick: () => setOpen((value3) => !value3), children: trigger }),
+    open2 ? (0, import_react_dom2.createPortal)(
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { "data-dshx": scope, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { ref: popupRef, id: panelId, className: "dshx-popover", role, "aria-label": label, style: style3, "data-placement": position5?.placement, children: children2(close2) }) }),
+      document.body
+    ) : null
+  ] });
+}
+
+// src/client/icons.tsx
+var import_jsx_runtime6 = require("react/jsx-runtime");
+var PATHS2 = {
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  responsive: "M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4",
+  phone: "M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM10.5 18h3",
+  foldable: "M5 4h14v16H5ZM12 4v16",
+  tablet: "M6 3h12a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 6 3ZM11 18h2",
+  display: "M3 6h18v11H3ZM8 20h8M12 17v3",
+  desktop: "M3 5h18v14H3ZM3 9h18M6 7h.01M8.500 7h.01"
+};
+function PluginIcon({ name: name51, size: size4 = 16 }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("svg", { className: "dshx-icon", width: size4, height: size4, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: name51 === "more" ? 2.6 : 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: PATHS2[name51] }) });
+}
+
+// src/client/DevicePicker.tsx
+var import_jsx_runtime7 = require("react/jsx-runtime");
+var GROUP_ICONS = {
+  responsive: "responsive",
+  mobile: "phone",
+  foldable: "foldable",
+  "tablet-desktop": "tablet",
+  "smart-display": "display",
+  pc: "desktop"
+};
+function DevicePicker({ device, onSelect }) {
+  const size4 = formatDeviceSize(device);
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+    Popover,
+    {
+      label: "选择预览设备",
+      role: "listbox",
+      align: "end",
+      triggerClassName: "wx-device-trigger",
+      trigger: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(PluginIcon, { name: GROUP_ICONS[device.group], size: 14 }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "wx-device-trigger-name", children: device.label }),
+        size4 && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "wx-device-trigger-size", children: size4 }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Icon, { name: "chevron-down", size: 12 })
+      ] }),
+      children: (close2) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "wx-device-menu", children: devicesByGroup().map(({ group: group2, devices }) => /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "wx-device-group", role: "group", "aria-label": group2.label, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "wx-device-group-label", "aria-hidden": "true", children: group2.label }),
+        devices.map((d3) => {
+          const selected = d3.id === device.id;
+          return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
+            "button",
+            {
+              type: "button",
+              role: "option",
+              "aria-selected": selected,
+              className: "wx-device-option",
+              "data-device-id": d3.id,
+              onClick: () => {
+                onSelect(d3.id);
+                close2();
+              },
+              children: [
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "wx-device-check", children: selected && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(Icon, { name: "check", size: 14 }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "wx-device-option-name", children: d3.label }),
+                /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "wx-device-option-size", children: formatDeviceSize(d3) })
+              ]
+            },
+            d3.id
+          );
+        })
+      ] }, group2.id)) })
+    }
+  );
+}
+
+// ../libs/diagram/themes.ts
+var DIAGRAM_PRESETS = {
+  "clean-light": { label: "简洁浅色", base: { bg: "#ffffff", fg: "#27272a", accent: "#3f3f46" } },
+  dark: { label: "深色", base: { bg: "#18181b", fg: "#f4f4f5", accent: "#a5b4fc", surface: "#27272a", border: "#52525b" } },
+  "soft-blue": { label: "柔和蓝色", base: { bg: "#f8fbff", fg: "#1e3a5f", accent: "#3b6fd8", surface: "#e8f0fe", border: "#8fb0e8", line: "#5b7db1" } },
+  warm: { label: "暖色", base: { bg: "#fffaf3", fg: "#4a3426", accent: "#c2683d", surface: "#fcebd9", border: "#d9a47f", line: "#a9785a" } }
+};
+var DIAGRAM_LIMITS = {
+  fontSize: { min: 12, max: 24 },
+  radius: { min: 0, max: 20 }
+};
+var COLOR_KEYS = [
+  "background",
+  "nodeFill",
+  "nodeBorder",
+  "text",
+  "line",
+  "edgeLabelBackground",
+  "clusterFill",
+  "clusterBorder",
+  "accent"
+];
+var STYLE_KEYS = ["preset", "primaryColor", "colors", "font", "fontSize", "radius", "look", "curve", "density"];
+var DiagramStyleError = class extends Error {
+  errors;
+  constructor(errors) {
+    super(errors.join("；"));
+    this.name = "DiagramStyleError";
+    this.errors = errors;
   }
-  if (!response.ok || !body.ok) {
-    throw new WxClientError(body.error ?? { code: "INTERNAL_ERROR", message: `HTTP ${response.status}` });
+};
+function isRecord(value3) {
+  if (typeof value3 !== "object" || value3 === null || Array.isArray(value3)) return false;
+  const proto = Object.getPrototypeOf(value3);
+  return proto === Object.prototype || proto === null;
+}
+function normalizeDiagramColor(value3) {
+  if (typeof value3 !== "string") return null;
+  if (/^#[0-9a-f]{6}$/i.test(value3)) return value3.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(value3)) {
+    return ("#" + value3[1] + value3[1] + value3[2] + value3[2] + value3[3] + value3[3]).toLowerCase();
   }
-  return { result: body.result, revision: body.revision };
+  return null;
+}
+function requireColor(value3, name51) {
+  const color2 = normalizeDiagramColor(value3);
+  if (!color2) throw new DiagramStyleError([name51 + " 必须是 #rgb 或 #rrggbb 格式的颜色"]);
+  return color2;
+}
+function channels2(color2) {
+  const c4 = requireColor(color2, "颜色");
+  return [1, 3, 5].map((i3) => parseInt(c4.slice(i3, i3 + 2), 16));
+}
+function mixDiagramColors(from2, to, amount) {
+  const a3 = channels2(from2);
+  const b11 = channels2(to);
+  return "#" + a3.map((v3, i3) => Math.round(v3 + (b11[i3] - v3) * amount).toString(16).padStart(2, "0")).join("");
+}
+function deriveDiagramColors(base) {
+  if (!isRecord(base)) throw new DiagramStyleError(["基础配色必须是对象"]);
+  const allowed = ["bg", "fg", "accent", "line", "muted", "surface", "border"];
+  for (const key of Object.keys(base)) {
+    if (!allowed.includes(key)) throw new DiagramStyleError(["未知的基础配色字段：" + key]);
+  }
+  const bg = requireColor(base.bg, "bg");
+  const fg = requireColor(base.fg, "fg");
+  const opt = (key, fallback) => base[key] === void 0 ? fallback : requireColor(base[key], key);
+  return {
+    background: bg,
+    nodeFill: opt("surface", mixDiagramColors(bg, fg, 0.04)),
+    nodeBorder: opt("border", mixDiagramColors(bg, fg, 0.25)),
+    text: fg,
+    line: opt("line", mixDiagramColors(bg, fg, 0.55)),
+    edgeLabelBackground: bg,
+    clusterFill: mixDiagramColors(bg, fg, 0.025),
+    clusterBorder: mixDiagramColors(bg, fg, 0.16),
+    accent: opt("accent", mixDiagramColors(bg, fg, 0.85))
+  };
+}
+function deriveDiagramColorsFromPrimary(primary) {
+  const accent2 = requireColor(primary, "primaryColor");
+  const bg = "#ffffff";
+  return {
+    ...deriveDiagramColors({
+      bg,
+      fg: mixDiagramColors("#1f2328", accent2, 0.18),
+      accent: accent2,
+      surface: mixDiagramColors(bg, accent2, 0.1),
+      border: mixDiagramColors(bg, accent2, 0.65),
+      line: mixDiagramColors(bg, accent2, 0.8)
+    }),
+    clusterFill: mixDiagramColors(bg, accent2, 0.04),
+    clusterBorder: mixDiagramColors(bg, accent2, 0.3)
+  };
+}
+function validateDiagramStyle(input = {}) {
+  const errors = [];
+  if (!isRecord(input)) return { ok: false, errors: ["图表样式必须是对象"] };
+  for (const key of Object.keys(input)) {
+    if (!STYLE_KEYS.includes(key)) errors.push("未知的图表样式字段：" + key);
+  }
+  const pick2 = (key, allowed, fallback) => {
+    const value4 = input[key];
+    if (value4 === void 0) return fallback;
+    if (typeof value4 === "string" && allowed.includes(value4)) return value4;
+    errors.push(key + " 的值无效");
+    return fallback;
+  };
+  const num = (key, fallback) => {
+    const value4 = input[key];
+    if (value4 === void 0) return fallback;
+    const { min: min10, max: max10 } = DIAGRAM_LIMITS[key];
+    if (typeof value4 === "number" && Number.isFinite(value4) && value4 >= min10 && value4 <= max10) return value4;
+    errors.push(key + " 必须在 " + min10 + " 到 " + max10 + " 之间");
+    return fallback;
+  };
+  const preset = pick2("preset", Object.keys(DIAGRAM_PRESETS), "clean-light");
+  const font = pick2("font", ["sans", "serif", "mono"], "sans");
+  const look = pick2("look", ["classic", "handDrawn"], "classic");
+  const curve = pick2("curve", ["basis", "linear", "stepAfter"], "basis");
+  const density = pick2("density", ["compact", "standard", "loose"], "standard");
+  const fontSize = num("fontSize", 15);
+  const radius2 = num("radius", 8);
+  let primaryColor;
+  if (input.primaryColor !== void 0) {
+    const c4 = normalizeDiagramColor(input.primaryColor);
+    if (c4) primaryColor = c4;
+    else errors.push("primaryColor 必须是 #rgb 或 #rrggbb 格式的颜色");
+  }
+  const overrides = {};
+  if (input.colors !== void 0) {
+    if (!isRecord(input.colors)) errors.push("colors 必须是对象");
+    else {
+      for (const key of Object.keys(input.colors)) {
+        if (!COLOR_KEYS.includes(key)) {
+          errors.push("未知的颜色字段：" + key);
+          continue;
+        }
+        const value4 = input.colors[key];
+        if (value4 === void 0) continue;
+        const c4 = normalizeDiagramColor(value4);
+        if (c4) overrides[key] = c4;
+        else errors.push("colors." + key + " 必须是 #rgb 或 #rrggbb 格式的颜色");
+      }
+    }
+  }
+  if (errors.length) return { ok: false, errors };
+  const presetBase = DIAGRAM_PRESETS[preset].base;
+  let colors3 = primaryColor ? deriveDiagramColorsFromPrimary(primaryColor) : deriveDiagramColors(presetBase);
+  if (overrides.background !== void 0 || overrides.text !== void 0) {
+    const bg = overrides.background ?? colors3.background;
+    const fg = overrides.text ?? colors3.text;
+    colors3 = deriveDiagramColors({ bg, fg, accent: colors3.accent });
+  }
+  colors3 = { ...colors3, ...overrides };
+  const value3 = { preset, colors: colors3, font, fontSize, radius: radius2, look, curve, density };
+  if (primaryColor) value3.primaryColor = primaryColor;
+  return { ok: true, value: value3 };
+}
+function resolveDiagramStyle(input = {}) {
+  const result = validateDiagramStyle(input);
+  if (!result.ok) throw new DiagramStyleError(result.errors);
+  return result.value;
+}
+
+// ../libs/diagram/svg.ts
+var SVG_NS = "http://www.w3.org/2000/svg";
+var DIAGRAM_SVG_STYLE_PROPERTIES = /* @__PURE__ */ new Set([
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "opacity",
+  "fill-opacity",
+  "stroke-opacity",
+  "color",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "text-anchor",
+  "dominant-baseline",
+  "rx",
+  "ry"
+]);
+var PRESENTATION = [
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "opacity",
+  "fill-opacity",
+  "stroke-opacity",
+  "color",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "text-anchor",
+  "dominant-baseline"
+];
+function splitTopLevel(text5, separator) {
+  const parts = [];
+  let quote = "";
+  let depth = 0;
+  let start3 = 0;
+  for (let i3 = 0; i3 < text5.length; i3++) {
+    const ch = text5[i3];
+    if (ch === "\\") {
+      i3++;
+      continue;
+    }
+    if (quote) {
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
+    else if (ch === separator && depth === 0) {
+      parts.push(text5.slice(start3, i3));
+      start3 = i3 + 1;
+    }
+  }
+  parts.push(text5.slice(start3));
+  return parts;
+}
+function parseDiagramDeclarations(text5) {
+  const out = [];
+  for (const part of splitTopLevel(text5.replace(/\/\*[\s\S]*?\*\//g, ""), ";")) {
+    const idx = part.indexOf(":");
+    if (idx <= 0) continue;
+    const raw = part.slice(0, idx).trim();
+    const property4 = raw.startsWith("--") ? raw : raw.toLowerCase();
+    let value3 = part.slice(idx + 1).trim();
+    const important = /!\s*important\s*$/i.test(value3);
+    if (important) value3 = value3.replace(/!\s*important\s*$/i, "").trim();
+    if (property4 && value3) out.push({ property: property4, value: value3, important });
+  }
+  return out;
+}
+var parseDiagramCssFallback = (css) => {
+  const text5 = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [];
+  let i3 = 0;
+  while (i3 < text5.length) {
+    const open2 = text5.indexOf("{", i3);
+    if (open2 < 0) break;
+    const selector3 = text5.slice(i3, open2).trim();
+    let depth = 1;
+    let j3 = open2 + 1;
+    let quote = "";
+    for (; j3 < text5.length && depth > 0; j3++) {
+      const ch = text5[j3];
+      if (ch === "\\") {
+        j3++;
+        continue;
+      }
+      if (quote) {
+        if (ch === quote) quote = "";
+        continue;
+      }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === "{") depth++;
+      else if (ch === "}") depth--;
+    }
+    if (!selector3.startsWith("@") && selector3) {
+      rules.push({ selector: selector3, declarations: parseDiagramDeclarations(text5.slice(open2 + 1, j3 - 1)) });
+    }
+    i3 = j3;
+  }
+  return rules;
+};
+var parseDiagramCss = (css) => {
+  const Sheet = globalThis.CSSStyleSheet;
+  if (Sheet) {
+    try {
+      const sheet = new Sheet();
+      if (typeof sheet.replaceSync === "function") {
+        sheet.replaceSync(css);
+        const rules = [];
+        for (const rule of Array.from(sheet.cssRules)) {
+          const styleRule = rule;
+          if (typeof styleRule.selectorText !== "string" || !styleRule.style) continue;
+          const declarations = [];
+          for (let i3 = 0; i3 < styleRule.style.length; i3++) {
+            const property4 = styleRule.style.item(i3);
+            declarations.push({
+              property: property4,
+              value: styleRule.style.getPropertyValue(property4),
+              important: styleRule.style.getPropertyPriority(property4) === "important"
+            });
+          }
+          rules.push({ selector: styleRule.selectorText, declarations });
+        }
+        const expected = (css.replace(/\/\*[\s\S]*?\*\//g, "").match(/!\s*important\b/gi) ?? []).length;
+        const actual = rules.reduce((n2, rule) => n2 + rule.declarations.filter((d3) => d3.important).length, 0);
+        if (expected > 0 && actual === 0) return parseDiagramCssFallback(css);
+        return rules;
+      }
+    } catch {
+    }
+  }
+  return parseDiagramCssFallback(css);
+};
+function specificity(selector3) {
+  let ids = 0, classes3 = 0, elements2 = 0;
+  const re3 = /\\.|#[\w-]+|\.[\w-]+|\[[^\]]*\]|::?[\w-]+(?:\([^)]*\))?|[a-zA-Z][\w-]*/g;
+  const normalized = selector3.replace(/\\(.)/g, "_");
+  let m3;
+  while (m3 = re3.exec(normalized)) {
+    const t4 = m3[0];
+    if (t4.startsWith("#")) ids++;
+    else if (t4.startsWith(".") || t4.startsWith("[")) classes3++;
+    else if (t4.startsWith("::")) elements2++;
+    else if (t4.startsWith(":")) {
+      const fn3 = /^:(is|not|has|matches)\((.*)\)$/i.exec(t4);
+      if (fn3) {
+        const inner2 = Math.max(0, ...splitTopLevel(fn3[2], ",").map((s3) => specificity(s3.trim())));
+        ids += Math.floor(inner2 / 1e6);
+        classes3 += Math.floor(inner2 / 1e3) % 1e3;
+        elements2 += inner2 % 1e3;
+      } else if (!/^:where\(/i.test(t4)) classes3++;
+    } else elements2++;
+  }
+  return ids * 1e6 + classes3 * 1e3 + elements2;
+}
+function better(a3, b11) {
+  if (!b11) return true;
+  if (a3.rank !== b11.rank) return a3.rank > b11.rank;
+  if (a3.spec !== b11.spec) return a3.spec > b11.spec;
+  return a3.order >= b11.order;
+}
+function localId(value3) {
+  const m3 = /^url\(\s*(['"]?)#([^\s'"()]+)\1\s*\)$/i.exec(value3.trim());
+  return m3 ? m3[2] : null;
+}
+function hasUnsafeText(value3) {
+  return /[<>{};\\]|expression\s*\(|javascript\s*:|vbscript\s*:|@import|behavior\s*:|-moz-binding/i.test(value3);
+}
+function safeStyleValue(property4, value3, ids) {
+  const v3 = value3.trim();
+  if (!v3) return null;
+  if (property4 === "fill" || property4 === "stroke") {
+    const id33 = localId(v3);
+    if (id33 !== null) return ids.has(id33) && !hasUnsafeText(id33) ? "url(#" + id33 + ")" : null;
+  }
+  if (hasUnsafeText(v3) || /url\s*\(|var\s*\(|image-set\s*\(/i.test(v3)) return null;
+  if (v3 === "inherit" || v3 === "initial" || v3 === "unset" || v3 === "revert") return v3;
+  return v3;
+}
+function resolveVariables(value3, vars, depth = 0) {
+  if (depth > 8 || !/var\s*\(/i.test(value3)) return value3;
+  const start3 = value3.search(/var\s*\(/i);
+  const open2 = value3.indexOf("(", start3);
+  let level = 1;
+  let end2 = open2 + 1;
+  for (; end2 < value3.length && level > 0; end2++) {
+    if (value3[end2] === "(") level++;
+    else if (value3[end2] === ")") level--;
+  }
+  if (level !== 0) return value3;
+  const inner2 = value3.slice(open2 + 1, end2 - 1);
+  const comma = inner2.indexOf(",");
+  const name51 = (comma < 0 ? inner2 : inner2.slice(0, comma)).trim();
+  const fallback = comma < 0 ? "" : inner2.slice(comma + 1).trim();
+  const replacement = vars.get(name51) ?? fallback;
+  return resolveVariables(value3.slice(0, start3) + replacement + value3.slice(end2), vars, depth + 1);
+}
+var REMOVE_TAGS = /* @__PURE__ */ new Set([
+  "script",
+  "foreignobject",
+  "iframe",
+  "frame",
+  "object",
+  "embed",
+  "link",
+  "meta",
+  "base",
+  "animate",
+  "animatemotion",
+  "animatetransform",
+  "set",
+  "audio",
+  "video",
+  "form",
+  "input",
+  "button",
+  "textarea",
+  "select",
+  "image"
+]);
+function inlineDiagramSvg(input, style3 = {}, options3 = {}) {
+  const resolved = resolveDiagramStyle(style3);
+  const baseDoc = options3.document ?? (typeof document !== "undefined" ? document : void 0);
+  const view = baseDoc?.defaultView;
+  const Parser3 = view?.DOMParser ?? (typeof DOMParser !== "undefined" ? DOMParser : void 0);
+  if (!Parser3) throw new Error("当前环境不支持解析 SVG");
+  const doc = new Parser3().parseFromString(input, "text/html");
+  const svg3 = Array.from(doc.querySelectorAll("svg")).find((el) => !el.parentElement?.closest("svg"));
+  if (!svg3 || svg3.namespaceURI !== SVG_NS) throw new Error("渲染结果中没有 SVG 图表");
+  const parser30 = options3.parseCss ?? parseDiagramCss;
+  const all = () => [svg3, ...Array.from(svg3.querySelectorAll("*"))];
+  const winners = /* @__PURE__ */ new Map();
+  let order2 = 0;
+  const apply6 = (el, decl, rank2, spec2) => {
+    const property4 = decl.property.startsWith("--") ? decl.property : decl.property.toLowerCase();
+    if (!property4.startsWith("--") && !DIAGRAM_SVG_STYLE_PROPERTIES.has(property4) && property4 !== "marker-start" && property4 !== "marker-end" && property4 !== "marker-mid" && property4 !== "display") return;
+    let map6 = winners.get(el);
+    if (!map6) {
+      map6 = /* @__PURE__ */ new Map();
+      winners.set(el, map6);
+    }
+    const next3 = { value: decl.value, rank: rank2, spec: spec2, order: order2++ };
+    if (better(next3, map6.get(property4))) map6.set(property4, next3);
+  };
+  for (const styleEl of Array.from(svg3.querySelectorAll("style"))) {
+    for (const rule of parser30(styleEl.textContent ?? "")) {
+      for (const rawSelector of splitTopLevel(rule.selector, ",")) {
+        const selector3 = rawSelector.trim();
+        if (!selector3 || selector3.includes("::") || /:(before|after|first-line|first-letter)\b/i.test(selector3)) continue;
+        let targets = [];
+        try {
+          if (selector3 === ":root") targets = [svg3];
+          else {
+            if (svg3.matches(selector3)) targets.push(svg3);
+            targets.push(...Array.from(svg3.querySelectorAll(selector3)));
+          }
+        } catch {
+          continue;
+        }
+        const spec2 = specificity(selector3);
+        for (const target of targets) {
+          for (const decl of rule.declarations) apply6(target, decl, decl.important ? 3 : 0, spec2);
+        }
+      }
+    }
+  }
+  for (const el of all()) {
+    for (const decl of parseDiagramDeclarations(el.getAttribute("style") ?? "")) {
+      apply6(el, decl, decl.important ? 4 : 2, 0);
+    }
+  }
+  for (const el of Array.from(svg3.querySelectorAll("*"))) {
+    const tag2 = el.localName.toLowerCase();
+    if (tag2 === "style" || REMOVE_TAGS.has(tag2) || el.namespaceURI !== SVG_NS) el.remove();
+  }
+  const elements2 = all();
+  const ids = new Set(elements2.map((el) => el.getAttribute("id")).filter((id33) => !!id33));
+  const inheritedVars = /* @__PURE__ */ new Map();
+  for (const el of elements2) {
+    const parent4 = el === svg3 ? null : el.parentElement;
+    const vars = new Map(parent4 ? inheritedVars.get(parent4) ?? [] : []);
+    for (const [key, win] of winners.get(el) ?? []) {
+      if (key.startsWith("--")) vars.set(key, resolveVariables(win.value, vars));
+    }
+    inheritedVars.set(el, vars);
+  }
+  for (const el of elements2) {
+    const map6 = winners.get(el) ?? /* @__PURE__ */ new Map();
+    const vars = inheritedVars.get(el) ?? /* @__PURE__ */ new Map();
+    for (const attr of Array.from(el.attributes)) {
+      const name51 = attr.name.toLowerCase();
+      const value3 = attr.value;
+      if (name51.startsWith("on") || name51 === "src" || name51 === "srcdoc") {
+        el.removeAttribute(attr.name);
+      } else if (name51 === "href" || name51 === "xlink:href") {
+        if (!value3.trim().startsWith("#") || !ids.has(value3.trim().slice(1))) el.removeAttribute(attr.name);
+      } else if (name51 === "marker-start" || name51 === "marker-mid" || name51 === "marker-end") {
+        const id33 = localId(value3);
+        if (value3 !== "none" && (id33 === null || !ids.has(id33))) el.removeAttribute(attr.name);
+      } else if (name51 === "clip-path" || name51 === "mask" || name51 === "filter") {
+        const id33 = localId(value3);
+        if (id33 === null || !ids.has(id33)) el.removeAttribute(attr.name);
+      } else if (PRESENTATION.includes(name51) || name51 === "rx" || name51 === "ry") {
+        const safe2 = safeStyleValue(name51, resolveVariables(value3, vars), ids);
+        if (safe2 === null) el.removeAttribute(attr.name);
+        else if (safe2 !== value3) el.setAttribute(attr.name, safe2);
+      }
+    }
+    const inline2 = [];
+    for (const [property4, win] of map6) {
+      const value3 = resolveVariables(win.value, vars);
+      if (property4 === "marker-start" || property4 === "marker-mid" || property4 === "marker-end") {
+        const id33 = localId(value3);
+        if (id33 !== null && ids.has(id33)) el.setAttribute(property4, "url(#" + id33 + ")");
+        else if (value3.trim() === "none") el.setAttribute(property4, "none");
+        continue;
+      }
+      if (property4 === "display") {
+        if (value3.trim() === "none") el.setAttribute("display", "none");
+        continue;
+      }
+      if (!DIAGRAM_SVG_STYLE_PROPERTIES.has(property4)) continue;
+      const safe2 = safeStyleValue(property4, value3, ids);
+      if (safe2 === null) continue;
+      if ((property4 === "fill" || property4 === "stroke") && localId(safe2) !== null) {
+        el.setAttribute(property4, safe2);
+        continue;
+      }
+      inline2.push(property4 + ": " + safe2);
+      if (PRESENTATION.includes(property4)) el.setAttribute(property4, safe2);
+    }
+    if (inline2.length) el.setAttribute("style", inline2.join("; "));
+    else el.removeAttribute("style");
+  }
+  for (const marker of Array.from(svg3.querySelectorAll("marker"))) {
+    for (const shape of Array.from(marker.querySelectorAll("path, circle, polygon, polyline, line, rect"))) {
+      for (const property4 of ["fill", "stroke"]) {
+        if (shape.hasAttribute(property4)) continue;
+        const inherited = marker.getAttribute(property4);
+        if (inherited !== null) {
+          shape.setAttribute(property4, inherited);
+          const current = shape.getAttribute("style");
+          shape.setAttribute("style", (current ? current + "; " : "") + property4 + ": " + inherited);
+        }
+      }
+    }
+  }
+  for (const rect3 of Array.from(svg3.querySelectorAll(".node > rect"))) {
+    if (rect3.closest(".label")) continue;
+    const original = winners.get(rect3);
+    const ownRx = original?.get("rx");
+    const ownRy = original?.get("ry");
+    const author = (w4) => !!w4 && (w4.rank === 2 || w4.rank === 4);
+    const width3 = Number(rect3.getAttribute("width"));
+    const height2 = Number(rect3.getAttribute("height"));
+    let r2 = resolved.radius;
+    if (width3 > 0) r2 = Math.min(r2, width3 / 2);
+    if (height2 > 0) r2 = Math.min(r2, height2 / 2);
+    const set5 = (property4, value3) => {
+      rect3.setAttribute(property4, value3);
+      const decls = parseDiagramDeclarations(rect3.getAttribute("style") ?? "").filter((d3) => d3.property !== property4);
+      const text5 = decls.map((d3) => d3.property + ": " + d3.value);
+      text5.push(property4 + ": " + value3 + "px");
+      rect3.setAttribute("style", text5.join("; "));
+    };
+    if (!author(ownRx)) set5("rx", String(r2));
+    if (!author(ownRy)) set5("ry", String(r2));
+  }
+  let viewBox = (svg3.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+  if (viewBox.length !== 4 || viewBox.some((n2) => !Number.isFinite(n2)) || viewBox[2] <= 0 || viewBox[3] <= 0) {
+    const w4 = parseFloat(svg3.getAttribute("width") ?? "");
+    const h2 = parseFloat(svg3.getAttribute("height") ?? "");
+    viewBox = [0, 0, Number.isFinite(w4) && w4 > 0 ? w4 : 640, Number.isFinite(h2) && h2 > 0 ? h2 : 480];
+    svg3.setAttribute("viewBox", viewBox.join(" "));
+  }
+  for (const old of Array.from(svg3.children)) {
+    if (old.getAttribute("data-diagram-background") === "true") old.remove();
+  }
+  const background = doc.createElementNS(SVG_NS, "rect");
+  background.setAttribute("data-diagram-background", "true");
+  background.setAttribute("x", String(viewBox[0]));
+  background.setAttribute("y", String(viewBox[1]));
+  background.setAttribute("width", String(viewBox[2]));
+  background.setAttribute("height", String(viewBox[3]));
+  background.setAttribute("fill", resolved.colors.background);
+  svg3.insertBefore(background, svg3.firstChild);
+  svg3.setAttribute("xmlns", SVG_NS);
+  svg3.setAttribute("width", String(viewBox[2]));
+  svg3.setAttribute("height", String(viewBox[3]));
+  const rootStyle = svg3.getAttribute("style");
+  svg3.setAttribute("style", (rootStyle ? rootStyle + "; " : "") + "max-width: 100%; height: auto");
+  const Serializer = view?.XMLSerializer ?? (typeof XMLSerializer !== "undefined" ? XMLSerializer : void 0);
+  return Serializer ? new Serializer().serializeToString(svg3) : svg3.outerHTML;
 }
 
 // src/shared/sanitizer.ts
@@ -285731,9 +286977,20 @@ var ALLOWED_ATTRS = [
   "dominant-baseline",
   "marker-end",
   "marker-start",
+  "marker-mid",
   "aria-hidden",
   "role",
-  "focusable"
+  "focusable",
+  // 箭头尺寸与文字定位所需的几何属性
+  "markerwidth",
+  "markerheight",
+  "markerunits",
+  "refx",
+  "refy",
+  "orient",
+  "dx",
+  "dy",
+  "preserveaspectratio"
 ];
 var ALLOWED_CSS_PROPERTIES = /* @__PURE__ */ new Set([
   "color",
@@ -285917,7 +287174,13 @@ function getBrowserMermaid() {
     cachedMermaid = createBrowserMermaidRenderer({
       mermaidConfig: {
         securityLevel: "strict",
-        flowchart: { htmlLabels: false }
+        // 文字用 SVG text：foreignObject 会在清洗时被删掉。
+        htmlLabels: false,
+        flowchart: { htmlLabels: false },
+        // 固定甘特图排版宽度并省去年份，避免日期互相重叠。
+        gantt: { useWidth: 560, axisFormat: "%m-%d" },
+        // 思维导图圆形节点的文字从圆心起排，需要居中。
+        themeCSS: ".mindmap-node circle ~ .label text { text-anchor: middle; }"
       }
     });
   }
@@ -285985,7 +287248,7 @@ async function renderArticleInClient(source, options3 = {}) {
           throw new Error(`Rendered SVG exceeds maxSvgBytes (${MAX_SVG_BYTES})`);
         }
         const wrapper = document.createElement("div");
-        wrapper.innerHTML = sanitizeHtmlWithWindow(window, renderedBlockHtml);
+        wrapper.innerHTML = sanitizeHtmlWithWindow(window, inlineDiagramSvg(renderedBlockHtml));
         const svgEl = wrapper.querySelector("svg");
         if (!svgEl) {
           throw new Error("Mermaid did not produce an SVG element");
@@ -286121,153 +287384,1307 @@ async function svgHtmlToPngBlob(svgHtml, scale3 = 2) {
   }
 }
 
-// src/client/WechatWorkbench.tsx
-var import_jsx_runtime = require("react/jsx-runtime");
-function WechatWorkbench({ onReturnToChat }) {
-  const [markdown, setMarkdown] = (0, import_react.useState)("");
-  const [sourcePath, setSourcePath] = (0, import_react.useState)(void 0);
-  const [fileVersion, setFileVersion] = (0, import_react.useState)(void 0);
-  const [draftRevision, setDraftRevision] = (0, import_react.useState)(1);
-  const [themes2] = (0, import_react.useState)(EXPOSED_THEMES);
-  const [themeId, setThemeId] = (0, import_react.useState)("default");
-  const [primaryColor, setPrimaryColor] = (0, import_react.useState)("#3f51b5");
-  const [fontSize, setFontSize] = (0, import_react.useState)(15);
-  const [linkToFootnote, setLinkToFootnote] = (0, import_react.useState)(true);
-  const [rendered, setRendered] = (0, import_react.useState)(null);
-  const [diagramSvgs, setDiagramSvgs] = (0, import_react.useState)([]);
-  const [rendering, setRendering] = (0, import_react.useState)(false);
-  const [notice, setNotice] = (0, import_react.useState)(null);
-  const [viewMode, setViewMode] = (0, import_react.useState)("split");
-  const genRef = (0, import_react.useRef)(0);
-  const previewElRef = (0, import_react.useRef)(null);
-  (0, import_react.useEffect)(() => {
-    void callWx("draft.get").then(({ result }) => {
-      setMarkdown(result.markdown);
-      setSourcePath(result.sourcePath);
-      setThemeId(result.themeId);
-      const desc = EXPOSED_THEMES.find((t4) => t4.id === result.themeId);
-      setPrimaryColor(result.themeParams.primaryColor ?? desc?.defaultPrimaryColor ?? "#3f51b5");
-      setFontSize(result.themeParams.fontSize ?? desc?.defaultFontSize ?? 15);
-      setLinkToFootnote(result.linkToFootnote);
-      setDraftRevision(result.revision);
-    }).catch((err) => {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
+// src/client/draft-actions.ts
+var ThemeUnavailableError = class extends Error {
+  constructor(themeId) {
+    super(`主题「${themeId}」不可用，请先为该草稿重新选择主题`);
+    this.name = "ThemeUnavailableError";
+  }
+};
+function renderKey(draft) {
+  return JSON.stringify([draft.id, draft.markdown, draft.sourcePath ?? "", draft.themeId, draft.themeParams, draft.linkToFootnote]);
+}
+var tail = Promise.resolve();
+function renderDraft(draft, signal) {
+  const task = async () => {
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const theme = EXPOSED_THEMES.find((t4) => t4.id === draft.themeId);
+    if (!theme) throw new ThemeUnavailableError(draft.themeId);
+    return renderArticleInClient(
+      {
+        markdown: draft.markdown,
+        sourcePath: draft.sourcePath,
+        themeId: theme.id,
+        themeParams: draft.themeParams,
+        linkToFootnote: draft.linkToFootnote
+      },
+      { signal }
+    );
+  };
+  const next3 = tail.then(task, task);
+  tail = next3.catch(() => {
+  });
+  return next3;
+}
+function plainTextFromHtml(html4) {
+  return new window.DOMParser().parseFromString(html4, "text/html").body.textContent ?? "";
+}
+async function writeClipboard(parts) {
+  const entries2 = Object.entries(parts);
+  for (const [, text5] of entries2) text5.catch(() => {
+  });
+  if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+    const [type3, text5] = entries2[0];
+    if (entries2.length === 1 && type3 === "text/plain" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(await text5);
+      return;
+    }
+    throw new Error("当前环境不支持写入剪贴板");
+  }
+  let failure;
+  const blobs = entries2.map(([type3, text5]) => {
+    const blob = text5.then(
+      (value3) => new Blob([value3], { type: type3 }),
+      (err) => {
+        failure = err;
+        throw err;
+      }
+    );
+    blob.catch(() => {
     });
+    return [type3, blob];
+  });
+  try {
+    await navigator.clipboard.write([new ClipboardItem(Object.fromEntries(blobs))]);
+  } catch (err) {
+    throw failure ?? err;
+  }
+}
+
+// src/client/DraftList.tsx
+var import_jsx_runtime8 = require("react/jsx-runtime");
+var MENU = [
+  [
+    { action: "copy-wechat", icon: "copy", label: "复制到公众号" },
+    { action: "copy-markdown", icon: "copy", label: "复制为 Markdown" },
+    { action: "copy-html", icon: "copy", label: "复制为 HTML 代码" }
+  ],
+  [
+    { action: "save-source", icon: "check", label: "保存到原文件" },
+    { action: "save-as", icon: "file", label: "另存为…" },
+    { action: "export-html", icon: "download", label: "导出 HTML…" }
+  ],
+  [
+    { action: "rename", icon: "edit", label: "重命名…" },
+    { action: "delete", icon: "trash", label: "删除…" }
+  ]
+];
+function formatUpdatedAt(iso) {
+  const date3 = new Date(iso);
+  if (Number.isNaN(date3.getTime())) return "";
+  return date3.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+function DraftList({ drafts, activeId, loaded, query, onQueryChange, onNew, onOpenFolder, onSelect, onAction }) {
+  const needle = query.trim().toLowerCase();
+  const visible = needle ? drafts.filter((item) => item.title.toLowerCase().includes(needle)) : drafts;
+  const menu = (item, close2) => MENU.map((group2, index2) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "wx-menu-group", role: "group", children: group2.filter((entry) => entry.action !== "save-source" || item.sourcePath).map((entry) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(
+    "button",
+    {
+      type: "button",
+      role: "menuitem",
+      className: `dshx-menu-item${entry.action === "delete" ? " wx-menu-danger" : ""}`,
+      "data-action": entry.action,
+      onClick: () => {
+        close2();
+        onAction(entry.action, item);
+      },
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Icon, { name: entry.icon, size: 14 }),
+        entry.label
+      ]
+    },
+    entry.action
+  )) }, index2));
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("aside", { className: "wx-drafts", "aria-label": "草稿列表", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "wx-drafts-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("strong", { children: [
+        "草稿（",
+        drafts.length,
+        "）"
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "wx-drafts-entry", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Button, { size: "sm", onClick: onNew, disabled: !loaded, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Icon, { name: "plus", size: 14 }),
+          "新建"
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Button, { size: "sm", onClick: onOpenFolder, disabled: !loaded, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Icon, { name: "folder", size: 14 }),
+          "打开文件夹"
+        ] })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "wx-drafts-search", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Icon, { name: "search", size: 14 }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "search", "aria-label": "搜索草稿标题", placeholder: "搜索标题", value: query, onChange: (e3) => onQueryChange(e3.target.value) })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "wx-draft-list", role: "list", "aria-label": "草稿", children: [
+      drafts.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "wx-drafts-empty", children: "还没有草稿。点击「新建」开始写第一篇文章。" }),
+      drafts.length > 0 && visible.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "wx-drafts-empty", children: [
+        "没有匹配「",
+        query.trim(),
+        "」的草稿。"
+      ] }),
+      visible.map((item) => {
+        const isActive = item.id === activeId;
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: `wx-draft-item${isActive ? " is-active" : ""}`, role: "listitem", "data-draft-id": item.id, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "wx-draft-main", "aria-current": isActive ? "true" : void 0, onClick: () => onSelect(item.id), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "wx-draft-title", children: item.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { className: "wx-draft-meta", children: [
+              formatUpdatedAt(item.updatedAt),
+              item.sourcePath ? " · 本地文件" : ""
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Popover, { label: `${item.title} 的操作`, role: "menu", align: "end", triggerClassName: "wx-draft-more", trigger: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(PluginIcon, { name: "more", size: 16 }), children: (close2) => menu(item, close2) })
+        ] }, item.id);
+      })
+    ] })
+  ] });
+}
+
+// src/shared/draft-utils.ts
+function deriveDraftTitle(markdown, fallback = "未命名文章") {
+  const match2 = markdown.match(/^#\s+(.+)$/m);
+  const title2 = match2?.[1]?.replace(/\s+#+\s*$/, "").trim() ?? "";
+  return title2 || fallback;
+}
+
+// src/client/draft-store.ts
+function errorCode(err) {
+  return typeof err === "object" && err !== null && typeof err.code === "string" ? err.code : void 0;
+}
+function errorMessage(err) {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  if (typeof err === "object" && err !== null && typeof err.message === "string") {
+    return err.message;
+  }
+  return String(err);
+}
+function styleOf(draft) {
+  return { themeId: draft.themeId, themeParams: { ...draft.themeParams }, linkToFootnote: draft.linkToFootnote };
+}
+function summaryOf(draft) {
+  return {
+    id: draft.id,
+    title: draft.title,
+    titleMode: draft.titleMode,
+    ...draft.sourcePath ? { sourcePath: draft.sourcePath } : {},
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+    revision: draft.revision
+  };
+}
+var DraftSession = class {
+  state;
+  listeners = /* @__PURE__ */ new Set();
+  api;
+  onNotice;
+  setTimer;
+  clearTimer;
+  contentDebounceMs;
+  styleDebounceMs;
+  prefsDebounceMs;
+  timers = {};
+  dirty = /* @__PURE__ */ new Set();
+  inflight = null;
+  disposed = false;
+  constructor(options3) {
+    this.api = options3.api;
+    this.onNotice = options3.onNotice ?? (() => {
+    });
+    this.setTimer = options3.setTimer ?? ((fn3, ms3) => setTimeout(fn3, ms3));
+    this.clearTimer = options3.clearTimer ?? ((handle) => clearTimeout(handle));
+    this.contentDebounceMs = options3.contentDebounceMs ?? 700;
+    this.styleDebounceMs = options3.styleDebounceMs ?? 400;
+    this.prefsDebounceMs = options3.prefsDebounceMs ?? 300;
+    this.state = {
+      loaded: false,
+      drafts: [],
+      active: null,
+      activeDraftId: null,
+      ui: { previewDeviceId: "auto" },
+      saveStatus: "idle",
+      saveError: null,
+      conflict: null
+    };
+  }
+  getState() {
+    return this.state;
+  }
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  setState(partial) {
+    if (this.disposed) return;
+    this.state = { ...this.state, ...partial };
+    for (const listener of this.listeners) listener(this.state);
+  }
+  notice(kind, text5) {
+    this.onNotice(kind, text5);
+  }
+  cancelTimer(kind) {
+    const handle = this.timers[kind];
+    if (handle !== void 0) {
+      this.clearTimer(handle);
+      delete this.timers[kind];
+    }
+  }
+  schedule(kind) {
+    this.cancelTimer(kind);
+    if (this.disposed) return;
+    const ms3 = kind === "content" ? this.contentDebounceMs : kind === "style" ? this.styleDebounceMs : this.prefsDebounceMs;
+    this.timers[kind] = this.setTimer(() => {
+      delete this.timers[kind];
+      if (kind === "prefs") void this.savePrefs();
+      else void this.flush();
+    }, ms3);
+  }
+  /** 挂载时恢复草稿列表、活动草稿与界面偏好。 */
+  async load() {
+    try {
+      const { result: library } = await this.api.call("draft.list");
+      let active = null;
+      if (library.activeDraftId) {
+        const got = await this.api.call("draft.get", { id: library.activeDraftId });
+        active = got.result.draft;
+      }
+      this.dirty.clear();
+      this.setState({
+        loaded: true,
+        drafts: library.drafts,
+        activeDraftId: library.activeDraftId,
+        active,
+        ui: library.ui,
+        saveStatus: "idle",
+        saveError: null,
+        conflict: null
+      });
+    } catch (err) {
+      this.setState({ loaded: true });
+      this.notice("error", `加载草稿失败：${errorMessage(err)}`);
+    }
+  }
+  async refreshLibrary() {
+    try {
+      const { result } = await this.api.call("draft.list");
+      this.setState({ drafts: result.drafts, activeDraftId: result.activeDraftId, ui: result.ui });
+    } catch {
+    }
+  }
+  editMarkdown(markdown) {
+    const active = this.state.active;
+    if (!active) return;
+    const next3 = { ...active, markdown };
+    if (active.titleMode === "auto") {
+      next3.title = deriveDraftTitle(markdown);
+      this.dirty.add("title");
+      this.dirty.add("titleMode");
+    }
+    this.dirty.add("markdown");
+    this.markEdited({ active: next3 });
+    this.schedule("content");
+  }
+  setStyle(patch) {
+    const active = this.state.active;
+    if (!active) return;
+    const next3 = {
+      ...active,
+      ...patch.themeId !== void 0 ? { themeId: patch.themeId } : {},
+      ...patch.themeParams !== void 0 ? { themeParams: { ...patch.themeParams } } : {},
+      ...patch.linkToFootnote !== void 0 ? { linkToFootnote: patch.linkToFootnote } : {}
+    };
+    if (next3.themeId === active.themeId && next3.linkToFootnote === active.linkToFootnote && JSON.stringify(next3.themeParams) === JSON.stringify(active.themeParams)) return;
+    this.dirty.add("style");
+    this.markEdited({ active: next3 });
+    this.schedule("style");
+  }
+  /** 读取任一草稿的最新内容：当前草稿取内存值（含未保存的输入），其他草稿从 Host 读取，不切换活动草稿。 */
+  async resolveDraft(id33) {
+    const active = this.state.active;
+    if (active && active.id === id33) return active;
+    const { result } = await this.api.call("draft.get", { id: id33 });
+    if (!result.draft) {
+      await this.refreshLibrary();
+      throw new Error("草稿不存在");
+    }
+    return result.draft;
+  }
+  /** Host 写盘后更新源文件绑定；只改元数据，不覆盖本地尚未保存的编辑。 */
+  applyFileBinding(draft) {
+    const binding = { sourcePath: draft.sourcePath, sourceVersion: draft.sourceVersion };
+    const active = this.state.active;
+    this.setState({
+      ...active && active.id === draft.id ? { active: { ...active, ...binding } } : {},
+      drafts: this.state.drafts.map((item) => item.id === draft.id ? { ...item, sourcePath: draft.sourcePath } : item)
+    });
+  }
+  markEdited(partial) {
+    const status = this.state.conflict ? "conflict" : this.state.saveStatus === "saving" ? "saving" : "pending";
+    this.setState({ ...partial, saveStatus: status, saveError: null });
+  }
+  buildPatch(active, keys3) {
+    const patch = {};
+    if (keys3.has("markdown")) patch.markdown = active.markdown;
+    if (keys3.has("title")) patch.title = active.title;
+    if (keys3.has("titleMode")) patch.titleMode = active.titleMode;
+    if (keys3.has("style")) {
+      patch.themeId = active.themeId;
+      patch.themeParams = { ...active.themeParams };
+      patch.linkToFootnote = active.linkToFootnote;
+    }
+    return Object.keys(patch).length > 0 ? patch : null;
+  }
+  /** 立即提交当前脏字段；返回是否已全部保存（冲突未解决时返回 false）。 */
+  async flush() {
+    this.cancelTimer("content");
+    this.cancelTimer("style");
+    while (this.inflight) {
+      await this.inflight;
+    }
+    if (this.state.conflict) return false;
+    const active = this.state.active;
+    if (!active || this.dirty.size === 0) return true;
+    const keys3 = new Set(this.dirty);
+    this.dirty.clear();
+    const patch = this.buildPatch(active, keys3);
+    if (!patch) return true;
+    this.setState({ saveStatus: "saving", saveError: null });
+    const run5 = this.doSave(active.id, active.revision, patch, keys3);
+    this.inflight = run5;
+    const ok = await run5;
+    if (this.inflight === run5) this.inflight = null;
+    if (ok && this.dirty.size > 0 && !this.disposed) {
+      return this.flush();
+    }
+    return ok;
+  }
+  async doSave(id33, expectedRevision, patch, keys3) {
+    try {
+      const { result } = await this.api.call("draft.save", { id: id33, expectedRevision, patch });
+      const saved = result.draft;
+      const local2 = this.state.active;
+      if (local2 && local2.id === id33) {
+        const merged = { ...saved, themeParams: { ...saved.themeParams } };
+        if (this.dirty.has("markdown")) merged.markdown = local2.markdown;
+        if (this.dirty.has("title")) merged.title = local2.title;
+        if (this.dirty.has("titleMode")) merged.titleMode = local2.titleMode;
+        if (this.dirty.has("style")) {
+          merged.themeId = local2.themeId;
+          merged.themeParams = { ...local2.themeParams };
+          merged.linkToFootnote = local2.linkToFootnote;
+        }
+        this.upsertSummary(merged);
+        this.setState({
+          active: merged,
+          activeDraftId: id33,
+          saveStatus: this.dirty.size > 0 ? "pending" : "saved",
+          saveError: null
+        });
+      }
+      return true;
+    } catch (err) {
+      for (const key of keys3) this.dirty.add(key);
+      const code2 = errorCode(err);
+      const local2 = this.state.active;
+      if (code2 === "DRAFT_CONFLICT" && local2 && local2.id === id33) {
+        const serverDraft = err.details?.currentDraft;
+        if (serverDraft) {
+          this.setState({
+            saveStatus: "conflict",
+            saveError: "草稿已被其他窗口更新",
+            conflict: { serverDraft, local: local2 }
+          });
+          return false;
+        }
+      }
+      this.setState({ saveStatus: "error", saveError: `保存失败：${errorMessage(err)}` });
+      return false;
+    }
+  }
+  upsertSummary(draft) {
+    const summary = summaryOf(draft);
+    const rest = this.state.drafts.filter((item) => item.id !== draft.id);
+    this.setState({ drafts: [summary, ...rest].sort((a3, b11) => b11.updatedAt.localeCompare(a3.updatedAt) || a3.id.localeCompare(b11.id)) });
+  }
+  /** 手动重命名：活动草稿走保存队列，其他草稿直接带 revision 改名。 */
+  async renameDraft(id33, title2) {
+    const trimmed = title2.trim();
+    if (!trimmed) {
+      this.notice("warn", "草稿标题不能为空");
+      return false;
+    }
+    const active = this.state.active;
+    if (active && active.id === id33) {
+      const next3 = { ...active, title: trimmed, titleMode: "manual" };
+      this.dirty.add("title");
+      this.dirty.add("titleMode");
+      this.markEdited({ active: next3 });
+      const ok = await this.flush();
+      if (ok) this.notice("ok", `已重命名为「${trimmed}」`);
+      return ok;
+    }
+    const summary = this.state.drafts.find((item) => item.id === id33);
+    if (!summary) return false;
+    try {
+      const { result } = await this.api.call("draft.rename", {
+        id: id33,
+        expectedRevision: summary.revision,
+        title: trimmed
+      });
+      const rest = this.state.drafts.filter((item) => item.id !== id33);
+      this.setState({ drafts: [summaryOf(result.draft), ...rest].sort((a3, b11) => b11.updatedAt.localeCompare(a3.updatedAt) || a3.id.localeCompare(b11.id)) });
+      return true;
+    } catch (err) {
+      this.notice("warn", `重命名失败：${errorMessage(err)}`);
+      await this.refreshLibrary();
+      return false;
+    }
+  }
+  async switchDraft(id33) {
+    if (this.state.active?.id === id33) return true;
+    if (!await this.flush()) {
+      this.notice("warn", "当前草稿尚未保存，无法切换");
+      return false;
+    }
+    try {
+      await this.api.call("draft.setActive", { id: id33 });
+      const { result } = await this.api.call("draft.get", { id: id33 });
+      if (!result.draft) {
+        this.notice("warn", "草稿不存在");
+        await this.refreshLibrary();
+        return false;
+      }
+      this.dirty.clear();
+      this.setState({
+        active: result.draft,
+        activeDraftId: id33,
+        saveStatus: "saved",
+        saveError: null,
+        conflict: null
+      });
+      return true;
+    } catch (err) {
+      this.notice("error", `切换草稿失败：${errorMessage(err)}`);
+      return false;
+    }
+  }
+  async createDraft() {
+    if (!await this.flush()) {
+      this.notice("warn", "当前草稿尚未保存，无法新建");
+      return false;
+    }
+    try {
+      const active = this.state.active;
+      const payload = active ? { style: styleOf(active) } : {};
+      const { result } = await this.api.call("draft.create", payload);
+      this.dirty.clear();
+      this.setState({
+        active: result.draft,
+        activeDraftId: result.draft.id,
+        drafts: result.drafts,
+        ui: result.ui,
+        saveStatus: "saved",
+        saveError: null,
+        conflict: null
+      });
+      return true;
+    } catch (err) {
+      this.notice("error", `新建草稿失败：${errorMessage(err)}`);
+      return false;
+    }
+  }
+  async deleteDraft(id33) {
+    const isActive = this.state.active?.id === id33;
+    if (isActive && !await this.flush()) {
+      this.notice("warn", "当前草稿尚未保存，无法删除");
+      return false;
+    }
+    const target = isActive ? this.state.active : this.state.drafts.find((item) => item.id === id33);
+    if (!target) return false;
+    try {
+      const { result } = await this.api.call("draft.delete", {
+        id: id33,
+        expectedRevision: target.revision
+      });
+      if (isActive) {
+        let active = null;
+        if (result.activeDraftId) {
+          const got = await this.api.call("draft.get", { id: result.activeDraftId });
+          active = got.result.draft;
+        }
+        this.dirty.clear();
+        this.setState({
+          drafts: result.drafts,
+          activeDraftId: result.activeDraftId,
+          active,
+          saveStatus: "idle",
+          saveError: null,
+          conflict: null
+        });
+      } else {
+        this.setState({ drafts: result.drafts, activeDraftId: result.activeDraftId });
+      }
+      this.notice("ok", "草稿已删除");
+      return true;
+    } catch (err) {
+      this.notice("warn", `删除失败：${errorMessage(err)}`);
+      await this.refreshLibrary();
+      return false;
+    }
+  }
+  async retrySave() {
+    if (this.state.conflict) return false;
+    return this.flush();
+  }
+  /** 冲突处理：放弃本地改动，加载服务端版本。 */
+  reloadFromConflict() {
+    const conflict = this.state.conflict;
+    if (!conflict) return;
+    this.dirty.clear();
+    this.upsertSummary(conflict.serverDraft);
+    this.setState({
+      active: conflict.serverDraft,
+      activeDraftId: conflict.serverDraft.id,
+      saveStatus: "saved",
+      saveError: null,
+      conflict: null
+    });
+  }
+  /** 冲突处理：把本地内容另存为新草稿，不覆盖服务端版本。 */
+  async saveConflictAsNew() {
+    const conflict = this.state.conflict;
+    if (!conflict) return false;
+    const local2 = conflict.local;
+    try {
+      const created = await this.api.call("draft.create", { style: styleOf(local2) });
+      const { result } = await this.api.call("draft.save", {
+        id: created.result.draft.id,
+        expectedRevision: created.result.draft.revision,
+        patch: {
+          markdown: local2.markdown,
+          title: local2.title,
+          titleMode: local2.titleMode,
+          themeId: local2.themeId,
+          themeParams: { ...local2.themeParams },
+          linkToFootnote: local2.linkToFootnote,
+          ...local2.sourcePath ? { sourcePath: local2.sourcePath } : {}
+        }
+      });
+      this.dirty.clear();
+      this.upsertSummary(result.draft);
+      this.setState({
+        active: result.draft,
+        activeDraftId: result.draft.id,
+        saveStatus: "saved",
+        saveError: null,
+        conflict: null
+      });
+      await this.refreshLibrary();
+      this.notice("ok", "本地内容已另存为新草稿");
+      return true;
+    } catch (err) {
+      this.notice("error", `另存为新草稿失败：${errorMessage(err)}`);
+      return false;
+    }
+  }
+  setPreviewDevice(id33) {
+    if (this.state.ui.previewDeviceId === id33) return;
+    this.setState({ ui: { ...this.state.ui, previewDeviceId: id33 } });
+    this.schedule("prefs");
+  }
+  async savePrefs() {
+    const previewDeviceId = this.state.ui.previewDeviceId;
+    try {
+      const { result } = await this.api.call("prefs.save", { previewDeviceId });
+      if (this.state.ui.previewDeviceId === previewDeviceId) {
+        this.setState({ ui: result.ui });
+      }
+    } catch (err) {
+      this.notice("warn", `预览设备偏好保存失败：${errorMessage(err)}`);
+    }
+  }
+  /** 测试与退出前调用：立即提交待写入的偏好。 */
+  async flushPrefs() {
+    this.cancelTimer("prefs");
+    await this.savePrefs();
+  }
+  /** 采用 file.open 已在 Host 侧新建或激活的草稿。 */
+  async adoptDraft(draft) {
+    this.dirty.clear();
+    this.setState({ active: draft, activeDraftId: draft.id, saveStatus: "saved", saveError: null, conflict: null });
+    await this.refreshLibrary();
+  }
+  /** 面板卸载：取消防抖定时器（待保存内容由组件在离开前显式 flush）。 */
+  dispose() {
+    this.cancelTimer("content");
+    this.cancelTimer("style");
+    this.cancelTimer("prefs");
+    this.disposed = true;
+    this.listeners.clear();
+  }
+};
+
+// src/client/FolderDialogs.tsx
+var import_react9 = require("react");
+var import_jsx_runtime9 = require("react/jsx-runtime");
+var errorText = (err) => err instanceof Error ? err.message : String(err);
+function BrowseDialog({ onDone }) {
+  const [listing, setListing] = (0, import_react9.useState)(null);
+  const [error3, setError] = (0, import_react9.useState)("");
+  const latest = (0, import_react9.useRef)(0);
+  const load2 = (0, import_react9.useCallback)(async (path4) => {
+    const id33 = ++latest.current;
+    setError("");
+    try {
+      const { result } = await callWx("folder.browse", path4 ? { path: path4 } : {});
+      if (id33 === latest.current) setListing(result);
+    } catch (err) {
+      if (id33 === latest.current) setError(errorText(err));
+    }
   }, []);
-  (0, import_react.useEffect)(() => {
+  (0, import_react9.useEffect)(() => {
+    void load2();
+  }, [load2]);
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    Modal,
+    {
+      title: "选择文件夹",
+      onClose: () => onDone(null),
+      footer: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Button, { onClick: () => onDone(null), children: "取消" }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Button, { variant: "primary", disabled: !listing, onClick: () => listing && onDone(listing.path), children: "选择此文件夹" })
+      ] }),
+      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "wx-folder-dialog", children: [
+        listing && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("nav", { className: "wx-crumbs", "aria-label": "当前位置", children: listing.crumbs.map((crumb) => /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("button", { type: "button", onClick: () => void load2(crumb.path), children: crumb.name }, crumb.path)) }),
+        error3 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "wx-dialog-error", role: "alert", children: error3 }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "wx-file-list", children: [
+          listing?.entries.map((entry) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "wx-file-row", onClick: () => void load2(entry.path), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "folder" }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "wx-file-name", children: entry.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "chevron-right", size: 14 })
+          ] }, entry.path)),
+          listing && listing.entries.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "wx-file-empty", children: "没有子文件夹。" })
+        ] }),
+        listing?.truncated && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "wx-file-empty", children: "文件夹过多，只显示了一部分。" })
+      ] })
+    }
+  );
+}
+function useFolderPicker(promptPath) {
+  const [pending, setPending] = (0, import_react9.useState)(null);
+  const pickFolder = (0, import_react9.useCallback)(async () => {
+    const { result } = await callWx("folder.pick");
+    if (result.kind === "native") return result.path;
+    if (result.kind === "browse") return new Promise((resolve2) => setPending({ resolve: resolve2 }));
+    return promptPath();
+  }, [promptPath]);
+  const element3 = pending ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(BrowseDialog, { onDone: (path4) => {
+    setPending(null);
+    pending.resolve(path4);
+  } }) : null;
+  return { pickFolder, element: element3 };
+}
+function FolderFilesDialog({ folder, onOpen, onChangeFolder, onClose }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    Modal,
+    {
+      title: "选择要打开的文章",
+      description: folder.path,
+      onClose,
+      footer: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Button, { variant: "quiet", onClick: onChangeFolder, children: "换个文件夹…" }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Button, { onClick: onClose, children: "取消" })
+      ] }),
+      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "wx-folder-dialog", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "wx-file-list", children: [
+          folder.files.map((file) => /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("button", { type: "button", className: "wx-file-row", "data-file": file.name, onClick: () => onOpen(file.path), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "file" }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "wx-file-name", children: file.name }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "wx-file-meta", children: new Date(file.updatedAt).toLocaleDateString("zh-CN") })
+          ] }, file.path)),
+          folder.files.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "wx-file-empty", children: "这个文件夹里没有 Markdown 文件。" })
+        ] }),
+        folder.truncated && /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "wx-file-empty", children: [
+          "文件较多，只显示最近修改的 ",
+          folder.files.length,
+          " 个。"
+        ] })
+      ] })
+    }
+  );
+}
+function SaveTargetDialog({ target, pickFolder, onClose }) {
+  const [folder, setFolder] = (0, import_react9.useState)(target.initialFolder);
+  const [name51, setName] = (0, import_react9.useState)(target.initialName);
+  const [error3, setError] = (0, import_react9.useState)("");
+  const [busy, setBusy] = (0, import_react9.useState)(false);
+  const formId = (0, import_react9.useId)();
+  const nameRef = (0, import_react9.useRef)(null);
+  const invalidName = /[\\/]/.test(name51);
+  const ready4 = Boolean(folder && name51.trim() && !invalidName);
+  const run5 = async (task) => {
+    setBusy(true);
+    setError("");
+    try {
+      await task();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = (event3) => {
+    event3.preventDefault();
+    if (!ready4 || busy) return;
+    void run5(async () => {
+      await target.onSave(`${folder.replace(/[\\/]+$/, "")}/${name51.trim()}`);
+      onClose();
+    });
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(
+    Modal,
+    {
+      title: target.title,
+      description: target.description,
+      onClose,
+      busy,
+      dismissOnBackdrop: false,
+      initialFocusRef: nameRef,
+      footer: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(import_jsx_runtime9.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Button, { onClick: onClose, disabled: busy, children: "取消" }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Button, { variant: "primary", type: "submit", form: formId, disabled: !ready4 || busy, children: target.confirmLabel })
+      ] }),
+      children: /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("form", { id: formId, className: "wx-folder-dialog", onSubmit: submit, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "dshx-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dshx-field-label", children: "保存位置" }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("div", { className: "wx-folder-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "wx-folder-path", title: folder, children: folder || "尚未选择文件夹" }),
+            /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)(
+              Button,
+              {
+                size: "sm",
+                disabled: busy,
+                onClick: () => void run5(async () => {
+                  const picked = await pickFolder();
+                  if (picked) setFolder(picked);
+                }),
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(Icon, { name: "folder", size: 14 }),
+                  "选择文件夹…"
+                ]
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime9.jsxs)("label", { className: "dshx-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("span", { className: "dshx-field-label", children: "文件名" }),
+          /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("input", { ref: nameRef, className: "dshx-input", value: name51, spellCheck: false, onChange: (e3) => setName(e3.target.value) })
+        ] }),
+        invalidName && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "wx-dialog-error", role: "alert", children: "文件名不能包含斜杠。" }),
+        error3 && /* @__PURE__ */ (0, import_jsx_runtime9.jsx)("div", { className: "wx-dialog-error", role: "alert", children: error3 })
+      ] })
+    }
+  );
+}
+
+// src/client/PreviewStage.tsx
+var import_react10 = require("react");
+var import_jsx_runtime10 = require("react/jsx-runtime");
+var STAGE_PADDING = 12;
+var CAPTION_HEIGHT = 30;
+function PreviewStage({ device, html: html4, articleRef, children: children2 }) {
+  const stageRef = (0, import_react10.useRef)(null);
+  const [size4, setSize2] = (0, import_react10.useState)(null);
+  (0, import_react10.useEffect)(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return void 0;
+    const measure = () => setSize2({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const dims = getFrameDimensions(device);
+  if (!dims || !device.width || !device.height || device.frame === "none") {
+    return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { ref: stageRef, className: "wx-stage", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+        "div",
+        {
+          ref: articleRef,
+          className: "wx-phone-frame wx-responsive-preview",
+          "aria-label": "公众号自适应宽度预览",
+          dangerouslySetInnerHTML: { __html: html4 }
+        }
+      ),
+      children2
+    ] });
+  }
+  const spec2 = FRAME_SPECS[device.frame];
+  const availW = size4 ? Math.max(0, size4.width - STAGE_PADDING * 2) : 0;
+  const availH = size4 ? Math.max(0, size4.height - STAGE_PADDING * 2 - CAPTION_HEIGHT) : 0;
+  const scale3 = computeFitScale(availW, availH, dims.width, dims.height);
+  const percent = Math.round(scale3 * 100);
+  const bodyWidth = device.width + spec2.bezel.left + spec2.bezel.right;
+  const bodyHeight = device.height + spec2.bezel.top + spec2.bezel.bottom;
+  const phone = device.frame === "island" || device.frame === "punch" || device.frame === "foldable" || device.frame === "classic";
+  return /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { ref: stageRef, className: "wx-stage", "data-device": device.id, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+      "div",
+      {
+        className: "wx-preview-fit",
+        style: { width: Math.round(dims.width * scale3), height: Math.round(dims.height * scale3) },
+        children: /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+          "div",
+          {
+            className: `wx-device wx-device-${device.frame}`,
+            "data-device": device.id,
+            style: { width: dims.width, height: dims.height, transform: `scale(${scale3})` },
+            children: [
+              phone && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "wx-device-buttons", "aria-hidden": "true", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {}),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {}),
+                /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {})
+              ] }),
+              device.frame === "tablet" && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-buttons", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {}) }),
+              /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(
+                "div",
+                {
+                  className: "wx-device-body",
+                  style: {
+                    left: spec2.side,
+                    width: bodyWidth,
+                    height: bodyHeight,
+                    padding: `${spec2.bezel.top}px ${spec2.bezel.right}px ${spec2.bezel.bottom}px ${spec2.bezel.left}px`
+                  },
+                  children: [
+                    device.frame === "desktop" && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "wx-device-titlebar", "aria-hidden": "true", children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {}),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {}),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", {}),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { children: "文章预览" })
+                    ] }),
+                    device.frame === "classic" && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)(import_jsx_runtime10.Fragment, { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-speaker", "aria-hidden": "true" }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-homebutton", "aria-hidden": "true" })
+                    ] }),
+                    (device.frame === "tablet" || device.frame === "surface" || device.frame === "smart-display") && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-camera", "aria-hidden": "true" }),
+                    /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "wx-device-screen", style: { width: device.width, height: device.height }, children: [
+                      spec2.safeTop > 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "wx-device-statusbar", style: { height: spec2.safeTop }, "aria-hidden": "true", children: [
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { children: "9:41" }),
+                        device.frame === "island" && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", { className: "wx-cutout-island" }),
+                        (device.frame === "punch" || device.frame === "foldable") && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("b", { className: "wx-cutout-punch" }),
+                        /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("span", { className: "wx-device-indicators", children: [
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { className: "wx-signal" }),
+                          /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("i", { className: "wx-battery" })
+                        ] })
+                      ] }),
+                      /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-scroll", style: { height: device.height - spec2.safeTop - spec2.safeBottom }, children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)(
+                        "div",
+                        {
+                          ref: articleRef,
+                          className: "wx-article",
+                          "aria-label": `${device.label} 屏幕宽度预览`,
+                          dangerouslySetInnerHTML: { __html: html4 }
+                        }
+                      ) }),
+                      spec2.safeBottom > 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-homearea", style: { height: spec2.safeBottom }, "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("span", { className: "wx-device-home" }) })
+                    ] })
+                  ]
+                }
+              ),
+              spec2.base > 0 && /* @__PURE__ */ (0, import_jsx_runtime10.jsx)("div", { className: "wx-device-base", style: { height: spec2.base }, "aria-hidden": "true" })
+            ]
+          }
+        )
+      }
+    ),
+    percent < 100 && /* @__PURE__ */ (0, import_jsx_runtime10.jsxs)("div", { className: "wx-device-caption", children: [
+      "缩放 ",
+      percent,
+      "%"
+    ] }),
+    children2
+  ] });
+}
+
+// src/client/StyleDialog.tsx
+var import_react11 = require("react");
+var import_jsx_runtime11 = require("react/jsx-runtime");
+var FONT_SIZES = [13, 14, 15, 16, 17, 18, 20];
+function StyleDialog({ draft, themes: themes2, status, statusText, onChange, onRetry, onClose }) {
+  const checkedRef = (0, import_react11.useRef)(null);
+  const theme = themes2.find((t4) => t4.id === draft.themeId);
+  const primaryColor = draft.themeParams.primaryColor ?? theme?.defaultPrimaryColor ?? "#3f51b5";
+  const fontSize = draft.themeParams.fontSize ?? theme?.defaultFontSize ?? 15;
+  return /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+    Modal,
+    {
+      title: "排版样式",
+      onClose,
+      initialFocusRef: checkedRef,
+      footer: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)(import_jsx_runtime11.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("button", { type: "button", className: "wx-save-status wx-style-status", "data-status": status, disabled: status !== "error" && status !== "conflict", onClick: onRetry, children: statusText }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(Button, { variant: "primary", onClick: onClose, children: "完成" })
+      ] }),
+      children: /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "wx-style-dialog", children: [
+        !theme && /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "wx-theme-warning", role: "alert", children: [
+          "当前草稿保存的主题「",
+          draft.themeId,
+          "」不可用，请重新选择主题；原设置在你选择前不会被改写。"
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("fieldset", { className: "wx-style-section", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("legend", { children: "主题" }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("div", { className: "wx-theme-cards", children: themes2.map((t4) => /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("label", { className: "wx-theme-card", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "input",
+              {
+                ref: t4.id === draft.themeId ? checkedRef : void 0,
+                type: "radio",
+                name: "wx-theme",
+                value: t4.id,
+                checked: t4.id === draft.themeId,
+                onChange: () => onChange({
+                  themeId: t4.id,
+                  themeParams: { primaryColor: t4.defaultPrimaryColor, fontSize: draft.themeParams.fontSize ?? t4.defaultFontSize }
+                })
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "wx-theme-swatch", style: { background: t4.defaultPrimaryColor }, "aria-hidden": "true" }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "wx-theme-text", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "wx-theme-name", children: t4.name }),
+              /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "wx-theme-desc", children: t4.description })
+            ] })
+          ] }, t4.id)) })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("div", { className: "wx-style-section", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "wx-style-label", children: "正文字号" }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            SegmentedControl,
+            {
+              ariaLabel: "正文字号",
+              size: "sm",
+              className: "wx-size-control",
+              value: String(fontSize),
+              onChange: (value3) => onChange({ themeParams: { ...draft.themeParams, fontSize: Number(value3) } }),
+              options: FONT_SIZES.map((size4) => ({ value: String(size4), label: String(size4) }))
+            }
+          )
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("label", { className: "wx-style-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "wx-style-label", children: "主色" }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("span", { className: "wx-color-field", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("code", { className: "wx-color-value", children: primaryColor }),
+            /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+              "input",
+              {
+                type: "color",
+                className: "wx-color",
+                "aria-label": "主题主色",
+                value: primaryColor,
+                onChange: (e3) => onChange({ themeParams: { ...draft.themeParams, primaryColor: e3.target.value } })
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime11.jsxs)("label", { className: "wx-style-row", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)("span", { className: "wx-style-label", children: "外链转脚注" }),
+          /* @__PURE__ */ (0, import_jsx_runtime11.jsx)(
+            "input",
+            {
+              type: "checkbox",
+              role: "switch",
+              className: "wx-switch",
+              "aria-label": "外链转脚注",
+              checked: draft.linkToFootnote,
+              onChange: (e3) => onChange({ linkToFootnote: e3.target.checked })
+            }
+          )
+        ] })
+      ] })
+    }
+  );
+}
+
+// src/client/WechatWorkbench.tsx
+var import_jsx_runtime12 = require("react/jsx-runtime");
+function folderOf(filePath) {
+  return filePath ? filePath.replace(/[\\/][^\\/]*$/, "") || "/" : "";
+}
+function fileStem(draft) {
+  const fromSource = draft.sourcePath?.replace(/^.*[\\/]/, "").replace(/\.(md|markdown)$/i, "");
+  return fromSource || draft.title.replace(/[\\/:*?"<>|\n]+/g, "-").trim() || "article";
+}
+function timeStamp(date3 = /* @__PURE__ */ new Date()) {
+  const two = (n2) => String(n2).padStart(2, "0");
+  return `${two(date3.getMonth() + 1)}${two(date3.getDate())}-${two(date3.getHours())}${two(date3.getMinutes())}`;
+}
+var THEMES = EXPOSED_THEMES;
+function saveStatusText(status) {
+  switch (status) {
+    case "pending":
+      return "未保存…";
+    case "saving":
+      return "保存中…";
+    case "saved":
+      return "已保存";
+    case "error":
+      return "保存失败，重试";
+    case "conflict":
+      return "草稿冲突，处理";
+    default:
+      return "已保存";
+  }
+}
+function WechatWorkbench({ scope = "wechat-article", onReturnToChat }) {
+  const toasts = useToasts();
+  const noticeRef = (0, import_react12.useRef)(() => {
+  });
+  noticeRef.current = (kind, text5) => {
+    toasts.show(kind === "ok" ? "success" : kind === "warn" ? "warning" : "error", text5);
+  };
+  const session = (0, import_react12.useMemo)(
+    () => new DraftSession({
+      api: { call: (action, payload) => callWx(action, payload) },
+      onNotice: (kind, text5) => noticeRef.current(kind, text5)
+    }),
+    []
+  );
+  const [snapshot, setSnapshot] = (0, import_react12.useState)(() => session.getState());
+  const [preview, setPreview] = (0, import_react12.useState)(null);
+  const [rendering, setRendering] = (0, import_react12.useState)(false);
+  const [viewMode, setViewMode] = (0, import_react12.useState)("split");
+  const [styleOpen, setStyleOpen] = (0, import_react12.useState)(false);
+  const [listOpen, setListOpen] = (0, import_react12.useState)(true);
+  const [query, setQuery] = (0, import_react12.useState)("");
+  const [saveBackConflict, setSaveBackConflict] = (0, import_react12.useState)(null);
+  const [fileConflict, setFileConflict] = (0, import_react12.useState)(null);
+  const [conflictDialogOpen, setConflictDialogOpen] = (0, import_react12.useState)(false);
+  const genRef = (0, import_react12.useRef)(0);
+  const articleRef = (0, import_react12.useRef)(null);
+  const rootRef = (0, import_react12.useRef)(null);
+  const narrow = useNarrow(rootRef);
+  const dialogs = useDialogs();
+  const [folderFiles, setFolderFiles] = (0, import_react12.useState)(null);
+  const [saveTarget, setSaveTarget] = (0, import_react12.useState)(null);
+  const promptFolderPath = (0, import_react12.useCallback)(
+    () => dialogs.prompt({ title: "输入文件夹路径", description: "当前环境没有提供文件夹选择器。", label: "文件夹路径", confirmLabel: "确定" }),
+    [dialogs.prompt]
+  );
+  const folderPicker = useFolderPicker(promptFolderPath);
+  const { isBusy, run: run5 } = useBusy();
+  const setNotice = (0, import_react12.useCallback)(
+    (notice) => {
+      noticeRef.current(notice.kind, notice.text);
+    },
+    []
+  );
+  (0, import_react12.useEffect)(() => {
+    const unsubscribe = session.subscribe(setSnapshot);
+    void session.load();
+    return () => {
+      void session.flush();
+      void session.flushPrefs();
+      unsubscribe();
+      session.dispose();
+    };
+  }, [session]);
+  (0, import_react12.useEffect)(() => {
+    if (snapshot.conflict) setConflictDialogOpen(true);
+  }, [snapshot.conflict]);
+  const active = snapshot.active;
+  const themeDesc = active ? THEMES.find((t4) => t4.id === active.themeId) : void 0;
+  const themeAvailable = !active || Boolean(themeDesc);
+  const device = getPreviewDevice(snapshot.ui.previewDeviceId);
+  const sourcePath = active?.sourcePath;
+  const rendered = active ? preview?.article ?? null : null;
+  const diagramSvgs = active ? preview?.diagramSvgs ?? [] : [];
+  const renderSourceKey = active ? renderKey(active) : "";
+  (0, import_react12.useEffect)(() => {
+    const draft = session.getState().active;
     const gen = ++genRef.current;
+    if (!draft || !THEMES.some((t4) => t4.id === draft.themeId)) {
+      setPreview(null);
+      setRendering(false);
+      return;
+    }
     const controller = new AbortController();
     const timer3 = window.setTimeout(() => {
       setRendering(true);
-      void renderArticleInClient(
-        {
-          markdown,
-          sourcePath,
-          themeId,
-          themeParams: { primaryColor, fontSize },
-          linkToFootnote
-        },
-        { signal: controller.signal }
-      ).then((out) => {
+      void renderDraft(draft, controller.signal).then((out) => {
         if (gen !== genRef.current) return;
-        setRendered(out.article);
-        setDiagramSvgs(out.diagramSvgs);
+        setPreview({ key: renderKey(draft), article: out.article, diagramSvgs: out.diagramSvgs });
         setRendering(false);
       }).catch((err) => {
         if (gen !== genRef.current || controller.signal.aborted) return;
         setRendering(false);
         setNotice({ kind: "error", text: `渲染失败：${err instanceof Error ? err.message : String(err)}` });
       });
-    }, 200);
+    }, 150);
     return () => {
       window.clearTimeout(timer3);
       controller.abort();
     };
-  }, [markdown, sourcePath, themeId, primaryColor, fontSize, linkToFootnote]);
-  const saveDraftToHost = (0, import_react.useCallback)(async () => {
+  }, [renderSourceKey, session, setNotice]);
+  const handleOpenFolder = async () => {
     try {
-      const { result } = await callWx("draft.save", {
-        markdown,
-        sourcePath,
-        themeId,
-        themeParams: { primaryColor, fontSize },
-        linkToFootnote,
-        expectedRevision: draftRevision
-      });
-      setDraftRevision(result.revision);
+      const folder = await folderPicker.pickFolder();
+      if (!folder) return;
+      const { result } = await callWx("folder.files", { path: folder });
+      setFolderFiles(result);
     } catch (err) {
-      setNotice({ kind: "warn", text: `草稿同步冲突或失败：${err instanceof Error ? err.message : String(err)}` });
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
     }
-  }, [markdown, sourcePath, themeId, primaryColor, fontSize, linkToFootnote, draftRevision]);
-  const handleOpenFile = async () => {
-    const input = window.prompt("输入要打开的本地 Markdown 文件路径：", sourcePath ?? "");
-    if (!input?.trim()) return;
+  };
+  const openFile = async (filePath) => {
+    if (!await session.flush()) {
+      setNotice({ kind: "warn", text: "当前草稿尚未保存，无法打开文件" });
+      return;
+    }
     try {
-      const { result } = await callWx("file.open", { path: input.trim() });
-      setSourcePath(result.path);
-      setMarkdown(result.content);
-      setFileVersion(result.version);
+      const { result } = await callWx("file.open", { path: filePath });
+      setFolderFiles(null);
+      if (result.status === "existing") {
+        setFileConflict(result);
+        return;
+      }
+      await session.adoptDraft(result.draft);
       setNotice({ kind: "ok", text: `已打开：${result.path}` });
     } catch (err) {
       setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
     }
   };
-  const handleSaveFile = async () => {
-    if (!sourcePath || !fileVersion) {
-      await handleSaveAs();
+  const resolveFileConflict = async (resolution2) => {
+    const pending = fileConflict;
+    if (!pending) return;
+    try {
+      const payload = { path: pending.path, resolution: resolution2, draftId: pending.draftId };
+      if (resolution2 === "disk") {
+        const existing = pending.draft;
+        payload.expectedRevision = existing.revision;
+      }
+      const { result } = await callWx("file.open", payload);
+      await session.adoptDraft(result.draft);
+      setFileConflict(null);
+      setNotice({
+        kind: "ok",
+        text: resolution2 === "disk" ? `已用磁盘内容更新草稿：${result.path}` : `已继续编辑草稿：${result.path}`
+      });
+    } catch (err) {
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+  const errorText2 = (err) => err instanceof Error ? err.message : String(err);
+  const articleFor = async (draft) => preview && preview.key === renderKey(draft) ? preview.article : (await renderDraft(draft)).article;
+  const reportCopyFailure = (err, id33) => {
+    if (err instanceof ThemeUnavailableError) {
+      setNotice({ kind: "warn", text: err.message });
       return;
     }
+    const hint = session.getState().active?.id === id33 ? "可在预览区手动全选复制，或使用「导出 HTML」。" : "请切换到该草稿后再复制。";
+    setNotice({ kind: "warn", text: `剪贴板写入失败（${errorText2(err)}）。${hint}` });
+  };
+  const copyForWechat = async (id33) => {
+    const article = session.resolveDraft(id33).then(articleFor);
+    const plain = article.then((a3) => {
+      const shown = preview?.article === a3 ? articleRef.current?.innerText : void 0;
+      return shown ?? plainTextFromHtml(a3.html);
+    });
     try {
-      const { result } = await callWx("file.save", {
-        path: sourcePath,
-        content: markdown,
-        expectedVersion: fileVersion
+      await writeClipboard({ "text/html": article.then((a3) => a3.html), "text/plain": plain });
+      const hasMedia = (await article).assets.length > 0;
+      const assetHint = session.getState().active?.id === id33 ? "请使用下方资产区的「复制 PNG」逐张上传。" : "请切换到该草稿后逐张复制图表 PNG。";
+      setNotice({
+        kind: hasMedia ? "warn" : "ok",
+        text: hasMedia ? `已复制富文本排版！若公众号编辑器过滤了图片/图表，${assetHint}` : "已复制公众号富文本排版，可直接粘贴到微信公众号后台编辑器。"
       });
-      setFileVersion(result.version);
+    } catch (err) {
+      reportCopyFailure(err, id33);
+    }
+  };
+  const copyMarkdown = async (id33) => {
+    try {
+      await writeClipboard({ "text/plain": session.resolveDraft(id33).then((draft) => draft.markdown) });
+      setNotice({ kind: "ok", text: "已复制 Markdown" });
+    } catch (err) {
+      reportCopyFailure(err, id33);
+    }
+  };
+  const copyHtmlSource = async (id33) => {
+    try {
+      await writeClipboard({ "text/plain": session.resolveDraft(id33).then(articleFor).then((a3) => a3.html) });
+      setNotice({ kind: "ok", text: "已复制 HTML 代码" });
+    } catch (err) {
+      reportCopyFailure(err, id33);
+    }
+  };
+  const saveAs = async (id33) => {
+    try {
+      const draft = await session.resolveDraft(id33);
+      setSaveTarget({
+        title: "另存为",
+        description: `把「${draft.title}」另存为 Markdown 文件，不会覆盖已有文件。`,
+        initialFolder: folderOf(draft.sourcePath),
+        initialName: `${fileStem(draft)}${draft.sourcePath ? "-副本" : ""}.md`,
+        confirmLabel: "保存",
+        onSave: async (path4) => {
+          const latest = await session.resolveDraft(id33);
+          const { result } = await callWx("file.saveAs", {
+            path: path4,
+            content: latest.markdown,
+            draftId: id33
+          });
+          session.applyFileBinding(result.draft);
+          setNotice({ kind: "ok", text: `已另存为：${result.path}` });
+        }
+      });
+    } catch (err) {
+      setNotice({ kind: "error", text: errorText2(err) });
+    }
+  };
+  const saveToSource = async (id33) => {
+    let draft;
+    try {
+      draft = await session.resolveDraft(id33);
+      if (!draft.sourcePath) return;
+      if (!draft.sourceVersion) {
+        setNotice({ kind: "warn", text: `请先用「打开文件夹」重新打开 ${draft.sourcePath}，再保存到原文件。` });
+        return;
+      }
+      const { result } = await callWx("file.save", {
+        path: draft.sourcePath,
+        content: draft.markdown,
+        expectedVersion: draft.sourceVersion,
+        draftId: id33
+      });
+      session.applyFileBinding(result.draft);
       setNotice({ kind: "ok", text: `已保存：${result.path}` });
     } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-  const handleSaveAs = async () => {
-    const input = window.prompt("输入另存为的本地 Markdown 文件路径（不会覆盖已有文件）：", sourcePath ?? "");
-    if (!input?.trim()) return;
-    try {
-      const { result } = await callWx("file.saveAs", {
-        path: input.trim(),
-        content: markdown
-      });
-      setSourcePath(result.path);
-      setFileVersion(result.version);
-      setNotice({ kind: "ok", text: `已另存为：${result.path}` });
-    } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-  const handleCopyForWechat = async () => {
-    if (!rendered || rendering) return;
-    const html4 = rendered.html;
-    const plain = previewElRef.current?.innerText ?? markdown;
-    try {
-      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-        const item = new ClipboardItem({
-          "text/html": new Blob([html4], { type: "text/html" }),
-          "text/plain": new Blob([plain], { type: "text/plain" })
-        });
-        await navigator.clipboard.write([item]);
-        const hasMedia = rendered.assets.length > 0;
-        setNotice({
-          kind: hasMedia ? "warn" : "ok",
-          text: hasMedia ? "已复制富文本排版！若公众号编辑器过滤了图片/图表，请使用下方资产区的「复制 PNG」逐张上传。" : "已复制公众号富文本排版，可直接粘贴到微信公众号后台编辑器。"
-        });
-      } else {
-        throw new Error("当前环境不支持 ClipboardItem 富文本写入");
+      if (draft && err.code === "STALE_VERSION") {
+        setSaveBackConflict(draft);
+        return;
       }
-    } catch (err) {
-      setNotice({
-        kind: "warn",
-        text: `剪贴板写入失败（${err instanceof Error ? err.message : String(err)}）。请在右侧预览区手动全选复制，或点击「导出 HTML」。`
+      setNotice({ kind: "error", text: errorText2(err) });
+    }
+  };
+  const reloadFromDisk = async (id33) => {
+    try {
+      if (!await session.flush()) {
+        setNotice({ kind: "warn", text: "当前草稿尚未保存，无法重新读取文件" });
+        return;
+      }
+      const latest = await session.resolveDraft(id33);
+      const { result } = await callWx("file.open", {
+        path: latest.sourcePath,
+        resolution: "disk",
+        draftId: id33,
+        expectedRevision: latest.revision
       });
+      await session.adoptDraft(result.draft);
+      setSaveBackConflict(null);
+      setNotice({ kind: "ok", text: `已用磁盘内容更新草稿：${result.path}` });
+    } catch (err) {
+      setNotice({ kind: "error", text: errorText2(err) });
     }
   };
   const handleCopyDiagramPng = async (diag) => {
@@ -286283,202 +288700,390 @@ function WechatWorkbench({ onReturnToChat }) {
       setNotice({ kind: "error", text: `PNG 复制失败：${err instanceof Error ? err.message : String(err)}` });
     }
   };
-  const handleExportHtml = async () => {
-    if (!rendered || rendering) return;
-    const defaultPath = sourcePath ? sourcePath.replace(/\.md$/i, `-wechat-${Date.now()}.html`) : `wechat-article-${Date.now()}.html`;
-    const target = window.prompt("输入导出 HTML 的本地路径（不会覆盖已有文件）：", defaultPath);
-    if (!target?.trim()) return;
+  const exportHtml = async (id33) => {
     try {
-      const { result } = await callWx("export.html", {
-        outputPath: target.trim(),
-        documentHtml: rendered.documentHtml
-      });
-      setNotice({
-        kind: rendered.selfContained ? "ok" : "warn",
-        text: `已导出 HTML：${result.path}（${result.bytes} 字节${rendered.selfContained ? "，本地自包含" : "，含未下载远程图，非完全自包含"}）`
+      const draft = await session.resolveDraft(id33);
+      if (!THEMES.some((t4) => t4.id === draft.themeId)) throw new ThemeUnavailableError(draft.themeId);
+      setSaveTarget({
+        title: "导出 HTML",
+        description: `导出「${draft.title}」，不会覆盖已有文件。`,
+        initialFolder: folderOf(draft.sourcePath),
+        initialName: `${fileStem(draft)}-wechat-${timeStamp()}.html`,
+        confirmLabel: "导出",
+        onSave: async (outputPath) => {
+          const article = await articleFor(await session.resolveDraft(id33));
+          const { result } = await callWx("export.html", {
+            outputPath,
+            documentHtml: article.documentHtml
+          });
+          setNotice({
+            kind: article.selfContained ? "ok" : "warn",
+            text: `已导出 HTML：${result.path}（${result.bytes} 字节${article.selfContained ? "，本地自包含" : "，含未下载远程图，非完全自包含"}）`
+          });
+        }
       });
     } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
+      setNotice({ kind: err instanceof ThemeUnavailableError ? "warn" : "error", text: errorText2(err) });
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-root", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { className: "wx-toolbar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-toolbar-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "wx-title", children: "公众号排版" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: () => {
-          setSourcePath(void 0);
-          setFileVersion(void 0);
-          setMarkdown("# 未命名公众号文章\n\n");
-        }, children: "新建" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: () => void handleOpenFile(), children: "打开" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: () => void handleSaveFile(), children: "保存" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: () => void handleSaveAs(), children: "另存为" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: () => void saveDraftToHost(), children: "保存草稿" })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-toolbar-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wx-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "主题" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-            "select",
-            {
-              className: "wx-select",
-              "aria-label": "选择公众号主题",
-              value: themeId,
-              onChange: (e3) => {
-                const next3 = e3.target.value;
-                setThemeId(next3);
-                const desc = themes2.find((t4) => t4.id === next3);
-                if (desc) setPrimaryColor(desc.defaultPrimaryColor);
-              },
-              children: themes2.map((t4) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: t4.id, children: t4.name }, t4.id))
-            }
-          )
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wx-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "主色" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-            "input",
-            {
-              type: "color",
-              className: "wx-color",
-              "aria-label": "主题主色",
-              value: primaryColor,
-              onChange: (e3) => setPrimaryColor(e3.target.value)
-            }
-          )
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wx-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "字号" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", { className: "wx-select", "aria-label": "正文字号", value: fontSize, onChange: (e3) => setFontSize(Number(e3.target.value)), children: [13, 14, 15, 16, 17, 18, 20].map((sz) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("option", { value: sz, children: [
-            sz,
-            "px"
-          ] }, sz)) })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { className: "wx-checkbox", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { type: "checkbox", checked: linkToFootnote, onChange: (e3) => setLinkToFootnote(e3.target.checked) }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "外链脚注" })
-        ] })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-toolbar-group", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-view-switch", role: "group", "aria-label": "排版视图切换", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": viewMode === "edit", onClick: () => setViewMode("edit"), children: "仅编辑" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": viewMode === "split", onClick: () => setViewMode("split"), children: "分栏" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": viewMode === "preview", onClick: () => setViewMode("preview"), children: "仅预览" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn primary", disabled: rendering || !rendered, onClick: () => void handleCopyForWechat(), children: rendering ? "渲染中…" : "复制到公众号" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", disabled: rendering || !rendered, onClick: () => void handleExportHtml(), children: "导出 HTML" }),
-        onReturnToChat && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: onReturnToChat, children: "← 返回对话" })
-      ] })
-    ] }),
-    notice && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: `wx-banner ${notice.kind === "warn" ? "warn" : notice.kind === "error" ? "error" : ""}`, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: notice.text }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wx-btn", onClick: () => setNotice(null), children: "关闭" })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: `wx-body ${viewMode !== "split" ? "single" : ""}`, children: [
-      viewMode !== "preview" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "wx-editor-pane", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        "textarea",
+  const handleNewDraft = async () => {
+    const ok = await session.createDraft();
+    if (ok && narrow) setListOpen(false);
+  };
+  const handleRenameDraft = async (item) => {
+    const input = await dialogs.prompt({
+      title: "重命名草稿",
+      label: "草稿标题",
+      defaultValue: item.title,
+      confirmLabel: "重命名"
+    });
+    if (input === null) return;
+    await session.renameDraft(item.id, input);
+  };
+  const handleDeleteDraft = async (item) => {
+    const ok = await dialogs.confirm({
+      title: "删除草稿",
+      description: `将永久删除「${item.title}」，本版本不支持恢复。`,
+      confirmLabel: "删除",
+      tone: "danger"
+    });
+    if (ok) await session.deleteDraft(item.id);
+  };
+  const handleDraftAction = (action, item) => {
+    const handlers = {
+      "copy-wechat": () => copyForWechat(item.id),
+      "copy-markdown": () => copyMarkdown(item.id),
+      "copy-html": () => copyHtmlSource(item.id),
+      "save-source": () => saveToSource(item.id),
+      "save-as": () => saveAs(item.id),
+      "export-html": () => exportHtml(item.id),
+      rename: () => handleRenameDraft(item),
+      delete: () => handleDeleteDraft(item)
+    };
+    void run5(`draft:${action}:${item.id}`, handlers[action]);
+  };
+  const effectiveMode = narrow && viewMode === "split" ? "edit" : viewMode;
+  const modeOptions = [
+    { value: "edit", label: "仅编辑" },
+    { value: "split", label: "分栏" },
+    { value: "preview", label: "仅预览" }
+  ].filter((option2) => !narrow || option2.value !== "split");
+  return /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(UiScope, { scope, children: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { ref: rootRef, className: "wx-root", "data-dshx": scope, "data-narrow": narrow, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("header", { className: "dshx-toolbar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        Button,
         {
-          className: "wx-textarea",
-          "aria-label": "公众号 Markdown 编辑器",
-          value: markdown,
-          onChange: (e3) => setMarkdown(e3.target.value),
-          placeholder: "在此编写 Markdown，支持 Mermaid 图表、MathJax 公式、代码块与表格…"
+          variant: "quiet",
+          size: "sm",
+          "aria-label": "草稿列表",
+          title: "草稿列表",
+          "aria-pressed": listOpen,
+          onClick: () => setListOpen((v3) => !v3),
+          children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "sidebar" })
         }
-      ) }),
-      viewMode !== "edit" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "wx-preview-pane", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          "div",
-          {
-            ref: previewElRef,
-            className: "wx-phone-frame",
-            "aria-label": "公众号手机宽度预览",
-            dangerouslySetInnerHTML: { __html: rendered?.html ?? '<p style="opacity:0.6">正在渲染预览…</p>' }
-          }
-        ),
-        rendered && (rendered.diagnostics.length > 0 || diagramSvgs.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-diagnostics", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-diag-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [
-              "兼容检查与资产（图表状态：",
-              rendered.diagramStatus,
-              "）"
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h2", { className: "dshx-toolbar-title", children: "文章排版" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dshx-toolbar-spacer" }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SegmentedControl, { ariaLabel: "排版视图切换", value: effectiveMode, onChange: setViewMode, options: modeOptions }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "dshx-toolbar-spacer" }),
+      active && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        "button",
+        {
+          type: "button",
+          className: "wx-save-status",
+          "data-status": snapshot.saveStatus,
+          title: snapshot.saveError ?? "草稿自动保存状态",
+          "aria-label": `草稿保存状态：${saveStatusText(snapshot.saveStatus)}`,
+          onClick: () => {
+            if (snapshot.saveStatus === "error") void session.retrySave();
+            else if (snapshot.saveStatus === "conflict") setConflictDialogOpen(true);
+          },
+          disabled: snapshot.saveStatus !== "error" && snapshot.saveStatus !== "conflict",
+          children: saveStatusText(snapshot.saveStatus)
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Button, { "aria-haspopup": "dialog", "aria-expanded": styleOpen, onClick: () => setStyleOpen(true), disabled: !active, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "sliders" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "wx-wide-only", children: "样式" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+        Button,
+        {
+          variant: "primary",
+          disabled: rendering || !rendered,
+          "aria-busy": rendering || void 0,
+          onClick: () => active && void copyForWechat(active.id),
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "copy" }),
+            "复制到公众号"
+          ]
+        }
+      ),
+      onReturnToChat && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Button, { variant: "quiet", "aria-label": "返回对话", title: "返回对话", onClick: onReturnToChat, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "arrow-left" }),
+        /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "wx-wide-only", children: "返回对话" })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-main", children: [
+      listOpen && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+        DraftList,
+        {
+          drafts: snapshot.drafts,
+          activeId: active?.id,
+          loaded: snapshot.loaded,
+          query,
+          onQueryChange: setQuery,
+          onNew: () => void handleNewDraft(),
+          onOpenFolder: () => void run5("open-folder", handleOpenFolder),
+          onSelect: (id33) => {
+            void session.switchDraft(id33);
+            if (narrow) setListOpen(false);
+          },
+          onAction: handleDraftAction
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-work", children: [
+        !snapshot.loaded && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "wx-empty", children: "正在加载草稿…" }),
+        snapshot.loaded && !active && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-empty", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "file", size: 28 }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("h3", { children: "还没有草稿" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { children: "新建一份草稿开始写作；每一份草稿都会单独保存，切换或新建不会丢失旧内容。" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-empty-actions", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Button, { variant: "primary", onClick: () => void handleNewDraft(), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "plus" }),
+              "新建草稿"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `wx-diag-pill ${rendered.selfContained ? "is-ok" : "is-warn"}`, children: rendered.selfContained ? "本地自包含" : "含远程图（非完全自包含）" })
-          ] }),
-          diagramSvgs.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "wx-diag-actions", children: diagramSvgs.map((d3) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "wx-btn", onClick: () => void handleCopyDiagramPng(d3), children: [
-            "复制 PNG (",
-            d3.id,
-            ")"
-          ] }, d3.id)) }),
-          rendered.diagnostics.map((d3, i3) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: `wx-diag-item ${d3.severity}`, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [
-                "[",
-                d3.code,
-                "]"
-              ] }),
-              " ",
-              d3.message
-            ] }),
-            d3.suggestion && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wx-diag-suggestion", children: [
-              "建议：",
-              d3.suggestion
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(Button, { onClick: () => void run5("open-folder", handleOpenFolder), children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Icon, { name: "folder" }),
+              "打开文件夹"
             ] })
-          ] }, `${d3.code}-${i3}`))
+          ] })
+        ] }),
+        snapshot.loaded && active && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: `wx-body ${effectiveMode === "split" ? "split" : ""}`, children: [
+          effectiveMode !== "preview" && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "wx-editor-pane", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "wx-pane-head", children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { title: sourcePath, children: sourcePath ?? "未关联本地文件" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              "textarea",
+              {
+                className: "wx-textarea",
+                "aria-label": "文章 Markdown 编辑器",
+                value: active.markdown,
+                onChange: (e3) => session.editMarkdown(e3.target.value),
+                placeholder: "在此编写 Markdown，支持 Mermaid 图表、MathJax 公式、代码块与表格…"
+              }
+            )
+          ] }),
+          effectiveMode !== "edit" && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("section", { className: "wx-preview-pane", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-pane-head", role: "status", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { children: "预览" }),
+              /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-preview-tools", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: "wx-rendering", "data-active": rendering, children: "渲染中…" }),
+                /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(DevicePicker, { device, onSelect: (id33) => session.setPreviewDevice(id33) })
+              ] })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+              PreviewStage,
+              {
+                device,
+                html: themeAvailable ? rendered?.html ?? '<p style="opacity:0.6">正在渲染预览…</p>' : '<p style="opacity:0.6">当前主题不可用，请点击「样式」重新选择主题。</p>',
+                articleRef,
+                children: rendered && (rendered.diagnostics.length > 0 || diagramSvgs.length > 0) && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-diagnostics", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-diag-head", children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("strong", { children: [
+                      "兼容检查与资产（图表状态：",
+                      rendered.diagramStatus,
+                      "）"
+                    ] }),
+                    /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("span", { className: `wx-diag-pill ${rendered.selfContained ? "is-ok" : "is-warn"}`, children: rendered.selfContained ? "本地自包含" : "含远程图（非完全自包含）" })
+                  ] }),
+                  diagramSvgs.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("div", { className: "wx-diag-actions", children: diagramSvgs.map((d3) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(
+                    Button,
+                    {
+                      size: "sm",
+                      busy: isBusy(`png:${d3.id}`),
+                      onClick: () => void run5(`png:${d3.id}`, () => handleCopyDiagramPng(d3)),
+                      children: [
+                        "复制 PNG (",
+                        d3.id,
+                        ")"
+                      ]
+                    },
+                    d3.id
+                  )) }),
+                  rendered.diagnostics.map((d3, i3) => /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: `wx-diag-item ${d3.severity}`, children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("strong", { children: [
+                        "[",
+                        d3.code,
+                        "]"
+                      ] }),
+                      " ",
+                      d3.message
+                    ] }),
+                    d3.suggestion && /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)("div", { className: "wx-diag-suggestion", children: [
+                      "建议：",
+                      d3.suggestion
+                    ] })
+                  ] }, `${d3.code}-${i3}`))
+                ] })
+              }
+            )
+          ] })
         ] })
       ] })
-    ] })
-  ] });
+    ] }),
+    styleOpen && active && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      StyleDialog,
+      {
+        draft: active,
+        themes: THEMES,
+        status: snapshot.saveStatus,
+        statusText: saveStatusText(snapshot.saveStatus),
+        onChange: (patch) => session.setStyle(patch),
+        onRetry: () => {
+          if (snapshot.saveStatus === "conflict") setConflictDialogOpen(true);
+          else void session.retrySave();
+        },
+        onClose: () => setStyleOpen(false)
+      }
+    ),
+    folderFiles && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      FolderFilesDialog,
+      {
+        folder: folderFiles,
+        onOpen: (path4) => void run5("open-file", () => openFile(path4)),
+        onChangeFolder: () => void run5("open-folder", handleOpenFolder),
+        onClose: () => setFolderFiles(null)
+      }
+    ),
+    saveTarget && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(SaveTargetDialog, { target: saveTarget, pickFolder: folderPicker.pickFolder, onClose: () => setSaveTarget(null) }),
+    folderPicker.element,
+    saveBackConflict && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      Modal,
+      {
+        title: "源文件已被修改",
+        description: `「${saveBackConflict.sourcePath}」在读取之后被其他程序改过，为避免覆盖，本次没有写入。`,
+        onClose: () => setSaveBackConflict(null),
+        footer: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Button, { variant: "quiet", onClick: () => setSaveBackConflict(null), children: "取消" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Button, { variant: "danger", onClick: () => void run5("save-back-reload", () => reloadFromDisk(saveBackConflict.id)), children: "用磁盘内容覆盖草稿" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            Button,
+            {
+              variant: "primary",
+              onClick: () => {
+                const id33 = saveBackConflict.id;
+                setSaveBackConflict(null);
+                void saveAs(id33);
+              },
+              children: "另存为…"
+            }
+          )
+        ] })
+      }
+    ),
+    snapshot.conflict && conflictDialogOpen && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      Modal,
+      {
+        title: "草稿冲突",
+        description: `「${snapshot.conflict.local.title}」已在其他窗口被更新，你的本地内容尚未保存。请选择如何处理，选择前不会覆盖任何一方。`,
+        onClose: () => setConflictDialogOpen(false),
+        footer: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Button, { variant: "quiet", onClick: () => setConflictDialogOpen(false), children: "稍后处理" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            Button,
+            {
+              variant: "secondary",
+              onClick: () => {
+                session.reloadFromConflict();
+                setConflictDialogOpen(false);
+                setNotice({ kind: "warn", text: "已重新加载服务端版本，本地未保存的修改已放弃" });
+              },
+              children: "重新加载服务端版本"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            Button,
+            {
+              variant: "primary",
+              busy: isBusy("conflict-save-new"),
+              onClick: () => void run5("conflict-save-new", async () => {
+                const ok = await session.saveConflictAsNew();
+                if (ok) setConflictDialogOpen(false);
+              }),
+              children: "另存为新草稿"
+            }
+          )
+        ] }),
+        children: /* @__PURE__ */ (0, import_jsx_runtime12.jsx)("p", { className: "wx-conflict-note", children: "「重新加载服务端版本」会丢弃当前本地修改；「另存为新草稿」保留本地内容并新建一份草稿，不覆盖另一窗口的版本。" })
+      }
+    ),
+    fileConflict && /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+      Modal,
+      {
+        title: "该文件已有草稿",
+        description: `「${fileConflict.path}」已绑定到草稿「${fileConflict.draft.title}」，草稿中已有自动保存的内容。请选择读取磁盘最新内容，或继续编辑草稿中已自动保存的内容。`,
+        onClose: () => setFileConflict(null),
+        busy: isBusy("file-resolve"),
+        footer: /* @__PURE__ */ (0, import_jsx_runtime12.jsxs)(import_jsx_runtime12.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(Button, { variant: "quiet", disabled: isBusy("file-resolve"), onClick: () => setFileConflict(null), children: "取消" }),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            Button,
+            {
+              variant: "primary",
+              disabled: isBusy("file-resolve"),
+              onClick: () => void run5("file-resolve", async () => {
+                await resolveFileConflict("draft");
+              }),
+              children: "继续编辑草稿"
+            }
+          ),
+          /* @__PURE__ */ (0, import_jsx_runtime12.jsx)(
+            Button,
+            {
+              variant: "secondary",
+              disabled: isBusy("file-resolve"),
+              onClick: () => void run5("file-resolve", async () => {
+                await resolveFileConflict("disk");
+              }),
+              children: "读取磁盘最新内容"
+            }
+          )
+        ] })
+      }
+    ),
+    toasts.element,
+    dialogs.element
+  ] }) });
 }
 
 // src/client/styles.css
-var styles_default20 = "/* WechatArticlePlugin — workbench shell aligned with Star500Plugin & MyCreatorPlugin.\n   Article content inside .wx-phone-frame remains strictly isolated from DSH theme tokens. */\n.wx-root {\n  --wx-space-1: 4px;\n  --wx-space-2: 8px;\n  --wx-space-3: 12px;\n  --wx-space-4: 16px;\n  --wx-space-5: 20px;\n  --wx-space-6: 24px;\n  --wx-radius-sm: 8px;\n  --wx-radius-md: 12px;\n  --wx-radius-lg: 16px;\n  --wx-radius-pill: 999px;\n  --wx-text-xs: 12px;\n  --wx-text-sm: 13px;\n  --wx-text-title: 18px;\n  --wx-bg: var(--dsw-alias-bg-base, #ffffff);\n  --wx-surface: var(--dsw-alias-bg-layer-1, #ffffff);\n  --wx-surface-2: var(--dsw-alias-bg-layer-2, #f4f5f7);\n  --wx-stage-bg: var(--dsw-alias-bg-layer-2, #eef1f6);\n  --wx-text: var(--dsw-alias-label-primary, #1f2328);\n  --wx-text-2: var(--dsw-alias-label-secondary, #57606a);\n  --wx-text-3: var(--dsw-alias-label-secondary, #68707d);\n  --wx-border: var(--dsw-alias-border-l2, rgba(31, 35, 40, 0.12));\n  --wx-border-strong: var(--dsw-alias-border-l1, rgba(31, 35, 40, 0.2));\n  --wx-accent: var(--dsw-alias-brand-primary, #3d55d9);\n  --wx-accent-strong: #344cc9;\n  --wx-accent-soft: #eef1ff;\n  --wx-action-bg: var(--dsw-alias-brand-primary, #3d55d9);\n  --wx-action-hover: #2f46bd;\n  --wx-on-action: var(--dsw-alias-label-on-accent, #ffffff);\n  --wx-success: var(--dsw-alias-state-success-primary, #177a3e);\n  --wx-warn: var(--dsw-alias-state-warn-primary, #b45309);\n  --wx-error: var(--dsw-alias-state-error-primary, #c92a35);\n  --wx-aurora-1: color-mix(in srgb, var(--wx-accent) 7%, transparent);\n  --wx-aurora-2: color-mix(in srgb, var(--wx-success) 5%, transparent);\n  --wx-shadow-phone: 0 2px 6px rgba(15, 23, 42, 0.06), 0 14px 36px rgba(15, 23, 42, 0.1);\n  --wx-shadow-card: 0 1px 2px rgba(31, 35, 40, 0.04), 0 8px 24px rgba(31, 35, 40, 0.06);\n  --wx-dur-fast: 150ms;\n  --wx-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);\n\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-height: 0;\n  background:\n    radial-gradient(860px 240px at 18% -80px, var(--wx-aurora-1), transparent 70%),\n    radial-gradient(640px 200px at 88% -60px, var(--wx-aurora-2), transparent 68%),\n    var(--wx-bg);\n  color: var(--wx-text);\n  font-family: inherit;\n  font-size: var(--wx-text-sm);\n  line-height: 1.5;\n  color-scheme: light;\n  overflow: hidden;\n  box-sizing: border-box;\n}\n\nbody[data-ds-dark-theme] .wx-root {\n  --wx-bg: var(--dsw-alias-bg-base, #0b0f17);\n  --wx-surface: var(--dsw-alias-bg-layer-1, #111622);\n  --wx-surface-2: var(--dsw-alias-bg-layer-2, #181f2e);\n  --wx-stage-bg: var(--dsw-alias-bg-layer-3, #080c14);\n  --wx-text: var(--dsw-alias-label-primary, #eef3fa);\n  --wx-text-2: var(--dsw-alias-label-secondary, #9aa6b8);\n  --wx-text-3: var(--dsw-alias-label-secondary, #7d899c);\n  --wx-border: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.18));\n  --wx-border-strong: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.3));\n  --wx-accent-strong: #a9b8ff;\n  --wx-accent-soft: color-mix(in srgb, var(--wx-accent) 20%, var(--wx-surface));\n  --wx-success: var(--dsw-alias-state-success-primary, #57c785);\n  --wx-warn: var(--dsw-alias-state-warn-primary, #f59e0b);\n  --wx-error: var(--dsw-alias-state-error-primary, #ff7b86);\n  --wx-shadow-phone: 0 4px 12px rgba(0, 0, 0, 0.35), 0 18px 44px rgba(0, 0, 0, 0.45);\n  --wx-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.25), 0 10px 26px rgba(0, 0, 0, 0.22);\n  color-scheme: dark;\n}\n\n.wx-root,\n.wx-root *,\n.wx-root *::before,\n.wx-root *::after {\n  box-sizing: border-box;\n}\n\n.wx-root button,\n.wx-root input,\n.wx-root select,\n.wx-root textarea {\n  font: inherit;\n}\n\n.wx-root button {\n  -webkit-tap-highlight-color: transparent;\n}\n\n.wx-root ::selection {\n  background: color-mix(in srgb, var(--wx-accent) 24%, transparent);\n  color: var(--wx-text);\n}\n\n.wx-root button:focus-visible,\n.wx-root input:focus-visible,\n.wx-root select:focus-visible {\n  outline: 2px solid var(--wx-accent-strong);\n  outline-offset: 2px;\n}\n\n/* Toolbar */\n.wx-toolbar {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: var(--wx-space-3);\n  padding: var(--wx-space-3) var(--wx-space-4);\n  border-bottom: 1px solid var(--wx-border);\n  background: color-mix(in srgb, var(--wx-bg) 88%, var(--wx-surface));\n  flex-wrap: wrap;\n}\n\n.wx-toolbar-group {\n  display: flex;\n  align-items: center;\n  gap: var(--wx-space-2);\n  flex-wrap: wrap;\n  min-width: 0;\n}\n\n.wx-title {\n  margin: 0 var(--wx-space-1) 0 0;\n  font-size: var(--wx-text-title);\n  font-weight: 650;\n  line-height: 1.25;\n  letter-spacing: -0.02em;\n  color: var(--wx-text);\n}\n\n/* Buttons */\n.wx-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: var(--wx-space-1);\n  min-height: 32px;\n  padding: var(--wx-space-1) var(--wx-space-3);\n  border-radius: var(--wx-radius-sm);\n  border: 1px solid var(--wx-border-strong);\n  background: var(--wx-surface);\n  color: var(--wx-text);\n  font-size: var(--wx-text-xs);\n  font-weight: 500;\n  line-height: 1.4;\n  white-space: nowrap;\n  cursor: pointer;\n  transition:\n    background-color var(--wx-dur-fast) var(--wx-ease-out),\n    border-color var(--wx-dur-fast) var(--wx-ease-out),\n    color var(--wx-dur-fast) var(--wx-ease-out);\n}\n\n.wx-btn:hover:not(:disabled) {\n  background: var(--wx-surface-2);\n  border-color: var(--wx-accent-strong);\n}\n\n.wx-btn:active:not(:disabled) {\n  background: var(--wx-accent-soft);\n}\n\n.wx-btn:disabled {\n  opacity: 0.5;\n  cursor: not-allowed;\n}\n\n.wx-btn.primary {\n  border-color: var(--wx-action-bg);\n  background: var(--wx-action-bg);\n  color: var(--wx-on-action);\n  font-weight: 600;\n}\n\n.wx-btn.primary:hover:not(:disabled) {\n  border-color: var(--wx-action-hover);\n  background: var(--wx-action-hover);\n}\n\n.wx-btn.primary:active:not(:disabled) {\n  border-color: var(--wx-accent-strong);\n  background: var(--wx-accent-strong);\n}\n\n/* Controls & Fields */\n.wx-field {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  font-size: var(--wx-text-xs);\n  color: var(--wx-text-2);\n  white-space: nowrap;\n}\n\n.wx-select,\n.wx-input {\n  min-height: 32px;\n  padding: var(--wx-space-1) var(--wx-space-3);\n  border-radius: var(--wx-radius-sm);\n  border: 1px solid var(--wx-border-strong);\n  background: var(--wx-surface);\n  color: var(--wx-text);\n  font-size: var(--wx-text-xs);\n  line-height: 1.4;\n  outline: none;\n  cursor: pointer;\n  transition:\n    border-color var(--wx-dur-fast) var(--wx-ease-out),\n    background-color var(--wx-dur-fast) var(--wx-ease-out);\n}\n\n.wx-select:hover,\n.wx-input:hover {\n  border-color: color-mix(in srgb, var(--wx-accent-strong) 50%, var(--wx-border-strong));\n}\n\n.wx-select:focus,\n.wx-input:focus {\n  border-color: var(--wx-accent-strong);\n}\n\n.wx-color {\n  width: 30px;\n  height: 30px;\n  padding: 2px;\n  border-radius: var(--wx-radius-sm);\n  border: 1px solid var(--wx-border-strong);\n  background: var(--wx-surface);\n  cursor: pointer;\n}\n\n.wx-checkbox {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 var(--wx-space-3);\n  border-radius: var(--wx-radius-sm);\n  border: 1px solid var(--wx-border);\n  background: var(--wx-surface);\n  color: var(--wx-text);\n  font-size: var(--wx-text-xs);\n  cursor: pointer;\n  user-select: none;\n  transition: border-color var(--wx-dur-fast) var(--wx-ease-out), background-color var(--wx-dur-fast) var(--wx-ease-out);\n}\n\n.wx-checkbox:hover {\n  background: var(--wx-surface-2);\n  border-color: var(--wx-border-strong);\n}\n\n.wx-checkbox input[type='checkbox'] {\n  margin: 0;\n  accent-color: var(--wx-accent);\n  cursor: pointer;\n}\n\n/* Segmented View Switch */\n.wx-view-switch {\n  display: inline-flex;\n  align-items: center;\n  gap: 2px;\n  padding: 3px;\n  border: 1px solid var(--wx-border);\n  border-radius: var(--wx-radius-md);\n  background: var(--wx-surface-2);\n}\n\n.wx-view-switch button {\n  min-height: 26px;\n  padding: 2px var(--wx-space-2);\n  border: 1px solid transparent;\n  border-radius: var(--wx-radius-sm);\n  background: transparent;\n  color: var(--wx-text-2);\n  font-size: var(--wx-text-xs);\n  font-weight: 500;\n  cursor: pointer;\n  transition:\n    background-color var(--wx-dur-fast) var(--wx-ease-out),\n    border-color var(--wx-dur-fast) var(--wx-ease-out),\n    color var(--wx-dur-fast) var(--wx-ease-out);\n}\n\n.wx-view-switch button:hover {\n  color: var(--wx-text);\n  background: color-mix(in srgb, var(--wx-surface) 65%, transparent);\n}\n\n.wx-view-switch button[aria-pressed='true'] {\n  background: var(--wx-surface);\n  border-color: var(--wx-border-strong);\n  color: var(--wx-accent-strong);\n  font-weight: 600;\n}\n\n/* Notice Banner */\n.wx-banner {\n  flex: none;\n  padding: var(--wx-space-2) var(--wx-space-4);\n  background: color-mix(in srgb, var(--wx-success) 12%, var(--wx-surface));\n  color: var(--wx-success);\n  border-bottom: 1px solid color-mix(in srgb, var(--wx-success) 35%, var(--wx-border));\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: var(--wx-space-3);\n  font-size: var(--wx-text-xs);\n  font-weight: 500;\n  flex-wrap: wrap;\n}\n\n.wx-banner.warn {\n  background: color-mix(in srgb, var(--wx-warn) 12%, var(--wx-surface));\n  color: var(--wx-warn);\n  border-bottom-color: color-mix(in srgb, var(--wx-warn) 35%, var(--wx-border));\n}\n\n.wx-banner.error {\n  background: color-mix(in srgb, var(--wx-error) 12%, var(--wx-surface));\n  color: var(--wx-error);\n  border-bottom-color: color-mix(in srgb, var(--wx-error) 35%, var(--wx-border));\n}\n\n/* Split Body */\n.wx-body {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);\n  flex: 1 1 auto;\n  min-height: 0;\n  overflow: hidden;\n}\n\n.wx-body.single {\n  grid-template-columns: minmax(0, 1fr);\n}\n\n@media (max-width: 760px) {\n  .wx-body {\n    grid-template-columns: minmax(0, 1fr);\n  }\n  .wx-editor-pane {\n    border-right: none;\n    border-bottom: 1px solid var(--wx-border);\n  }\n}\n\n.wx-editor-pane {\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n  background: var(--wx-bg);\n  border-right: 1px solid var(--wx-border);\n}\n\n.wx-body.single .wx-editor-pane {\n  border-right: none;\n}\n\n.wx-textarea {\n  flex: 1 1 auto;\n  width: 100%;\n  border: none;\n  padding: var(--wx-space-4) var(--wx-space-5);\n  resize: none;\n  outline: none;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;\n  font-size: var(--wx-text-sm);\n  line-height: 1.7;\n  background: transparent;\n  color: var(--wx-text);\n  caret-color: var(--wx-accent-strong);\n  scrollbar-width: thin;\n  scrollbar-color: var(--wx-border-strong) transparent;\n}\n\n.wx-textarea::placeholder {\n  color: var(--wx-text-3);\n}\n\n/* Preview Stage (workbench shell adapts to light/dark; phone frame stays strictly light) */\n.wx-preview-pane {\n  overflow-y: auto;\n  scrollbar-width: thin;\n  scrollbar-color: var(--wx-border-strong) transparent;\n  padding: var(--wx-space-5) var(--wx-space-4) var(--wx-space-6);\n  background: var(--wx-stage-bg);\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: var(--wx-space-4);\n}\n\n/* Strictly isolated from DSH dark/light theme tokens so WeChat article themes render accurately */\n.wx-phone-frame {\n  width: min(100%, 420px);\n  background: #ffffff;\n  color: #1f2328;\n  color-scheme: light;\n  border-radius: var(--wx-radius-lg);\n  border: 1px solid rgba(31, 35, 40, 0.12);\n  padding: 22px 18px;\n  box-shadow: var(--wx-shadow-phone);\n  overflow-x: auto;\n}\n\n/* Diagnostics & Assets Card (workbench chrome, adapts to DSH theme) */\n.wx-diagnostics {\n  width: min(100%, 420px);\n  background: var(--wx-surface);\n  color: var(--wx-text);\n  border: 1px solid var(--wx-border);\n  border-radius: var(--wx-radius-md);\n  padding: var(--wx-space-3) var(--wx-space-4);\n  font-size: var(--wx-text-xs);\n  display: flex;\n  flex-direction: column;\n  gap: var(--wx-space-2);\n  box-shadow: var(--wx-shadow-card);\n}\n\n.wx-diag-head {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: var(--wx-space-2);\n  flex-wrap: wrap;\n}\n\n.wx-diag-pill {\n  display: inline-flex;\n  align-items: center;\n  padding: 2px var(--wx-space-2);\n  border-radius: var(--wx-radius-pill);\n  background: var(--wx-surface-2);\n  color: var(--wx-text-2);\n  font-size: 11px;\n  font-weight: 500;\n}\n\n.wx-diag-pill.is-ok {\n  color: var(--wx-success);\n  background: color-mix(in srgb, var(--wx-success) 12%, var(--wx-surface));\n}\n\n.wx-diag-pill.is-warn {\n  color: var(--wx-warn);\n  background: color-mix(in srgb, var(--wx-warn) 14%, var(--wx-surface));\n}\n\n.wx-diag-actions {\n  display: flex;\n  gap: var(--wx-space-2);\n  flex-wrap: wrap;\n}\n\n.wx-diag-item {\n  padding: var(--wx-space-2) var(--wx-space-3);\n  border-radius: var(--wx-radius-sm);\n  background: var(--wx-surface-2);\n  border: 1px solid var(--wx-border);\n  border-left: 3px solid var(--wx-text-3);\n  line-height: 1.5;\n}\n\n.wx-diag-item.warning {\n  border-left-color: var(--wx-warn);\n  background: color-mix(in srgb, var(--wx-warn) 10%, var(--wx-surface));\n}\n\n.wx-diag-item.error {\n  border-left-color: var(--wx-error);\n  background: color-mix(in srgb, var(--wx-error) 10%, var(--wx-surface));\n}\n\n.wx-diag-suggestion {\n  margin-top: 2px;\n  color: var(--wx-text-2);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .wx-root button,\n  .wx-root input,\n  .wx-root select,\n  .wx-checkbox {\n    transition: none;\n  }\n}\n\n@media (forced-colors: active) {\n  .wx-view-switch button[aria-pressed='true'] {\n    border-color: Highlight;\n  }\n}\n";
+var styles_default20 = '/* 文章排版面板布局。颜色、按钮、分段控件、弹窗等来自 libs/ui。\n   设备屏幕与自适应卡片内的文章内容与 DSH 主题隔离。 */\n.wx-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  height: 100%;\n  min-height: 0;\n  overflow: hidden;\n  background: var(--dshx-bg);\n}\n.wx-root button, .wx-root input, .wx-root textarea, .wx-root select { font-family: inherit; }\n.wx-root[data-narrow="true"] .wx-wide-only, .wx-root[data-narrow="true"] .dshx-toolbar-title { display: none; }\n\n/* 样式弹窗（挂在 body 上，规则不依赖 .wx-root）。窗口内居中，遮罩减淡以便看到周围的预览。 */\n.dshx-backdrop:has(.wx-style-dialog) {\n  align-items: center;\n  padding: 16px;\n  background: rgba(0, 0, 0, 0.12);\n}\n.dshx-dialog:has(.wx-style-dialog) { width: min(388px, 100%); }\n.wx-style-dialog { display: flex; flex-direction: column; gap: 16px; }\n.wx-style-dialog input, .wx-style-status { font-family: inherit; }\n.wx-style-section { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }\n.wx-style-section legend, .wx-style-label { font-size: 12px; font-weight: 500; color: var(--dshx-text-2); }\n.wx-style-section legend { margin-bottom: 8px; padding: 0; }\n.wx-theme-cards { display: flex; flex-direction: column; gap: 6px; }\n.wx-theme-card {\n  position: relative;\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  padding: 9px 12px;\n  border: 1px solid var(--dshx-separator);\n  border-radius: var(--dshx-radius-md);\n  cursor: pointer;\n  transition: border-color var(--dshx-dur) var(--dshx-ease), background var(--dshx-dur) var(--dshx-ease);\n}\n.wx-theme-card:hover { background: var(--dshx-fill); }\n.wx-theme-card input { position: absolute; opacity: 0; pointer-events: none; }\n.wx-theme-card:has(input:checked) { border-color: var(--dshx-link); box-shadow: 0 0 0 1px var(--dshx-link); }\n.wx-theme-card:has(input:focus-visible) { outline: 2px solid var(--dshx-accent); outline-offset: 2px; }\n.wx-theme-swatch { flex-shrink: 0; width: 6px; height: 30px; border-radius: 3px; }\n.wx-theme-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }\n.wx-theme-name { font-size: 13px; font-weight: 600; }\n.wx-theme-desc { font-size: 11px; line-height: 1.4; color: var(--dshx-text-2); }\n.wx-size-control { align-self: stretch; }\n.wx-size-control .dshx-segmented-item { flex: 1; padding: 0 4px; }\n.wx-style-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dshx-space-2); min-height: 30px; cursor: pointer; }\n.wx-color-field { display: flex; align-items: center; gap: var(--dshx-space-2); }\n.wx-color { width: 44px; height: 30px; padding: 3px; border: 1px solid var(--dshx-separator); border-radius: var(--dshx-radius-sm); background: transparent; cursor: pointer; }\n.wx-color-value { font-family: var(--dshx-mono); font-size: 12px; color: var(--dshx-text-2); }\n.wx-style-status { margin-right: auto; align-self: center; }\n.wx-theme-warning {\n  padding: 8px 10px;\n  border-radius: var(--dshx-radius-sm);\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--dshx-warn);\n  background: var(--dshx-fill);\n}\n.wx-switch {\n  position: relative;\n  width: 38px;\n  height: 22px;\n  margin: 0;\n  border-radius: var(--dshx-radius-pill);\n  background: var(--dshx-fill-strong);\n  appearance: none;\n  -webkit-appearance: none;\n  cursor: pointer;\n  transition: background var(--dshx-dur) var(--dshx-ease);\n}\n.wx-switch::after {\n  content: "";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 18px;\n  height: 18px;\n  border-radius: 50%;\n  background: #ffffff;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);\n  transition: transform var(--dshx-dur) var(--dshx-ease);\n}\n.wx-switch:checked { background: var(--dshx-link); }\n.wx-switch:checked::after { transform: translateX(16px); }\n\n/* 主体：草稿侧栏 + 工作区 */\n.wx-main { position: relative; flex: 1; min-height: 0; display: flex; }\n.wx-work { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }\n\n.wx-drafts {\n  display: flex;\n  flex-direction: column;\n  flex-shrink: 0;\n  width: 244px;\n  min-height: 0;\n  border-right: 1px solid var(--dshx-separator);\n  background: var(--dshx-surface);\n}\n.wx-root[data-narrow="true"] .wx-drafts {\n  position: absolute;\n  top: 0;\n  bottom: 0;\n  left: 0;\n  z-index: 6;\n  width: min(280px, 86%);\n  background: var(--dshx-surface);\n  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.24);\n}\n.wx-drafts-head {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex-shrink: 0;\n  padding: 10px var(--dshx-space-3) 8px;\n  font-size: 13px;\n}\n.wx-drafts-entry { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }\n.wx-drafts-search {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  flex-shrink: 0;\n  margin: 0 var(--dshx-space-3) 8px;\n  padding: 0 8px;\n  height: 30px;\n  border: 1px solid var(--dshx-separator);\n  border-radius: var(--dshx-radius-sm);\n  color: var(--dshx-text-2);\n  background: var(--dshx-bg);\n}\n.wx-drafts-search input {\n  flex: 1;\n  min-width: 0;\n  height: 100%;\n  border: 0;\n  outline: none;\n  font-size: 13px;\n  color: var(--dshx-text);\n  background: transparent;\n}\n.wx-draft-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 10px; display: flex; flex-direction: column; gap: 2px; }\n.wx-drafts-empty { padding: 14px 10px; font-size: 12px; line-height: 1.6; color: var(--dshx-text-2); }\n.wx-draft-item { display: flex; align-items: center; gap: 2px; border-radius: var(--dshx-radius-sm); }\n.wx-draft-item:hover { background: var(--dshx-fill); }\n.wx-draft-item.is-active { background: color-mix(in srgb, var(--dshx-link) 14%, transparent); }\n.wx-draft-main {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-start;\n  gap: 2px;\n  padding: 7px 8px;\n  border: 0;\n  background: transparent;\n  color: var(--dshx-text);\n  cursor: pointer;\n  text-align: left;\n}\n.wx-draft-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }\n.wx-draft-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--dshx-text-2); }\n.wx-draft-item .dshx-popover-anchor { flex-shrink: 0; margin-right: 4px; }\n.wx-draft-more {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  border: 0;\n  border-radius: var(--dshx-radius-sm);\n  background: transparent;\n  color: var(--dshx-text-2);\n  cursor: pointer;\n  opacity: 0.8;\n}\n.wx-draft-item:hover .wx-draft-more, .wx-draft-item:focus-within .wx-draft-more, .wx-draft-more[aria-expanded="true"] { opacity: 1; }\n.wx-draft-more:hover, .wx-draft-more[aria-expanded="true"] { background: var(--dshx-fill-strong); color: var(--dshx-text); }\n.wx-menu-group { display: flex; flex-direction: column; gap: 2px; }\n.wx-menu-group + .wx-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--dshx-separator); }\n.wx-menu-danger { color: var(--dshx-danger); }\n\n.wx-empty {\n  flex: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  gap: 10px;\n  padding: 24px;\n  text-align: center;\n  color: var(--dshx-text-2);\n  font-size: 13px;\n}\n.wx-empty h3 { margin: 0; font-size: 15px; color: var(--dshx-text); }\n.wx-empty p { margin: 0; max-width: 360px; line-height: 1.6; }\n.wx-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--dshx-space-2); }\n\n.wx-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }\n.wx-body.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }\n.wx-editor-pane, .wx-preview-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }\n.wx-body.split .wx-editor-pane { border-right: 1px solid var(--dshx-separator); }\n.wx-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: var(--dshx-space-2);\n  flex-shrink: 0;\n  height: 32px;\n  padding: 0 var(--dshx-space-4);\n  font-size: 11px;\n  font-weight: 500;\n  color: var(--dshx-text-2);\n}\n.wx-pane-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.wx-rendering { flex-shrink: 0; opacity: 0; transition: opacity var(--dshx-dur) var(--dshx-ease); }\n.wx-rendering[data-active="true"] { opacity: 1; transition-delay: 300ms; }\n\n.wx-save-status {\n  flex-shrink: 0;\n  padding: 1px 6px;\n  border: 0;\n  border-radius: var(--dshx-radius-sm);\n  font-size: 11px;\n  color: var(--dshx-text-2);\n  background: transparent;\n  cursor: default;\n}\n.wx-save-status[data-status="error"] { color: var(--dshx-danger); background: var(--dshx-fill); cursor: pointer; }\n.wx-save-status[data-status="conflict"] { color: var(--dshx-warn); background: var(--dshx-fill); cursor: pointer; }\n.wx-save-status[data-status="pending"], .wx-save-status[data-status="saving"] { color: var(--dshx-text-2); }\n\n.wx-textarea {\n  flex: 1;\n  width: 100%;\n  min-height: 0;\n  padding: 8px var(--dshx-space-6) var(--dshx-space-6);\n  border: 0;\n  resize: none;\n  outline: none;\n  font-family: var(--dshx-mono) !important;\n  font-size: 13px;\n  line-height: 1.75;\n  color: var(--dshx-text);\n  background: transparent;\n  caret-color: var(--dshx-link);\n}\n\n.wx-preview-pane { background: color-mix(in srgb, var(--dshx-text) 3.5%, var(--dshx-bg)); }\n.wx-preview-tools { display: flex; align-items: center; gap: var(--dshx-space-2); flex-shrink: 0; }\n.wx-device-trigger {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  max-width: 260px;\n  padding: 0 8px 0 10px;\n  border: 1px solid var(--dshx-separator);\n  border-radius: var(--dshx-radius-sm);\n  font: inherit;\n  font-size: 12px;\n  color: var(--dshx-text);\n  background: var(--dshx-surface);\n  box-shadow: var(--dshx-shadow-raised);\n  cursor: pointer;\n}\n.wx-device-trigger:hover, .wx-device-trigger[aria-expanded="true"] { background: color-mix(in srgb, var(--dshx-text) 6%, var(--dshx-surface)); }\n.wx-device-trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }\n.wx-device-trigger-size { flex-shrink: 0; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--dshx-text-2); }\n\n.wx-device-menu { width: 264px; }\n.wx-device-group + .wx-device-group { margin-top: 4px; border-top: 1px solid var(--dshx-separator); }\n.wx-device-group-label { padding: 8px 10px 4px 34px; font-size: 11px; font-weight: 600; color: var(--dshx-text-2); }\n.wx-device-option {\n  display: grid;\n  grid-template-columns: 16px minmax(0, 1fr) auto;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-height: 30px;\n  padding: 0 10px;\n  border: 0;\n  border-radius: 6px;\n  font: inherit;\n  font-size: 13px;\n  color: var(--dshx-text);\n  background: transparent;\n  cursor: pointer;\n  text-align: left;\n}\n.wx-device-check { display: inline-flex; }\n.wx-device-option-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.wx-device-option-size { font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0.6; }\n.wx-device-option:hover, .wx-device-option:focus-visible { outline: none; background: var(--dshx-accent); color: var(--dshx-on-accent); }\n\n.wx-stage {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: var(--dshx-space-2);\n  padding: 12px;\n  background-image: radial-gradient(color-mix(in srgb, var(--dshx-text) 10%, transparent) 1px, transparent 1px);\n  background-size: 18px 18px;\n}\n.wx-stage > * { flex-shrink: 0; }\n\n/* 自适应模式：无外壳，铺满可用宽度。 */\n.wx-phone-frame {\n  width: 100%;\n  padding: 22px 18px;\n  overflow-x: auto;\n  border: 1px solid rgba(31, 35, 40, 0.08);\n  border-radius: 16px;\n  color: #1f2328;\n  color-scheme: light;\n  background: #ffffff;\n  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), 0 12px 32px rgba(15, 23, 42, 0.08);\n}\n\n/* 设备预览：整机等比缩放，正文在状态栏与手势条之间独立滚动，布局宽度等于设备逻辑视口宽度。 */\n.wx-preview-fit { position: relative; flex-shrink: 0; margin: 0 auto; }\n.wx-device { position: absolute; top: 0; left: 0; transform-origin: top left; color: #1f2328; color-scheme: light; }\n.wx-device-body {\n  position: absolute;\n  top: 0;\n  z-index: 1;\n  box-sizing: border-box;\n  background: linear-gradient(145deg, #4a4e57 0%, #1d1e23 22%, #121317 78%, #34373f 100%);\n  /* 金属描边在浅色与深色主题下都能把机身与背景分开。 */\n  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1.5px #6f737d, 0 2px 6px rgba(15, 23, 42, 0.12), 0 28px 60px rgba(15, 23, 42, 0.24);\n}\n.wx-device-body { border-radius: 24px; }\n.wx-device-island .wx-device-body { border-radius: 58px; }\n.wx-device-punch .wx-device-body { border-radius: 46px; }\n.wx-device-classic .wx-device-body { border-radius: 56px; }\n.wx-device-foldable .wx-device-body { border-radius: 30px; }\n.wx-device-tablet .wx-device-body { border-radius: 40px; }\n.wx-device-surface .wx-device-body { border-radius: 20px; background: linear-gradient(145deg, #6b6f78, #2b2d33 30%, #24262b); }\n.wx-device-smart-display .wx-device-body { border-radius: 30px; background: linear-gradient(160deg, #f3f0ea, #d9d4ca); }\n.wx-device-desktop .wx-device-body { border-radius: 12px; background: #2b2d33; }\n\n.wx-device-screen { position: relative; display: flex; flex-direction: column; overflow: hidden; background: #ffffff; }\n.wx-device-island .wx-device-screen { border-radius: 46px; }\n.wx-device-punch .wx-device-screen { border-radius: 35px; }\n.wx-device-classic .wx-device-screen { border-radius: 4px; }\n.wx-device-foldable .wx-device-screen { border-radius: 19px; }\n.wx-device-tablet .wx-device-screen { border-radius: 22px; }\n.wx-device-surface .wx-device-screen { border-radius: 6px; }\n.wx-device-smart-display .wx-device-screen { border-radius: 10px; }\n.wx-device-desktop .wx-device-screen { border-radius: 4px; }\n.wx-device-scroll { flex-shrink: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }\n.wx-device-screen .wx-article { padding: 12px 14px 24px; }\n.wx-device-desktop .wx-article { padding: 20px 28px 40px; }\n.wx-device-tablet .wx-article, .wx-device-surface .wx-article { padding: 24px 28px 48px; }\n\n.wx-device-statusbar {\n  position: relative;\n  display: flex;\n  flex-shrink: 0;\n  align-items: center;\n  justify-content: space-between;\n  padding: 0 26px;\n  font-size: 15px;\n  font-weight: 600;\n  color: #101114;\n}\n.wx-device-classic .wx-device-statusbar, .wx-device-tablet .wx-device-statusbar { padding: 0 12px; font-size: 12px; }\n.wx-device-tablet .wx-device-statusbar { padding: 0 20px; }\n.wx-cutout-island { position: absolute; top: 11px; left: 50%; width: 118px; height: 31px; transform: translateX(-50%); border-radius: 18px; background: #050505; }\n.wx-cutout-punch { position: absolute; top: 50%; left: 50%; width: 15px; height: 15px; transform: translate(-50%, -50%); border-radius: 50%; background: #050505; box-shadow: 0 0 0 2px #26282e; }\n.wx-device-indicators { display: flex; align-items: center; gap: 6px; }\n.wx-signal { width: 17px; height: 11px; background: linear-gradient(to top, #101114 100%, transparent 0) 0 100% / 3px 35% no-repeat, linear-gradient(#101114, #101114) 5px 100% / 3px 55% no-repeat, linear-gradient(#101114, #101114) 10px 100% / 3px 78% no-repeat, linear-gradient(#101114, #101114) 14px 100% / 3px 100% no-repeat; }\n.wx-battery { position: relative; width: 23px; height: 11px; border: 1px solid #101114; border-radius: 3px; background: linear-gradient(#101114, #101114) 1px 50% / 16px 7px no-repeat; }\n.wx-battery::after { content: ""; position: absolute; top: 3px; right: -3px; width: 2px; height: 3px; border-radius: 0 1px 1px 0; background: #101114; }\n.wx-device-homearea { display: flex; flex-shrink: 0; align-items: center; justify-content: center; }\n.wx-device-home { width: 134px; height: 5px; border-radius: 3px; background: #101114; }\n\n.wx-device-buttons span { position: absolute; width: 5px; border-radius: 3px; background: #5a5e68; }\n.wx-device-buttons span:nth-child(1) { left: 0; top: 150px; height: 52px; }\n.wx-device-buttons span:nth-child(2) { left: 0; top: 218px; height: 52px; }\n.wx-device-buttons span:nth-child(3) { right: 0; top: 190px; height: 84px; }\n.wx-device-tablet .wx-device-buttons span:nth-child(1) { left: auto; right: 0; top: 90px; height: 64px; }\n.wx-device-speaker { position: absolute; top: 34px; left: 50%; width: 64px; height: 7px; transform: translateX(-50%); border-radius: 4px; background: #050505; box-shadow: inset 0 0 0 1px #2e3037; }\n.wx-device-homebutton { position: absolute; bottom: 13px; left: 50%; width: 50px; height: 50px; transform: translateX(-50%); border: 2px solid #5a5e68; border-radius: 50%; }\n.wx-device-camera { position: absolute; top: 5px; left: 50%; width: 7px; height: 7px; transform: translateX(-50%); border-radius: 50%; background: #050505; box-shadow: 0 0 0 1px #3a3d45; }\n.wx-device-smart-display .wx-device-camera { top: 8px; background: #3a3d45; box-shadow: none; }\n.wx-device-base { position: absolute; bottom: 0; }\n.wx-device-smart-display .wx-device-base { left: 14%; right: 14%; border-radius: 0 0 44px 44px; background: linear-gradient(#b4aea3, #d0cbc0); box-shadow: 0 12px 24px rgba(15, 23, 42, 0.2); }\n.wx-device-surface .wx-device-base { left: 2%; right: 2%; border-top: 3px solid #17181c; border-radius: 0 0 14px 14px; background: linear-gradient(#5b5f68, #373a41); }\n\n.wx-device-titlebar { position: absolute; top: 8px; right: 14px; left: 14px; display: flex; align-items: center; gap: 7px; height: 28px; }\n.wx-device-titlebar span { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }\n.wx-device-titlebar span:nth-child(2) { background: #febc2e; }\n.wx-device-titlebar span:nth-child(3) { background: #28c840; }\n.wx-device-titlebar i { margin: 0 auto; padding: 2px 40px; border-radius: 6px; font-size: 12px; font-style: normal; color: #b7bbc4; background: #3b3e46; }\n\n.wx-device-caption {\n  padding: 2px 10px;\n  border: 1px solid var(--dshx-separator);\n  border-radius: var(--dshx-radius-pill);\n  font-size: 11px;\n  font-variant-numeric: tabular-nums;\n  color: var(--dshx-text-2);\n  background: var(--dshx-surface);\n}\n\n/* 文件夹与保存弹窗（挂在 body 上）。 */\n.wx-folder-dialog { display: flex; flex-direction: column; gap: 10px; min-width: 0; }\n.wx-folder-dialog button, .wx-folder-dialog input { font-family: inherit; }\n.wx-file-list { display: flex; flex-direction: column; gap: 2px; max-height: min(46vh, 360px); overflow-y: auto; }\n.wx-file-row {\n  display: flex;\n  flex-shrink: 0;\n  align-items: center;\n  gap: 8px;\n  width: 100%;\n  min-height: 34px;\n  padding: 0 8px;\n  border: 0;\n  border-radius: var(--dshx-radius-sm);\n  font-size: 13px;\n  color: var(--dshx-text);\n  background: transparent;\n  cursor: pointer;\n  text-align: left;\n}\n.wx-file-row:hover, .wx-file-row:focus-visible { background: var(--dshx-fill-strong); }\n.wx-file-row:focus-visible { outline-offset: -2px; }\n.wx-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.wx-file-meta { flex-shrink: 0; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--dshx-text-2); }\n.wx-file-empty { padding: 12px 8px; font-size: 12px; color: var(--dshx-text-2); }\n.wx-crumbs { display: flex; flex-wrap: wrap; gap: 2px; }\n.wx-crumbs button { padding: 2px 8px; border: 0; border-radius: 6px; font-size: 12px; color: var(--dshx-text-2); background: var(--dshx-fill); cursor: pointer; }\n.wx-crumbs button:last-child { color: var(--dshx-text); font-weight: 600; }\n.wx-folder-field { display: flex; align-items: center; gap: 8px; }\n.wx-folder-path {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  padding: 6px 10px;\n  border-radius: var(--dshx-radius-sm);\n  font-size: 12px;\n  color: var(--dshx-text-2);\n  background: var(--dshx-fill);\n}\n.wx-dialog-error { font-size: 12px; line-height: 1.5; color: var(--dshx-danger); overflow-wrap: anywhere; }\n\n.wx-diagnostics {\n  display: flex;\n  flex-direction: column;\n  gap: var(--dshx-space-2);\n  width: min(100%, 420px);\n  padding: var(--dshx-space-3) var(--dshx-space-4);\n  border: 1px solid var(--dshx-separator);\n  border-radius: var(--dshx-radius-md);\n  font-size: 12px;\n  color: var(--dshx-text);\n  background: var(--dshx-surface);\n}\n.wx-diag-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--dshx-space-2); }\n.wx-diag-pill { padding: 2px 8px; border-radius: var(--dshx-radius-pill); background: var(--dshx-fill); }\n.wx-diag-pill.is-ok { color: var(--dshx-success); }\n.wx-diag-pill.is-warn { color: var(--dshx-warn); }\n.wx-diag-actions { display: flex; flex-wrap: wrap; gap: var(--dshx-space-2); }\n.wx-diag-item { padding: 6px 10px; border-radius: var(--dshx-radius-sm); background: var(--dshx-fill); overflow-wrap: anywhere; }\n.wx-diag-item.error { color: var(--dshx-danger); }\n.wx-diag-item.warning { color: var(--dshx-warn); }\n.wx-diag-suggestion { margin-top: 2px; color: var(--dshx-text-2); }\n';
 
 // src/client/index.tsx
-var import_jsx_runtime2 = require("react/jsx-runtime");
+var import_jsx_runtime13 = require("react/jsx-runtime");
 var PANEL_KEY = "wechat-article";
-var PANEL_LABEL = "公众号排版";
+var PANEL_LABEL = "文章排版";
+var UI_SCOPE = "wechat-article";
 var name50 = "wechat-article-client";
 var inject2 = ["slots"];
-var STYLE_ID = "dsh-wechat-article-plugin-style";
-function installStyle() {
-  if (typeof document === "undefined") return () => {
-  };
-  let tag2 = document.getElementById(STYLE_ID);
-  if (!tag2) {
-    tag2 = document.createElement("style");
-    tag2.id = STYLE_ID;
-    tag2.dataset.plugin = "dsh-wechat-article-plugin";
-    document.head.appendChild(tag2);
-  }
-  tag2.textContent = styles_default20;
-  return () => {
-    tag2?.remove();
-  };
-}
-function ArticleIcon({ size: size4 }) {
-  const px = size4 ?? 16;
-  return (0, import_react2.createElement)(
-    "svg",
-    { width: px, height: px, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, "aria-hidden": true },
-    (0, import_react2.createElement)("path", { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }),
-    (0, import_react2.createElement)("polyline", { points: "14 2 14 8 20 8" }),
-    (0, import_react2.createElement)("line", { x1: 16, y1: 13, x2: 8, y2: 13 }),
-    (0, import_react2.createElement)("line", { x1: 16, y1: 17, x2: 8, y2: 17 })
-  );
+function ArticleIcon({ size: size4 = 16 }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime13.jsxs)("svg", { width: size4, height: size4, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime13.jsx)("path", { d: "M14 2v6h6M8 13h8M8 17h8" })
+  ] });
 }
 function apply5(ctx) {
-  const slots = ctx.slots;
-  const returnToChat = () => {
-    const layout7 = ctx.get?.("layout");
-    layout7?.selectPanel(null);
-  };
-  const Panel = () => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(WechatWorkbench, { onReturnToChat: returnToChat });
-  ctx.effect(() => installStyle());
-  slots.inject("main", () => slots.register({ name: "main", key: PANEL_KEY, order: 0 }, Panel));
-  slots.inject(
-    "sidebar.panellist",
-    () => slots.register({ name: "sidebar.panellist", id: PANEL_KEY, order: 36, label: () => PANEL_LABEL }, ArticleIcon)
-  );
+  registerPanel(ctx, {
+    plugin: "dsh-wechat-article-plugin",
+    panelKey: PANEL_KEY,
+    label: PANEL_LABEL,
+    order: 36,
+    icon: ArticleIcon,
+    css: `${sharedCss(UI_SCOPE)}
+${styles_default20}`,
+    render: (returnToChat) => /* @__PURE__ */ (0, import_jsx_runtime13.jsx)(WechatWorkbench, { scope: UI_SCOPE, onReturnToChat: returnToChat })
+  });
 }
 var index_default = { name: name50, inject: inject2, apply: apply5 };
 /*! Bundled license information:

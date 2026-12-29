@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { EmptyState as SharedEmptyState } from '../../../../libs/ui/controls.tsx';
 import { UiIcon, type UiIconName } from './Icons.tsx';
 
 export interface EmptyStateProps {
@@ -9,13 +10,6 @@ export interface EmptyStateProps {
   loading?: boolean;
 }
 
-export function EmptyState({ title, description, icon = 'inbox', action, loading = false }: EmptyStateProps) {
-  return (
-    <div className="multica-empty-state" role={loading ? 'status' : undefined} aria-busy={loading || undefined}>
-      <span className="multica-empty-state-icon" aria-hidden="true"><UiIcon name={icon} size={18} /></span>
-      <h2>{title}</h2>
-      {description ? <p>{description}</p> : null}
-      {action}
-    </div>
-  );
+export function EmptyState({ icon = 'inbox', ...props }: EmptyStateProps) {
+  return <SharedEmptyState {...props} classPrefix="multica" icon={<UiIcon name={icon} size={18} />} />;
 }

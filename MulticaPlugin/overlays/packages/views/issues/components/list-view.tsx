@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { RunProgress } from '@multica/dsh/app/RunProgress';
 import { PriorityIndicator } from '@multica/dsh/ui/PriorityIndicator';
 import { BUILT_IN_STATUS_ORDER } from '@multica/core/issues/config/status';
-import type { AssigneeOption, IssueView } from '@multica/dsh/types';
+import type { AssigneeOption, AttentionGroup, IssueView } from '@multica/dsh/types';
 import { Select } from '@multica/dsh/ui/Select';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
 
@@ -41,12 +42,16 @@ export function StatusSelect({ issue, onChange, density = 'compact', label }: {
   );
 }
 
-export function IssueListView({ issues, assignees, onOpen, onOpenRun, onStatusChange }: {
+export const ATTENTION_ORDER: readonly AttentionGroup[] = ['needs_you', 'active', 'other', 'closed'];
+
+export function IssueListView({ issues, assignees, onOpen, onOpenRun, onStatusChange, grouping }: {
   issues: IssueView[];
   assignees: AssigneeOption[];
   onOpen: (issue: IssueView) => void;
   onOpenRun: (runId: string, issue: IssueView) => void;
   onStatusChange: (issue: IssueView, status: string) => void;
+  /** Sizes of every attention group, including pages not loaded yet. Absent for a flat list. */
+  grouping?: { sizes: Record<AttentionGroup, number>; closedOpen: boolean; onToggleClosed: () => void };
 }) {
   const locale = useMulticaLocale();
   const wrap = useRef<HTMLDivElement>(null);
@@ -75,25 +80,44 @@ export function IssueListView({ issues, assignees, onOpen, onOpenRun, onStatusCh
       <StatusSelect issue={issue} onChange={(status) => onStatusChange(issue, status)} />,
       <PriorityIndicator priority={issue.priority} />,
       <span className="multica-assignee-cell" title={assigneeLabel}>{assigneeLabel}</span>,
-      run ? <button type="button" className="multica-latest-run" data-status={run.status} title={run.id} onClick={() => onOpenRun(run.id, issue)}>{locale.runStatusLabel(run.status)}</button> : <span className="multica-table-muted">{run === null ? locale.t('run.outcome.neverRun') : locale.t('run.outcome.latestUnknown')}</span>,
+      run ? <span className="multica-latest-run-cell"><button type="button" className="multica-latest-run" data-status={run.status} title={run.id} onClick={() => onOpenRun(run.id, issue)}>{locale.runStatusLabel(run.status)}</button><RunProgress run={run} /></span> : <span className="multica-table-muted">{run === null ? locale.t('run.outcome.neverRun') : locale.t('run.outcome.latestUnknown')}</span>,
     ] };
   });
   const labels = [locale.t('issues.table.title'), locale.t('issues.table.status'), locale.t('issues.detail.priority'), locale.t('issues.table.assignee'), locale.t('issues.table.latestRun')];
+  // An empty list renders like a flat one, so the panel keeps its shape.
+  const sections = grouping && ATTENTION_ORDER.some((group) => grouping.sizes[group] > 0)
+    ? ATTENTION_ORDER.filter((group) => grouping.sizes[group] > 0).map((group) => ({
+      group,
+      size: grouping.sizes[group],
+      open: group !== 'closed' || grouping.closedOpen,
+      rows: rows.filter((row) => (row.issue.attentionGroup ?? 'other') === group),
+    }))
+    : [{ group: null, size: rows.length, open: true, rows }];
+  const heading = (section: (typeof sections)[number]) => {
+    const text = <>{locale.t(`issues.group.${section.group}`)} <span>{section.size}</span></>;
+    return section.group === 'closed'
+      ? <button type="button" className="multica-group-heading" aria-expanded={section.open} onClick={grouping!.onToggleClosed}>{text}</button>
+      : <h2 className="multica-group-heading">{text}</h2>;
+  };
   return (
     <div className="multica-table-wrap" ref={wrap}>
-      {compact ? <ul className="multica-issue-compact" aria-label={locale.t('issues.title')}>
-        {rows.map(({ issue, cells }) => <li key={issue.id} data-issue-id={issue.id}>
-          {cells[0]}
-          <dl>{[4, 1, 2, 3].map((index) => <div key={index}><dt>{labels[index]}</dt><dd>{cells[index]}</dd></div>)}</dl>
-        </li>)}
-      </ul> : <table className="multica-issue-table">
+      {compact ? sections.map((section) => <Fragment key={section.group ?? 'all'}>
+        {section.group && <div className="multica-issue-group" data-group={section.group}>{heading(section)}</div>}
+        {section.open && <ul className="multica-issue-compact" aria-label={section.group ? locale.t(`issues.group.${section.group}`) : locale.t('issues.title')}>
+          {section.rows.map(({ issue, cells }) => <li key={issue.id} data-issue-id={issue.id}>
+            {cells[0]}
+            <dl>{[4, 1, 2, 3].map((index) => <div key={index}><dt>{labels[index]}</dt><dd>{cells[index]}</dd></div>)}</dl>
+          </li>)}
+        </ul>}
+      </Fragment>) : <table className="multica-issue-table">
         <colgroup><col className="multica-issue-col-title" /><col className="multica-issue-col-status" /><col className="multica-issue-col-priority" /><col className="multica-issue-col-assignee" /><col className="multica-issue-col-run" /></colgroup>
         <thead><tr>{labels.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody>
-          {rows.map(({ issue, cells }) => <tr key={issue.id} data-issue-id={issue.id}>
+        {sections.map((section) => <tbody key={section.group ?? 'all'} data-group={section.group ?? undefined}>
+          {section.group && <tr className="multica-issue-group"><td colSpan={labels.length}>{heading(section)}</td></tr>}
+          {section.open && section.rows.map(({ issue, cells }) => <tr key={issue.id} data-issue-id={issue.id}>
             {cells.map((cell, index) => <td key={index} className={index === 0 ? 'multica-issue-title-cell' : undefined}>{cell}</td>)}
           </tr>)}
-        </tbody>
+        </tbody>)}
       </table>}
     </div>
   );

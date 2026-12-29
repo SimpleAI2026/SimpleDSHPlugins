@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { NovelLibraryDialog } from './NovelLibraryDialog.tsx';
-import { errorMessage, formatNovelText, type NovelLibraryBridge, type NovelWorkCard } from './novel-library-model.ts';
+import { Modal } from '../../ui/Modal.tsx';
+import { errorMessage, type NovelLibraryBridge, type NovelWorkCard } from './novel-library-model.ts';
 
 /** Confirms removing a work from the shelf. Only the registration is removed; files, DSH workspace and sessions stay. */
 export function NovelDeleteDialog({ t, call, work, onClose, onDeleted }: NovelLibraryBridge & {
@@ -36,25 +36,25 @@ export function NovelDeleteDialog({ t, call, work, onClose, onDeleted }: NovelLi
     }
   };
 
+  const title = t('removeRecordTitle');
   return (
-    <NovelLibraryDialog className="mc-confirm-modal" title={formatNovelText(t('novelLibraryDeleteFor'), { title: work.title })} closeLabel={t('close')} busy={busy} onClose={onClose}>
+    <Modal className="mc-confirm-modal" label={title} dismissOnBackdrop={!busy} onClose={() => { if (!busy) onClose(); }}>
+      <div className="mc-modal-head"><span>{title}</span></div>
       <div className="mc-modal-body">
         <div className="mc-novel-library-field">
           <strong className="mc-novel-delete-title">{work.title}</strong>
-          <p>{t('novelLibraryDeleteScope')}</p>
-          <p className="mc-meta">{t('novelLibraryDeleteCleans')}</p>
-          <p className="mc-meta">{t('novelLibraryDeleteKeepFolder')}</p>
+          <p className="mc-hint">{t('novelLibraryDeleteScope')}</p>
+          <p className="mc-hint">{t('novelLibraryDeleteCleans')}</p>
+          <p className="mc-hint">{t('novelLibraryDeleteKeepFolder')}</p>
         </div>
         {error ? <div role="alert" className="mc-notice error">{error}</div> : null}
       </div>
       <div className="mc-modal-foot">
-        <div className="mc-row mc-novel-library-dialog-actions">
-          <button type="button" className="mc-btn" disabled={busy} onClick={onClose}>{t('cancel')}</button>
-          <button type="button" className="mc-btn danger" disabled={busy} aria-busy={busy} onClick={() => void confirm()}>
-            {t(busy ? 'novelLibraryDeleting' : error ? 'retry' : 'novelLibraryDeleteConfirm')}
-          </button>
-        </div>
+        <button type="button" className="mc-btn" disabled={busy} onClick={onClose}>{t('cancel')}</button>
+        <button type="button" className="mc-btn danger" disabled={busy} aria-busy={busy} onClick={() => void confirm()}>
+          {t(busy ? 'novelLibraryDeleting' : error ? 'retry' : 'removeRecordConfirm')}
+        </button>
       </div>
-    </NovelLibraryDialog>
+    </Modal>
   );
 }

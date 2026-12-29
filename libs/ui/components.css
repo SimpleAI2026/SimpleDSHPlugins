@@ -1,0 +1,282 @@
+:where([data-dshx="__SCOPE__"]) {
+  font-family: var(--dshx-font);
+  color: var(--dshx-text);
+  -webkit-font-smoothing: antialiased;
+
+  & *, & *::before, & *::after { box-sizing: border-box; }
+
+  & :focus-visible {
+    outline: 2px solid var(--dshx-accent);
+    outline-offset: 2px;
+  }
+
+  /* 工具栏：半透明毛玻璃 */
+  & .dshx-toolbar {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--dshx-space-2);
+    min-height: 52px;
+    padding: var(--dshx-space-2) var(--dshx-space-4);
+    border-bottom: 1px solid var(--dshx-separator);
+    background: color-mix(in srgb, var(--dshx-bg) 76%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+  & .dshx-toolbar-title {
+    margin: 0 var(--dshx-space-2) 0 0;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  & .dshx-toolbar-spacer { flex: 1; min-width: 0; }
+
+  & .dshx-icon { flex-shrink: 0; }
+
+  /* 按钮 */
+  & .dshx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: var(--dshx-radius-sm);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--dshx-text);
+    background: var(--dshx-fill);
+    transition: background var(--dshx-dur) var(--dshx-ease), color var(--dshx-dur) var(--dshx-ease), transform var(--dshx-dur) var(--dshx-ease), opacity var(--dshx-dur) var(--dshx-ease);
+  }
+  & .dshx-btn-label { display: inline-flex; align-items: center; gap: 6px; }
+  & .dshx-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; }
+  & .dshx-btn-md { height: 32px; padding: 0 12px; }
+  & .dshx-btn-lg { height: 36px; padding: 0 16px; }
+  & .dshx-btn:hover:not(:disabled) { background: var(--dshx-fill-strong); }
+  & .dshx-btn:active:not(:disabled) { transform: scale(0.97); }
+  & .dshx-btn:disabled { opacity: 0.4; cursor: default; }
+  & .dshx-btn-primary { color: var(--dshx-on-accent); background: var(--dshx-accent); }
+  & .dshx-btn-primary:hover:not(:disabled) { background: var(--dshx-accent-hover); }
+  & .dshx-btn-quiet { background: transparent; }
+  & .dshx-btn-danger { color: var(--dshx-danger); background: color-mix(in srgb, var(--dshx-danger) 10%, transparent); }
+  & .dshx-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--dshx-danger) 16%, transparent); }
+  & .dshx-btn-icon { width: 32px; padding: 0; background: transparent; color: var(--dshx-text-2); }
+  & .dshx-btn-icon.dshx-btn-sm { width: 26px; }
+  & .dshx-btn-spinner {
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: dshx-__SCOPE__-spin 700ms linear infinite;
+  }
+
+  /* 分段控件 */
+  & .dshx-segmented {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--dshx-fill);
+  }
+  & .dshx-segmented-item {
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--dshx-text-2);
+    background: transparent;
+    transition: background var(--dshx-dur) var(--dshx-ease), color var(--dshx-dur) var(--dshx-ease), box-shadow var(--dshx-dur) var(--dshx-ease);
+  }
+  & .dshx-segmented-sm .dshx-segmented-item { height: 24px; padding: 0 9px; }
+  & .dshx-segmented-item:hover:not(:disabled) { color: var(--dshx-text); }
+  & .dshx-segmented-item[aria-pressed="true"] {
+    color: var(--dshx-text);
+    font-weight: 600;
+    background: var(--dshx-segment-active);
+    box-shadow: var(--dshx-shadow-raised);
+  }
+
+  /* 表单 */
+  & .dshx-form { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+  & .dshx-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  & .dshx-field-label { font-size: 12px; font-weight: 500; color: var(--dshx-text-2); }
+  & .dshx-field-hint { font-size: 12px; color: var(--dshx-text-2); }
+  & .dshx-field-error { font-size: 12px; color: var(--dshx-danger); }
+  & .dshx-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  & .dshx-input, & .dshx-select {
+    height: 32px;
+    min-width: 0;
+    border: 1px solid var(--dshx-separator);
+    border-radius: var(--dshx-radius-sm);
+    font: inherit;
+    font-size: 13px;
+    color: var(--dshx-text);
+    background: var(--dshx-surface);
+    transition: border-color var(--dshx-dur) var(--dshx-ease), box-shadow var(--dshx-dur) var(--dshx-ease);
+  }
+  & .dshx-input { width: 100%; padding: 0 10px; }
+  & .dshx-input:focus, & .dshx-select:focus-visible {
+    outline: none;
+    border-color: var(--dshx-accent);
+    box-shadow: 0 0 0 3px var(--dshx-accent-soft);
+  }
+  & .dshx-select-control { position: relative; display: inline-flex; min-width: 0; }
+  & .dshx-select { width: 100%; padding: 0 28px 0 10px; appearance: none; -webkit-appearance: none; cursor: pointer; }
+  & .dshx-select-control > .dshx-icon { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); pointer-events: none; color: var(--dshx-text-2); }
+
+  /* 提示条 */
+  & .dshx-notice {
+    display: flex;
+    align-items: center;
+    gap: var(--dshx-space-3);
+    padding: 8px 8px 8px 14px;
+    border: 1px solid var(--dshx-separator);
+    border-radius: var(--dshx-radius-md);
+    font-size: 13px;
+    line-height: 1.45;
+    background: var(--dshx-surface);
+  }
+  & .dshx-notice > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  & .dshx-notice-actions { display: flex; flex-wrap: wrap; gap: var(--dshx-space-2); }
+  & .dshx-banner-success { border-color: color-mix(in srgb, var(--dshx-success) 40%, transparent); }
+  & .dshx-banner-warning { border-color: color-mix(in srgb, var(--dshx-warn) 50%, transparent); }
+  & .dshx-banner-error { border-color: color-mix(in srgb, var(--dshx-danger) 50%, transparent); }
+
+  /* 浮动提示：覆盖在内容上方，不推动布局 */
+  & .dshx-toasts {
+    position: absolute;
+    left: 50%;
+    bottom: var(--dshx-space-4);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: var(--dshx-space-2);
+    width: max-content;
+    max-width: min(560px, calc(100% - 32px));
+    transform: translateX(-50%);
+  }
+  & .dshx-toasts .dshx-notice { box-shadow: var(--dshx-shadow-float); animation: dshx-__SCOPE__-rise var(--dshx-dur) var(--dshx-ease); }
+
+  /* 空状态 */
+  & .dshx-empty-state {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dshx-space-2);
+    padding: var(--dshx-space-6);
+    text-align: center;
+  }
+  & .dshx-empty-state h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  & .dshx-empty-state p { margin: 0 0 var(--dshx-space-2); max-width: 36em; font-size: 13px; line-height: 1.6; color: var(--dshx-text-2); }
+  & .dshx-empty-state-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: var(--dshx-space-2);
+    border-radius: var(--dshx-radius-lg);
+    color: var(--dshx-text-2);
+    background: var(--dshx-fill);
+  }
+
+  /* 弹窗（遮罩节点自身带作用域属性） */
+  &.dshx-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 16vh 16px 16px;
+    background: rgba(0, 0, 0, 0.28);
+    animation: dshx-__SCOPE__-fade var(--dshx-dur) var(--dshx-ease);
+  }
+  & .dshx-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dshx-space-3);
+    width: min(440px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 20px;
+    border: 1px solid var(--dshx-separator);
+    border-radius: var(--dshx-radius-lg);
+    background: var(--dshx-surface);
+    box-shadow: var(--dshx-shadow-float);
+    animation: dshx-__SCOPE__-rise var(--dshx-dur) var(--dshx-ease);
+  }
+  & .dshx-dialog-title { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  & .dshx-dialog-desc { margin: 0; font-size: 13px; line-height: 1.55; color: var(--dshx-text-2); overflow-wrap: anywhere; }
+  & .dshx-dialog-footer { display: flex; justify-content: flex-end; gap: var(--dshx-space-2); margin-top: var(--dshx-space-2); }
+
+  /* 下拉菜单与设置浮层 */
+  & .dshx-popover-anchor { position: relative; display: inline-flex; }
+  & .dshx-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 200px;
+    padding: 6px;
+    border: 1px solid var(--dshx-separator);
+    border-radius: var(--dshx-radius-md);
+    background: var(--dshx-surface);
+    box-shadow: var(--dshx-shadow-float);
+    animation: dshx-__SCOPE__-rise var(--dshx-dur) var(--dshx-ease);
+  }
+  & .dshx-popover-start { left: 0; }
+  & .dshx-popover-end { right: 0; }
+  & .dshx-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--dshx-space-2);
+    width: 100%;
+    height: 32px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--dshx-radius-sm);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--dshx-text);
+    background: transparent;
+  }
+  & .dshx-menu-item:hover:not(:disabled), & .dshx-menu-item:focus-visible { background: var(--dshx-fill-strong); }
+  & .dshx-menu-item:disabled { opacity: 0.4; cursor: default; }
+
+  @media (prefers-reduced-transparency: reduce) {
+    & .dshx-toolbar { background: var(--dshx-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* 需要压过各控件与插件自身的过渡声明 */
+    & *, & *::before, & *::after, &.dshx-backdrop { animation: none !important; transition: none !important; }
+    & .dshx-btn:active:not(:disabled) { transform: none; }
+    /* 进行中指示器保留缓慢旋转，否则看不出仍在处理 */
+    & .dshx-btn-spinner { animation: dshx-__SCOPE__-spin 1400ms linear infinite !important; }
+  }
+}
+
+@keyframes dshx-__SCOPE__-spin { to { transform: rotate(360deg); } }
+@keyframes dshx-__SCOPE__-fade { from { opacity: 0; } }
+@keyframes dshx-__SCOPE__-rise { from { opacity: 0; transform: translateY(6px) scale(0.985); } }

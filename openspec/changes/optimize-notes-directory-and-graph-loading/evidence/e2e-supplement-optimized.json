@@ -1,0 +1,210 @@
+{
+  "generatedAt": "2026-12-29T11:15:32.291Z",
+  "stagedPlugin": "/tmp/kb-plugin-optimized",
+  "measurements": {
+    "dir20kTreeVisibleMs": 117.09999999776483,
+    "dir20kExpandAndOpenNoteMs": 260.3,
+    "dir20kVirtualInitial": {
+      "setSize": 20100,
+      "mountedCount": 38,
+      "posFirst": 1,
+      "posLast": 38,
+      "consecutive": true,
+      "scrollerFound": true,
+      "scrollerClientH": 781,
+      "scrollerScrollH": 582947
+    },
+    "dir20kVirtualScroll": {
+      "scrollFrameP95Ms": 16.7,
+      "scrollFrameMaxMs": 33.4,
+      "positionsChecked": [
+        {
+          "step": 20,
+          "first": 10025,
+          "last": 10076,
+          "consecutive": true
+        },
+        {
+          "step": 40,
+          "first": 20062,
+          "last": 20100,
+          "consecutive": true
+        }
+      ],
+      "mountedAtBottom": 39
+    },
+    "dir20kKeyboard70": {
+      "totalMs": 64,
+      "avgMsPerKey": 0.91,
+      "start": {
+        "scrollTop": 0,
+        "pos": 1,
+        "title": "folder-000"
+      },
+      "end": {
+        "scrollTop": 1309,
+        "pos": 71,
+        "role": "treeitem",
+        "title": "folder-000/note-000-069.md"
+      }
+    },
+    "link5kTreeVisibleMs": 60.9,
+    "link5kExpandAndOpenNoteMs": 403.4,
+    "autoSave": {
+      "clickedEdit": true,
+      "autoSaveAfterLastInputMs": 809.3,
+      "noteSaveRpcMs": 8,
+      "diskContainsNewText": true,
+      "tagsListHasNewTag": true,
+      "searchImmediatelyFindsNewText": true
+    },
+    "externalFocusSync": {
+      "externalNewInTreeMs": 9.1,
+      "noteSaveCallsAfterFocus": 0,
+      "treeListCallsAfterFocus": 1,
+      "revisionStable": true,
+      "externalModifiedSearchable": true
+    },
+    "ambiguousPreview": {
+      "linkClassesBefore": {
+        "dup": {
+          "cls": "kb-wikilink  is-ambiguous",
+          "title": "存在多个同名笔记，点击选择"
+        },
+        "不存在目标xyz": {
+          "cls": "kb-wikilink is-broken ",
+          "title": "目标笔记不存在，点击新建"
+        },
+        "a/dup": {
+          "cls": "kb-wikilink  ",
+          "title": "a/dup.md"
+        }
+      },
+      "modalCandidates": [
+        "a/dup.md",
+        "b/dup.md"
+      ],
+      "openedADupOk": true,
+      "brokenLinkHasBrokenClass": true,
+      "dupIsAmbiguousNotBroken": true
+    },
+    "graph10kColdWorkerAndConcurrent": {
+      "rounds": 20,
+      "probedWhileLayoutInFlight": 20,
+      "nonOkResponses": [],
+      "nonOkCount": 0,
+      "treeListP95Ms": 3.8,
+      "noteReadP95Ms": 2.4,
+      "treeListMaxMs": 42.7,
+      "noteReadMaxMs": 13.3,
+      "layoutEndRelativeMs": null,
+      "layoutAllDoneAtProbeEnd": false,
+      "graphLayoutRpcDurationMs": 1373.9,
+      "longTaskTotalMs": 0,
+      "statusText": "10000 个节点 · 40000 条连接"
+    },
+    "graph10kPanZoomFrames": {
+      "frames": 145,
+      "frameP95Ms": 16.8,
+      "frameMaxMs": 33.4,
+      "framesOver50ms": 0,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "canvasSameInstance": true
+    },
+    "manualRelayout": {
+      "force": true,
+      "status": 200,
+      "durationMs": 1314.7
+    },
+    "reducedMotionOpen": {
+      "settleMs": 215.6,
+      "nodes": 10000,
+      "longTaskTotalMs": 115,
+      "layoutCalls": 1
+    },
+    "vaultSwitchSnapshot": {
+      "statusBar": "0 篇笔记 · 0 条链接7 字已保存",
+      "hasEditMeInTree": true,
+      "selectValue": "vault-4053f63a"
+    },
+    "lastPageKbHttpErrors": []
+  },
+  "checks": {
+    "dumpConfigHasPlugin": true,
+    "chromeVersion": "159.0.8154.113",
+    "dshVersion": "0.4.0-rc.1",
+    "dir20kExpandOpenOk": true,
+    "dir20kVirtualOk": true,
+    "renameResult": {
+      "ok": true,
+      "pendingFiles": [],
+      "updatedFiles": [
+        "ref.md"
+      ],
+      "refOnDisk": "# 引用\n\n链接 [[new-target]] 与 [[new-target|别名]]。\n",
+      "refUpdatedCorrectly": true
+    },
+    "trashResult": {
+      "deleteOk": true,
+      "listedInTrash": true,
+      "restoreOk": true,
+      "fileRestoredOnDisk": true
+    },
+    "workerThreadProof": {
+      "totalWorkerStarts": 1,
+      "libIndexWorkerStarts": 1,
+      "maxActiveWorkers": 1,
+      "sampleStack": [
+        "    at resource.startThread (/private/tmp/kb-worker-trace-preload.cjs:19:32)",
+        "    at new Worker (node:internal/worker:375:19)",
+        "    at file:///private/tmp/kb-plugin-optimized/lib/index.js:4037:59",
+        "    at LayoutManager.ensureWorker (file:///private/tmp/kb-plugin-optimized/lib/index.js:4038:15)",
+        "    at LayoutManager.runWorkerJob (file:///private/tmp/kb-plugin-optimized/lib/index.js:4073:20)",
+        "    at LayoutManager.computeWithFallback (file:///private/tmp/kb-plugin-optimized/lib/index.js:4010:31)",
+        "    at LayoutManager.getOrCompute (file:///private/tmp/kb-plugin-optimized/lib/index.js:3990:26)"
+      ],
+      "stagedWorkerFileExists": true,
+      "graphLayoutPositionsReturnedAndLayoutDone": true,
+      "workerUsedAndCompleted": true
+    },
+    "vaultSwitchNoCrossData": true,
+    "cleanShutdown": {
+      "stopped": true,
+      "cleanSigterm": true,
+      "ms": 148,
+      "leftoverWorkerProcesses": 0,
+      "leftoverLines": []
+    },
+    "persistentCacheDisabled": {
+      "dumpHasFalse": true,
+      "treeAndSaveOk": true,
+      "layoutStillReadyViaMemoryWorker": true,
+      "layoutPosCount": 300,
+      "cacheDirExists": false,
+      "foamEntries": []
+    },
+    "consoleErrorCount": 0
+  },
+  "consoleErrors": [],
+  "httpErrors": [],
+  "summary": {
+    "dirVirtualTreePass": true,
+    "link5kOpenPass": true,
+    "autoSavePass": true,
+    "externalSyncPass": true,
+    "ambiguousPass": true,
+    "renamePass": true,
+    "trashPass": true,
+    "workerUsedPass": true,
+    "concurrentDuringLayoutPass": true,
+    "panZoomFramePass": true,
+    "relayoutPass": true,
+    "reducedMotionPass": true,
+    "vaultSwitchPass": true,
+    "cleanShutdownPass": true,
+    "persistentCacheOffPass": true,
+    "noConsoleErrorsPass": true
+  },
+  "allPassed": true
+}

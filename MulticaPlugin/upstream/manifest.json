@@ -1673,7 +1673,7 @@
       "status": "active",
       "sourceSha256": "18511dab64fc48db60676dfb81a6fb5e4cbc077fc79528fc72ebb44943b9523b",
       "mirrorSha256": "18511dab64fc48db60676dfb81a6fb5e4cbc077fc79528fc72ebb44943b9523b",
-      "overlaySha256": "b25b268049f35605f70685da9a2079b58e6f85d84c555f9c5238f61cc2c3e62d"
+      "overlaySha256": "fa3a1c214952e8be354ee72d25798e40077eab0c0b7ab69657908be117d02e5d"
     },
     {
       "source": "packages/views/issues/components/list-view.tsx",
@@ -1692,7 +1692,7 @@
       "status": "active",
       "sourceSha256": "3957c94cd79c44d0dc02630d6f54737e4a2b213325cf7cb94e614e3a5e9a8097",
       "mirrorSha256": "3957c94cd79c44d0dc02630d6f54737e4a2b213325cf7cb94e614e3a5e9a8097",
-      "overlaySha256": "52eb57a7715b4e5ee3e1f1cea572eb17ecac3089f00a98a2ecef76d5f5d4529d"
+      "overlaySha256": "db9f9354f348e2eb3381282834f6b35170b3d04ec25c389e22495dd3d1235365"
     },
     {
       "source": "packages/views/issues/components/board-view.tsx",
@@ -1710,7 +1710,7 @@
       "status": "active",
       "sourceSha256": "8eacb8e8f19bd0da50324f7ef1988043b9b493f28c5d5e6c9091fd4ebe53c5c9",
       "mirrorSha256": "8eacb8e8f19bd0da50324f7ef1988043b9b493f28c5d5e6c9091fd4ebe53c5c9",
-      "overlaySha256": "ec8b9c9119166fd89e2bce1f0ccc74bbe717f5ad30d415d17d03ff9530030471"
+      "overlaySha256": "f690a9dd559154950d766ab5999cf33c58c6a59db4829dfbf404acaeefb767d1"
     },
     {
       "source": "packages/views/issues/components/issue-detail.tsx",
@@ -1730,7 +1730,7 @@
       "status": "active",
       "sourceSha256": "1c40c4c0303f19194fb6667f5e8ac016b667ced679f6575cff9cab14c63629e4",
       "mirrorSha256": "1c40c4c0303f19194fb6667f5e8ac016b667ced679f6575cff9cab14c63629e4",
-      "overlaySha256": "378e15485e96d592206330019c3bfe40a820bf3db038890cb14aaa55b4c47bd0"
+      "overlaySha256": "afa897495ce811496cb7491872cf3869b3383cc2e777ebf96c5231d43007bb27"
     },
     {
       "source": "packages/views/modals/create-issue.tsx",
@@ -1798,7 +1798,7 @@
       "status": "active",
       "sourceSha256": "00ee708893d4b81cabbcfceb0deb30ef6d2f9dfca63c0cb8b596c8f9b4a020db",
       "mirrorSha256": "00ee708893d4b81cabbcfceb0deb30ef6d2f9dfca63c0cb8b596c8f9b4a020db",
-      "overlaySha256": "c485ad027198daaf11e57bf1ff05f66194bd9bbf40fb98a98ea346d47e9e0699"
+      "overlaySha256": "5d0554f09dfb30337e45802ec8c8361b21836c54a08c0b1c1e50ae14c48e02c3"
     },
     {
       "source": "packages/views/issues/components/process-activity-block.tsx",
@@ -1867,7 +1867,7 @@
       "status": "active",
       "sourceSha256": "005fce8425529f5dd9145c0694302f7de84f6f9dd8617c76ec05fb4f8813b7d1",
       "mirrorSha256": "005fce8425529f5dd9145c0694302f7de84f6f9dd8617c76ec05fb4f8813b7d1",
-      "overlaySha256": "8e8748024c4a2edebca8b63f9f0b99909d23db5624324502bfd0c50cd50291e8"
+      "overlaySha256": "ccdcdcd7e9193254312b7c20cec6fd87c2753623c0d4fb2258d2938eeffce170"
     },
     {
       "source": "packages/views/inbox/components/inbox-list.tsx",
@@ -2063,7 +2063,7 @@
       "status": "active",
       "sourceSha256": "c7379de6c5c54d149221b9558adcfccb99068ef34f3f875a38cbadf14a8149ee",
       "mirrorSha256": "c7379de6c5c54d149221b9558adcfccb99068ef34f3f875a38cbadf14a8149ee",
-      "overlaySha256": "9707b6373e0aed2703a9aee4e8ddd5c6d26c2b597641a181f65aafdf3b4ce608"
+      "overlaySha256": "769960c73b55956bbacfaa0d11aeec78903c294e0f30bf72b0a53ed1094239bc"
     },
     {
       "source": "packages/views/issues/components/issue-runs-dialog.tsx",
@@ -2095,7 +2095,7 @@
       "status": "active",
       "sourceSha256": "e01e8820d5ddd252697872e5fd3d2bd86465ab9096e621f11afc63e4dff2f303",
       "mirrorSha256": "e01e8820d5ddd252697872e5fd3d2bd86465ab9096e621f11afc63e4dff2f303",
-      "overlaySha256": "8f9adf5a30d9c56395627b0bdc6f31fd5467d6bb3e155466830f9b2a712a661d"
+      "overlaySha256": "e78f94c004c6d27ce78dac7742a25d7f1a2390453d5d19f2975dc23c3e74c9d6"
     },
     {
       "source": "packages/views/common/task-transcript/agent-transcript-dialog.tsx",
@@ -2111,7 +2111,7 @@
       "status": "active",
       "sourceSha256": "ef9b2f296906b4779f583302a9590ea08a3e37ee173f6e25ca4ba9ba4402dd2a",
       "mirrorSha256": "ef9b2f296906b4779f583302a9590ea08a3e37ee173f6e25ca4ba9ba4402dd2a",
-      "overlaySha256": "19c9fc468231e1d352b294a63997b907ca35242947a324c4c9d2e9ba75b8a146"
+      "overlaySha256": "22d3ed74f250e0449269c0805ccf372f0419dae78fa739539f5db2cf12626c14"
     },
     {
       "source": "packages/views/common/task-transcript/build-steps.ts",
@@ -2230,7 +2230,7 @@
       "status": "active",
       "sourceSha256": "143c8949c6f8dd2be211ed803fdcfe44cd19c87b890aa4def4cc69332b3404f6",
       "mirrorSha256": "143c8949c6f8dd2be211ed803fdcfe44cd19c87b890aa4def4cc69332b3404f6",
-      "overlaySha256": "0b1ad9fbc4f22940432cc8f715633cd7c0afc15eef5e04f9f5c7e42832af1e9b"
+      "overlaySha256": "a225e7cdc157f6a73c079ea70cf0d99950d7126fa496c3b8ac804276b308d6f5"
     },
     {
       "source": "packages/views/agents/components/agent-detail-page.tsx",
@@ -2247,7 +2247,7 @@
       "status": "active",
       "sourceSha256": "c7138ccece22b2be2f70a706cfd1ce503e70b0d42b14cf156103bad69ab7794d",
       "mirrorSha256": "c7138ccece22b2be2f70a706cfd1ce503e70b0d42b14cf156103bad69ab7794d",
-      "overlaySha256": "0c4df74e1d25f73d6d1815253411b70219b6b62bf0d89791be7248773c798940"
+      "overlaySha256": "2367f672a12392a314572e8e9d6874beb6d1daee89920b50fd8163c1ff898b9e"
     },
     {
       "source": "packages/views/agents/create/manual-create-agent-page.tsx",
@@ -2280,7 +2280,7 @@
       "status": "active",
       "sourceSha256": "f87aee986932ec0d23f12a4cc04a974064d6b731a29e6736761c0f3e3d1572a5",
       "mirrorSha256": "f87aee986932ec0d23f12a4cc04a974064d6b731a29e6736761c0f3e3d1572a5",
-      "overlaySha256": "10fc9a34720d98ab4ea7db2b0b032ff8ace24f63f1d98232ba0c1925bbe7df83"
+      "overlaySha256": "af61c4c92d1e5a7f500ee504be6f9fa3d9fd4dfddbcef7ae0f23e888c36996b6"
     },
     {
       "source": "packages/views/runtimes/components/runtime-detail-page.tsx",
@@ -2378,7 +2378,7 @@
       "status": "active",
       "sourceSha256": "8acec997aaebab495f14806ebe9c78c0b992a718220c465c24c7b50f7c5fc293",
       "mirrorSha256": "8acec997aaebab495f14806ebe9c78c0b992a718220c465c24c7b50f7c5fc293",
-      "overlaySha256": "d9ed5fcfcfbf3a8e7835bc9b937e8f0b4772c359ae145d8dfbe4ec6c67ee6ca0"
+      "overlaySha256": "6e9d60f28666e6cf48643a07f736f09da3d4b89da2f7dc26b2e113b27ea490ad"
     },
     {
       "source": "packages/views/squads/components/squad-detail-page.tsx",
@@ -2395,7 +2395,7 @@
       "status": "active",
       "sourceSha256": "21cd10ae226c374d91a217d820d8ef03bfc2726b28c72a654914d651c06301cc",
       "mirrorSha256": "21cd10ae226c374d91a217d820d8ef03bfc2726b28c72a654914d651c06301cc",
-      "overlaySha256": "bf942e3988aa5a7563cf72d2da2684dfb7ca2dee055b2f05783b20826a177850"
+      "overlaySha256": "d1dc7f21b3bfc6812d3ef14540d5cecad6abd42b8f8bc7a7f8a4b7dfeee0bac9"
     },
     {
       "source": "packages/core/issues/queries.ts",
@@ -2666,10 +2666,23 @@
     "src/client/ui/MasterDetail.tsx",
     "src/client/ui/PriorityIndicator.tsx",
     "src/client/app/chat-model.ts",
-    "src/client/ui/ChatView.tsx",
+    "src/client/app/chat-state.ts",
+    "src/client/ui/SimpleChatSurface.tsx",
     "src/client/api/chat-data.ts",
     "src/client/app/chat-drafts.ts",
-    "src/client/app/AgentChatPanel.tsx"
+    "src/client/app/AgentChatPanel.tsx",
+    "src/client/app/FollowUpComposer.tsx",
+    "src/client/app/ReviewPanel.tsx",
+    "src/client/app/RunChanges.tsx",
+    "src/client/app/diff-model.ts",
+    "src/client/app/review-drafts.ts",
+    "src/client/app/ActivityMenu.tsx",
+    "src/client/app/Elapsed.tsx",
+    "src/client/app/QuickOpen.tsx",
+    "src/client/app/RunProgress.tsx",
+    "src/client/app/WorkdirsDialog.tsx",
+    "src/client/app/shortcuts.ts",
+    "src/client/ui/OverflowMenu.tsx"
   ],
   "externalDependencies": [
     "react",

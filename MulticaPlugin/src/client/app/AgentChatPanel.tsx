@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AgentView, RuntimeView } from '../api/team-data.ts';
 import { invalidateTeam, useRuntimes } from '../api/team-data.ts';
@@ -6,17 +7,17 @@ import { useChatHistory, useChatThreads } from '../api/chat-data.ts';
 import type { HostCall, RunOutcome } from '../types.ts';
 import type { RunEvent } from '../../shared/runtime-protocol/index.ts';
 import { buildChatTurns } from './chat-model.ts';
+import { CHAT_ACTION, chatLabels, toExternalTurn } from './chat-state.ts';
 import { chatDraftKey, useChatDraftStore } from './chat-drafts.ts';
 import { runOutcomeMessage } from './run-outcome.ts';
 import { providerDisplayName } from './provider-label.ts';
 import { useMulticaLocale } from './locale.ts';
 import { Button } from '../ui/Button.tsx';
-import { ChatComposer, ChatView } from '../ui/ChatView.tsx';
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
-import { EmptyState } from '../ui/EmptyState.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { Notice } from '../ui/Notice.tsx';
-import { Popover } from '../ui/Popover.tsx';
+import { SimpleChatSurface } from '../ui/SimpleChatSurface.tsx';
+import type { ExternalBackend, ExternalChatState } from '../../../../libs/simplechat/simplechat.min.js';
 
 export interface AgentChatPanelProps {
   call: HostCall;
@@ -60,7 +61,7 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [runLimit, setRunLimit] = useState(20);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [recentOpen, setRecentOpen] = useState(false);
+  const [focusSignal, setFocusSignal] = useState(0);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -72,9 +73,7 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
   const [cancelingRunId, setCancelingRunId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const initializedRef = useRef(false);
-  const recentTriggerRef = useRef<HTMLButtonElement>(null);
-  const firstRecentRef = useRef<HTMLButtonElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const focusPendingRef = useRef(false);
   const lastAutoFocusRef = useRef<AgentChatPanelProps['autoFocusKey']>(autoFocusKey);
 
   const threadsQuery = useChatThreads(call, workspaceId, { agentId: agent.id });
@@ -97,7 +96,7 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
   useEffect(() => {
     if (autoFocusKey !== lastAutoFocusRef.current) {
       lastAutoFocusRef.current = autoFocusKey;
-      if (!composerDisabled && conversationId) textareaRef.current?.focus();
+      if (!composerDisabled && conversationId) requestComposerFocus();
     }
   }, [autoFocusKey, composerDisabled, conversationId]);
 
@@ -124,11 +123,15 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
   const currentThread = threads.find((thread) => thread.conversationId === conversationId);
   const runtimeLabel = runtimeObject ? `${providerDisplayName(runtimeObject.provider)} · ${runtimeObject.machineName}` : agent.runtimeId ?? locale.t('chat.runtimeUnboundHint');
 
+  function requestComposerFocus() {
+    focusPendingRef.current = true;
+    setFocusSignal((value) => value + 1);
+  }
+
   function selectConversation(next: string) {
     initializedRef.current = true;
     setConversationId(next);
     setRunLimit(20);
-    setRecentOpen(false);
     setSendError(null);
     setActionError(null);
     setNetworkRetry(null);
@@ -151,15 +154,15 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
     }
   }
 
-  async function startSend(attempt: SendAttempt) {
-    if (!attempt.text.trim() || sending || composerDisabled) return;
+  async function startSend(attempt: SendAttempt): Promise<boolean> {
+    if (!attempt.text.trim() || sending || composerDisabled) return false;
     const cleanAttempt = { ...attempt, text: attempt.text.trim() };
     try {
       const outcome = await sendOnce(cleanAttempt);
       if (outcome.status === 'queued') {
         setSendError(null);
         setNetworkRetry(null);
-        return;
+        return true;
       }
       const scope = permissionScope(outcome.reason);
       if (scope && !attemptHasScope(cleanAttempt, scope)) {
@@ -174,11 +177,12 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
       setNetworkRetry(cleanAttempt);
       setSendError(locale.errorMessage(cause));
     }
+    return false;
   }
 
-  function sendFromComposer() {
-    if (!conversationId || !draft.trim() || sending || composerDisabled || permissionPrompt) return;
-    void startSend({ text: draft, conversationId, requestId: crypto.randomUUID(), mode: 'composer' });
+  async function sendFromComposer(threadId: string | null, text: string): Promise<boolean> {
+    if (!conversationId || threadId !== conversationId || !text.trim() || sending || composerDisabled || permissionPrompt) return false;
+    return startSend({ text, conversationId, requestId: crypto.randomUUID(), mode: 'composer' });
   }
 
   async function confirmPermissionPrompt(): Promise<boolean> {
@@ -250,7 +254,7 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
       const fetched: RunEvent[] = [];
       const seen = new Set(existing.map((event) => event.sequence));
       for (let page = 0; page < 100 && fetched.length < omitted; page += 1) {
-        const batch = await call<RunEvent[]>('run.events', { runId, afterSequence: cursor, limit: 500 }, { workspaceId });
+        const batch = await call('run.events', { runId, afterSequence: cursor, limit: 500 }, { workspaceId });
         if (!batch.length) break;
         for (const event of batch) {
           if (seen.has(event.sequence)) continue;
@@ -278,36 +282,53 @@ function AgentChatSession({ call, workspaceId, agent, runtime, onEditAgent, auto
       actions={networkRetry ? <Button size="sm" onClick={() => { const attempt = networkRetry; if (attempt) void startSend(attempt); }}>{locale.t('chat.retry')}</Button> : undefined}>{sendError ?? actionError}</Notice> : null}
   </>;
 
+  const displayTitle = currentThread?.title ?? (conversationId ? `${locale.t('chat.currentConversation')} · ${conversationId.slice(0, 8)}` : locale.t('chat.loading'));
+  const turnContext = { locale, cancelingRunId, resendDisabled: sending || composerDisabled, omittedEventsByRun, loadingTraceRunId: fullTraceLoadingRunId };
+  const canLoadOlder = Boolean(historyQuery.data && historyQuery.data.runs.length >= runLimit && runLimit < 100);
+  const chatState: ExternalChatState = {
+    threads: threads.map((thread) => ({
+      id: thread.conversationId,
+      title: thread.title,
+      meta: `${locale.t('chat.turnsCount', { count: thread.runCount })} · ${locale.formatDate(thread.updatedAt)} · ${locale.runStatusLabel(thread.lastStatus)}`,
+    })),
+    threadId: conversationId,
+    subtitle: `${locale.t('chat.conversationAgentPrefix')}: ${agent.name} · ${runtimeLabel}`,
+    loading: historyQuery.isPending,
+    turns: turns.map((turn) => toExternalTurn(turn, turnContext)),
+    topActions: canLoadOlder ? [{ id: CHAT_ACTION.loadOlder, label: locale.t('chat.loadOlder'), variant: 'ghost', busy: historyQuery.isFetching }] : [],
+    composer: {
+      draft,
+      disabled: composerDisabled || !conversationId || sending,
+      placeholder: locale.t('chat.composerPlaceholder'),
+      hint: agent.workdirMode === 'in_place' && !composerDisabled ? locale.t('chat.confirmInPlaceTitle') : '',
+    },
+  };
+
+  const chatBackend: ExternalBackend = {
+    send: async ({ threadId, text }) => ({ accepted: await sendFromComposer(threadId, text) }),
+    draftChange: (threadId, text) => { if (threadId) setDraftValue(workspaceId, threadId, text); },
+    // 组件内的点击发生在影子树里，React 会按普通优先级延后更新；同步提交，避免随后的输入记到旧会话上。
+    selectThread: (threadId) => { flushSync(() => selectConversation(threadId)); requestComposerFocus(); },
+    newThread: () => { flushSync(() => selectConversation(crypto.randomUUID())); requestComposerFocus(); },
+    action: ({ actionId, turnId }) => {
+      if (actionId === CHAT_ACTION.loadOlder) { setRunLimit((value) => Math.min(100, value + 20)); return; }
+      if (!turnId) return;
+      if (actionId === CHAT_ACTION.cancel) void cancelRun(turnId);
+      else if (actionId === CHAT_ACTION.loadTrace) void loadFullTrace(turnId);
+      else if (actionId === CHAT_ACTION.resend) {
+        const turn = turns.find((item) => item.runId === turnId);
+        if (turn && conversationId) void startSend({ text: turn.userText, conversationId, requestId: crypto.randomUUID(), mode: 'resend' });
+      }
+    },
+  };
+
   function renderSurface(inDialog: boolean) {
-    const displayTitle = currentThread?.title ?? (conversationId ? `${locale.t('chat.currentConversation')} · ${conversationId.slice(0, 8)}` : locale.t('chat.loading'));
     return <div className="multica-chat-surface">
-      <div className="multica-chat-session-toolbar">
-        <div className="multica-chat-conversation-heading"><strong>{displayTitle}</strong><span>{locale.t('chat.conversationAgentPrefix')}: {agent.name} · {runtimeLabel}</span></div>
-        <div className="multica-chat-panel-actions">
-          {historyQuery.data && historyQuery.data.runs.length >= runLimit && runLimit < 100 ? <Button variant="quiet" busy={historyQuery.isFetching} onClick={() => setRunLimit((value) => Math.min(100, value + 20))}>{locale.t('chat.loadOlder')}</Button> : null}
-          <Button variant="quiet" onClick={() => { selectConversation(crypto.randomUUID()); }}>{locale.t('chat.newChat')}</Button>
-          <Button ref={recentTriggerRef} variant="quiet" aria-haspopup="menu" aria-expanded={recentOpen} onClick={() => setRecentOpen((value) => !value)}>{locale.t('chat.recentChats')}</Button>
-          {!inDialog ? <Button variant="secondary" onClick={() => { setRecentOpen(false); setDialogOpen(true); }}>{locale.t('chat.openInDialog')}</Button> : null}
-        </div>
-        {recentOpen ? <Popover anchorRef={recentTriggerRef} onClose={() => setRecentOpen(false)} role="menu" ariaLabel={locale.t('chat.recentChats')} preferredWidth={300} maxHeight={320} initialFocusRef={threads.length ? firstRecentRef : undefined}>
-          {threads.length === 0 ? <p className="multica-chat-empty-menu">{locale.t('chat.noRecentChats')}</p> : threads.map((thread, index) => <button key={thread.conversationId} ref={index === 0 ? firstRecentRef : undefined} type="button" role="menuitem" className="multica-menu-item multica-chat-thread-option" onClick={() => selectConversation(thread.conversationId)}>
-            <span className="multica-chat-thread-option-title">{thread.title}</span><small>{locale.t('chat.turnsCount', { count: thread.runCount })} · {locale.formatDate(thread.updatedAt)} · {locale.runStatusLabel(thread.lastStatus)}</small>
-          </button>)}
-        </Popover> : null}
-      </div>
       <div className="multica-chat-status-stack">{statusStack}</div>
-      {historyQuery.isPending ? <p className="multica-chat-loading" role="status">{locale.t('chat.loading')}</p> : null}
       {historyQuery.isError ? <Notice tone="error" actions={<Button size="sm" onClick={() => void historyQuery.refetch()}>{locale.t('chat.retry')}</Button>}>{locale.errorMessage(historyQuery.error)}</Notice> : null}
-      <ChatView key={conversationId ?? 'unselected'} turns={turns}
-        emptyState={<EmptyState title={locale.t('chat.emptyTitle', { name: agent.name })} description={locale.t('chat.emptyBody')} />}
-        onCancelRun={(runId) => void cancelRun(runId)} onResendTurn={(turn) => {
-          if (!conversationId) return;
-          void startSend({ text: turn.userText, conversationId, requestId: crypto.randomUUID(), mode: 'resend' });
-        }} resendDisabled={sending || composerDisabled}
-        omittedEventsByRun={omittedEventsByRun} onLoadFullTrace={(runId) => void loadFullTrace(runId)} fullTraceLoadingRunId={fullTraceLoadingRunId} cancelingRunId={cancelingRunId} />
-      <ChatComposer value={draft} onChange={(next) => { if (conversationId) setDraftValue(workspaceId, conversationId, next); }} onSend={sendFromComposer}
-        disabled={composerDisabled || !conversationId} sending={sending} inputRef={textareaRef}
-        footerNote={agent.workdirMode === 'in_place' && !composerDisabled ? locale.t('chat.confirmInPlaceTitle') : undefined} />
+      <SimpleChatSurface state={chatState} labels={chatLabels(locale, agent.name, displayTitle)} backend={chatBackend}
+        focusPendingRef={focusPendingRef} focusSignal={focusSignal} loadErrorText={(cause) => locale.errorMessage(cause)}
+        headerAction={inDialog ? undefined : <Button variant="quiet" onClick={() => setDialogOpen(true)}>{locale.t('chat.openInDialog')}</Button>} />
     </div>;
   }
 

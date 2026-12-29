@@ -1,71 +1,163 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { ArticleDraft, ExposedThemeId, RenderedArticle, ThemeDescriptor } from '../shared/contracts.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, SegmentedControl } from '../../../libs/ui/controls.tsx';
+import { Modal, useDialogs } from '../../../libs/ui/dialog.tsx';
+import { Icon } from '../../../libs/ui/icons.tsx';
+import { UiScope } from '../../../libs/ui/scope.ts';
+import { useToasts } from '../../../libs/ui/toast.tsx';
+import { useBusy } from '../../../libs/ui/use-busy.ts';
+import { useNarrow } from '../../../libs/ui/use-narrow.ts';
+import type {
+  ArticleDraft,
+  DraftSummary,
+  FileOpenResult,
+  FolderFilesResult,
+  RenderedArticle,
+  ThemeDescriptor,
+} from '../shared/contracts.ts';
+import { getPreviewDevice } from '../shared/devices.ts';
 import { EXPOSED_THEMES } from '../shared/themes.ts';
 import { callWx } from './api.ts';
-import { renderArticleInClient, svgHtmlToPngBlob, type RenderedDiagramSvg } from './renderer-client.ts';
+import { DevicePicker } from './DevicePicker.tsx';
+import { plainTextFromHtml, renderDraft, renderKey, ThemeUnavailableError, writeClipboard } from './draft-actions.ts';
+import { DraftList, type DraftAction } from './DraftList.tsx';
+import { DraftSession, type SaveStatus } from './draft-store.ts';
+import { FolderFilesDialog, SaveTargetDialog, useFolderPicker, type SaveTarget } from './FolderDialogs.tsx';
+import { PreviewStage } from './PreviewStage.tsx';
+import { svgHtmlToPngBlob, type RenderedDiagramSvg } from './renderer-client.ts';
+import { StyleDialog } from './StyleDialog.tsx';
 
 interface WorkbenchProps {
+  /** 公共样式作用域名。 */
+  scope?: string;
   onReturnToChat?: () => void;
-  onPickDirectory?: () => Promise<string | null>;
 }
 
-export function WechatWorkbench({ onReturnToChat }: WorkbenchProps) {
-  const [markdown, setMarkdown] = useState('');
-  const [sourcePath, setSourcePath] = useState<string | undefined>(undefined);
-  const [fileVersion, setFileVersion] = useState<string | undefined>(undefined);
-  const [draftRevision, setDraftRevision] = useState<number>(1);
-  const [themes] = useState<readonly ThemeDescriptor[]>(EXPOSED_THEMES);
-  const [themeId, setThemeId] = useState<ExposedThemeId>('default');
-  const [primaryColor, setPrimaryColor] = useState<string>('#3f51b5');
-  const [fontSize, setFontSize] = useState<number>(15);
-  const [linkToFootnote, setLinkToFootnote] = useState<boolean>(true);
-  const [rendered, setRendered] = useState<RenderedArticle | null>(null);
-  const [diagramSvgs, setDiagramSvgs] = useState<RenderedDiagramSvg[]>([]);
-  const [rendering, setRendering] = useState<boolean>(false);
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'warn' | 'error'; text: string } | null>(null);
-  const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
+type ViewMode = 'split' | 'edit' | 'preview';
 
-  const genRef = useRef<number>(0);
-  const previewElRef = useRef<HTMLDivElement | null>(null);
+/** 源文件所在文件夹；没有源文件时为空串。 */
+function folderOf(filePath: string | undefined): string {
+  return filePath ? filePath.replace(/[\\/][^\\/]*$/, '') || '/' : '';
+}
 
-  // Load persisted draft on mount
+/** 默认文件名（不含扩展名）：优先源文件名，其次草稿标题。 */
+function fileStem(draft: ArticleDraft): string {
+  const fromSource = draft.sourcePath?.replace(/^.*[\\/]/, '').replace(/\.(md|markdown)$/i, '');
+  return fromSource || draft.title.replace(/[\\/:*?"<>|\n]+/g, '-').trim() || 'article';
+}
+
+/** 「1229-0955」样式的时间戳，避免重复导出时撞名。 */
+function timeStamp(date = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${two(date.getMonth() + 1)}${two(date.getDate())}-${two(date.getHours())}${two(date.getMinutes())}`;
+}
+
+const THEMES: readonly ThemeDescriptor[] = EXPOSED_THEMES;
+
+function saveStatusText(status: SaveStatus): string {
+  switch (status) {
+    case 'pending':
+      return '未保存…';
+    case 'saving':
+      return '保存中…';
+    case 'saved':
+      return '已保存';
+    case 'error':
+      return '保存失败，重试';
+    case 'conflict':
+      return '草稿冲突，处理';
+    default:
+      return '已保存';
+  }
+}
+
+export function WechatWorkbench({ scope = 'wechat-article', onReturnToChat }: WorkbenchProps) {
+  const toasts = useToasts();
+  const noticeRef = useRef<(kind: 'ok' | 'warn' | 'error', text: string) => void>(() => {});
+  noticeRef.current = (kind, text) => {
+    toasts.show(kind === 'ok' ? 'success' : kind === 'warn' ? 'warning' : 'error', text);
+  };
+
+  const session = useMemo(
+    () =>
+      new DraftSession({
+        api: { call: (action, payload) => callWx(action, payload) },
+        onNotice: (kind, text) => noticeRef.current(kind, text),
+      }),
+    [],
+  );
+  const [snapshot, setSnapshot] = useState(() => session.getState());
+  const [preview, setPreview] = useState<{ key: string; article: RenderedArticle; diagramSvgs: RenderedDiagramSvg[] } | null>(null);
+  const [rendering, setRendering] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(true);
+  const [query, setQuery] = useState('');
+  const [saveBackConflict, setSaveBackConflict] = useState<ArticleDraft | null>(null);
+  const [fileConflict, setFileConflict] = useState<FileOpenResult | null>(null);
+  const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
+
+  const genRef = useRef(0);
+  const articleRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow(rootRef);
+  const dialogs = useDialogs();
+  const [folderFiles, setFolderFiles] = useState<FolderFilesResult | null>(null);
+  const [saveTarget, setSaveTarget] = useState<SaveTarget | null>(null);
+  const promptFolderPath = useCallback(
+    () => dialogs.prompt({ title: '输入文件夹路径', description: '当前环境没有提供文件夹选择器。', label: '文件夹路径', confirmLabel: '确定' }),
+    [dialogs.prompt],
+  );
+  const folderPicker = useFolderPicker(promptFolderPath);
+  const { isBusy, run } = useBusy();
+  const setNotice = useCallback(
+    (notice: { kind: 'ok' | 'warn' | 'error'; text: string }) => {
+      noticeRef.current(notice.kind, notice.text);
+    },
+    [],
+  );
+
   useEffect(() => {
-    void callWx<ArticleDraft>('draft.get')
-      .then(({ result }) => {
-        setMarkdown(result.markdown);
-        setSourcePath(result.sourcePath);
-        setThemeId(result.themeId);
-        const desc = EXPOSED_THEMES.find((t) => t.id === result.themeId);
-        setPrimaryColor(result.themeParams.primaryColor ?? desc?.defaultPrimaryColor ?? '#3f51b5');
-        setFontSize(result.themeParams.fontSize ?? desc?.defaultFontSize ?? 15);
-        setLinkToFootnote(result.linkToFootnote);
-        setDraftRevision(result.revision);
-      })
-      .catch((err) => {
-        setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
-      });
-  }, []);
+    const unsubscribe = session.subscribe(setSnapshot);
+    void session.load();
+    return () => {
+      // 离开面板前提交尚未落盘的内容与偏好；dispose 取消防抖定时器。
+      void session.flush();
+      void session.flushPrefs();
+      unsubscribe();
+      session.dispose();
+    };
+  }, [session]);
 
-  // Debounced (~200ms) Client rendering with generation guard
   useEffect(() => {
+    if (snapshot.conflict) setConflictDialogOpen(true);
+  }, [snapshot.conflict]);
+
+  const active = snapshot.active;
+  const themeDesc = active ? THEMES.find((t) => t.id === active.themeId) : undefined;
+  const themeAvailable = !active || Boolean(themeDesc);
+  const device = getPreviewDevice(snapshot.ui.previewDeviceId);
+  const sourcePath = active?.sourcePath;
+  const rendered = active ? preview?.article ?? null : null;
+  const diagramSvgs = active ? preview?.diagramSvgs ?? [] : [];
+
+  const renderSourceKey = active ? renderKey(active) : '';
+
+  // 样式与正文的内存值直接驱动预览；不等待保存，迟到结果按 generation 丢弃。
+  useEffect(() => {
+    const draft = session.getState().active;
     const gen = ++genRef.current;
+    if (!draft || !THEMES.some((t) => t.id === draft.themeId)) {
+      setPreview(null);
+      setRendering(false);
+      return;
+    }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setRendering(true);
-      void renderArticleInClient(
-        {
-          markdown,
-          sourcePath,
-          themeId,
-          themeParams: { primaryColor, fontSize },
-          linkToFootnote,
-        },
-        { signal: controller.signal },
-      )
+      void renderDraft(draft, controller.signal)
         .then((out) => {
           if (gen !== genRef.current) return;
-          setRendered(out.article);
-          setDiagramSvgs(out.diagramSvgs);
+          setPreview({ key: renderKey(draft), article: out.article, diagramSvgs: out.diagramSvgs });
           setRendering(false);
         })
         .catch((err) => {
@@ -73,104 +165,190 @@ export function WechatWorkbench({ onReturnToChat }: WorkbenchProps) {
           setRendering(false);
           setNotice({ kind: 'error', text: `渲染失败：${err instanceof Error ? err.message : String(err)}` });
         });
-    }, 200);
+    }, 150);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [markdown, sourcePath, themeId, primaryColor, fontSize, linkToFootnote]);
+  }, [renderSourceKey, session, setNotice]);
 
-  const saveDraftToHost = useCallback(async () => {
+  const handleOpenFolder = async () => {
     try {
-      const { result } = await callWx<ArticleDraft>('draft.save', {
-        markdown,
-        sourcePath,
-        themeId,
-        themeParams: { primaryColor, fontSize },
-        linkToFootnote,
-        expectedRevision: draftRevision,
-      });
-      setDraftRevision(result.revision);
+      const folder = await folderPicker.pickFolder();
+      if (!folder) return;
+      const { result } = await callWx<FolderFilesResult>('folder.files', { path: folder });
+      setFolderFiles(result);
     } catch (err) {
-      setNotice({ kind: 'warn', text: `草稿同步冲突或失败：${err instanceof Error ? err.message : String(err)}` });
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
-  }, [markdown, sourcePath, themeId, primaryColor, fontSize, linkToFootnote, draftRevision]);
+  };
 
-  const handleOpenFile = async () => {
-    const input = window.prompt('输入要打开的本地 Markdown 文件路径：', sourcePath ?? '');
-    if (!input?.trim()) return;
+  const openFile = async (filePath: string) => {
+    if (!(await session.flush())) {
+      setNotice({ kind: 'warn', text: '当前草稿尚未保存，无法打开文件' });
+      return;
+    }
     try {
-      const { result } = await callWx<{ path: string; content: string; version: string }>('file.open', { path: input.trim() });
-      setSourcePath(result.path);
-      setMarkdown(result.content);
-      setFileVersion(result.version);
+      const { result } = await callWx<FileOpenResult>('file.open', { path: filePath });
+      setFolderFiles(null);
+      if (result.status === 'existing') {
+        setFileConflict(result);
+        return;
+      }
+      await session.adoptDraft(result.draft);
       setNotice({ kind: 'ok', text: `已打开：${result.path}` });
     } catch (err) {
       setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
     }
   };
 
-  const handleSaveFile = async () => {
-    if (!sourcePath || !fileVersion) {
-      await handleSaveAs();
+  const resolveFileConflict = async (resolution: 'disk' | 'draft') => {
+    const pending = fileConflict;
+    if (!pending) return;
+    try {
+      const payload: Record<string, unknown> = { path: pending.path, resolution, draftId: pending.draftId };
+      if (resolution === 'disk') {
+        const existing = pending.draft;
+        payload.expectedRevision = existing.revision;
+      }
+      const { result } = await callWx<FileOpenResult>('file.open', payload);
+      await session.adoptDraft(result.draft);
+      setFileConflict(null);
+      setNotice({
+        kind: 'ok',
+        text: resolution === 'disk' ? `已用磁盘内容更新草稿：${result.path}` : `已继续编辑草稿：${result.path}`,
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+  /** 当前草稿且预览结果对应最新内容时复用，否则按需渲染。 */
+  const articleFor = async (draft: ArticleDraft): Promise<RenderedArticle> =>
+    preview && preview.key === renderKey(draft) ? preview.article : (await renderDraft(draft)).article;
+
+  const reportCopyFailure = (err: unknown, id: string) => {
+    if (err instanceof ThemeUnavailableError) {
+      setNotice({ kind: 'warn', text: err.message });
       return;
     }
+    const hint = session.getState().active?.id === id ? '可在预览区手动全选复制，或使用「导出 HTML」。' : '请切换到该草稿后再复制。';
+    setNotice({ kind: 'warn', text: `剪贴板写入失败（${errorText(err)}）。${hint}` });
+  };
+
+  // 以下三个复制函数必须在点击处理中同步调用到 writeClipboard，中间不能 await。
+  const copyForWechat = async (id: string) => {
+    const article = session.resolveDraft(id).then(articleFor);
+    const plain = article.then((a) => {
+      const shown = preview?.article === a ? articleRef.current?.innerText : undefined;
+      return shown ?? plainTextFromHtml(a.html);
+    });
     try {
-      const { result } = await callWx<{ path: string; version: string }>('file.save', {
-        path: sourcePath,
-        content: markdown,
-        expectedVersion: fileVersion,
+      await writeClipboard({ 'text/html': article.then((a) => a.html), 'text/plain': plain });
+      const hasMedia = (await article).assets.length > 0;
+      const assetHint = session.getState().active?.id === id
+        ? '请使用下方资产区的「复制 PNG」逐张上传。'
+        : '请切换到该草稿后逐张复制图表 PNG。';
+      setNotice({
+        kind: hasMedia ? 'warn' : 'ok',
+        text: hasMedia
+          ? `已复制富文本排版！若公众号编辑器过滤了图片/图表，${assetHint}`
+          : '已复制公众号富文本排版，可直接粘贴到微信公众号后台编辑器。',
       });
-      setFileVersion(result.version);
+    } catch (err) {
+      reportCopyFailure(err, id);
+    }
+  };
+
+  const copyMarkdown = async (id: string) => {
+    try {
+      await writeClipboard({ 'text/plain': session.resolveDraft(id).then((draft) => draft.markdown) });
+      setNotice({ kind: 'ok', text: '已复制 Markdown' });
+    } catch (err) {
+      reportCopyFailure(err, id);
+    }
+  };
+
+  const copyHtmlSource = async (id: string) => {
+    try {
+      await writeClipboard({ 'text/plain': session.resolveDraft(id).then(articleFor).then((a) => a.html) });
+      setNotice({ kind: 'ok', text: '已复制 HTML 代码' });
+    } catch (err) {
+      reportCopyFailure(err, id);
+    }
+  };
+
+  const saveAs = async (id: string) => {
+    try {
+      const draft = await session.resolveDraft(id);
+      setSaveTarget({
+        title: '另存为',
+        description: `把「${draft.title}」另存为 Markdown 文件，不会覆盖已有文件。`,
+        initialFolder: folderOf(draft.sourcePath),
+        initialName: `${fileStem(draft)}${draft.sourcePath ? '-副本' : ''}.md`,
+        confirmLabel: '保存',
+        onSave: async (path) => {
+          const latest = await session.resolveDraft(id);
+          const { result } = await callWx<{ path: string; draft: ArticleDraft }>('file.saveAs', {
+            path,
+            content: latest.markdown,
+            draftId: id,
+          });
+          session.applyFileBinding(result.draft);
+          setNotice({ kind: 'ok', text: `已另存为：${result.path}` });
+        },
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', text: errorText(err) });
+    }
+  };
+
+  const saveToSource = async (id: string) => {
+    let draft: ArticleDraft | undefined;
+    try {
+      draft = await session.resolveDraft(id);
+      if (!draft.sourcePath) return;
+      if (!draft.sourceVersion) {
+        setNotice({ kind: 'warn', text: `请先用「打开文件夹」重新打开 ${draft.sourcePath}，再保存到原文件。` });
+        return;
+      }
+      const { result } = await callWx<{ path: string; draft: ArticleDraft }>('file.save', {
+        path: draft.sourcePath,
+        content: draft.markdown,
+        expectedVersion: draft.sourceVersion,
+        draftId: id,
+      });
+      session.applyFileBinding(result.draft);
       setNotice({ kind: 'ok', text: `已保存：${result.path}` });
     } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  const handleSaveAs = async () => {
-    const input = window.prompt('输入另存为的本地 Markdown 文件路径（不会覆盖已有文件）：', sourcePath ?? '');
-    if (!input?.trim()) return;
-    try {
-      const { result } = await callWx<{ path: string; version: string }>('file.saveAs', {
-        path: input.trim(),
-        content: markdown,
-      });
-      setSourcePath(result.path);
-      setFileVersion(result.version);
-      setNotice({ kind: 'ok', text: `已另存为：${result.path}` });
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  // Must run directly inside user click gesture; disabled while rendering
-  const handleCopyForWechat = async () => {
-    if (!rendered || rendering) return;
-    const html = rendered.html;
-    const plain = previewElRef.current?.innerText ?? markdown;
-    try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        const item = new ClipboardItem({
-          'text/html': new Blob([html], { type: 'text/html' }),
-          'text/plain': new Blob([plain], { type: 'text/plain' }),
-        });
-        await navigator.clipboard.write([item]);
-        const hasMedia = rendered.assets.length > 0;
-        setNotice({
-          kind: hasMedia ? 'warn' : 'ok',
-          text: hasMedia
-            ? '已复制富文本排版！若公众号编辑器过滤了图片/图表，请使用下方资产区的「复制 PNG」逐张上传。'
-            : '已复制公众号富文本排版，可直接粘贴到微信公众号后台编辑器。',
-        });
-      } else {
-        throw new Error('当前环境不支持 ClipboardItem 富文本写入');
+      if (draft && (err as { code?: string }).code === 'STALE_VERSION') {
+        setSaveBackConflict(draft);
+        return;
       }
-    } catch (err) {
-      setNotice({
-        kind: 'warn',
-        text: `剪贴板写入失败（${err instanceof Error ? err.message : String(err)}）。请在右侧预览区手动全选复制，或点击「导出 HTML」。`,
+      setNotice({ kind: 'error', text: errorText(err) });
+    }
+  };
+
+  const reloadFromDisk = async (id: string) => {
+    try {
+      if (!(await session.flush())) {
+        setNotice({ kind: 'warn', text: '当前草稿尚未保存，无法重新读取文件' });
+        return;
+      }
+      const latest = await session.resolveDraft(id);
+      const { result } = await callWx<FileOpenResult>('file.open', {
+        path: latest.sourcePath,
+        resolution: 'disk',
+        draftId: id,
+        expectedRevision: latest.revision,
       });
+      await session.adoptDraft(result.draft);
+      setSaveBackConflict(null);
+      setNotice({ kind: 'ok', text: `已用磁盘内容更新草稿：${result.path}` });
+    } catch (err) {
+      setNotice({ kind: 'error', text: errorText(err) });
     }
   };
 
@@ -188,159 +366,379 @@ export function WechatWorkbench({ onReturnToChat }: WorkbenchProps) {
     }
   };
 
-  const handleExportHtml = async () => {
-    if (!rendered || rendering) return;
-    const defaultPath = sourcePath
-      ? sourcePath.replace(/\.md$/i, `-wechat-${Date.now()}.html`)
-      : `wechat-article-${Date.now()}.html`;
-    const target = window.prompt('输入导出 HTML 的本地路径（不会覆盖已有文件）：', defaultPath);
-    if (!target?.trim()) return;
+  const exportHtml = async (id: string) => {
     try {
-      const { result } = await callWx<{ path: string; bytes: number }>('export.html', {
-        outputPath: target.trim(),
-        documentHtml: rendered.documentHtml,
-      });
-      setNotice({
-        kind: rendered.selfContained ? 'ok' : 'warn',
-        text: `已导出 HTML：${result.path}（${result.bytes} 字节${rendered.selfContained ? '，本地自包含' : '，含未下载远程图，非完全自包含'}）`,
+      const draft = await session.resolveDraft(id);
+      if (!THEMES.some((t) => t.id === draft.themeId)) throw new ThemeUnavailableError(draft.themeId);
+      setSaveTarget({
+        title: '导出 HTML',
+        description: `导出「${draft.title}」，不会覆盖已有文件。`,
+        initialFolder: folderOf(draft.sourcePath),
+        initialName: `${fileStem(draft)}-wechat-${timeStamp()}.html`,
+        confirmLabel: '导出',
+        onSave: async (outputPath) => {
+          const article = await articleFor(await session.resolveDraft(id));
+          const { result } = await callWx<{ path: string; bytes: number }>('export.html', {
+            outputPath,
+            documentHtml: article.documentHtml,
+          });
+          setNotice({
+            kind: article.selfContained ? 'ok' : 'warn',
+            text: `已导出 HTML：${result.path}（${result.bytes} 字节${article.selfContained ? '，本地自包含' : '，含未下载远程图，非完全自包含'}）`,
+          });
+        },
       });
     } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : String(err) });
+      setNotice({ kind: err instanceof ThemeUnavailableError ? 'warn' : 'error', text: errorText(err) });
     }
   };
 
+  const handleNewDraft = async () => {
+    const ok = await session.createDraft();
+    if (ok && narrow) setListOpen(false);
+  };
+
+  const handleRenameDraft = async (item: DraftSummary) => {
+    const input = await dialogs.prompt({
+      title: '重命名草稿',
+      label: '草稿标题',
+      defaultValue: item.title,
+      confirmLabel: '重命名',
+    });
+    if (input === null) return;
+    await session.renameDraft(item.id, input);
+  };
+
+  const handleDeleteDraft = async (item: DraftSummary) => {
+    const ok = await dialogs.confirm({
+      title: '删除草稿',
+      description: `将永久删除「${item.title}」，本版本不支持恢复。`,
+      confirmLabel: '删除',
+      tone: 'danger',
+    });
+    if (ok) await session.deleteDraft(item.id);
+  };
+
+  const handleDraftAction = (action: DraftAction, item: DraftSummary) => {
+    const handlers: Record<DraftAction, () => Promise<unknown>> = {
+      'copy-wechat': () => copyForWechat(item.id),
+      'copy-markdown': () => copyMarkdown(item.id),
+      'copy-html': () => copyHtmlSource(item.id),
+      'save-source': () => saveToSource(item.id),
+      'save-as': () => saveAs(item.id),
+      'export-html': () => exportHtml(item.id),
+      rename: () => handleRenameDraft(item),
+      delete: () => handleDeleteDraft(item),
+    };
+    // run 会同步调用任务，剪贴板写入仍处在用户手势内。
+    void run(`draft:${action}:${item.id}`, handlers[action]);
+  };
+
+  const effectiveMode: ViewMode = narrow && viewMode === 'split' ? 'edit' : viewMode;
+  const modeOptions = ([
+    { value: 'edit', label: '仅编辑' },
+    { value: 'split', label: '分栏' },
+    { value: 'preview', label: '仅预览' },
+  ] as const).filter((option) => !narrow || option.value !== 'split');
+
   return (
-    <div className="wx-root">
-      <header className="wx-toolbar">
-        <div className="wx-toolbar-group">
-          <h2 className="wx-title">公众号排版</h2>
-          <button type="button" className="wx-btn" onClick={() => { setSourcePath(undefined); setFileVersion(undefined); setMarkdown('# 未命名公众号文章\n\n'); }}>新建</button>
-          <button type="button" className="wx-btn" onClick={() => void handleOpenFile()}>打开</button>
-          <button type="button" className="wx-btn" onClick={() => void handleSaveFile()}>保存</button>
-          <button type="button" className="wx-btn" onClick={() => void handleSaveAs()}>另存为</button>
-          <button type="button" className="wx-btn" onClick={() => void saveDraftToHost()}>保存草稿</button>
-        </div>
+    <UiScope scope={scope}>
+      <div ref={rootRef} className="wx-root" data-dshx={scope} data-narrow={narrow}>
+        <header className="dshx-toolbar">
+          <Button
+            variant="quiet"
+            size="sm"
+            aria-label="草稿列表"
+            title="草稿列表"
+            aria-pressed={listOpen}
+            onClick={() => setListOpen((v) => !v)}
+          >
+            <Icon name="sidebar" />
+          </Button>
+          <h2 className="dshx-toolbar-title">文章排版</h2>
 
-        <div className="wx-toolbar-group">
-          <label className="wx-field">
-            <span>主题</span>
-            <select
-              className="wx-select"
-              aria-label="选择公众号主题"
-              value={themeId}
-              onChange={(e) => {
-                const next = e.target.value as ExposedThemeId;
-                setThemeId(next);
-                const desc = themes.find((t) => t.id === next);
-                if (desc) setPrimaryColor(desc.defaultPrimaryColor);
+          <span className="dshx-toolbar-spacer" />
+          <SegmentedControl<ViewMode> ariaLabel="排版视图切换" value={effectiveMode} onChange={setViewMode} options={modeOptions} />
+          <span className="dshx-toolbar-spacer" />
+
+          {active && (
+            <button
+              type="button"
+              className="wx-save-status"
+              data-status={snapshot.saveStatus}
+              title={snapshot.saveError ?? '草稿自动保存状态'}
+              aria-label={`草稿保存状态：${saveStatusText(snapshot.saveStatus)}`}
+              onClick={() => {
+                if (snapshot.saveStatus === 'error') void session.retrySave();
+                else if (snapshot.saveStatus === 'conflict') setConflictDialogOpen(true);
               }}
+              disabled={snapshot.saveStatus !== 'error' && snapshot.saveStatus !== 'conflict'}
             >
-              {themes.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="wx-field">
-            <span>主色</span>
-            <input
-              type="color"
-              className="wx-color"
-              aria-label="主题主色"
-              value={primaryColor}
-              onChange={(e) => setPrimaryColor(e.target.value)}
-            />
-          </label>
-          <label className="wx-field">
-            <span>字号</span>
-            <select className="wx-select" aria-label="正文字号" value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))}>
-              {[13, 14, 15, 16, 17, 18, 20].map((sz) => (
-                <option key={sz} value={sz}>{sz}px</option>
-              ))}
-            </select>
-          </label>
-          <label className="wx-checkbox">
-            <input type="checkbox" checked={linkToFootnote} onChange={(e) => setLinkToFootnote(e.target.checked)} />
-            <span>外链脚注</span>
-          </label>
-        </div>
-
-        <div className="wx-toolbar-group">
-          <div className="wx-view-switch" role="group" aria-label="排版视图切换">
-            <button type="button" aria-pressed={viewMode === 'edit'} onClick={() => setViewMode('edit')}>仅编辑</button>
-            <button type="button" aria-pressed={viewMode === 'split'} onClick={() => setViewMode('split')}>分栏</button>
-            <button type="button" aria-pressed={viewMode === 'preview'} onClick={() => setViewMode('preview')}>仅预览</button>
-          </div>
-          <button type="button" className="wx-btn primary" disabled={rendering || !rendered} onClick={() => void handleCopyForWechat()}>
-            {rendering ? '渲染中…' : '复制到公众号'}
-          </button>
-          <button type="button" className="wx-btn" disabled={rendering || !rendered} onClick={() => void handleExportHtml()}>
-            导出 HTML
-          </button>
-          {onReturnToChat && (
-            <button type="button" className="wx-btn" onClick={onReturnToChat}>← 返回对话</button>
+              {saveStatusText(snapshot.saveStatus)}
+            </button>
           )}
-        </div>
-      </header>
+          <Button aria-haspopup="dialog" aria-expanded={styleOpen} onClick={() => setStyleOpen(true)} disabled={!active}>
+            <Icon name="sliders" />
+            <span className="wx-wide-only">样式</span>
+          </Button>
+          <Button
+            variant="primary"
+            disabled={rendering || !rendered}
+            aria-busy={rendering || undefined}
+            onClick={() => active && void copyForWechat(active.id)}
+          >
+            <Icon name="copy" />
+            复制到公众号
+          </Button>
+          {onReturnToChat && (
+            <Button variant="quiet" aria-label="返回对话" title="返回对话" onClick={onReturnToChat}>
+              <Icon name="arrow-left" />
+              <span className="wx-wide-only">返回对话</span>
+            </Button>
+          )}
+        </header>
 
-      {notice && (
-        <div className={`wx-banner ${notice.kind === 'warn' ? 'warn' : notice.kind === 'error' ? 'error' : ''}`}>
-          <span>{notice.text}</span>
-          <button type="button" className="wx-btn" onClick={() => setNotice(null)}>关闭</button>
-        </div>
-      )}
-
-      <div className={`wx-body ${viewMode !== 'split' ? 'single' : ''}`}>
-        {viewMode !== 'preview' && (
-          <section className="wx-editor-pane">
-            <textarea
-              className="wx-textarea"
-              aria-label="公众号 Markdown 编辑器"
-              value={markdown}
-              onChange={(e) => setMarkdown(e.target.value)}
-              placeholder="在此编写 Markdown，支持 Mermaid 图表、MathJax 公式、代码块与表格…"
+        <div className="wx-main">
+          {listOpen && (
+            <DraftList
+              drafts={snapshot.drafts}
+              activeId={active?.id}
+              loaded={snapshot.loaded}
+              query={query}
+              onQueryChange={setQuery}
+              onNew={() => void handleNewDraft()}
+              onOpenFolder={() => void run('open-folder', handleOpenFolder)}
+              onSelect={(id) => {
+                void session.switchDraft(id);
+                if (narrow) setListOpen(false);
+              }}
+              onAction={handleDraftAction}
             />
-          </section>
-        )}
+          )}
 
-        {viewMode !== 'edit' && (
-          <section className="wx-preview-pane">
-            <div
-              ref={previewElRef}
-              className="wx-phone-frame"
-              aria-label="公众号手机宽度预览"
-              dangerouslySetInnerHTML={{ __html: rendered?.html ?? '<p style="opacity:0.6">正在渲染预览…</p>' }}
-            />
-
-            {rendered && (rendered.diagnostics.length > 0 || diagramSvgs.length > 0) && (
-              <div className="wx-diagnostics">
-                <div className="wx-diag-head">
-                  <strong>兼容检查与资产（图表状态：{rendered.diagramStatus}）</strong>
-                  <span className={`wx-diag-pill ${rendered.selfContained ? 'is-ok' : 'is-warn'}`}>
-                    {rendered.selfContained ? '本地自包含' : '含远程图（非完全自包含）'}
-                  </span>
+          <div className="wx-work">
+            {!snapshot.loaded && <div className="wx-empty">正在加载草稿…</div>}
+            {snapshot.loaded && !active && (
+              <div className="wx-empty">
+                <Icon name="file" size={28} />
+                <h3>还没有草稿</h3>
+                <p>新建一份草稿开始写作；每一份草稿都会单独保存，切换或新建不会丢失旧内容。</p>
+                <div className="wx-empty-actions">
+                  <Button variant="primary" onClick={() => void handleNewDraft()}>
+                    <Icon name="plus" />新建草稿
+                  </Button>
+                  <Button onClick={() => void run('open-folder', handleOpenFolder)}>
+                    <Icon name="folder" />打开文件夹
+                  </Button>
                 </div>
-
-                {diagramSvgs.length > 0 && (
-                  <div className="wx-diag-actions">
-                    {diagramSvgs.map((d) => (
-                      <button key={d.id} type="button" className="wx-btn" onClick={() => void handleCopyDiagramPng(d)}>
-                        复制 PNG ({d.id})
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {rendered.diagnostics.map((d, i) => (
-                  <div key={`${d.code}-${i}`} className={`wx-diag-item ${d.severity}`}>
-                    <div><strong>[{d.code}]</strong> {d.message}</div>
-                    {d.suggestion && <div className="wx-diag-suggestion">建议：{d.suggestion}</div>}
-                  </div>
-                ))}
               </div>
             )}
-          </section>
+            {snapshot.loaded && active && (
+              <div className={`wx-body ${effectiveMode === 'split' ? 'split' : ''}`}>
+                {effectiveMode !== 'preview' && (
+                  <section className="wx-editor-pane">
+                    <div className="wx-pane-head">
+                      <span title={sourcePath}>{sourcePath ?? '未关联本地文件'}</span>
+                    </div>
+                    <textarea
+                      className="wx-textarea"
+                      aria-label="文章 Markdown 编辑器"
+                      value={active.markdown}
+                      onChange={(e) => session.editMarkdown(e.target.value)}
+                      placeholder="在此编写 Markdown，支持 Mermaid 图表、MathJax 公式、代码块与表格…"
+                    />
+                  </section>
+                )}
+
+                {effectiveMode !== 'edit' && (
+                  <section className="wx-preview-pane">
+                    <div className="wx-pane-head" role="status">
+                      <span>预览</span>
+                      <div className="wx-preview-tools">
+                        <span className="wx-rendering" data-active={rendering}>渲染中…</span>
+                        <DevicePicker device={device} onSelect={(id) => session.setPreviewDevice(id)} />
+                      </div>
+                    </div>
+                    <PreviewStage
+                      device={device}
+                      html={
+                        themeAvailable
+                          ? rendered?.html ?? '<p style="opacity:0.6">正在渲染预览…</p>'
+                          : '<p style="opacity:0.6">当前主题不可用，请点击「样式」重新选择主题。</p>'
+                      }
+                      articleRef={articleRef}
+                    >
+                      {rendered && (rendered.diagnostics.length > 0 || diagramSvgs.length > 0) && (
+                        <div className="wx-diagnostics">
+                          <div className="wx-diag-head">
+                            <strong>兼容检查与资产（图表状态：{rendered.diagramStatus}）</strong>
+                            <span className={`wx-diag-pill ${rendered.selfContained ? 'is-ok' : 'is-warn'}`}>
+                              {rendered.selfContained ? '本地自包含' : '含远程图（非完全自包含）'}
+                            </span>
+                          </div>
+
+                          {diagramSvgs.length > 0 && (
+                            <div className="wx-diag-actions">
+                              {diagramSvgs.map((d) => (
+                                <Button
+                                  key={d.id}
+                                  size="sm"
+                                  busy={isBusy(`png:${d.id}`)}
+                                  onClick={() => void run(`png:${d.id}`, () => handleCopyDiagramPng(d))}
+                                >
+                                  复制 PNG ({d.id})
+                                </Button>
+                              ))}
+                            </div>
+                          )}
+
+                          {rendered.diagnostics.map((d, i) => (
+                            <div key={`${d.code}-${i}`} className={`wx-diag-item ${d.severity}`}>
+                              <div><strong>[{d.code}]</strong> {d.message}</div>
+                              {d.suggestion && <div className="wx-diag-suggestion">建议：{d.suggestion}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </PreviewStage>
+                  </section>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {styleOpen && active && (
+          <StyleDialog
+            draft={active}
+            themes={THEMES}
+            status={snapshot.saveStatus}
+            statusText={saveStatusText(snapshot.saveStatus)}
+            onChange={(patch) => session.setStyle(patch)}
+            onRetry={() => {
+              if (snapshot.saveStatus === 'conflict') setConflictDialogOpen(true);
+              else void session.retrySave();
+            }}
+            onClose={() => setStyleOpen(false)}
+          />
         )}
+
+        {folderFiles && (
+          <FolderFilesDialog
+            folder={folderFiles}
+            onOpen={(path) => void run('open-file', () => openFile(path))}
+            onChangeFolder={() => void run('open-folder', handleOpenFolder)}
+            onClose={() => setFolderFiles(null)}
+          />
+        )}
+
+        {saveTarget && <SaveTargetDialog target={saveTarget} pickFolder={folderPicker.pickFolder} onClose={() => setSaveTarget(null)} />}
+        {folderPicker.element}
+
+        {saveBackConflict && (
+          <Modal
+            title="源文件已被修改"
+            description={`「${saveBackConflict.sourcePath}」在读取之后被其他程序改过，为避免覆盖，本次没有写入。`}
+            onClose={() => setSaveBackConflict(null)}
+            footer={
+              <>
+                <Button variant="quiet" onClick={() => setSaveBackConflict(null)}>取消</Button>
+                <Button variant="danger" onClick={() => void run('save-back-reload', () => reloadFromDisk(saveBackConflict.id))}>
+                  用磁盘内容覆盖草稿
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const id = saveBackConflict.id;
+                    setSaveBackConflict(null);
+                    void saveAs(id);
+                  }}
+                >
+                  另存为…
+                </Button>
+              </>
+            }
+          />
+        )}
+
+        {snapshot.conflict && conflictDialogOpen && (
+          <Modal
+            title="草稿冲突"
+            description={`「${snapshot.conflict.local.title}」已在其他窗口被更新，你的本地内容尚未保存。请选择如何处理，选择前不会覆盖任何一方。`}
+            onClose={() => setConflictDialogOpen(false)}
+            footer={
+              <>
+                <Button variant="quiet" onClick={() => setConflictDialogOpen(false)}>稍后处理</Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    session.reloadFromConflict();
+                    setConflictDialogOpen(false);
+                    setNotice({ kind: 'warn', text: '已重新加载服务端版本，本地未保存的修改已放弃' });
+                  }}
+                >
+                  重新加载服务端版本
+                </Button>
+                <Button
+                  variant="primary"
+                  busy={isBusy('conflict-save-new')}
+                  onClick={() =>
+                    void run('conflict-save-new', async () => {
+                      const ok = await session.saveConflictAsNew();
+                      if (ok) setConflictDialogOpen(false);
+                    })
+                  }
+                >
+                  另存为新草稿
+                </Button>
+              </>
+            }
+          >
+            <p className="wx-conflict-note">
+              「重新加载服务端版本」会丢弃当前本地修改；「另存为新草稿」保留本地内容并新建一份草稿，不覆盖另一窗口的版本。
+            </p>
+          </Modal>
+        )}
+
+        {fileConflict && (
+          <Modal
+            title="该文件已有草稿"
+            description={`「${fileConflict.path}」已绑定到草稿「${fileConflict.draft.title}」，草稿中已有自动保存的内容。请选择读取磁盘最新内容，或继续编辑草稿中已自动保存的内容。`}
+            onClose={() => setFileConflict(null)}
+            busy={isBusy('file-resolve')}
+            footer={
+              <>
+                <Button variant="quiet" disabled={isBusy('file-resolve')} onClick={() => setFileConflict(null)}>取消</Button>
+                <Button
+                  variant="primary"
+                  disabled={isBusy('file-resolve')}
+                  onClick={() =>
+                    void run('file-resolve', async () => {
+                      await resolveFileConflict('draft');
+                    })
+                  }
+                >
+                  继续编辑草稿
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={isBusy('file-resolve')}
+                  onClick={() =>
+                    void run('file-resolve', async () => {
+                      await resolveFileConflict('disk');
+                    })
+                  }
+                >
+                  读取磁盘最新内容
+                </Button>
+              </>
+            }
+          />
+        )}
+
+        {toasts.element}
+        {dialogs.element}
       </div>
-    </div>
+    </UiScope>
   );
 }

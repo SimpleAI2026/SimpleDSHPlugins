@@ -1,23 +1,6 @@
-import type { Run } from '@multica/shared/contracts';
-import type { TokenUsage } from '@multica/shared/runtime-protocol';
+import type { RunDto } from '@multica/shared/contracts/actions';
 
-export interface RunRecord extends Run {
-  triggerType: string;
-  workdirPath: string;
-  branch: string | null;
-  permissionMode: string;
-  continuity: 'new' | 'resumed' | 'fresh-fallback' | null;
-  output: string | null;
-  error: string | null;
-  usage: Record<string, TokenUsage>;
-  revision: number;
-  startedAt: string | null;
-  model?: string | null;
-  reasoningEffort?: string | null;
-  effectiveModel?: string | null;
-  effectiveReasoningEffort?: string | null;
-  issueIdentifier?: string | null;
-}
+export type RunRecord = RunDto;
 
 export interface TimelineRun {
   task: RunRecord;

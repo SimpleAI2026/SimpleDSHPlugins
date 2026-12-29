@@ -34,6 +34,7 @@ export function createIssueActions(service: IssueService): Record<string, Action
         memberId: idSchema.optional(),
         limit: z.number().int().min(1).max(200).default(100),
         cursor: z.number().int().nonnegative().default(0),
+        sort: z.enum(['updated', 'attention']).optional(),
       }).strict(),
       workspaceRequired: true,
       handle: (payload, context) => service.list(context.workspaceId!, payload),

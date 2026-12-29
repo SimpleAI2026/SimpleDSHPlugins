@@ -6,6 +6,7 @@ import type { AssigneeOption, IssueView } from '@multica/dsh/types';
 import { findAssigneeName } from '@multica/dsh/api/multica-data';
 import { StatusGlyph } from './list-view.tsx';
 import { useMulticaLocale } from '@multica/dsh/app/locale';
+import { RunProgress } from '@multica/dsh/app/RunProgress';
 
 export function IssueBoardView({ issues, assignees, onOpen, onStatusChange }: {
   issues: IssueView[];
@@ -34,6 +35,7 @@ export function IssueBoardView({ issues, assignees, onOpen, onStatusChange }: {
                     <span className="multica-card-meta"><code>{issue.identifier}</code><PriorityIndicator priority={issue.priority} /></span>
                     <strong>{issue.title}</strong>
                     <span className="multica-card-meta"><span>{findAssigneeName(assignees, issue.assigneeType, issue.assigneeId) ?? (issue.assigneeType ? locale.enumLabel('assigneeType', issue.assigneeType) : locale.t('issues.unassigned'))}</span><span data-status={issue.latestRun?.status}>{issue.latestRun ? locale.runStatusLabel(issue.latestRun.status) : issue.latestRun === null ? locale.t('run.outcome.neverRun') : locale.t('run.outcome.latestUnknown')}</span>{issue.blockedCount > 0 ? <span> · {locale.t('issues.blockedShort', { count: issue.blockedCount })}</span> : null}</span>
+                    {issue.latestRun ? <RunProgress run={issue.latestRun} /> : null}
                   </button>
                 </article>
               ))}

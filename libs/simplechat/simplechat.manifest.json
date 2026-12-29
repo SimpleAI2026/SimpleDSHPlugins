@@ -1,0 +1,10 @@
+{
+  "name": "simplechat",
+  "version": "0.2.0",
+  "sourceCommit": "929140f865239fdde1659a0d2080c0d236027139",
+  "sha256": "47ef012b99195f39652bedc84e608e7f2cb01a8e94d56d98b25539d0056170da",
+  "files": {
+    "simplechat.min.js": "47ef012b99195f39652bedc84e608e7f2cb01a8e94d56d98b25539d0056170da",
+    "simplechat.min.d.ts": "f343470b0bdb075e3188363a6c7441a0c9da77a4f5596d8b6985e2e0be84445c"
+  }
+}

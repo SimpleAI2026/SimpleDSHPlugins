@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SegmentedControl as SharedSegmentedControl } from '../../../../libs/ui/controls.tsx';
 
 export interface SegmentedControlProps {
   options: Array<{ value: string; label: ReactNode; disabled?: boolean }>;
@@ -9,8 +10,6 @@ export interface SegmentedControlProps {
   className?: string;
 }
 
-export function SegmentedControl({ options, value, onChange, ariaLabel, size = 'md', className = '' }: SegmentedControlProps) {
-  return <div role="group" aria-label={ariaLabel} className={`multica-segmented multica-segmented-${size}${className ? ` ${className}` : ''}`}>
-    {options.map((option) => <button key={option.value} type="button" className="multica-segmented-item" aria-pressed={value === option.value} disabled={option.disabled} onClick={() => onChange(option.value)}>{option.label}</button>)}
-  </div>;
+export function SegmentedControl(props: SegmentedControlProps) {
+  return <SharedSegmentedControl<string> {...props} classPrefix="multica" />;
 }

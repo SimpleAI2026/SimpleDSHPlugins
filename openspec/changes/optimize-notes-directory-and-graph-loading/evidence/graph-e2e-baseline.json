@@ -1,0 +1,263 @@
+{
+  "label": "baseline",
+  "generatedAt": "2026-12-29T10:21:38.967Z",
+  "pluginDir": "/tmp/kb-plugin-baseline",
+  "pluginDumpOk": true,
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v25.8.0",
+    "cpus": "Apple M4 Pro",
+    "totalMemGB": 48
+  },
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "method": {
+    "graphCold": "After fresh page load on WL-GRAPH-10K vault with panel open and directory tree rendered (.kb-root .kb-sidebar [role=\"treeitem\"] > 0; for baseline 0.4.0 this also implies loadData graph.get finished), click aria-label=\"知识图谱\" ribbon button via DOM click; record settledMs when canvas exists, graph status shows >0 visible nodes, graph.get/graph.layout all completed and quiet for >=100ms, no longtask for >=150ms, and trailing 150ms rAF max frame gap <=40ms (bounded 35s). Also record firstInteractiveMs and longTaskTotalMs.",
+    "graphReopen": "Click aria-label=\"关闭图谱\" then click 知识图谱 again; settledMs when graph.get/graph.layout done, >=200ms no longtask and rAF smooth.",
+    "directory": "After page.reload on WL-DIR-20K vault and dismissing onboarding dialogs, click sidebar aria-label=\"笔记\" button and record time until first [role=\"treeitem\"] appears in DOM.",
+    "chrome": null,
+    "dshVersion": null
+  },
+  "measurements": {
+    "dshVersion": "0.4.0-rc.1",
+    "chromeVersion": "159.0.8154.113",
+    "directory": {
+      "coldIndexSamplesMs": [
+        5336.7,
+        4997,
+        5132.2
+      ],
+      "p50Ms": 5132.2,
+      "warmHostIndexReloadSamplesMs": [
+        55.1,
+        54
+      ],
+      "raw": [
+        {
+          "treeVisibleMs": 5336.699999999255,
+          "rowCount": 101,
+          "hasLeaf": true
+        },
+        {
+          "treeVisibleMs": 4997,
+          "rowCount": 101,
+          "hasLeaf": true
+        },
+        {
+          "treeVisibleMs": 5132.199999999255,
+          "rowCount": 101,
+          "hasLeaf": true
+        }
+      ]
+    },
+    "graphReopenCacheHit": {
+      "samplesMs": [
+        11870,
+        12000.1,
+        11651.3
+      ],
+      "p50Ms": 11870,
+      "details": [
+        {
+          "settledMs": 11870,
+          "timedOut": false,
+          "longTaskTotalMs": 4987,
+          "graphLayoutEndMs": null
+        },
+        {
+          "settledMs": 12000.099999997765,
+          "timedOut": false,
+          "longTaskTotalMs": 6231,
+          "graphLayoutEndMs": null
+        },
+        {
+          "settledMs": 11651.300000000745,
+          "timedOut": false,
+          "longTaskTotalMs": 2759,
+          "graphLayoutEndMs": null
+        }
+      ]
+    },
+    "graphColdUncached": {
+      "samplesMs": [
+        11586.7,
+        11982.2,
+        11986.9
+      ],
+      "settledP50Ms": 11982.2,
+      "p50Ms": 11982.2,
+      "firstInteractiveSamplesMs": [
+        11586.7,
+        11982.2,
+        11986.9
+      ],
+      "firstInteractiveP50Ms": 11982.2,
+      "panelToTreeSamplesMs": [
+        17835.4,
+        17738.2,
+        17785.4
+      ],
+      "details": [
+        {
+          "timedOut": false,
+          "firstCanvasMs": 55.600000001490116,
+          "firstInteractiveMs": 11586.70000000298,
+          "settledMs": 11586.70000000298,
+          "longTaskCount": 39,
+          "longTaskTotalMs": 2016,
+          "graphLayoutEndMs": null,
+          "graphGetEndMs": null,
+          "apiSummary": [
+            {
+              "action": "tree.list",
+              "startMs": 1555.2,
+              "endMs": 1605.4
+            },
+            {
+              "action": "tree.list",
+              "startMs": 3062.5,
+              "endMs": 3111.8
+            },
+            {
+              "action": "tree.list",
+              "startMs": 4550,
+              "endMs": 4597.9
+            },
+            {
+              "action": "tree.list",
+              "startMs": 5976.9,
+              "endMs": 6024.7
+            },
+            {
+              "action": "tree.list",
+              "startMs": 7540.9,
+              "endMs": 7604.3
+            },
+            {
+              "action": "tree.list",
+              "startMs": 9060,
+              "endMs": 9122.7
+            },
+            {
+              "action": "tree.list",
+              "startMs": 10526.4,
+              "endMs": 10574
+            }
+          ],
+          "panelToTreeMs": 17835.39999999851
+        },
+        {
+          "timedOut": false,
+          "firstCanvasMs": 57.30000000074506,
+          "firstInteractiveMs": 11982.199999999255,
+          "settledMs": 11982.199999999255,
+          "longTaskCount": 119,
+          "longTaskTotalMs": 6160,
+          "graphLayoutEndMs": null,
+          "graphGetEndMs": null,
+          "apiSummary": [
+            {
+              "action": "tree.list",
+              "startMs": 165.2,
+              "endMs": 221.2
+            },
+            {
+              "action": "tree.list",
+              "startMs": 1651.7,
+              "endMs": 1713.8
+            },
+            {
+              "action": "tree.list",
+              "startMs": 3112.9,
+              "endMs": 3163
+            },
+            {
+              "action": "tree.list",
+              "startMs": 4640.8,
+              "endMs": 4690
+            },
+            {
+              "action": "tree.list",
+              "startMs": 6116.7,
+              "endMs": 6166
+            },
+            {
+              "action": "tree.list",
+              "startMs": 7643.1,
+              "endMs": 7695.4
+            },
+            {
+              "action": "tree.list",
+              "startMs": 9115.8,
+              "endMs": 9179.6
+            },
+            {
+              "action": "tree.list",
+              "startMs": 10641.9,
+              "endMs": 10695.1
+            }
+          ],
+          "panelToTreeMs": 17738.199999999255
+        },
+        {
+          "timedOut": false,
+          "firstCanvasMs": 47.100000001490116,
+          "firstInteractiveMs": 11986.900000002235,
+          "settledMs": 11986.900000002235,
+          "longTaskCount": 121,
+          "longTaskTotalMs": 6290,
+          "graphLayoutEndMs": null,
+          "graphGetEndMs": null,
+          "apiSummary": [
+            {
+              "action": "tree.list",
+              "startMs": 95.7,
+              "endMs": 158.8
+            },
+            {
+              "action": "tree.list",
+              "startMs": 1579.9,
+              "endMs": 1633.1
+            },
+            {
+              "action": "tree.list",
+              "startMs": 3103.1,
+              "endMs": 3155.7
+            },
+            {
+              "action": "tree.list",
+              "startMs": 4599.3,
+              "endMs": 4652.3
+            },
+            {
+              "action": "tree.list",
+              "startMs": 6119.1,
+              "endMs": 6174.3
+            },
+            {
+              "action": "tree.list",
+              "startMs": 7623.8,
+              "endMs": 7674.6
+            },
+            {
+              "action": "tree.list",
+              "startMs": 9105.1,
+              "endMs": 9155.1
+            },
+            {
+              "action": "tree.list",
+              "startMs": 10579.2,
+              "endMs": 10626.6
+            }
+          ],
+          "panelToTreeMs": 17785.400000002235
+        }
+      ]
+    }
+  },
+  "consoleErrors": [],
+  "serverWarnings": []
+}

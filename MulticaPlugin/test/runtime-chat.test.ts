@@ -10,11 +10,14 @@ import type { HostCall } from '../src/client/types.ts';
 import type { AgentView, RuntimeView } from '../src/client/api/team-data.ts';
 import type { RunView } from '../src/host/modules/run/repository.ts';
 
+import { chatGlobals, chatShadow, chatTextarea, typeInChat } from './support/chat-dom.ts';
+
 const require = createRequire(import.meta.url);
 const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
-let cached: Promise<any> | null = null;
-function loadComponents() {
-  if (!cached) cached = (async () => {
+let cached: Promise<string> | null = null;
+/** 每次挂载重新求值产物：自定义元素类必须继承当前 JSDOM 的 HTMLElement。 */
+async function loadComponents(): Promise<any> {
+  cached ??= (async () => {
     const result = await build({
       stdin: {
         resolveDir: rootDir,
@@ -26,14 +29,14 @@ function loadComponents() {
         ].join('\n'),
       },
       alias: { '@multica/dsh': path.join(rootDir, 'src/client'), '@multica/shared': path.join(rootDir, 'src/shared') },
-      bundle: true, write: false, format: 'cjs', platform: 'node',
+      bundle: true, write: false, format: 'cjs', platform: 'node', define: { 'import.meta.env': '{}' },
       external: ['react', 'react-dom', '@tanstack/react-query', 'zustand'],
     });
-    const module = { exports: {} as Record<string, unknown> };
-    new Function('require', 'module', 'exports', result.outputFiles[0]!.text)(require, module, module.exports);
-    return module.exports;
+    return result.outputFiles[0]!.text;
   })();
-  return cached;
+  const module = { exports: {} as Record<string, unknown> };
+  new Function('require', 'module', 'exports', await cached)(require, module, module.exports);
+  return module.exports;
 }
 
 function makeAgent(name: string, runtimeId: string | null, archived = false): AgentView {
@@ -119,7 +122,7 @@ async function mountRuntime(t: TestContext, initialAgents: AgentView[], runtime 
 
   const dom = new JSDOM('<html><body><div class="multica-plugin" data-layout="wide" id="host"><div id="root"></div></div></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
   const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, PointerEvent: dom.window.Event, getComputedStyle: dom.window.getComputedStyle.bind(dom.window) })) {
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, PointerEvent: dom.window.Event, getComputedStyle: dom.window.getComputedStyle.bind(dom.window), ...chatGlobals(dom.window) })) {
     previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
@@ -128,7 +131,7 @@ async function mountRuntime(t: TestContext, initialAgents: AgentView[], runtime 
   const locale = new MulticaLocaleRuntime();
   locale.setPreference('zh-CN');
   const root = createRoot(document.getElementById('root')!);
-  t.after(async () => { await act(async () => { root.unmount(); }); queryClient.clear(); for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; } dom.window.close(); });
+  t.after(async () => { await act(async () => { root.unmount(); }); queryClient.clear(); await new Promise((resolve) => setTimeout(resolve, 50)); for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; } dom.window.close(); });
   await act(async () => {
     root.render(h(QueryClientProvider, { client: queryClient }, h(LocaleProvider, { runtime: locale }, h(RuntimeDetailPage, { runtime, locale: 'zh-CN', call, workspaceId: 'ws' }))));
   });
@@ -141,8 +144,8 @@ async function mountRuntime(t: TestContext, initialAgents: AgentView[], runtime 
     assert.ok(predicate(), `Timed out: ${label}; body=${document.body.textContent}`);
   };
   const click = async (element: Element) => { await act(async () => { element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true })); }); };
-  const chatTextarea = () => (document.querySelector('.multica-chat-panel textarea') ?? document.querySelector('.multica-chat-dialog-content textarea')) as HTMLTextAreaElement | null;
   const setFieldValue = async (field: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    if (field === chatTextarea()) { await typeInChat(value); return; }
     const proto = field.tagName === 'INPUT' ? dom.window.HTMLInputElement.prototype : dom.window.HTMLTextAreaElement.prototype;
     await act(async () => {
       Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(field, value);
@@ -151,9 +154,11 @@ async function mountRuntime(t: TestContext, initialAgents: AgentView[], runtime 
     });
   };
   const agentRow = (name: string) => [...document.querySelectorAll('.multica-selectable-item')].find((item) => item.textContent?.includes(name)) as HTMLElement | undefined;
-  const sendButton = () => [...document.querySelectorAll('.multica-chat-composer button')].find((item) => item.textContent?.includes('发送')) as HTMLButtonElement | undefined;
+  const sendButton = () => chatShadow()?.querySelector<HTMLButtonElement>('.sc-send') ?? undefined;
+  const heading = () => chatShadow()?.querySelector('.sc-thread-name')?.textContent ?? '';
+  const userBubbles = () => [...(chatShadow()?.querySelectorAll('.sc-ext-user') ?? [])].map((item) => item.textContent);
 
-  return { agents, calls, createPayloads, sendPayloads, waitFor, click, chatTextarea, setFieldValue, agentRow, sendButton, runtime };
+  return { agents, calls, createPayloads, sendPayloads, waitFor, click, chatTextarea: () => chatTextarea(), setFieldValue, agentRow, sendButton, heading, userBubbles, runtime };
 }
 
 test('RuntimeDetail selects active agent by default, switches A/B without cross messages/drafts and sends correct agentIds', async (t) => {
@@ -163,15 +168,15 @@ test('RuntimeDetail selects active agent by default, switches A/B without cross 
   const b = makeAgent('Agent B', runtime.id);
   const view = await mountRuntime(t, [archived, a, b], runtime);
   await view.waitFor(() => Boolean(view.chatTextarea() && !view.chatTextarea()!.disabled), 'default A composer ready');
-  assert.match(document.querySelector('.multica-chat-conversation-heading')?.textContent ?? '', /Agent A/);
+  assert.match(view.heading(), /Agent A/);
   assert.match(view.agentRow('Archived target')?.textContent ?? '', /已归档/);
   assert.notEqual(view.chatTextarea()!.value, 'Archived target');
 
   await view.setFieldValue(view.chatTextarea()!, 'Draft A');
   await view.click(view.agentRow('Agent B')!.querySelector('button')!);
-  await view.waitFor(() => Boolean(document.querySelector('.multica-chat-conversation-heading')?.textContent?.includes('Agent B')) && Boolean(view.chatTextarea() && !view.chatTextarea()!.disabled) && [...document.querySelectorAll('.multica-chat-bubble-user')].some((item) => item.textContent === 'Agent B seed message'), 'Agent B selected and history loaded');
+  await view.waitFor(() => view.heading().includes('Agent B') && Boolean(view.chatTextarea() && !view.chatTextarea()!.disabled) && view.userBubbles().includes('Agent B seed message'), 'Agent B selected and history loaded');
   assert.equal(view.chatTextarea()!.value, '', 'B composer has no A draft');
-  const bBubbles = [...document.querySelectorAll('.multica-chat-bubble-user')].map((item) => item.textContent);
+  const bBubbles = view.userBubbles();
   assert.ok(bBubbles.includes('Agent B seed message'));
   assert.ok(!bBubbles.includes('Agent A seed message'), 'A history is not shown for B');
   await view.setFieldValue(view.chatTextarea()!, 'Send to B');
@@ -181,8 +186,8 @@ test('RuntimeDetail selects active agent by default, switches A/B without cross 
 
   await view.setFieldValue(view.chatTextarea()!, 'Draft B2');
   await view.click(view.agentRow('Agent A')!.querySelector('button')!);
-  await view.waitFor(() => Boolean(document.querySelector('.multica-chat-conversation-heading')?.textContent?.includes('Agent A')) && view.chatTextarea()?.value === 'Draft A' && [...document.querySelectorAll('.multica-chat-bubble-user')].some((item) => item.textContent === 'Agent A seed message'), 'A draft restored and history loaded');
-  const aBubbles = [...document.querySelectorAll('.multica-chat-bubble-user')].map((item) => item.textContent);
+  await view.waitFor(() => view.heading().includes('Agent A') && view.chatTextarea()?.value === 'Draft A' && view.userBubbles().includes('Agent A seed message'), 'A draft restored and history loaded');
+  const aBubbles = view.userBubbles();
   assert.ok(aBubbles.includes('Agent A seed message'));
   assert.ok(!aBubbles.includes('Agent B seed message'), 'B seed message not in A history');
   await view.click(view.sendButton()!);
@@ -198,7 +203,7 @@ test('RuntimeDetail archived bound item is identifiable and selectable as read-o
   const archived = makeAgent('Archived Z', runtime.id, true);
   const active = makeAgent('Active A', runtime.id, false);
   const view = await mountRuntime(t, [archived, active], runtime);
-  await view.waitFor(() => Boolean(document.querySelector('.multica-chat-conversation-heading')?.textContent?.includes('Active A')), 'active default');
+  await view.waitFor(() => view.heading().includes('Active A'), 'active default');
   await view.click(view.agentRow('Archived Z')!.querySelector('button')!);
   await view.waitFor(() => view.chatTextarea()?.disabled === true, 'archived read-only composer');
   assert.match(view.agentRow('Archived Z')?.textContent ?? '', /已归档/);
@@ -236,7 +241,7 @@ test('RuntimeDetail no-agent create entry is prefilled, cancel creates nothing, 
   assert.ok(nameLabel);
   await view.setFieldValue(document.getElementById(nameLabel.htmlFor) as HTMLInputElement, 'Created chat agent');
   await view.click(document.querySelector('[role="dialog"] .multica-modal-footer button[type="submit"]')!);
-  await view.waitFor(() => view.createPayloads.length === 1 && !document.querySelector('[role="dialog"]') && Boolean(document.querySelector('.multica-chat-conversation-heading')?.textContent?.includes('Created chat agent')), 'new agent selected for chat');
+  await view.waitFor(() => view.createPayloads.length === 1 && !document.querySelector('[role="dialog"]') && view.heading().includes('Created chat agent'), 'new agent selected for chat');
   assert.equal(view.createPayloads[0]!.runtimeId, runtime.id);
   await view.waitFor(() => Boolean(view.chatTextarea() && !view.chatTextarea()!.disabled), 'new agent composer enabled');
   assert.ok(view.agentRow('Created chat agent'));

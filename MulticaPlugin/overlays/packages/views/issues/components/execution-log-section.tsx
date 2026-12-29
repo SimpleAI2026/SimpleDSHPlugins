@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { HostCall, IssueMutationResult, IssueView, RunOutcome } from '@multica/dsh/types';
+import type { HostCall, IssueMutationResult, IssueView } from '@multica/dsh/types';
 import { useAssignees } from '@multica/dsh/api/multica-data';
 import { useRuntimes } from '@multica/dsh/api/team-data';
 import { useRuns } from '@multica/dsh/api/run-data';
@@ -23,6 +23,8 @@ interface ExecutionLogSectionProps {
   workspaceId: string;
   requestedRunId?: string | null;
   onRunIntentConsumed?: () => void;
+  /** False while the review panel holds the primary action. */
+  primary?: boolean;
 }
 
 const PERMISSION_REASONS = new Set(['permission_confirmation_required', 'in_place_confirmation_required']);
@@ -31,7 +33,7 @@ export function canExecuteIssue(issue: IssueView) {
   return Boolean(issue.assigneeId && (issue.assigneeType === 'agent' || issue.assigneeType === 'squad') && issue.status !== 'done' && issue.status !== 'cancelled' && issue.blockedCount === 0);
 }
 
-export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = '', issueTitle, call, workspaceId, requestedRunId, onRunIntentConsumed }: ExecutionLogSectionProps) {
+export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = '', issueTitle, call, workspaceId, requestedRunId, onRunIntentConsumed, primary = true }: ExecutionLogSectionProps) {
   const locale = useMulticaLocale();
   const queryClient = useQueryClient();
   const query = useRuns(call, workspaceId, issue.id);
@@ -45,6 +47,7 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
   const [outcomeState, setOutcomeState] = useState(outcome);
   const [dispatchBusy, setDispatchBusy] = useState(false);
   const [permissionReason, setPermissionReason] = useState<string | null>(null);
+  const [startOver, setStartOver] = useState(false);
   const runs = useMemo(() => query.data ?? [], [query.data]);
   const timeline = useMemo(() => buildRunTimeline(runs, Date.now()), [runs]);
   const active = timeline.runs.filter((run) => run.active).toSorted((a, b) => a.startMs - b.startMs);
@@ -53,6 +56,8 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
   const selectedAgentName = selected ? assignees.data?.find((item) => item.type === 'agent' && item.id === selected.agentId)?.name : undefined;
   const closeTranscript = useCallback(() => setSelectedId(null), []);
   const changeRuns = useCallback((next: boolean) => setRunsOpen(next), []);
+  const hasWorktree = runs.some((run) => run.workdirMode !== 'in_place' && Boolean(run.branch));
+  const lostWorkdir = runs[0]?.status === 'failed' && runs[0].failureReason === 'workdir_missing';
   const terminal = issue.status === 'done' || issue.status === 'cancelled';
   const canExecute = canExecuteIssue(issue);
   const outcomeValue = outcomeState?.runOutcome ?? (terminal || issue.blockedCount > 0 ? { status: 'blocked', reason: 'status_or_dependencies' } : null);
@@ -76,11 +81,12 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
     setDispatchBusy(true);
     setError(null);
     try {
-      const result = await call<RunOutcome>('run.dispatch', {
+      const result = await call('run.dispatch', {
         issueId: issue.id,
-        assigneeType: issue.assigneeType,
+        assigneeType: issue.assigneeType as 'agent' | 'squad',
         assigneeId: issue.assigneeId,
         prompt: `${issue.title}\n\n${issue.description ?? ''}`,
+        ...(startOver && hasWorktree ? { workdir: 'new' as const } : {}),
         ...authorization,
       }, { workspaceId });
       const next = { issue, runOutcome: result };
@@ -93,6 +99,7 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
         queryClient.invalidateQueries({ queryKey: ['issue', workspaceId, issue.id] }),
         queryClient.invalidateQueries({ queryKey: ['activity', workspaceId, issue.id] }),
       ]);
+      if (result.status === 'queued') setStartOver(false);
       if (result.runId) setSelectedId(result.runId);
       return result;
     } catch (cause) {
@@ -110,7 +117,8 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
       <div className="multica-section-heading">
         <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{locale.t('run.log.title')} <span>{runs.length}</span></button>
         <div className="multica-execution-actions">
-          <Button variant={canExecute ? 'primary' : 'secondary'} busy={dispatchBusy} disabled={!canExecute} onClick={() => void dispatch()}>{locale.t('run.outcome.execute')}</Button>
+          {hasWorktree && canExecute && <label className="multica-start-over" title={locale.t('run.startOver.hint')}><input type="checkbox" checked={startOver} disabled={dispatchBusy} onChange={(event) => setStartOver(event.target.checked)} />{locale.t('run.startOver.label')}</label>}
+          <Button variant={canExecute && primary ? 'primary' : 'secondary'} busy={dispatchBusy} disabled={!canExecute} onClick={() => void dispatch()}>{locale.t('run.outcome.execute')}</Button>
           <Button variant="quiet" onClick={() => setRunsOpen(true)}>{locale.t('run.log.viewAll')}</Button>
         </div>
       </div>
@@ -124,12 +132,13 @@ export function ExecutionLogSection({ issue, outcome, onOutcome, identifier = ''
           {outcomeValue.status === 'blocked' && PERMISSION_REASONS.has(outcomeValue.reason ?? '') && <Button onClick={() => setPermissionReason(outcomeValue.reason!)}>{locale.t('run.outcome.confirmPermissionTitle')}</Button>}
         </>}>{runOutcomeMessage(locale, outcomeValue)}</Notice>}
         {latestRuntime && latestRuntime.status !== 'online' && runs[0]?.status === 'queued' && <Notice tone="warning">{locale.t('run.outcome.reason.runtime_unavailable')}</Notice>}
+        {lostWorkdir && <Notice tone="warning">{locale.t('run.workdirMissing')}</Notice>}
         <div className="multica-run-list">
           {visible.map((item) => (
             <div className="multica-run-row" key={item.task.id} data-active={item.active}>
               <button type="button" className="multica-run-open" onClick={() => setSelectedId(item.task.id)}>
                 <span className="multica-run-status" data-status={item.task.status}>{locale.runStatusLabel(item.task.status)}</span>
-                <span>{locale.t('run.attempt', { trigger: locale.enumLabel('trigger', item.task.triggerType), attempt: item.task.attempt })}</span>
+                <span>{locale.t('run.attempt', { trigger: locale.enumLabel('trigger', item.task.triggerType), attempt: item.task.attempt })}{item.task.status === 'queued' && item.task.queueReason ? <small className="multica-queue-reason">{locale.t(`run.queue.${item.task.queueReason}`)}</small> : null}</span>
                 <span>{formatRunDuration(item.active ? Date.now() - item.startMs : item.durationMs)}</span>
               </button>
               {item.active && <Button variant="danger" onClick={() => setCancelId(item.task.id)}>{locale.t('common.stop')}</Button>}

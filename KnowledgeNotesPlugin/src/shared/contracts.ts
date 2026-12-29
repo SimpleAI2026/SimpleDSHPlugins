@@ -1,5 +1,7 @@
+import type { GraphModel, GraphModelNode } from '../../../libs/graph/model.ts';
+
 export const API_PATH = '/api/knowledge-notes';
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 export type KbErrorCode =
   | 'VAULT_NOT_FOUND'
@@ -89,6 +91,41 @@ export interface SearchHit {
   tags: string[];
   line?: number;
   excerpt?: string;
+  insertText?: string;
+}
+
+export type IndexStageName = 'idle' | 'scanning' | 'tree' | 'metadata' | 'search' | 'ready';
+
+export interface IndexStatusData {
+  revision: number;
+  stage: IndexStageName;
+  treeReady: boolean;
+  metadataReady: boolean;
+  searchReady: boolean;
+  noteCount: number;
+  linkCount: number;
+  tagCount: number;
+}
+
+export interface TagTreeData {
+  id: string;
+  label: string;
+  count: number;
+  children?: TagTreeData[];
+}
+
+export interface GraphLayoutData {
+  layoutKey: string;
+  state: 'ready' | 'disabled';
+  positions: Record<string, [number, number]>;
+  graphRevision: number;
+}
+
+export interface NoteMetaFields {
+  title: string;
+  tags: string[];
+  headings: Array<{ level: number; text: string; line: number }>;
+  links: NoteLinkRef[];
 }
 
 export interface VaultOverview {
@@ -124,10 +161,14 @@ export interface RenameResult {
   skippedAmbiguous: number;
 }
 
+export type GraphNodeData = GraphModelNode;
+export type GraphData = GraphModel;
+
 export interface UserPreferences {
   activeVaultId: string | null;
   lastOpenedNoteByVault: Record<string, string>;
   previewMode: 'split' | 'edit' | 'preview';
+  bookmarksByVault?: Record<string, string[]>;
 }
 
 export type KbAction =
@@ -138,12 +179,19 @@ export type KbAction =
   | 'directory.pick'
   | 'preference.set'
   | 'tree.list'
+  | 'graph.get'
+  | 'folder.create'
   | 'note.read'
   | 'note.search'
   | 'note.quickOpen'
   | 'note.backlinks'
   | 'note.resolveLink'
   | 'overview.get'
+  | 'index.status'
+  | 'graph.local'
+  | 'graph.layout'
+  | 'tags.list'
+  | 'note.stat'
   | 'index.refresh'
   | 'asset.read'
   | 'note.create'

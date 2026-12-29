@@ -4,7 +4,6 @@ import { NovelCoverArt, NovelCoverSettings, novelCoverDataUrl } from './NovelCov
 import {
   NOVEL_TEMPLATE_SHELF_TABS, filterNovelTemplatesByTab, templateTabLabelKey, type NovelTemplateShelfTab,
 } from './novel-template-filter.ts';
-import { TrashIcon } from '../../ui/Icons.tsx';
 import { NovelCreateDialog } from './NovelCreateDialog.tsx';
 import { NovelDeleteDialog } from './NovelDeleteDialog.tsx';
 import { NovelLibraryReader } from './NovelLibraryReader.tsx';
@@ -82,9 +81,9 @@ function NovelLibraryCard({ t, call, work, revision, savedCover, refreshing, onO
         {work.error?.message ? <span>{work.error.message}</span> : null}
         <button type="button" className="mc-btn mini" onClick={onRetry} disabled={refreshing}>{t('retry')}</button>
       </div> : null}
-      <button type="button" className="mc-novel-library-delete" onClick={(event) => { event.currentTarget.focus(); onDelete(); }}
-        aria-label={formatNovelText(t('novelLibraryDeleteFor'), { title: work.title })} title={t('novelLibraryDeleteAction')}>
-        <TrashIcon size={15} />
+      <button type="button" className="mc-tile-remove" onClick={(event) => { event.currentTarget.focus(); onDelete(); }}
+        aria-label={formatNovelText(t('novelLibraryDeleteFor'), { title: work.title })} title={t('delete')}>
+        ×
       </button>
       <div className="mc-novel-library-card-actions">
         <button type="button" className="mc-btn compact" disabled={!work.available} onClick={(event) => { event.currentTarget.focus(); onRead(); }}

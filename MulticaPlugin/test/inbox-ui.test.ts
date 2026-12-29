@@ -92,8 +92,12 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
   if (currentTab.getAttribute('aria-selected') !== 'false' || !document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.includes('Snoozed')) regressions.push('tabs do not support arrow-key navigation');
   if (!document.querySelector('[role="tabpanel"]')) regressions.push('tabs are not associated with a tabpanel');
   await act(async () => { document.querySelector('[role="tab"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true })); });
-  const notificationsButton = [...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Notifications') as HTMLButtonElement;
-  await act(async () => { notificationsButton.click(); });
+  const openInboxMenu = async () => { await act(async () => { (document.querySelector('[aria-label="More inbox actions"]') as HTMLButtonElement).click(); }); };
+  const menuItem = (text: string) => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === text) as HTMLButtonElement;
+  assert.equal([...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Notifications'), false, 'preferences live in the menu');
+  await openInboxMenu();
+  assert.deepEqual([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent), ['Archive read', 'Archive completed', 'Archive all', 'Notifications']);
+  await act(async () => { menuItem('Notifications').click(); });
   await waitFor(() => document.querySelectorAll('.multica-preference-row').length === 7);
   const preferenceText = document.querySelector('.multica-preferences')?.textContent ?? '';
   for (const kind of ['comments', 'mentions', 'assignments', 'status_changes', 'properties', 'agent_failures', 'blockers_done']) {
@@ -102,7 +106,6 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
   await act(async () => { ([...document.querySelectorAll('[role="dialog"] button')].find((button) => button.textContent?.trim() === 'Close') as HTMLButtonElement).click(); });
   assert.equal(document.querySelectorAll('.multica-inbox-filterbar > .multica-inbox-filters > .multica-select-field').length, 3);
   assert.equal(document.querySelectorAll('.multica-inbox-filters > .multica-select-field > .multica-select-control > select').length, 3);
-  assert.equal(document.querySelectorAll('.multica-inbox-filterbar > .multica-inbox-bulk-actions > button').length, 3);
   assert.ok([...document.querySelectorAll('.multica-inbox-filters select')].every((select) => select.classList.contains('multica-select-default')));
   const statusFilter = document.querySelector('[aria-label="Filter issue status"]') as HTMLSelectElement;
   await act(async () => {
@@ -153,7 +156,8 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
   assert.equal(document.querySelector('.multica-inbox-page')?.classList.contains('has-detail'), false);
   assert.ok(document.querySelector('.multica-inbox-detail-empty'), 'unselected state keeps the detail empty slot for desktop layout');
 
-  await act(async () => { buttons('Archive all')[0]!.click(); });
+  await openInboxMenu();
+  await act(async () => { menuItem('Archive all').click(); });
   const archiveDialog = document.querySelector('[role="dialog"]')!;
   assert.ok(archiveDialog.querySelector('.multica-modal-footer'));
   const archiveSubmit = archiveDialog.querySelector('.multica-modal-footer .multica-btn-danger') as HTMLButtonElement;
@@ -175,7 +179,13 @@ test('real Client Inbox supports open, keyboard navigation, archive, undo and li
   await waitFor(() => Boolean(document.querySelector('.multica-inbox-triage')));
   assert.match(document.querySelector('.multica-inbox-triage')?.textContent ?? '', /暂缓/);
   assert.match(document.querySelector('.multica-inbox-triage')?.textContent ?? '', /归档/);
-  assert.match(document.querySelector('.multica-inbox-triage')?.textContent ?? '', /取消订阅并归档/);
+  assert.equal(document.querySelectorAll('.multica-inbox-triage > button').length, 4, 'three actions and the menu');
+  await act(async () => { (document.querySelector('.multica-inbox-triage .multica-menu-trigger') as HTMLButtonElement).click(); });
+  assert.match(document.querySelector('[role="menu"]')?.textContent ?? '', /取消订阅并归档/);
+  // Triage keys typed into the open menu must not act on the notification behind it.
+  const archivedBefore = calls.filter((action) => action === 'inbox.archive').length;
+  await act(async () => { document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true })); });
+  assert.equal(calls.filter((action) => action === 'inbox.archive').length, archivedBefore);
   assert.match(document.body.textContent ?? '', /Notification 1/);
   const chineseRow = document.querySelector('.multica-inbox-row')?.textContent ?? '';
   if (chineseRow.includes('Synthetic body') || chineseRow.includes('new_comment')) regressions.push('notification type/body remains in English');

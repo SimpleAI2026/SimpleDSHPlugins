@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readClientStyles } from '../scripts/client-styles.mjs';
 import test from 'node:test';
 
-const css = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+const css = readClientStyles();
 const componentCss = css.split('/* Components */')[1] ?? '';
 
 test('theme aliases always provide fallbacks and components only use tokens for colors', () => {
@@ -170,7 +171,7 @@ test('radius tiers: controls 8px, nested items 4px, flush structure square, pill
   for (const selector of ['.multica-btn', '.multica-modal', '.multica-popover', '.multica-status-pill', '.multica-latest-run', '.multica-search-input', '.multica-segmented', '.multica-team-tab']) {
     assert.ok(ruleBodies(css, selector).some((body) => /border-radius:\s*var\(--multica-radius-1\)/.test(body)), `${selector} should use the 8px control radius`);
   }
-  for (const selector of ['.multica-multi-option', '.multica-multi-chip', '.multica-issue-card', '.multica-model-option', '.multica-segmented-item', '.multica-chat-thread-item', '.multica-related-link', '.multica-model-chips code', '.multica-squad-member-options label']) {
+  for (const selector of ['.multica-multi-option', '.multica-multi-chip', '.multica-issue-card', '.multica-model-option', '.multica-segmented-item', '.multica-related-link', '.multica-model-chips code', '.multica-squad-member-options label']) {
     assert.ok(ruleBodies(css, selector).some((body) => /border-radius:\s*var\(--multica-radius-sm\)/.test(body)), `${selector} should use the 4px nested radius`);
   }
   for (const selector of ['.multica-team-list-row', '.multica-runtime-agent-row', '.multica-chat-panel']) {
@@ -178,6 +179,6 @@ test('radius tiers: controls 8px, nested items 4px, flush structure square, pill
   }
   assert.match(ruleBodies(css, '.multica-chat-panel')[0]!, /border:\s*0;/);
   const pillOwners = [...componentCss.matchAll(/([^{}]+)\{[^{}]*border-radius:\s*var\(--multica-radius-pill\)/g)].map((match) => match[1]!.trim());
-  assert.deepEqual(pillOwners.sort(), ['.multica-badge, .multica-status-badge', '.multica-chat-running-dot', '.multica-top-nav-count, .multica-unread-badge'].sort());
+  assert.deepEqual(pillOwners.sort(), ['.multica-badge, .multica-status-badge', '.multica-top-nav-count, .multica-unread-badge'].sort());
   assert.doesNotMatch(componentCss, /border-radius:\s*initial/);
 });

@@ -10,6 +10,8 @@ import type { HostCall } from '../src/client/types.ts';
 import type { AgentView, RuntimeView } from '../src/client/api/team-data.ts';
 import type { RunView } from '../src/host/modules/run/repository.ts';
 
+import { chatGlobals, chatTextarea, deepAll, typeInChat } from './support/chat-dom.ts';
+
 const require = createRequire(import.meta.url);
 const rootDir = path.resolve(new URL('..', import.meta.url).pathname);
 
@@ -25,7 +27,7 @@ async function loadComponents() {
       ].join('\n'),
     },
     alias: { '@multica/dsh': path.join(rootDir, 'src/client'), '@multica/shared': path.join(rootDir, 'src/shared') },
-    bundle: true, write: false, format: 'cjs', platform: 'node',
+    bundle: true, write: false, format: 'cjs', platform: 'node', define: { 'import.meta.env': '{}' },
     external: ['react', 'react-dom', '@tanstack/react-query', 'zustand'],
   });
   const module = { exports: {} as Record<string, unknown> };
@@ -52,7 +54,7 @@ function makeAgent(id: string, runtimeId: string | null): AgentView {
 function setupDom(t: TestContext) {
   const dom = new JSDOM('<html><body><div class="multica-plugin" data-layout="wide" id="host"><div id="root"></div></div></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
   const previous = new Map<string, PropertyDescriptor | undefined>();
-  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, PointerEvent: dom.window.Event, getComputedStyle: dom.window.getComputedStyle.bind(dom.window) })) {
+  for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, MutationObserver: dom.window.MutationObserver, HTMLElement: dom.window.HTMLElement, HTMLInputElement: dom.window.HTMLInputElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement, Element: dom.window.Element, Node: dom.window.Node, Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, PointerEvent: dom.window.Event, getComputedStyle: dom.window.getComputedStyle.bind(dom.window), ...chatGlobals(dom.window) })) {
     previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
@@ -110,27 +112,20 @@ test('AgentDetailPage embeds chat with shared draft/message flow and ConfirmDial
   };
   const click = async (element: Element) => { await act(async () => { element.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true })); }); };
   const button = (text: string, scope: ParentNode = document) => [...scope.querySelectorAll('button')].find((item) => item.textContent?.trim() === text) as HTMLButtonElement | undefined;
-  const chatTextarea = () => (document.querySelector('.multica-chat-panel textarea') ?? document.querySelector('.multica-chat-dialog-content textarea')) as HTMLTextAreaElement;
-  const setTextarea = async (value: string) => {
-    const field = chatTextarea();
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
-      const key = Object.keys(field).find((name) => name.startsWith('__reactProps$'))!;
-      (field as unknown as Record<string, { onChange: (event: { target: HTMLTextAreaElement }) => void }>)[key]!.onChange({ target: field });
-    });
-  };
+  const setTextarea = (value: string) => typeInChat(value);
 
-  await waitFor(() => Boolean(chatTextarea() && !chatTextarea().disabled), 'embedded chat composer ready');
+  await waitFor(() => Boolean(chatTextarea() && !chatTextarea()!.disabled), 'embedded chat composer ready');
   assert.ok(document.querySelector('.multica-property-grid dt'));
   await setTextarea('shared detail draft');
   await click(button('在弹窗中打开')!);
-  await waitFor(() => Boolean(document.querySelector('[role="dialog"] textarea')), 'detail chat dialog');
-  assert.equal(document.querySelectorAll('.multica-chat-surface textarea').length, 1);
-  assert.equal(chatTextarea().value, 'shared detail draft');
+  await waitFor(() => Boolean(document.querySelector('[role="dialog"]') && chatTextarea()), 'detail chat dialog');
+  assert.equal(deepAll('textarea', document.querySelector('.multica-chat-surface')!).length, 1);
+  assert.equal(chatTextarea()!.value, 'shared detail draft');
   await click(document.querySelector('[role="dialog"] [aria-label="关闭对话框"]')!);
-  await waitFor(() => !document.querySelector('[role="dialog"]'), 'detail dialog closed');
-  assert.equal(chatTextarea().value, 'shared detail draft');
+  await waitFor(() => !document.querySelector('[role="dialog"]') && Boolean(chatTextarea()), 'detail dialog closed');
+  assert.equal(chatTextarea()!.value, 'shared detail draft');
 
+  await click(document.querySelector('[aria-label="更多操作"]')!);
   await click(button('归档')!);
   await waitFor(() => Boolean(document.querySelector('[role="dialog"]')), 'archive confirm open');
   const totalArchiveAttempts = archiveFailures + 1;

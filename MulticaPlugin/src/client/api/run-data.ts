@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { runEventSchema, type RunEvent } from '../../shared/runtime-protocol/index.ts';
 import type { HostCall } from '../types.ts';
-import type { RunRecord } from '@multica/views/issues/components/issue-run-timeline';
 import { createEventSource } from './event-source.ts';
 
 export function useRuns(call: HostCall, workspaceId: string | undefined, issueId: string | null) {
   return useQuery({
     queryKey: ['runs', workspaceId, issueId],
     enabled: Boolean(workspaceId && issueId),
-    queryFn: () => call<RunRecord[]>('run.list', { issueId, limit: 200 }, { workspaceId }),
+    queryFn: () => call('run.list', { issueId: issueId!, limit: 200 }, { workspaceId }),
   });
 }
 
@@ -40,7 +39,7 @@ export function useRunEvents(call: HostCall, workspaceId: string, runId: string,
       try {
         let hasMore = true;
         while (hasMore && isCurrent()) {
-          const page = await call<RunEvent[]>('run.events', { runId, afterSequence: cursor.current, limit: 200 }, {
+          const page = await call('run.events', { runId, afterSequence: cursor.current, limit: 200 }, {
             workspaceId,
             signal: requestController?.signal,
           });

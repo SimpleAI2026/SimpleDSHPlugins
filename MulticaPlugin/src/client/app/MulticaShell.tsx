@@ -21,6 +21,9 @@ import { UiIcon } from '../ui/Icons.tsx';
 import { AreaIcon } from '../ui/AreaIcon.tsx';
 import { useMulticaLocale, type LanguagePreference, type LocaleCode } from './locale.ts';
 import { WorkspaceCreateDialog } from './WorkspaceCreateDialog.tsx';
+import { ActivityMenu } from './ActivityMenu.tsx';
+import { QuickOpen } from './QuickOpen.tsx';
+import { shortcutFor } from './shortcuts.ts';
 
 export type MulticaArea = 'inbox' | 'issues' | 'team';
 export type TeamSection = 'agents' | 'runtimes' | 'squads' | 'members';
@@ -65,6 +68,9 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
   const [teamSection, setTeamSection] = useState<TeamSection>(initialTeamSection);
   const [showWorkspaceCreate, setShowWorkspaceCreate] = useState(false);
   const [workspaceError, setWorkspaceError] = useState('');
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [createRequested, setCreateRequested] = useState(false);
+  const [teamFocus, setTeamFocus] = useState<{ section: TeamSection; id: string } | null>(null);
   const [resolvedIntent, setResolvedIntent] = useState<{ issueId?: string; runId?: string; workspaceId: string } | null>(null);
   const localeRuntime = useMulticaLocale();
   const preference = localeRuntime.languagePreference;
@@ -105,6 +111,37 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
   }, [teamSection]);
   useEffect(() => { localeRuntime.setConfigLocale(configuredLocale); }, [localeRuntime, configuredLocale]);
   const consumeResolvedIntent = useCallback(() => setResolvedIntent(null), []);
+  const consumeCreate = useCallback(() => setCreateRequested(false), []);
+  const consumeTeamFocus = useCallback(() => setTeamFocus(null), []);
+  const inboxGuard = useRef<((action: () => void) => void) | null>(null);
+  /** Shortcuts and quick open leave the inbox detail without a click on it, so it is asked first. */
+  const navigate = useCallback((action: () => void) => { if (inboxGuard.current) inboxGuard.current(action); else action(); }, []);
+  const requestCreate = useCallback(() => navigate(() => { setArea('issues'); setCreateRequested(true); }), [navigate]);
+  const shownArea = useRef(`${area}/${teamSection}`);
+  useEffect(() => {
+    const view = `${area}/${teamSection}`;
+    if (shownArea.current === view) return;
+    shownArea.current = view;
+    const root = rootRef.current;
+    // The control that had focus may have left with the previous section; shortcuts need it inside.
+    if (root && root.ownerDocument.activeElement === root.ownerDocument.body) root.focus();
+  }, [area, teamSection]);
+
+  // A native listener sees only keys pressed inside the workbench; dialogs live outside it.
+  useEffect(() => {
+    const element = rootRef.current;
+    if (!element) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const shortcut = shortcutFor(event, element.ownerDocument);
+      if (!shortcut) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (shortcut === 'quick-open') setQuickOpen(true);
+      else requestCreate();
+    };
+    element.addEventListener('keydown', onKeyDown);
+    return () => element.removeEventListener('keydown', onKeyDown);
+  }, [requestCreate]);
 
   useEffect(() => {
     if (!intent) {
@@ -176,7 +213,7 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
   const onlineRuntimes = runtimes.filter((runtime) => runtime.status === 'online').length;
 
   return (
-    <section ref={rootRef} className="multica-plugin" lang={locale} aria-label="Multica" data-layout={layoutSize}>
+    <section ref={rootRef} tabIndex={-1} className="multica-plugin" lang={locale} aria-label="Multica" data-layout={layoutSize}>
       <header className="multica-header">
         <div className="multica-workspace-controls">
           <Select className="multica-workspace" fieldClassName="multica-workspace-field" aria-label={localeRuntime.t('shell.workspace.label')} value={workspaceId ?? ''} onChange={(event) => selectWorkspace(event.target.value)} disabled={!workspaceQuery.data}>
@@ -195,8 +232,10 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
         </nav>
         <div className="multica-header-actions">
           {runtimeQuery.isError ? <button type="button" className="multica-status-pill" data-state="error" aria-label={`${localeRuntime.t('shell.status.unavailable')} · ${t.runtimes}`} title={t.runtimes} onClick={() => { setTeamSection('runtimes'); setArea('team'); }}>{localeRuntime.t('shell.status.unavailable')}<UiIcon name="chevron" size={12} /></button>
-            : runtimeQuery.isPending ? <span className="multica-status-pill" data-state="loading" role="status">{localeRuntime.t('shell.status.loading')}</span>
-            : <span className="multica-status-pill" data-state="ready" title={localeRuntime.t('shell.status.label')} aria-label={`${localeRuntime.t('shell.status.label')}: ${onlineRuntimes}/${runtimes.length}`}><span className="multica-status-dot" data-state={onlineRuntimes > 0 ? 'ok' : 'idle'} />{onlineRuntimes}/{runtimes.length} {t.runtimes}</span>}
+            : null}
+          <ActivityMenu key={workspaceId} call={call} workspaceId={workspaceId} online={onlineRuntimes} total={runtimes.length} state={runtimeQuery.isError ? 'failed' : runtimeQuery.isPending ? 'loading' : 'ready'}
+            onOpenIssueRun={(issueId, runId) => { setResolvedIntent({ issueId, runId, workspaceId: workspaceId! }); setArea('issues'); }}
+            onOpenRuntimes={() => { setTeamSection('runtimes'); setArea('team'); }} />
           <Select className="multica-language-select" fieldClassName="multica-language-select-field" aria-label={localeRuntime.t('shell.language.label')} value={preference} onChange={(event) => localeRuntime.setPreference(event.target.value as LanguagePreference)}>
             <option value="followDSH">{localeRuntime.t('shell.language.follow')}</option><option value="zh-CN">中文</option><option value="en">English</option>
           </Select>
@@ -206,21 +245,29 @@ export function MulticaShell({ onReturn, call, intent }: MulticaShellProps) {
       <div className="multica-body">
         <main className="multica-main">
           {area === 'team' && <div className="multica-team-tabs" role="tablist" aria-label={t.team} onKeyDown={onTeamKeyDown}>{TEAM_SECTIONS.map((section) => <button key={section} id={`${teamId}-tab-${section}`} aria-controls={`${teamId}-panel-${section}`} type="button" role="tab" tabIndex={teamSection === section ? 0 : -1} aria-selected={teamSection === section} className="multica-team-tab" onClick={() => setTeamSection(section)}>{t[section]}</button>)}</div>}
-          {area === 'inbox' && workspaceId && <InboxPage call={call} workspaceId={workspaceId} onOpenIssue={(issueId) => { setResolvedIntent({ issueId, workspaceId }); setArea('issues'); }} />}
-          {area === 'issues' && workspaceId && <IssueSurface key={workspaceId} call={call} workspaceId={workspaceId} intentIssueId={resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.issueId : null} intentRunId={resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.runId : null} onIntentConsumed={consumeResolvedIntent} />}
+          {area === 'inbox' && workspaceId && <InboxPage call={call} workspaceId={workspaceId} leaveGuard={inboxGuard} onOpenIssue={(issueId) => { setResolvedIntent({ issueId, workspaceId }); setArea('issues'); }} />}
+          {area === 'issues' && workspaceId && <IssueSurface key={workspaceId} call={call} workspaceId={workspaceId} intentIssueId={resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.issueId : null} intentRunId={resolvedIntent?.workspaceId === workspaceId ? resolvedIntent.runId : null} onIntentConsumed={consumeResolvedIntent} createRequested={createRequested} onCreateConsumed={consumeCreate} />}
           {area === 'issues' && workspaceQuery.isPending && <EmptyState title={t.loading} loading />}
           {workspaceError && <Notice tone="error" onDismiss={() => setWorkspaceError('')} dismissLabel={localeRuntime.t('common.close')}>{workspaceError}</Notice>}
           {workspaceQuery.isError && <Notice tone="error" actions={<Button onClick={() => void workspaceQuery.refetch()}>{t.retry}</Button>}>{localeRuntime.errorMessage(workspaceQuery.error) || t.workspaceError}</Notice>}
           {area === 'team' && TEAM_SECTIONS.map((section) => <div key={section} className="multica-team-panel" role="tabpanel" id={`${teamId}-panel-${section}`} aria-labelledby={`${teamId}-tab-${section}`} hidden={teamSection !== section}>
             {teamSection === section && workspaceId && (
-              section === 'agents' ? <AgentsPage call={call} workspaceId={workspaceId} locale={locale} />
+              section === 'agents' ? <AgentsPage call={call} workspaceId={workspaceId} locale={locale} focusId={teamFocus?.section === 'agents' ? teamFocus.id : null} onFocusConsumed={consumeTeamFocus} />
               : section === 'runtimes' ? <RuntimesPage call={call} workspaceId={workspaceId} locale={locale} />
               : section === 'members' ? <MemberDetailPage call={call} workspaceId={workspaceId} locale={locale} onNavigate={setTeamSection} />
-              : <SquadsPage call={call} workspaceId={workspaceId} locale={locale} />
+              : <SquadsPage call={call} workspaceId={workspaceId} locale={locale} focusId={teamFocus?.section === 'squads' ? teamFocus.id : null} onFocusConsumed={consumeTeamFocus} />
             )}
           </div>)}
         </main>
       </div>
+      {quickOpen && workspaceId && <QuickOpen call={call} workspaceId={workspaceId} onClose={() => setQuickOpen(false)}
+        actions={[
+          { id: 'new-issue', label: localeRuntime.t('issues.create'), run: requestCreate },
+          ...AREAS.filter((item) => item !== 'team').map((item) => ({ id: item, label: localeRuntime.t('quick.goto', { name: t[item] }), run: () => navigate(() => setArea(item)) })),
+          ...TEAM_SECTIONS.map((section) => ({ id: section, label: localeRuntime.t('quick.goto', { name: t[section] }), run: () => navigate(() => { setTeamSection(section); setArea('team'); }) })),
+        ]}
+        onOpenIssue={(issueId) => navigate(() => { setResolvedIntent({ issueId, workspaceId }); setArea('issues'); })}
+        onOpenAssignee={(type, id) => navigate(() => { const section = type === 'agent' ? 'agents' : 'squads'; setTeamFocus({ section, id }); setTeamSection(section); setArea('team'); })} />}
       {showWorkspaceCreate && <WorkspaceCreateDialog call={call} onSwitch={async (workspace) => { await switchWorkspace(workspace.id); }} onClose={() => setShowWorkspaceCreate(false)} />}
     </section>
   );

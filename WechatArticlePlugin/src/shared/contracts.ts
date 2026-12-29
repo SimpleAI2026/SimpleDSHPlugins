@@ -1,6 +1,6 @@
 export const API_PATH = '/api/wechat-article';
-export const CONTRACT_VERSION = 1;
-export const COMPAT_PROFILE_VERSION = '2026-12-27-v1';
+export const CONTRACT_VERSION = 2;
+export const COMPAT_PROFILE_VERSION = '2026-12-28-v2';
 
 export type WxErrorCode =
   | 'SOURCE_TOO_LARGE'
@@ -41,6 +41,13 @@ export interface ThemeDescriptor {
   defaultFontSize: number;
   supportsPrimaryColor: boolean;
   supportsFontSize: boolean;
+}
+
+/** 草稿样式：主题、主题参数与外链脚注开关。themeId 保持 string，旧草稿在主题集合变化后仍可打开。 */
+export interface DraftStyle {
+  themeId: string;
+  themeParams: ThemeParams;
+  linkToFootnote: boolean;
 }
 
 export interface ArticleSource {
@@ -84,19 +91,100 @@ export interface RenderedArticle {
   compatProfileVersion: string;
 }
 
-export interface ArticleDraft {
+export type TitleMode = 'auto' | 'manual';
+
+/** 草稿库中的一份草稿。 */
+export interface ArticleDraft extends DraftStyle {
+  id: string;
+  title: string;
+  titleMode: TitleMode;
   markdown: string;
   sourcePath?: string;
-  themeId: ExposedThemeId;
-  themeParams: ThemeParams;
-  linkToFootnote: boolean;
+  /** 最近一次读取或写入源文件时的版本，用于保存回原文件时识别外部修改。 */
+  sourceVersion?: string;
+  createdAt: string;
+  updatedAt: string;
   revision: number;
+}
+
+/** 草稿列表项：不含正文，供列表渲染。 */
+export interface DraftSummary {
+  id: string;
+  title: string;
+  titleMode: TitleMode;
+  sourcePath?: string;
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+}
+
+export interface DraftUiPrefs {
+  previewDeviceId: string;
+}
+
+export interface DraftLibraryState {
+  drafts: DraftSummary[];
+  activeDraftId: string | null;
+  ui: DraftUiPrefs;
+}
+
+export interface DraftSavePatch {
+  markdown?: string;
+  title?: string;
+  titleMode?: TitleMode;
+  sourcePath?: string | null;
+  themeId?: string;
+  themeParams?: ThemeParams;
+  linkToFootnote?: boolean;
+}
+
+/** file.open 的返回：created 表示新建了绑定草稿；existing 表示库中已有同路径草稿，等待用户选择。 */
+export interface FileOpenResult {
+  status: 'created' | 'existing';
+  draftId: string;
+  path: string;
+  draft: ArticleDraft;
+  file: { content: string; version: string };
+}
+
+/** native：系统对话框的结果（取消时 path 为 null）；browse：需在应用内浏览；unavailable：宿主没有选择器。 */
+export type FolderPickResult =
+  | { kind: 'native'; path: string | null }
+  | { kind: 'browse' }
+  | { kind: 'unavailable' };
+
+export interface FolderListing {
+  path: string;
+  crumbs: Array<{ name: string; path: string }>;
+  entries: Array<{ name: string; path: string }>;
+  truncated: boolean;
+}
+
+export interface FolderFile {
+  name: string;
+  path: string;
+  sizeBytes: number;
   updatedAt: string;
 }
 
+export interface FolderFilesResult {
+  path: string;
+  files: FolderFile[];
+  truncated: boolean;
+}
+
 export type WxAction =
+  | 'folder.pick'
+  | 'folder.browse'
+  | 'folder.files'
+  | 'draft.list'
   | 'draft.get'
+  | 'draft.create'
   | 'draft.save'
+  | 'draft.rename'
+  | 'draft.delete'
+  | 'draft.setActive'
+  | 'prefs.save'
   | 'themes.list'
   | 'article.check'
   | 'file.open'

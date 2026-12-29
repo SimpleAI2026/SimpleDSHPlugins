@@ -1,0 +1,63 @@
+{
+  "generatedAt": "2026-12-29T10:11:46.203Z",
+  "bundle": "/tmp/kb-baseline-0.4.0/index.js",
+  "hasIndexStatus": false,
+  "platform": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v25.8.0",
+    "cpus": "Apple M4 Pro"
+  },
+  "runs": 5,
+  "workloads": {
+    "WL_DIR_20K": {
+      "treeListColdP50Ms": 5329.958583000001,
+      "treeSamplesMs": [
+        5345.3,
+        5330,
+        5318.4,
+        5364.4,
+        5275
+      ],
+      "saveP50Ms": 5443.924792000005,
+      "saveSamplesMs": [
+        5429,
+        5428.5,
+        5554.7,
+        5443.9,
+        5574
+      ],
+      "refreshUnchangedP50Ms": 1012.3442499999946,
+      "refreshSamplesMs": [
+        1015,
+        1005.4,
+        998.1,
+        1012.3,
+        1048.8
+      ],
+      "treeListBytes": 1547183,
+      "indexRefreshBytes": 93,
+      "indexStatusBytes": null,
+      "pollToTreeByteRatio": 0.00006010924370291039,
+      "postSaveBacklinkVisible": true
+    },
+    "WL_LINK_5K": {
+      "treeListColdP50Ms": 12606.593625000009,
+      "treeSamplesMs": [
+        12441.6,
+        12529.7,
+        12704.6,
+        12638.6,
+        12606.6
+      ],
+      "metadataReadyP50Ms": 12606.593625000009,
+      "metadataSamplesMs": [
+        12441.6,
+        12529.7,
+        12704.6,
+        12638.6,
+        12606.6
+      ]
+    }
+  }
+}

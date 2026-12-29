@@ -58,9 +58,27 @@ export class CommentService {
     authorId?: string;
     sourceRunId?: string | null;
     mentions?: MentionInput[];
+    wakeAssignee?: boolean;
     requestId: string;
   }) {
     return this.addWithDb(this.host.db, workspaceId, input);
+  }
+
+  /** Wakes the assignee for an already saved comment, after the user granted the permission it needed. */
+  wake(workspaceId: string, input: { issueId: string; commentId: string; authorized?: boolean; inPlaceAuthorized?: boolean; requestId: string }) {
+    return this.host.write((db) => withIdempotency(db, { workspaceId, requestId: input.requestId, action: 'issue.wake' }, () => {
+      const comment = db.prepare(`SELECT content FROM comments WHERE id=? AND workspace_id=? AND issue_id=? AND author_type='member' AND deleted=0`)
+        .get(input.commentId, workspaceId, input.issueId) as { content: string } | undefined;
+      if (!comment) throw new DomainError('comment_not_found', 'Comment not found on this issue');
+      // A second confirmation (lost response, another window) must not start the comment twice.
+      const started = db.prepare('SELECT id FROM runs WHERE workspace_id=? AND issue_id=? AND trigger_id=? ORDER BY created_at,id LIMIT 1')
+        .get(workspaceId, input.issueId, input.commentId) as { id: string } | undefined;
+      if (started) return { status: 'coalesced', runId: started.id, reason: 'already_woken' };
+      const woken = this.issues.dispatchCommentWake(workspaceId, input.issueId, input.commentId, comment.content, {
+        authorized: input.authorized, inPlaceAuthorized: input.inPlaceAuthorized,
+      });
+      return woken?.outcome ?? { status: 'blocked', reason: 'assignee_mismatch' };
+    }));
   }
 
   private addWithDb(db: HostDatabase['db'], workspaceId: string, input: {
@@ -71,6 +89,7 @@ export class CommentService {
     authorId?: string;
     sourceRunId?: string | null;
     mentions?: MentionInput[];
+    wakeAssignee?: boolean;
     requestId: string;
   }) {
     if (!input.content.trim()) throw new DomainError('empty_comment', 'Comment content is required');
@@ -121,6 +140,11 @@ export class CommentService {
             outcome: this.issues.dispatchMention(workspaceId, input.issueId, mention.id, id, input.content),
           });
         }
+      }
+      // An explicit agent mention already says who should act.
+      if (input.wakeAssignee && authorType === 'member' && !mentions.some((mention) => mention.type === 'agent')) {
+        const woken = this.issues.dispatchCommentWake(workspaceId, input.issueId, id, input.content);
+        if (woken) runOutcomes.push(woken);
       }
       appendOutbox(db, {
         workspaceId,

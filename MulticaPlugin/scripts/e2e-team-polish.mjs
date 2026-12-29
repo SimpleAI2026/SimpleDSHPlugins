@@ -163,11 +163,13 @@ try {
   agents = await hostCall(page, 'agent.list', { includeArchived: true });
   assert.equal(agents.find((agent) => agent.id === leader.id)?.name, 'Lead builder updated');
 
-  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await page.locator('.multica-team-detail').getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   agents = await hostCall(page, 'agent.list', { includeArchived: true });
   assert.equal(agents.find((agent) => agent.id === leader.id)?.archivedAt, null, 'Cancel must not archive');
-  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await page.locator('.multica-team-detail').getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   dialog = page.getByRole('dialog').last();
   await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.getByLabel(/^Availability/).selectOption('archived');
@@ -233,7 +235,8 @@ try {
     }
     return route.continue();
   });
-  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await page.locator('.multica-team-detail').getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
   dialog = page.getByRole('dialog').last();
   await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
   await dialog.getByRole('alert').filter({ hasText: 'Synthetic squad archive failure' }).waitFor();

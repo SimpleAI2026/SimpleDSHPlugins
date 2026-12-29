@@ -17,7 +17,8 @@ export async function captureProcessFingerprint(pid: number): Promise<string | n
   const managed = spawnManagedProcess({
     executable: 'ps',
     args: ['-p', String(pid), '-o', 'lstart=', '-o', 'comm='],
-    env: { LC_ALL: 'C' },
+    // Hosts with different TZ settings must read the same start time for the same process.
+    env: { LC_ALL: 'C', TZ: 'UTC' },
     terminateGraceMs: 100,
     cleanupConfirmMs: 1000,
   });
@@ -34,7 +35,7 @@ export async function captureProcessFingerprint(pid: number): Promise<string | n
   const line = stdout.trim();
   const match = line.match(/^(\S+\s+\S+\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/);
   if (!match) throw new Error(`Unable to parse process fingerprint: ${stderr.trim() || 'invalid ps output'}`);
-  const startedAtMs = Date.parse(match[1]!);
+  const startedAtMs = Date.parse(`${match[1]!} UTC`);
   if (!Number.isFinite(startedAtMs)) throw new Error('Invalid process start time');
   return JSON.stringify({ pid, startedAt: new Date(startedAtMs).toISOString(), command: match[2] });
 }

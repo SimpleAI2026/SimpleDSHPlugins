@@ -31,7 +31,33 @@ __export(index_exports, {
   name: () => name
 });
 module.exports = __toCommonJS(index_exports);
-var import_react8 = require("react");
+
+// ../libs/ui/style.ts
+var styleOwners = /* @__PURE__ */ new WeakMap();
+function installStyle({ id, plugin, css }) {
+  if (typeof document === "undefined") return () => {
+  };
+  let tag = document.getElementById(id);
+  if (!tag) {
+    tag = document.createElement("style");
+    tag.id = id;
+    tag.dataset.plugin = plugin;
+    document.head.appendChild(tag);
+  }
+  tag.textContent = css;
+  const element = tag;
+  const owner = {};
+  const owners = styleOwners.get(element) ?? /* @__PURE__ */ new Set();
+  styleOwners.set(element, owners);
+  owners.add(owner);
+  return () => {
+    owners.delete(owner);
+    if (owners.size === 0) element.remove();
+  };
+}
+
+// src/client/index.tsx
+var import_react10 = require("react");
 
 // src/data/curated.json
 var curated_default = {
@@ -66809,7 +66835,41 @@ var model_leaderboards_default = {
 };
 
 // src/client/CuratedMarket.tsx
-var import_react3 = require("react");
+var import_react5 = require("react");
+
+// ../libs/ui/controls.tsx
+var import_react = require("react");
+var import_jsx_runtime = require("react/jsx-runtime");
+var join = (...parts) => parts.filter(Boolean).join(" ");
+var Button = (0, import_react.forwardRef)(function Button2({ variant = "secondary", size = "md", busy = false, disabled, className = "", classPrefix: p = "dshx", children, type = "button", ...props }, ref) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { ref, type, className: join(`${p}-btn`, `${p}-btn-${variant}`, `${p}-btn-${size}`, className), disabled: disabled || busy, "aria-busy": busy || void 0, ...props, children: [
+    busy ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `${p}-btn-spinner`, "aria-hidden": "true" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `${p}-btn-label`, children })
+  ] });
+});
+function SegmentedControl({ options, value, onChange, ariaLabel, size = "md", className = "", classPrefix: p = "dshx", classNames, rootProps }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ...rootProps, role: "group", "aria-label": ariaLabel, className: classNames?.root ?? join(`${p}-segmented`, `${p}-segmented-${size}`, className), children: options.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    "button",
+    {
+      ...option.buttonProps,
+      type: "button",
+      className: option.buttonProps?.className ?? (classNames ? classNames.item : `${p}-segmented-item`),
+      "aria-pressed": value === option.value,
+      disabled: option.disabled,
+      onClick: () => onChange(option.value),
+      children: option.label
+    },
+    option.value
+  )) });
+}
+function EmptyState({ title, description, icon, action, loading = false, classPrefix: p = "dshx", className, titleAs: Title = "h2" }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: className ?? `${p}-empty-state`, role: loading ? "status" : void 0, "aria-busy": loading || void 0, children: [
+    icon ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `${p}-empty-state-icon`, "aria-hidden": "true", children: icon }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Title, { children: title }),
+    description ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: description }) : null,
+    action
+  ] });
+}
 
 // src/client/filter.ts
 var ALL_CATEGORY = "";
@@ -68701,7 +68761,7 @@ async function runInstall(manager, spec) {
 }
 
 // src/client/layout.ts
-var import_react = require("react");
+var import_react2 = require("react");
 var CARD_MIN_WIDTH = 280;
 var CARD_GAP = 12;
 function columnCount(width) {
@@ -68736,7 +68796,7 @@ function setProperty(element, name2, value) {
   if (element.style.getPropertyValue(name2) !== value) element.style.setProperty(name2, value);
 }
 function useMarketLayout(mode, results, filterTab, root, grid, toolbar, active = true) {
-  const anchor = (0, import_react.useRef)(void 0);
+  const anchor = (0, import_react2.useRef)(void 0);
   const capture = (beforeHide = false) => {
     const host = root.current;
     const content = grid.current;
@@ -68752,7 +68812,7 @@ function useMarketLayout(mode, results, filterTab, root, grid, toolbar, active =
     });
     anchor.current = !item && beforeHide ? { scrollTop: host.scrollTop } : { id: item?.dataset.pluginId, offset: item ? item.getBoundingClientRect().top - top : 0 };
   };
-  (0, import_react.useLayoutEffect)(() => {
+  (0, import_react2.useLayoutEffect)(() => {
     const host = root.current;
     const content = grid.current;
     if (!active || !host || !content) return;
@@ -68808,7 +68868,7 @@ function useMarketLayout(mode, results, filterTab, root, grid, toolbar, active =
       if (frame !== void 0) view.cancelAnimationFrame(frame);
     };
   }, [active, mode, results, root, grid, toolbar]);
-  (0, import_react.useLayoutEffect)(() => {
+  (0, import_react2.useLayoutEffect)(() => {
     if (!active) return;
     const host = root.current;
     const content = grid.current;
@@ -68832,23 +68892,202 @@ function useMarketLayout(mode, results, filterTab, root, grid, toolbar, active =
 }
 
 // src/client/MarketViews.tsx
-var import_react2 = require("react");
-var import_jsx_runtime = require("react/jsx-runtime");
+var import_react4 = require("react");
+
+// ../libs/ui/focus.ts
+var import_react3 = require("react");
+var dialogStack = [];
+var FOCUSABLE = "button, input, textarea, select, summary, a[href], [tabindex]";
+function composedParent(node) {
+  if (node.assignedSlot) return node.assignedSlot;
+  if (node.parentElement) return node.parentElement;
+  const parent = node.parentNode;
+  return parent && parent.nodeType === 11 ? parent.host ?? null : null;
+}
+function collectFocusable(node, found) {
+  const element = node;
+  const assigned = element.localName === "slot" ? element.assignedElements() : [];
+  const children = element.shadowRoot ? element.shadowRoot.children : assigned.length ? assigned : node.children;
+  for (const child of Array.from(children)) {
+    if (child.matches(FOCUSABLE)) found.push(child);
+    collectFocusable(child, found);
+  }
+}
+function isReachable(item, root) {
+  if (item.tabIndex < 0 || item.matches(':disabled, input[type="hidden"]')) return false;
+  const view = item.ownerDocument.defaultView;
+  let inside = true;
+  for (let node = item; node; node = composedParent(node)) {
+    if (node.matches('[hidden], [inert], [aria-hidden="true"]')) return false;
+    if (node === root) inside = false;
+    if (!inside) continue;
+    const style = view?.getComputedStyle(node);
+    if (style && (style.display === "none" || style.visibility === "hidden")) return false;
+  }
+  return true;
+}
+function focusableIn(root) {
+  if (!root) return [];
+  const found = [];
+  collectFocusable(root, found);
+  return found.filter((item) => isReachable(item, root));
+}
+function deepActiveElement(doc) {
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+function useDialogFocus(options) {
+  const ref = (0, import_react3.useRef)(null);
+  const tokenRef = (0, import_react3.useRef)(Symbol("dialog"));
+  const optionsRef = (0, import_react3.useRef)(options);
+  optionsRef.current = options;
+  const open = options.open ?? true;
+  (0, import_react3.useEffect)(() => {
+    if (!open) return void 0;
+    const token = tokenRef.current;
+    const dialog = ref.current;
+    if (!dialog) return void 0;
+    const doc = dialog.ownerDocument;
+    const view = doc.defaultView ?? window;
+    const previous = deepActiveElement(doc);
+    dialogStack.push(token);
+    const preferred = optionsRef.current.initialFocus?.(dialog);
+    const usable = preferred && doc.contains(preferred) && !preferred.matches(":disabled") ? preferred : null;
+    (usable ?? focusableIn(dialog)[0] ?? dialog).focus();
+    const onKeyDown = (event) => {
+      const key = event;
+      if (key.defaultPrevented || key.isComposing || key.keyCode === 229 || dialogStack[dialogStack.length - 1] !== token) return;
+      const current = optionsRef.current;
+      if (key.key === "Escape") {
+        if (current.keepOpenOnEscape?.(dialog)) return;
+        key.preventDefault();
+        if (!current.busy) current.onClose();
+        return;
+      }
+      if (key.key !== "Tab") return;
+      const items = [...focusableIn(dialog), ...(current.extraRoots?.() ?? []).flatMap((root) => focusableIn(root))];
+      const active = deepActiveElement(doc);
+      const index = active ? items.indexOf(active) : -1;
+      const last = items.length - 1;
+      let next;
+      if (current.manualTab) {
+        next = index < 0 ? key.shiftKey ? last : 0 : (index + (key.shiftKey ? -1 : 1) + items.length) % items.length;
+      } else if (index < 0) {
+        next = key.shiftKey ? last : 0;
+      } else if (index === (key.shiftKey ? 0 : last)) {
+        next = key.shiftKey ? last : 0;
+      } else {
+        return;
+      }
+      key.preventDefault();
+      (items[next] ?? dialog).focus();
+    };
+    const target = optionsRef.current.listenOn === "document" ? doc : view;
+    target.addEventListener("keydown", onKeyDown);
+    return () => {
+      target.removeEventListener("keydown", onKeyDown);
+      const index = dialogStack.lastIndexOf(token);
+      if (index >= 0) dialogStack.splice(index, 1);
+      const usableTarget = (element) => element?.isConnected && !element.matches(":disabled") && !element.closest("[hidden]") ? element : null;
+      const target_ = usableTarget(optionsRef.current.restoreTarget?.()) ?? usableTarget(previous) ?? optionsRef.current.restoreFallback?.();
+      target_?.focus({ preventScroll: true });
+    };
+  }, [open]);
+  return { ref, isTop: () => dialogStack[dialogStack.length - 1] === tokenRef.current };
+}
+
+// src/client/repositoryFilter.ts
+function repositoryHref(entry) {
+  if (!/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\/(?!\.{1,2}$)[A-Za-z0-9_.-]+$/.test(entry.name)) return "";
+  return entry.repoUrl === `https://github.com/${entry.name}` ? entry.repoUrl : "";
+}
+var ALL_TAGS = { kind: "all" };
+var UNTAGGED_REPOS = { kind: "untagged" };
+var normalizeTag = (value) => value.trim().toLowerCase();
+function indexRepositories(rows, topics) {
+  const topicByAlias = new Map(topics.flatMap((topic) => topic.aliases.map((alias) => [normalizeTag(alias), topic])));
+  const searchTerms = new Map(topics.map(({ id, label, aliases }) => [id, [id, label, ...aliases].map(normalizeTag)]));
+  const repositories = [...rows].sort((a, b) => a.rank - b.rank);
+  const untagged = [];
+  const byTag = /* @__PURE__ */ new Map();
+  for (const repo of repositories) {
+    const keys2 = /* @__PURE__ */ new Set();
+    let hasRawTags = false;
+    for (const tag of repo.tags) {
+      const alias = normalizeTag(tag);
+      if (!alias) continue;
+      hasRawTags = true;
+      const topic = topicByAlias.get(alias);
+      if (!topic || keys2.has(topic.id)) continue;
+      const { id: key, label } = topic;
+      keys2.add(key);
+      const existing = byTag.get(key);
+      if (existing) existing.entries.push(repo);
+      else byTag.set(key, { label, entries: [repo] });
+    }
+    if (!hasRawTags) untagged.push(repo);
+  }
+  const tags = [...byTag].map(([key, { label, entries }]) => ({ key, label, count: entries.length }));
+  tags.sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return { repositories, untagged, tags, byTag, searchTerms };
+}
+function searchTagOptions(index, query) {
+  const value = normalizeTag(query);
+  return value ? index.tags.filter(({ key }) => index.searchTerms.get(key)?.some((term) => term.includes(value))) : index.tags;
+}
+function filterRepositories(index, tag, query) {
+  const repositories = tag.kind === "all" ? index.repositories : tag.kind === "untagged" ? index.untagged : index.byTag.get(tag.key)?.entries ?? [];
+  const value = normalizeMarketQuery(query);
+  return value ? repositories.filter((repo) => matchesMarketQuery(repo.name, repo.description, value)) : repositories;
+}
+
+// src/client/promptActions.ts
+function pluginUsagePrompt(plugin, info) {
+  if (typeof plugin.repoUrl !== "string" || !isSafeHttpUrl(plugin.repoUrl)) return void 0;
+  if (typeof info?.githubCommand !== "string" || !info.githubCommand.trim()) return void 0;
+  return `当前插件：${plugin.repoUrl}，安装方式：${info.githubCommand}，介绍其功能以及如何使用`;
+}
+function skillUsagePrompt(repo) {
+  const href = repositoryHref(repo);
+  if (!href) return void 0;
+  return `当前 Skill 仓库：${href}，介绍其中的 Skill 功能以及如何在 DSH 中使用`;
+}
+function skillInstallPrompt(repo) {
+  const href = repositoryHref(repo);
+  if (!href) return void 0;
+  return `当前 Skill 仓库：${href}，请阅读仓库 README 和其中的 SKILL.md，将适合的 Skill 安装到 DSH 可识别的 skills 目录（用户级 ~/.dsh/skills/<skill-name>/ 或当前项目 .dsh/skills/<skill-name>/，保留 SKILL.md 及所需附属文件），安装后介绍其功能以及如何使用`;
+}
+async function writePromptToClipboard(text) {
+  try {
+    if (typeof navigator === "undefined") return false;
+    const clipboard = navigator.clipboard;
+    const writeText = clipboard?.writeText;
+    if (typeof writeText !== "function") return false;
+    await writeText.call(clipboard, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// src/client/MarketViews.tsx
+var import_jsx_runtime2 = require("react/jsx-runtime");
 function RankBadge({ rank }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-rank", title: `Star 排名第 ${rank}`, "aria-label": `Star 排名第 ${rank}`, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "s500-rank", title: `Star 排名第 ${rank}`, "aria-label": `Star 排名第 ${rank}`, children: [
     "#",
     rank
   ] });
 }
 function StarCount({ stars, exact = false }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "s500-stars", title: `GitHub Stars：${stars}`, "aria-label": `GitHub Stars ${stars}`, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "★" }),
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "s500-stars", title: `GitHub Stars：${stars}`, "aria-label": `GitHub Stars ${stars}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { "aria-hidden": "true", children: "★" }),
     " ",
     exact ? stars.toLocaleString("en-US") : formatStars(stars)
   ] });
 }
 function ExternalLinkIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
     "svg",
     {
       width: "12",
@@ -68861,12 +69100,12 @@ function ExternalLinkIcon() {
       strokeLinejoin: "round",
       "aria-hidden": "true",
       focusable: "false",
-      children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M5 11 11 5M5.5 5H11v5.5" })
+      children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M5 11 11 5M5.5 5H11v5.5" })
     }
   );
 }
 function CloseIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
     "svg",
     {
       width: "14",
@@ -68878,12 +69117,12 @@ function CloseIcon() {
       strokeLinecap: "round",
       "aria-hidden": "true",
       focusable: "false",
-      children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "m4.5 4.5 7 7m0-7-7 7" })
+      children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "m4.5 4.5 7 7m0-7-7 7" })
     }
   );
 }
 function BackIcon() {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
     "svg",
     {
       width: "14",
@@ -68896,13 +69135,13 @@ function BackIcon() {
       strokeLinejoin: "round",
       "aria-hidden": "true",
       focusable: "false",
-      children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M13 8H3m4-4L3 8l4 4" })
+      children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M13 8H3m4-4L3 8l4 4" })
     }
   );
 }
 function ExternalLink({ href, name: name2, showUrl = false }) {
   if (!isSafeHttpUrl(href)) return null;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
     "a",
     {
       className: `s500-link${showUrl ? " s500-modal-repo" : ""}`,
@@ -68911,21 +69150,65 @@ function ExternalLink({ href, name: name2, showUrl = false }) {
       rel: "noopener noreferrer",
       "aria-label": `${name2} 的 GitHub 仓库`,
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: showUrl ? href : "GitHub 仓库" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLinkIcon, {})
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: showUrl ? href : "GitHub 仓库" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ExternalLinkIcon, {})
       ]
     }
   );
 }
 function NameWithBreaks({ name: name2 }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: name2.split(/(?<=[/#_-])/).map((part, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_react2.Fragment, { children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(import_jsx_runtime2.Fragment, { children: name2.split(/(?<=[/#_-])/).map((part, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_react4.Fragment, { children: [
     part,
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("wbr", {})
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("wbr", {})
   ] }, index)) });
 }
-var CARD_CONTROL = 'button, a, input, textarea, select, label, [role="button"], .s500-install-panel';
-function MarketCard({ entry, description, href, meta, action, children, onOpen }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+var CARD_CONTROL = 'button, a, input, textarea, select, label, [role="button"], .s500-install-panel, .s500-card-actions, .s500-prompt-feedback';
+function usePromptCopyFeedback() {
+  const [state, setState] = (0, import_react4.useState)({ kind: "idle" });
+  const timerRef = (0, import_react4.useRef)(null);
+  const attemptRef = (0, import_react4.useRef)(0);
+  const feedbackId = (0, import_react4.useId)();
+  (0, import_react4.useEffect)(() => () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    attemptRef.current += 1;
+  }, []);
+  const copyPrompt = async (source, text) => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const attempt = ++attemptRef.current;
+    setState({ kind: "idle" });
+    const ok = await writePromptToClipboard(text);
+    if (attempt !== attemptRef.current) return;
+    if (!ok) {
+      setState({ kind: "failed", source, prompt: text });
+      return;
+    }
+    setState({ kind: "copied", source });
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setState({ kind: "idle" });
+    }, 2e3);
+  };
+  return {
+    state,
+    feedbackId,
+    copyPrompt,
+    isCopied: (source) => state.kind === "copied" && state.source === source,
+    describedByFor: (source) => state.kind === "failed" && state.source === source ? feedbackId : void 0
+  };
+}
+function PromptCopyFeedback({ state, feedbackId }) {
+  if (state.kind !== "failed") return null;
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-prompt-feedback", role: "group", "aria-label": "提示词复制反馈", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { id: feedbackId, className: "s500-copy-error", role: "status", children: "复制失败，请手动选择提示词" }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "s500-prompt-text", children: state.prompt })
+  ] });
+}
+function MarketCard({ entry, description, href, meta, actions: actions2, children, onOpen }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
     "article",
     {
       className: "s500-card",
@@ -68946,74 +69229,55 @@ function MarketCard({ entry, description, href, meta, action, children, onOpen }
         onOpen(event.currentTarget);
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { className: "s500-card-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RankBadge, { rank: entry.rank }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "s500-name", title: entry.name, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NameWithBreaks, { name: entry.name }) }),
-          action
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("header", { className: "s500-card-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RankBadge, { rank: entry.rank }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h3", { className: "s500-name", title: entry.name, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(NameWithBreaks, { name: entry.name }) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-meta", children: meta }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "s500-desc", title: description, children: description }),
-        children,
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", { className: "s500-card-foot", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StarCount, { stars: entry.stars }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExternalLink, { href, name: entry.name })
-        ] })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-meta", children: meta }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "s500-desc", title: description, children: description }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("footer", { className: "s500-card-foot", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(StarCount, { stars: entry.stars }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ExternalLink, { href, name: entry.name })
+        ] }),
+        actions2 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-card-actions", role: "group", "aria-label": `${entry.name} 的操作`, children: actions2 }) : null,
+        children
       ]
     }
   );
 }
-var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 function MarketDialog({ entry, opener, fallback, onClose, children }) {
-  const dialogRef = (0, import_react2.useRef)(null);
-  const closeRef = (0, import_react2.useRef)(null);
-  const titleId = (0, import_react2.useId)();
-  (0, import_react2.useEffect)(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const doc = dialog.ownerDocument;
-    closeRef.current?.focus();
-    const onKey = (event) => {
-      if (event.defaultPrevented) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const items = dialog.querySelectorAll(FOCUSABLE);
-      const first = items[0];
-      const last = items[items.length - 1];
-      const edge = event.shiftKey ? first : last;
-      const wrapTo = event.shiftKey ? last : first;
-      if (wrapTo && (doc.activeElement === edge || !dialog.contains(doc.activeElement))) {
-        event.preventDefault();
-        wrapTo.focus();
-      }
-    };
-    doc.addEventListener("keydown", onKey);
-    const prevOverflow = doc.body.style.overflow;
-    doc.body.style.overflow = "hidden";
+  const closeRef = (0, import_react4.useRef)(null);
+  const titleId = (0, import_react4.useId)();
+  const { ref: dialogRef } = useDialogFocus({
+    onClose,
+    listenOn: "document",
+    initialFocus: () => closeRef.current,
+    // 归还给打开详情的卡片；卡片已不可见时退回搜索框。
+    restoreTarget: () => opener?.isConnected && !opener.closest("[hidden]") ? opener : fallback?.current
+  });
+  (0, import_react4.useEffect)(() => {
+    const body = dialogRef.current?.ownerDocument.body;
+    if (!body) return;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = "hidden";
     return () => {
-      doc.removeEventListener("keydown", onKey);
-      doc.body.style.overflow = prevOverflow;
-      const target = opener?.isConnected && !opener.closest("[hidden]") ? opener : fallback?.current;
-      if (target?.isConnected && !target.closest("[hidden]")) target.focus({ preventScroll: true });
+      body.style.overflow = prevOverflow;
     };
-  }, [opener, fallback, onClose]);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-modal-backdrop", onMouseDown: (event) => {
+  }, [dialogRef]);
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-modal-backdrop", onMouseDown: (event) => {
     if (event.target === event.currentTarget) onClose();
-  }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { ref: dialogRef, className: "s500-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, "data-plugin-id": entry.id, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { className: "s500-modal-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RankBadge, { rank: entry.rank }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { className: "s500-modal-title", id: titleId, children: entry.name }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { ref: closeRef, type: "button", className: "s500-modal-close", "aria-label": "关闭详情", onClick: onClose, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloseIcon, {}) })
+  }, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { ref: dialogRef, className: "s500-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId, "data-plugin-id": entry.id, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("header", { className: "s500-modal-head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RankBadge, { rank: entry.rank }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h3", { className: "s500-modal-title", id: titleId, children: entry.name }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { ref: closeRef, type: "button", className: "s500-modal-close", "aria-label": "关闭详情", onClick: onClose, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(CloseIcon, {}) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-modal-body", children })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-modal-body", children })
   ] }) });
 }
 var VIEW_MODES = [["card", "卡片视图"], ["list", "列表视图"]];
 function ViewIcon({ mode }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
     "svg",
     {
       width: "18",
@@ -69026,14 +69290,14 @@ function ViewIcon({ mode }) {
       strokeLinejoin: "round",
       "aria-hidden": "true",
       focusable: "false",
-      children: mode === "card" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M2 2h4.5v4.5H2zm7.5 0H14v4.5H9.5zM2 9.5h4.5V14H2zm7.5 0H14V14H9.5z" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M2.25 3.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5" })
+      children: mode === "card" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M2 2h4.5v4.5H2zm7.5 0H14v4.5H9.5zM2 9.5h4.5V14H2zm7.5 0H14V14H9.5z" }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M2.25 3.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5m-11.5 4.5h.5m2.5 0h8.5" })
     }
   );
 }
 function MarketToolbar({ active = true, toolbar, search, label, query, mode, onQuery, onMode }) {
-  const viewSwitch = (0, import_react2.useRef)(null);
-  const [dismissViewTip, setDismissViewTip] = (0, import_react2.useState)(false);
-  (0, import_react2.useEffect)(() => {
+  const viewSwitch = (0, import_react4.useRef)(null);
+  const [dismissViewTip, setDismissViewTip] = (0, import_react4.useState)(false);
+  (0, import_react4.useEffect)(() => {
     const controls = viewSwitch.current;
     if (!active || !controls) return;
     const dismiss = (event) => {
@@ -69042,8 +69306,8 @@ function MarketToolbar({ active = true, toolbar, search, label, query, mode, onQ
     controls.ownerDocument.addEventListener("keydown", dismiss);
     return () => controls.ownerDocument.removeEventListener("keydown", dismiss);
   }, [active]);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "s500-toolbar", ref: toolbar, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-toolbar", ref: toolbar, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       "input",
       {
         type: "search",
@@ -69055,25 +69319,31 @@ function MarketToolbar({ active = true, toolbar, search, label, query, mode, onQ
         onChange: (event) => onQuery(event.currentTarget.value)
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "s500-view-switch", ref: viewSwitch, role: "group", "aria-label": "显示方式", "data-tip-dismissed": dismissViewTip || void 0, children: VIEW_MODES.map(([viewMode, text]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-      "button",
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      SegmentedControl,
       {
-        type: "button",
-        "aria-label": text,
-        "data-tooltip": text,
-        "aria-pressed": mode === viewMode,
-        onClick: () => onMode(viewMode),
-        onMouseEnter: () => setDismissViewTip(false),
-        onFocus: () => setDismissViewTip(false),
-        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ViewIcon, { mode: viewMode })
-      },
-      viewMode
-    )) })
+        ariaLabel: "显示方式",
+        value: mode,
+        onChange: onMode,
+        classNames: { root: "s500-view-switch" },
+        rootProps: { ref: viewSwitch, "data-tip-dismissed": dismissViewTip || void 0 },
+        options: VIEW_MODES.map(([viewMode, text]) => ({
+          value: viewMode,
+          label: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ViewIcon, { mode: viewMode }),
+          buttonProps: {
+            "aria-label": text,
+            "data-tooltip": text,
+            onMouseEnter: () => setDismissViewTip(false),
+            onFocus: () => setDismissViewTip(false)
+          }
+        }))
+      }
+    )
   ] });
 }
 
 // src/client/CuratedMarket.tsx
-var import_jsx_runtime2 = require("react/jsx-runtime");
+var import_jsx_runtime3 = require("react/jsx-runtime");
 var IDLE = { phase: "idle" };
 function installMessagePresentation(outcome) {
   if (outcome.kind === "installed") return { className: "is-ok", role: "status" };
@@ -69081,8 +69351,8 @@ function installMessagePresentation(outcome) {
   return { className: "is-status", role: "status" };
 }
 function CopyCommandButton({ command }) {
-  const feedbackId = (0, import_react3.useId)();
-  const [status, setStatus] = (0, import_react3.useState)("idle");
+  const feedbackId = (0, import_react5.useId)();
+  const [status, setStatus] = (0, import_react5.useState)("idle");
   const copy3 = async () => {
     try {
       const writeText = navigator.clipboard?.writeText;
@@ -69093,8 +69363,8 @@ function CopyCommandButton({ command }) {
       setStatus("failed");
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
       "button",
       {
         type: "button",
@@ -69104,7 +69374,7 @@ function CopyCommandButton({ command }) {
         children: status === "copied" ? "已复制" : "复制"
       }
     ),
-    status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { id: feedbackId, className: "s500-copy-error", role: "status", children: "复制失败，请手动选择命令" }) : null
+    status === "failed" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { id: feedbackId, className: "s500-copy-error", role: "status", children: "复制失败，请手动选择命令" }) : null
   ] });
 }
 function InstallPanel({
@@ -69118,32 +69388,32 @@ function InstallPanel({
   const outcome = state.phase === "done" ? state.outcome : null;
   const message = outcome ? installMessagePresentation(outcome) : null;
   const showCommands = !managerAvailable || outcome !== null && outcome.kind !== "installed";
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-install-panel", role: "group", "aria-label": `${plugin.name} 的安装`, children: !info ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "s500-install-msg is-error", children: "没有记录该插件的安装来源，请到「GitHub 仓库」查看安装方式。" }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-    managerAvailable && state.phase === "confirm" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "s500-install-msg", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "s500-install-panel", role: "group", "aria-label": `${plugin.name} 的安装`, children: !info ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "s500-install-msg is-error", children: "没有记录该插件的安装来源，请到「GitHub 仓库」查看安装方式。" }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+    managerAvailable && state.phase === "confirm" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("p", { className: "s500-install-msg", children: [
         "将通过 DSH 插件管理安装 ",
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: info.installSpec }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { children: info.installSpec }),
         " 到当前 profile。安装插件会在本机运行第三方代码，请确认来源可信。"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-install-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "s500-install-confirm", onClick: onConfirm, children: "确认安装" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "s500-install-cancel", onClick: onCancel, children: "取消" })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-install-actions", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "s500-install-confirm", onClick: onConfirm, children: "确认安装" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "s500-install-cancel", onClick: onCancel, children: "取消" })
       ] })
     ] }) : null,
-    state.phase === "running" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "s500-install-msg", role: "status", children: [
+    state.phase === "running" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("p", { className: "s500-install-msg", role: "status", children: [
       "正在安装 ",
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: info.installSpec }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { children: info.installSpec }),
       "…"
     ] }) : null,
-    outcome && message ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: `s500-install-msg ${message.className}`, role: message.role, children: outcome.kind === "installed" ? `已安装${outcome.bundle ? ` ${outcome.bundle}` : ""}${outcome.version ? `@${outcome.version}` : ""}。${outcome.restartRequired ? "需要重启 DSH 后生效。" : ""}` : outcome.message }) : null,
-    !managerAvailable && state.phase === "confirm" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "s500-install-msg", children: "当前环境没有可用的插件安装接口，未执行安装。请复制下面的安装命令手动安装。" }) : null,
-    showCommands ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "s500-install-cmds", children: info.installCommands.map((cmd) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: cmd }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(CopyCommandButton, { command: cmd })
+    outcome && message ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: `s500-install-msg ${message.className}`, role: message.role, children: outcome.kind === "installed" ? `已安装${outcome.bundle ? ` ${outcome.bundle}` : ""}${outcome.version ? `@${outcome.version}` : ""}。${outcome.restartRequired ? "需要重启 DSH 后生效。" : ""}` : outcome.message }) : null,
+    !managerAvailable && state.phase === "confirm" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "s500-install-msg", children: "当前环境没有可用的插件安装接口，未执行安装。请复制下面的安装命令手动安装。" }) : null,
+    showCommands ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "s500-install-cmds", children: info.installCommands.map((cmd) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("li", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { children: cmd }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(CopyCommandButton, { command: cmd })
     ] }, cmd)) }) : null,
-    state.phase === "done" || !managerAvailable && state.phase === "confirm" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-install-actions", children: [
-      managerAvailable && outcome && outcome.kind !== "installed" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "s500-install-confirm", onClick: onConfirm, children: "重试安装" }) : null,
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "s500-install-cancel", onClick: onCancel, children: "关闭" })
+    state.phase === "done" || !managerAvailable && state.phase === "confirm" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-install-actions", children: [
+      managerAvailable && outcome && outcome.kind !== "installed" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "s500-install-confirm", onClick: onConfirm, children: "重试安装" }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "s500-install-cancel", onClick: onCancel, children: "关闭" })
     ] }) : null
   ] }) });
 }
@@ -69158,56 +69428,56 @@ function PluginDetailModal({
   onClose
 }) {
   const info = installInfoFor(plugin.id);
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(MarketDialog, { entry: plugin, opener: returnFocusTo, onClose, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-modal-meta", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "s500-tag", children: plugin.category }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(StarCount, { stars: plugin.stars, exact: true })
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(MarketDialog, { entry: plugin, opener: returnFocusTo, onClose, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-modal-meta", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "s500-tag", children: plugin.category }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(StarCount, { stars: plugin.stars, exact: true })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "s500-modal-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h4", { className: "s500-modal-label", children: "简介" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "s500-modal-desc", children: plugin.description })
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "s500-modal-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h4", { className: "s500-modal-label", children: "简介" }),
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "s500-modal-desc", children: plugin.description })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "s500-modal-fields", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Star 排名" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dd", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("dl", { className: "s500-modal-fields", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "Star 排名" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("dd", { children: [
           "#",
           plugin.rank
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "分类" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: plugin.category })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "分类" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: plugin.category })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "GitHub Stars" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: plugin.stars.toLocaleString("en-US") })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "GitHub Stars" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: plugin.stars.toLocaleString("en-US") })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "插件 ID" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: plugin.id }) })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "插件 ID" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { children: plugin.id }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-modal-field-wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "仓库地址" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: isSafeHttpUrl(plugin.repoUrl) ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ExternalLink, { href: plugin.repoUrl, name: plugin.name, showUrl: true }) : plugin.repoUrl || "—" })
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-modal-field-wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "仓库地址" }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: isSafeHttpUrl(plugin.repoUrl) ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ExternalLink, { href: plugin.repoUrl, name: plugin.name, showUrl: true }) : plugin.repoUrl || "—" })
       ] }),
-      info ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "安装来源" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: INSTALL_SOURCE_LABEL[info.installSource] ?? info.installSource })
+      info ? /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "安装来源" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: INSTALL_SOURCE_LABEL[info.installSource] ?? info.installSource })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "安装标识" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: info.installSpec }) })
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dt", { children: "安装标识" }),
+          /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { children: info.installSpec }) })
         ] })
       ] }) : null
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "s500-modal-section", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h4", { className: "s500-modal-label", children: "安装命令" }),
-      info && info.installCommands.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "s500-install-cmds", children: info.installCommands.map((cmd) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: cmd }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(CopyCommandButton, { command: cmd })
-      ] }, cmd)) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "s500-install-msg", children: "没有记录该插件的安装命令，请到「GitHub 仓库」查看安装方式。" })
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("section", { className: "s500-modal-section", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h4", { className: "s500-modal-label", children: "安装命令" }),
+      info && info.installCommands.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("ul", { className: "s500-install-cmds", children: info.installCommands.map((cmd) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("li", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("code", { children: cmd }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(CopyCommandButton, { command: cmd })
+      ] }, cmd)) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "s500-install-msg", children: "没有记录该插件的安装命令，请到「GitHub 仓库」查看安装方式。" })
     ] })
   ] });
 }
@@ -69228,71 +69498,91 @@ function PluginCard({
     if (expanded) closeInstall();
     else onState(installed ? { ...state, collapsed: false } : { phase: "confirm" });
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+  const usagePrompt = pluginUsagePrompt(plugin, installInfoFor(plugin.id));
+  const promptCopy = usePromptCopyFeedback();
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
     MarketCard,
     {
       entry: plugin,
       description: plugin.description,
       href: plugin.repoUrl,
       onOpen: (card) => onOpenDetail(plugin, card),
-      action: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-        "button",
-        {
-          type: "button",
-          className: `s500-install${installed ? " is-installed" : ""}`,
-          "aria-label": `${installed ? "已安装" : "安装"} ${plugin.name}`,
-          "aria-expanded": expanded,
-          disabled: state.phase === "running",
-          onClick: onInstallClick,
-          children: installed ? "已安装" : state.phase === "running" ? "安装中…" : "安装"
-        }
-      ),
-      meta: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "s500-tag", children: plugin.category }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "s500-purposes", "aria-label": "用途", children: plugin.purposes.map((id) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: purposeNames.get(id) }, id)) })
+      actions: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "s500-card-action-btn s500-prompt-copy",
+            disabled: !usagePrompt,
+            "aria-describedby": promptCopy.describedByFor("usage"),
+            onClick: () => {
+              if (usagePrompt) void promptCopy.copyPrompt("usage", usagePrompt);
+            },
+            children: promptCopy.isCopied("usage") ? "已复制" : "使用提示词"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          "button",
+          {
+            type: "button",
+            className: `s500-card-action-btn s500-install${installed ? " is-installed" : ""}`,
+            "aria-label": `${installed ? "已安装" : "安装"} ${plugin.name}`,
+            "aria-expanded": expanded,
+            disabled: state.phase === "running",
+            onClick: onInstallClick,
+            children: installed ? "已安装" : state.phase === "running" ? "安装中…" : "安装"
+          }
+        )
       ] }),
-      children: expanded ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-        InstallPanel,
-        {
-          plugin,
-          state,
-          managerAvailable,
-          onConfirm,
-          onCancel: closeInstall
-        }
-      ) : null
+      meta: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "s500-tag", children: plugin.category }),
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "s500-purposes", "aria-label": "用途", children: plugin.purposes.map((id) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { children: purposeNames.get(id) }, id)) })
+      ] }),
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PromptCopyFeedback, { state: promptCopy.state, feedbackId: promptCopy.feedbackId }),
+        expanded ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+          InstallPanel,
+          {
+            plugin,
+            state,
+            managerAvailable,
+            onConfirm,
+            onCancel: closeInstall
+          }
+        ) : null
+      ]
     }
   );
 }
 var FILTER_TABS = [["purpose", "用途"], ["category", "市场分类"]];
 function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHide, getPluginManager }) {
-  const [category, setCategory] = (0, import_react3.useState)(ALL_CATEGORY);
-  const [purpose, setPurpose] = (0, import_react3.useState)("");
-  const [query, setQuery] = (0, import_react3.useState)("");
-  const [filterTab, setFilterTab] = (0, import_react3.useState)("purpose");
-  const [mode, setMode] = (0, import_react3.useState)("card");
-  const [detail, setDetail] = (0, import_react3.useState)(null);
-  const closeDetail = (0, import_react3.useCallback)(() => setDetail(null), []);
-  const [installs, setInstalls] = (0, import_react3.useState)(() => /* @__PURE__ */ new Map());
-  const latestInstalls = (0, import_react3.useRef)(installs);
-  const inFlight = (0, import_react3.useRef)(/* @__PURE__ */ new Set());
-  const mounted = (0, import_react3.useRef)(false);
-  const detailOpener = (0, import_react3.useRef)(null);
-  const root = (0, import_react3.useRef)(null);
-  const toolbar = (0, import_react3.useRef)(null);
-  const grid = (0, import_react3.useRef)(null);
-  const search = (0, import_react3.useRef)(null);
-  const resultCount = (0, import_react3.useRef)(null);
-  const filterId = (0, import_react3.useId)();
-  const categories = (0, import_react3.useMemo)(() => categoryCounts(plugins), [plugins]);
-  const purposeNames = (0, import_react3.useMemo)(() => new Map(purposes.map(({ id, label }) => [id, label])), [purposes]);
-  const visible = (0, import_react3.useMemo)(() => filterPlugins(plugins, { category, purpose, query }), [plugins, category, purpose, query]);
+  const [category, setCategory] = (0, import_react5.useState)(ALL_CATEGORY);
+  const [purpose, setPurpose] = (0, import_react5.useState)("");
+  const [query, setQuery] = (0, import_react5.useState)("");
+  const [filterTab, setFilterTab] = (0, import_react5.useState)("purpose");
+  const [mode, setMode] = (0, import_react5.useState)("card");
+  const [detail, setDetail] = (0, import_react5.useState)(null);
+  const closeDetail = (0, import_react5.useCallback)(() => setDetail(null), []);
+  const [installs, setInstalls] = (0, import_react5.useState)(() => /* @__PURE__ */ new Map());
+  const latestInstalls = (0, import_react5.useRef)(installs);
+  const inFlight = (0, import_react5.useRef)(/* @__PURE__ */ new Set());
+  const mounted = (0, import_react5.useRef)(false);
+  const detailOpener = (0, import_react5.useRef)(null);
+  const root = (0, import_react5.useRef)(null);
+  const toolbar = (0, import_react5.useRef)(null);
+  const grid = (0, import_react5.useRef)(null);
+  const search = (0, import_react5.useRef)(null);
+  const resultCount = (0, import_react5.useRef)(null);
+  const filterId = (0, import_react5.useId)();
+  const categories = (0, import_react5.useMemo)(() => categoryCounts(plugins), [plugins]);
+  const purposeNames = (0, import_react5.useMemo)(() => new Map(purposes.map(({ id, label }) => [id, label])), [purposes]);
+  const visible = (0, import_react5.useMemo)(() => filterPlugins(plugins, { category, purpose, query }), [plugins, category, purpose, query]);
   const capture = useMarketLayout(mode, visible, filterTab, root, grid, toolbar, active);
-  (0, import_react3.useImperativeHandle)(beforeHide, () => () => {
+  (0, import_react5.useImperativeHandle)(beforeHide, () => () => {
     capture(true);
     closeDetail();
   });
-  (0, import_react3.useEffect)(() => {
+  (0, import_react5.useEffect)(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -69370,15 +69660,15 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
     capture();
     setMode(value);
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-root", ref: root, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "s500-subtitle", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-root", ref: root, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("p", { className: "s500-subtitle", children: [
       "GitHub Stars > 500 的 DeepSeek Harness 插件，共 ",
       plugins.length,
       " 个，按 Star 排名排列。数据来源：",
       source,
       updatedAt ? `，更新时间：${updatedAt}` : ""
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
       MarketToolbar,
       {
         active,
@@ -69394,8 +69684,8 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
         onMode: selectMode
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-filters", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-filter-tabs", role: "tablist", "aria-label": "插件筛选", children: FILTER_TABS.map(([tab, label]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-filters", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "s500-filter-tabs", role: "tablist", "aria-label": "插件筛选", children: FILTER_TABS.map(([tab, label]) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
         "button",
         {
           type: "button",
@@ -69410,14 +69700,14 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
         },
         tab
       )) }),
-      FILTER_TABS.map(([tab]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      FILTER_TABS.map(([tab]) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
         "div",
         {
           role: "tabpanel",
           id: `${filterId}-panel-${tab}`,
           "aria-labelledby": `${filterId}-tab-${tab}`,
           hidden: filterTab !== tab,
-          children: filterTab === tab && (tab === "purpose" ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-filter-options", children: [{ id: "", label: "全部用途" }, ...purposes].map(({ id, label }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          children: filterTab === tab && (tab === "purpose" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "s500-filter-options", children: [{ id: "", label: "全部用途" }, ...purposes].map(({ id, label }) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
             "button",
             {
               type: "button",
@@ -69428,9 +69718,9 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
               children: label
             },
             id
-          )) }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "s500-filter-note", children: "括号内为榜单总数" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-filter-options", children: [{ category: ALL_CATEGORY, count: plugins.length }, ...categories].map((c) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+          )) }) : /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(import_jsx_runtime3.Fragment, { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("p", { className: "s500-filter-note", children: "括号内为榜单总数" }),
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "s500-filter-options", children: [{ category: ALL_CATEGORY, count: plugins.length }, ...categories].map((c) => /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
               "button",
               {
                 type: "button",
@@ -69451,13 +69741,13 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
         tab
       ))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-results-summary", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "s500-count", ref: resultCount, tabIndex: -1, "aria-live": "polite", "aria-atomic": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "s500-results-summary", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("span", { className: "s500-count", ref: resultCount, tabIndex: -1, "aria-live": "polite", "aria-atomic": "true", children: [
         "当前显示 ",
         visible.length,
         " 个精选插件"
       ] }),
-      purpose && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+      purpose && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
         "button",
         {
           type: "button",
@@ -69471,11 +69761,11 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
             "用途：",
             purposeNames.get(purpose),
             " ",
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { "aria-hidden": "true", children: "×" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { "aria-hidden": "true", children: "×" })
           ]
         }
       ),
-      category && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+      category && /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(
         "button",
         {
           type: "button",
@@ -69489,14 +69779,14 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
             "市场分类：",
             category,
             " ",
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { "aria-hidden": "true", children: "×" })
+            /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { "aria-hidden": "true", children: "×" })
           ]
         }
       )
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "s500-grid", "data-view": mode, ref: grid, children: visible.map((p) => {
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "s500-grid", "data-view": mode, ref: grid, children: visible.map((p) => {
       const state = installs.get(p.id) ?? IDLE;
-      return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+      return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
         PluginCard,
         {
           plugin: p,
@@ -69515,27 +69805,32 @@ function CuratedMarket({ plugins, purposes, source, updatedAt, active, beforeHid
         p.id
       );
     }) }),
-    visible.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "s500-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { children: "没有匹配的插件" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { type: "button", className: "s500-clear-filter", onClick: (event) => {
-        if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
-          search.current?.focus({ preventScroll: true });
-        }
-        capture();
-        setQuery("");
-        setPurpose("");
-        setCategory(ALL_CATEGORY);
-      }, children: "清除搜索与筛选" })
-    ] }) : null,
-    active && detail ? /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(PluginDetailModal, { plugin: detail, returnFocusTo: detailOpener.current, onClose: closeDetail }) : null
+    visible.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+      EmptyState,
+      {
+        className: "s500-empty",
+        titleAs: "p",
+        title: "没有匹配的插件",
+        action: /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { type: "button", className: "s500-clear-filter", onClick: (event) => {
+          if (event.currentTarget === event.currentTarget.ownerDocument.activeElement) {
+            search.current?.focus({ preventScroll: true });
+          }
+          capture();
+          setQuery("");
+          setPurpose("");
+          setCategory(ALL_CATEGORY);
+        }, children: "清除搜索与筛选" })
+      }
+    ) : null,
+    active && detail ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(PluginDetailModal, { plugin: detail, returnFocusTo: detailOpener.current, onClose: closeDetail }) : null
   ] });
 }
 
 // src/client/ModelLeaderboards.tsx
-var import_react5 = require("react");
+var import_react7 = require("react");
 
 // src/client/EChartBox.tsx
-var import_react4 = require("react");
+var import_react6 = require("react");
 
 // node_modules/echarts/core.js
 var core_exports = {};
@@ -91955,14 +92250,14 @@ function getCachePerECFullUpdate(ecModel) {
 // node_modules/zrender/lib/core/WeakMap.js
 var wmUniqueIndex = Math.round(Math.random() * 9);
 var supportDefineProperty = typeof Object.defineProperty === "function";
-var WeakMap = function() {
-  function WeakMap2() {
+var WeakMap2 = function() {
+  function WeakMap3() {
     this._id = "__ec_inner_" + wmUniqueIndex++;
   }
-  WeakMap2.prototype.get = function(key) {
+  WeakMap3.prototype.get = function(key) {
     return this._guard(key)[this._id];
   };
-  WeakMap2.prototype.set = function(key, value) {
+  WeakMap3.prototype.set = function(key, value) {
     var target = this._guard(key);
     if (supportDefineProperty) {
       Object.defineProperty(target, this._id, {
@@ -91975,25 +92270,25 @@ var WeakMap = function() {
     }
     return this;
   };
-  WeakMap2.prototype["delete"] = function(key) {
+  WeakMap3.prototype["delete"] = function(key) {
     if (this.has(key)) {
       delete this._guard(key)[this._id];
       return true;
     }
     return false;
   };
-  WeakMap2.prototype.has = function(key) {
+  WeakMap3.prototype.has = function(key) {
     return !!this._guard(key)[this._id];
   };
-  WeakMap2.prototype._guard = function(key) {
+  WeakMap3.prototype._guard = function(key) {
     if (key !== Object(key)) {
       throw TypeError("Value of WeakMap is not a non-null object.");
     }
     return key;
   };
-  return WeakMap2;
+  return WeakMap3;
 }();
-var WeakMap_default = WeakMap;
+var WeakMap_default = WeakMap2;
 
 // node_modules/echarts/lib/util/symbol.js
 var Triangle = Path_default.extend({
@@ -112859,14 +113154,14 @@ function buildSourceBreakdownOption({
 }
 
 // src/client/EChartBox.tsx
-var import_jsx_runtime3 = require("react/jsx-runtime");
+var import_jsx_runtime4 = require("react/jsx-runtime");
 function EChartBox({ option, height, active, label, onItemClick }) {
-  const containerRef = (0, import_react4.useRef)(null);
-  const chartRef = (0, import_react4.useRef)(null);
-  const clickHandlerRef = (0, import_react4.useRef)(onItemClick);
+  const containerRef = (0, import_react6.useRef)(null);
+  const chartRef = (0, import_react6.useRef)(null);
+  const clickHandlerRef = (0, import_react6.useRef)(onItemClick);
   clickHandlerRef.current = onItemClick;
-  const [failed, setFailed] = (0, import_react4.useState)(false);
-  (0, import_react4.useEffect)(() => {
+  const [failed, setFailed] = (0, import_react6.useState)(false);
+  (0, import_react6.useEffect)(() => {
     const el = containerRef.current;
     if (!el) return;
     let instance = null;
@@ -112907,7 +113202,7 @@ function EChartBox({ option, height, active, label, onItemClick }) {
       chartRef.current = null;
     };
   }, []);
-  (0, import_react4.useEffect)(() => {
+  (0, import_react6.useEffect)(() => {
     const instance = chartRef.current;
     if (!instance || failed) return;
     try {
@@ -112916,7 +113211,7 @@ function EChartBox({ option, height, active, label, onItemClick }) {
       setFailed(true);
     }
   }, [option, failed]);
-  (0, import_react4.useEffect)(() => {
+  (0, import_react6.useEffect)(() => {
     if (!active || failed) return;
     const el = containerRef.current;
     const instance = chartRef.current;
@@ -112934,9 +113229,9 @@ function EChartBox({ option, height, active, label, onItemClick }) {
     resize();
   }, [active, failed, height]);
   if (failed) {
-    return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("div", { className: "s500-chart-fallback", role: "status", "aria-label": label, children: "图表暂时无法显示" });
+    return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-chart-fallback", role: "status", "aria-label": label, children: "图表暂时无法显示" });
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
     "div",
     {
       ref: containerRef,
@@ -112949,7 +113244,7 @@ function EChartBox({ option, height, active, label, onItemClick }) {
 }
 
 // src/client/ModelLeaderboards.tsx
-var import_jsx_runtime4 = require("react/jsx-runtime");
+var import_jsx_runtime5 = require("react/jsx-runtime");
 var EFFORT_LABELS = {
   max: "Max",
   xhigh: "xHigh",
@@ -112961,14 +113256,14 @@ var EFFORT_LABELS = {
   default: "默认"
 };
 function ModelLeaderboards({ snapshot, active, beforeHide }) {
-  const rootRef = (0, import_react5.useRef)(null);
-  const [filter2, setFilter] = (0, import_react5.useState)(() => createInitialCompositeFilter(snapshot));
-  const [selected, setSelected] = (0, import_react5.useState)(null);
-  const [narrow, setNarrow] = (0, import_react5.useState)(false);
-  const [reducedMotion, setReducedMotion] = (0, import_react5.useState)(false);
-  const [theme2, setTheme] = (0, import_react5.useState)(() => readChartTheme(null));
-  const openerRef = (0, import_react5.useRef)(null);
-  (0, import_react5.useEffect)(() => {
+  const rootRef = (0, import_react7.useRef)(null);
+  const [filter2, setFilter] = (0, import_react7.useState)(() => createInitialCompositeFilter(snapshot));
+  const [selected, setSelected] = (0, import_react7.useState)(null);
+  const [narrow, setNarrow] = (0, import_react7.useState)(false);
+  const [reducedMotion, setReducedMotion] = (0, import_react7.useState)(false);
+  const [theme2, setTheme] = (0, import_react7.useState)(() => readChartTheme(null));
+  const openerRef = (0, import_react7.useRef)(null);
+  (0, import_react7.useEffect)(() => {
     beforeHide.current = () => {
       setSelected(null);
     };
@@ -112976,7 +113271,7 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
       beforeHide.current = null;
     };
   }, [beforeHide]);
-  (0, import_react5.useEffect)(() => {
+  (0, import_react7.useEffect)(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => setReducedMotion(mq.matches);
@@ -112984,7 +113279,7 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
     mq.addEventListener?.("change", sync);
     return () => mq.removeEventListener?.("change", sync);
   }, []);
-  (0, import_react5.useEffect)(() => {
+  (0, import_react7.useEffect)(() => {
     const el = rootRef.current;
     if (!el) return;
     const syncTheme = () => setTheme(readChartTheme(el));
@@ -113012,29 +113307,23 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
       mo?.disconnect();
     };
   }, [active]);
-  (0, import_react5.useEffect)(() => {
-    if (!selected) return;
-    const onKey = (e2) => {
-      if (e2.key === "Escape") {
-        setSelected(null);
-        openerRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selected]);
-  const currentBoard = (0, import_react5.useMemo)(
+  const { ref: modalRef } = useDialogFocus({
+    open: Boolean(selected),
+    onClose: () => setSelected(null),
+    restoreTarget: () => openerRef.current
+  });
+  const currentBoard = (0, import_react7.useMemo)(
     () => snapshot.boards.find((b) => b.id === filter2.boardId) ?? snapshot.boards[0],
     [snapshot.boards, filter2.boardId]
   );
-  const vendors = (0, import_react5.useMemo)(() => listVendors(currentBoard), [currentBoard]);
-  const entries = (0, import_react5.useMemo)(() => filterCompositeEntries(currentBoard, filter2), [currentBoard, filter2]);
-  const paretoData = (0, import_react5.useMemo)(() => buildParetoDataset(snapshot, entries), [snapshot, entries]);
-  const breakdownData = (0, import_react5.useMemo)(
+  const vendors = (0, import_react7.useMemo)(() => listVendors(currentBoard), [currentBoard]);
+  const entries = (0, import_react7.useMemo)(() => filterCompositeEntries(currentBoard, filter2), [currentBoard, filter2]);
+  const paretoData = (0, import_react7.useMemo)(() => buildParetoDataset(snapshot, entries), [snapshot, entries]);
+  const breakdownData = (0, import_react7.useMemo)(
     () => currentBoard ? buildSourceBreakdownDataset(currentBoard, entries, narrow ? 8 : 10) : null,
     [currentBoard, entries, narrow]
   );
-  const rankingOption = (0, import_react5.useMemo)(() => {
+  const rankingOption = (0, import_react7.useMemo)(() => {
     if (!currentBoard || entries.length === 0) return null;
     return buildCompositeRankingBarOption({
       board: currentBoard,
@@ -113045,7 +113334,7 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
       narrow
     });
   }, [currentBoard, entries, filter2.limit, theme2, reducedMotion, narrow]);
-  const paretoOption = (0, import_react5.useMemo)(() => {
+  const paretoOption = (0, import_react7.useMemo)(() => {
     if (paretoData.points.length === 0) return null;
     return buildParetoScatterOption({
       dataset: paretoData,
@@ -113054,7 +113343,7 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
       narrow
     });
   }, [paretoData, theme2, reducedMotion, narrow]);
-  const breakdownOption = (0, import_react5.useMemo)(() => {
+  const breakdownOption = (0, import_react7.useMemo)(() => {
     if (!breakdownData || breakdownData.series.length === 0 || breakdownData.models.length === 0) return null;
     return buildSourceBreakdownOption({
       dataset: breakdownData,
@@ -113098,23 +113387,23 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
   }).join(" · ") : "";
   const barCount = Math.min(filter2.limit, entries.length);
   const rankingHeight = Math.max(280, barCount * 30 + 54);
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { ref: rootRef, className: "s500-root s500-models-root s500-ml-root", "data-distribution-mode": snapshot.distributionMode, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-card s500-ml-banner", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-banner-head", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("h3", { className: "s500-ml-banner-title", children: "四源加权综合模型榜" }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("p", { className: "s500-ml-banner-sub", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { ref: rootRef, className: "s500-root s500-models-root s500-ml-root", "data-distribution-mode": snapshot.distributionMode, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-card s500-ml-banner", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-banner-head", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("h3", { className: "s500-ml-banner-title", children: "四源加权综合模型榜" }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("p", { className: "s500-ml-banner-sub", children: [
             "融合 Artificial Analysis、LMArena、OpenRouter、GitHub 快照四家最新数据 · 快照日期 ",
             snapshot.snapshotDate
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-ml-source-pills", "aria-label": "融合来源状态", children: snapshot.sources.map((src) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-ml-source-pills", "aria-label": "融合来源状态", children: snapshot.sources.map((src) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
           "span",
           {
             className: `s500-ml-source-pill ${src.status === "ok" ? "is-ok" : "is-muted"}`,
             title: `${src.name}（更新：${src.updatedAt}，许可：${src.license}）`,
             children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: `s500-ml-dot s500-ml-dot-${src.id}`, "aria-hidden": "true" }),
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `s500-ml-dot s500-ml-dot-${src.id}`, "aria-hidden": "true" }),
               src.name,
               " (",
               src.count,
@@ -113124,14 +113413,14 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
           src.id
         )) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-notice-bar", role: "note", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-mode-badge", children: snapshot.distributionMode === "local-personal-only" ? "本机个人版" : "公开合规版" }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: snapshot.artificialAnalysisNotice })
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-notice-bar", role: "note", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-mode-badge", children: snapshot.distributionMode === "local-personal-only" ? "本机个人版" : "公开合规版" }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: snapshot.artificialAnalysisNotice })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-ml-board-tabs", role: "tablist", "aria-label": "综合模型榜分栏", children: snapshot.boards.map((board) => {
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-ml-board-tabs", role: "tablist", "aria-label": "综合模型榜分栏", children: snapshot.boards.map((board) => {
       const isActive = currentBoard?.id === board.id;
-      return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+      return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
         "button",
         {
           type: "button",
@@ -113140,34 +113429,37 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
           className: `s500-ml-board-tab ${isActive ? "is-active" : ""}`,
           onClick: () => switchBoard(board.id),
           children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-board-tab-title", children: board.title }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-board-tab-sub", children: board.subtitle })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-board-tab-title", children: board.title }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-board-tab-sub", children: board.subtitle })
           ]
         },
         board.id
       );
     }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-card s500-ml-toolbar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-filter-row", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-ml-seg", role: "group", "aria-label": "开闭源筛选", children: [
-          ["all", "全部模型"],
-          ["proprietary", "闭源"],
-          ["open", "开放权重"]
-        ].map(([val, label]) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
-          "button",
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-card s500-ml-toolbar", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-filter-row", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          SegmentedControl,
           {
-            type: "button",
-            className: `s500-ml-seg-btn ${filter2.openWeightsFilter === val ? "is-active" : ""}`,
-            "aria-pressed": filter2.openWeightsFilter === val,
-            onClick: () => setFilter((prev) => ({ ...prev, openWeightsFilter: val })),
-            children: label
-          },
-          val
-        )) }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "s500-ml-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-field-label", children: "厂商" }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "s500-select-control s500-select-control-vendor", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(
+            ariaLabel: "开闭源筛选",
+            value: filter2.openWeightsFilter,
+            onChange: (val) => setFilter((prev) => ({ ...prev, openWeightsFilter: val })),
+            classNames: { root: "s500-ml-seg" },
+            options: [
+              ["all", "全部模型"],
+              ["proprietary", "闭源"],
+              ["open", "开放权重"]
+            ].map(([val, label]) => ({
+              value: val,
+              label,
+              buttonProps: { className: `s500-ml-seg-btn ${filter2.openWeightsFilter === val ? "is-active" : ""}` }
+            }))
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("label", { className: "s500-ml-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-field-label", children: "厂商" }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "s500-select-control s500-select-control-vendor", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
               "select",
               {
                 className: "s500-model-select",
@@ -113175,38 +113467,38 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
                 value: filter2.vendor,
                 onChange: (e2) => setFilter((prev) => ({ ...prev, vendor: e2.target.value })),
                 children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("option", { value: "all", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("option", { value: "all", children: [
                     "全部厂商 (",
                     vendors.length,
                     ")"
                   ] }),
-                  vendors.map((v) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("option", { value: v, children: v }, v))
+                  vendors.map((v) => /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("option", { value: v, children: v }, v))
                 ]
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("svg", { className: "s500-select-chevron", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("path", { d: "m4 6 4 4 4-4", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { className: "s500-select-chevron", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "m4 6 4 4 4-4", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "s500-ml-field", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-field-label", children: "展示数量" }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "s500-select-control s500-select-control-limit", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("label", { className: "s500-ml-field", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-field-label", children: "展示数量" }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "s500-select-control s500-select-control-limit", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               "select",
               {
                 className: "s500-model-select",
                 "aria-label": "主图展示数量",
                 value: filter2.limit,
                 onChange: (e2) => setFilter((prev) => ({ ...prev, limit: Number(e2.target.value) })),
-                children: [10, 15, 20, 30].map((n) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("option", { value: n, children: [
+                children: [10, 15, 20, 30].map((n) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("option", { value: n, children: [
                   "Top ",
                   n
                 ] }, n))
               }
             ),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("svg", { className: "s500-select-chevron", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("path", { d: "m4 6 4 4 4-4", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { className: "s500-select-chevron", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: "m4 6 4 4 4-4", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           "input",
           {
             type: "search",
@@ -113218,9 +113510,9 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-filter-row s500-ml-filter-row-meta", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "s500-ml-check", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-filter-row s500-ml-filter-row-meta", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("label", { className: "s500-ml-check", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             "input",
             {
               type: "checkbox",
@@ -113228,10 +113520,10 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
               onChange: (e2) => setFilter((prev) => ({ ...prev, onlyNew: e2.target.checked }))
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "仅看近 90 天新模型" })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "仅看近 90 天新模型" })
         ] }),
-        currentBoard?.capabilityBoard && currentBoard.lowCoverageCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("label", { className: "s500-ml-check", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        currentBoard?.capabilityBoard && currentBoard.lowCoverageCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("label", { className: "s500-ml-check", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             "input",
             {
               type: "checkbox",
@@ -113239,43 +113531,43 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
               onChange: (e2) => setFilter((prev) => ({ ...prev, includeLowCoverage: e2.target.checked }))
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: currentBoard.id === "cost" ? `显示仅含 OpenRouter 单价模型 (+${currentBoard.lowCoverageCount})` : `显示低覆盖单源模型 (+${currentBoard.lowCoverageCount})` })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: currentBoard.id === "cost" ? `显示仅含 OpenRouter 单价模型 (+${currentBoard.lowCoverageCount})` : `显示低覆盖单源模型 (+${currentBoard.lowCoverageCount})` })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "s500-ml-weight-hint", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "s500-ml-weight-hint", children: [
           "当前权重：",
           currentBoard?.id === "context" ? "客观规格交叉核验" : weightSummary
         ] })
       ] })
     ] }),
-    !currentBoard || entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-card s500-model-notice", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "s500-model-notice-title", children: "没有符合条件的模型或榜单" }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "s500-ml-muted", children: "请放宽厂商、开闭源、新模型或搜索条件。" }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-model-notice-actions", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { type: "button", className: "s500-btn-primary", onClick: resetFilters, children: "清除筛选" }) })
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(import_jsx_runtime4.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("section", { className: "s500-card s500-ml-chart-card", "aria-label": `${currentBoard.title}主排名图`, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-chart-head", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("h4", { className: "s500-ml-chart-title", children: [
+    !currentBoard || entries.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-card s500-model-notice", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "s500-model-notice-title", children: "没有符合条件的模型或榜单" }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "s500-ml-muted", children: "请放宽厂商、开闭源、新模型或搜索条件。" }),
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-model-notice-actions", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "s500-btn-primary", onClick: resetFilters, children: "清除筛选" }) })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "s500-card s500-ml-chart-card", "aria-label": `${currentBoard.title}主排名图`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-chart-head", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("h4", { className: "s500-ml-chart-title", children: [
               currentBoard.title,
               "（",
               currentBoard.subtitle,
               "）",
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-dir-tag", children: currentBoard.direction })
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-dir-tag", children: currentBoard.direction })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "s500-ml-chart-desc", children: currentBoard.description })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "s500-ml-chart-desc", children: currentBoard.description })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-legend-inline", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "s500-ml-legend-item", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-swatch s500-ml-swatch-prop" }),
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-legend-inline", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "s500-ml-legend-item", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-swatch s500-ml-swatch-prop" }),
               " 闭源"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "s500-ml-legend-item", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-swatch s500-ml-swatch-open" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "s500-ml-legend-item", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-swatch s500-ml-swatch-open" }),
               " 开放权重"
             ] })
           ] })
         ] }),
-        rankingOption && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+        rankingOption && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
           EChartBox,
           {
             option: rankingOption,
@@ -113290,18 +113582,18 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
           }
         )
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-model-charts-grid", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("section", { className: "s500-card s500-ml-chart-card", "aria-label": "综合智能与成本帕累托散点图", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-ml-chart-head", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("h4", { className: "s500-ml-chart-title", children: "综合智能 vs 单任务成本（帕累托前沿）" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("p", { className: "s500-ml-chart-desc", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-model-charts-grid", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "s500-card s500-ml-chart-card", "aria-label": "综合智能与成本帕累托散点图", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-ml-chart-head", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("h4", { className: "s500-ml-chart-title", children: "综合智能 vs 单任务成本（帕累托前沿）" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("p", { className: "s500-ml-chart-desc", children: [
               "越靠左上性价比越高 · 已绘制 ",
               paretoData.points.length,
               " 个模型",
               paretoData.excludedCount > 0 ? `（已自动排除 ${paretoData.excludedCount} 个缺测成本或智能分模型）` : ""
             ] })
           ] }) }),
-          paretoOption ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          paretoOption ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             EChartBox,
             {
               option: paretoOption,
@@ -113314,18 +113606,18 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
                 if (found) openDetail(found, opener);
               }
             }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-chart-fallback", children: "当前筛选下暂无同时具备智能分与成本数据的模型" })
+          ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-chart-fallback", children: "当前筛选下暂无同时具备智能分与成本数据的模型" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("section", { className: "s500-card s500-ml-chart-card", "aria-label": "四源归一化分拆解图", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-ml-chart-head", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("h4", { className: "s500-ml-chart-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "s500-card s500-ml-chart-card", "aria-label": "四源归一化分拆解图", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-ml-chart-head", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("h4", { className: "s500-ml-chart-title", children: [
               "四源归一化贡献拆解（Top ",
               breakdownData?.models.length ?? 0,
               "）"
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "s500-ml-chart-desc", children: "展示各来源 0–100 归一化得分，缺测来源留空不伪造为 0 分" })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "s500-ml-chart-desc", children: "展示各来源 0–100 归一化得分，缺测来源留空不伪造为 0 分" })
           ] }) }),
-          breakdownOption ? /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+          breakdownOption ? /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
             EChartBox,
             {
               option: breakdownOption,
@@ -113333,55 +113625,55 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
               active,
               label: "四源归一化贡献拆解图"
             }
-          ) : /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-chart-fallback", children: "当前分栏为客观规格对比，不做来源归一化拆解" })
+          ) : /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-chart-fallback", children: "当前分栏为客观规格对比，不做来源归一化拆解" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("section", { className: "s500-card s500-ml-table-card", "aria-label": "综合模型排行明细表", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-ml-chart-head", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("h4", { className: "s500-ml-chart-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("section", { className: "s500-card s500-ml-table-card", "aria-label": "综合模型排行明细表", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-ml-chart-head", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("h4", { className: "s500-ml-chart-title", children: [
             "综合明细表（共 ",
             entries.length,
             " 个模型）"
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("p", { className: "s500-ml-chart-desc", children: currentBoard.id === "cost" ? "默认按单任务成本升序排列（越低越好），缺失单任务成本不进入主榜；OpenRouter 单价单独列示，不与单任务成本混排" : currentBoard.id === "speed" ? "默认按任务耗时升序排列（越低越好）；综合速度分仅由 Artificial Analysis 任务耗时与首字延迟 TTFT 加权（OpenRouter 暂无延迟指标）" : "点击表头可排序；点击任意模型查看四家来源原始指标、归一化分与重归一权重" })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "s500-ml-chart-desc", children: currentBoard.id === "cost" ? "默认按单任务成本升序排列（越低越好），缺失单任务成本不进入主榜；OpenRouter 单价单独列示，不与单任务成本混排" : currentBoard.id === "speed" ? "默认按任务耗时升序排列（越低越好）；综合速度分仅由 Artificial Analysis 任务耗时与首字延迟 TTFT 加权（OpenRouter 暂无延迟指标）" : "点击表头可排序；点击任意模型查看四家来源原始指标、归一化分与重归一权重" })
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-model-table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("table", { className: "s500-model-table", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("tr", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("rank"), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-model-table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("table", { className: "s500-model-table", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("tr", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("rank"), children: [
               "排名 ",
               filter2.sortBy === "rank" ? filter2.sortDir === "asc" ? "↑" : "↓" : ""
             ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "模型" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "厂商" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "类型" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("compositeScore"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "模型" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "厂商" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "类型" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("compositeScore"), children: [
               currentBoard.id === "context" ? "上下文窗口" : currentBoard.id === "cost" ? "综合成本分" : currentBoard.id === "speed" ? "综合速度分" : "综合分",
               " ",
               filter2.sortBy === "compositeScore" ? filter2.sortDir === "asc" ? "↑" : "↓" : ""
             ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "来源覆盖" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("cost"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "来源覆盖" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("cost"), children: [
               "单任务成本 ",
               filter2.sortBy === "cost" ? filter2.sortDir === "asc" ? "↑" : "↓" : ""
             ] }) }),
-            currentBoard.id === "cost" && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "OpenRouter 单价" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("speed"), children: [
+            currentBoard.id === "cost" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "OpenRouter 单价" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("speed"), children: [
               "任务耗时 ",
               filter2.sortBy === "speed" ? filter2.sortDir === "asc" ? "↑" : "↓" : ""
             ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("context"), children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("button", { type: "button", className: "s500-ml-sort-btn", onClick: () => toggleSort("context"), children: [
               "上下文 ",
               filter2.sortBy === "context" ? filter2.sortDir === "asc" ? "↑" : "↓" : ""
             ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "发布日期" })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "发布日期" })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("tbody", { children: entries.slice(0, 60).map((entry) => /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("tr", { className: entry.lowCoverage ? "is-low-cov" : "", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("td", { className: "s500-td-num", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("tbody", { children: entries.slice(0, 60).map((entry) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("tr", { className: entry.lowCoverage ? "is-low-cov" : "", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("td", { className: "s500-td-num", children: [
               "#",
               entry.rank
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("td", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("td", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
                 "button",
                 {
                   type: "button",
@@ -113390,28 +113682,28 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
                   children: entry.model
                 }
               ),
-              entry.isNew && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-badge-new", children: "新" }),
-              entry.lowCoverage && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: "s500-ml-badge-low", children: "单源" })
+              entry.isNew && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-badge-new", children: "新" }),
+              entry.lowCoverage && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-ml-badge-low", children: "单源" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { children: entry.vendor }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: `s500-ml-type-pill ${entry.openWeights ? "is-open" : "is-prop"}`, children: entry.openWeights ? "开放权重" : "闭源" }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num s500-ml-score-cell", children: currentBoard.id === "context" ? formatContextWindow(entry.contextWindow) : entry.compositeScore != null ? entry.compositeScore.toFixed(1) : "—" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("span", { className: "s500-model-note-badge", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { children: entry.vendor }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `s500-ml-type-pill ${entry.openWeights ? "is-open" : "is-prop"}`, children: entry.openWeights ? "开放权重" : "闭源" }) }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num s500-ml-score-cell", children: currentBoard.id === "context" ? formatContextWindow(entry.contextWindow) : entry.compositeScore != null ? entry.compositeScore.toFixed(1) : "—" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("span", { className: "s500-model-note-badge", children: [
               entry.coverageCount,
               "/",
               entry.totalBoardSources,
               " 源"
             ] }) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: formatUsd(entry.costPerTaskUsd) }),
-            currentBoard.id === "cost" && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: formatUsdPerM(entry.blendedUsdPerM) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: entry.timePerTaskMin != null ? `${entry.timePerTaskMin.toFixed(1)} min` : "—" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: formatContextWindow(entry.contextWindow) }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: entry.releaseDate ?? "—" })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: formatUsd(entry.costPerTaskUsd) }),
+            currentBoard.id === "cost" && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: formatUsdPerM(entry.blendedUsdPerM) }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: entry.timePerTaskMin != null ? `${entry.timePerTaskMin.toFixed(1)} min` : "—" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: formatContextWindow(entry.contextWindow) }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: entry.releaseDate ?? "—" })
           ] }, entry.canonicalId)) })
         ] }) })
       ] })
     ] }),
-    selected && currentBoard && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+    selected && currentBoard && /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
       "div",
       {
         className: "s500-modal-backdrop",
@@ -113421,19 +113713,18 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
         onClick: (e2) => {
           if (e2.target === e2.currentTarget) {
             setSelected(null);
-            openerRef.current?.focus();
           }
         },
-        children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-modal s500-ml-modal", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-modal-head", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-modal-head-text", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("h3", { className: "s500-modal-title", children: [
+        children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-modal s500-ml-modal", ref: modalRef, tabIndex: -1, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-modal-head", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-modal-head-text", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("h3", { className: "s500-modal-title", children: [
                 "#",
                 selected.rank,
                 " ",
                 selected.model
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("p", { className: "s500-ml-muted", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("p", { className: "s500-ml-muted", children: [
                 selected.vendor,
                 " · ",
                 selected.openWeights ? "开放权重" : "闭源",
@@ -113443,72 +113734,69 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
                 selected.releaseDate ?? "未标注"
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
               "button",
               {
                 type: "button",
                 className: "s500-modal-close",
                 "aria-label": "关闭详情",
-                onClick: () => {
-                  setSelected(null);
-                  openerRef.current?.focus();
-                },
+                onClick: () => setSelected(null),
                 children: "×"
               }
             )
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-modal-body", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-kpi-grid", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-kpi", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: currentBoard.metricLabel }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatBoardValue(currentBoard, selected) })
+          /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-modal-body", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-kpi-grid", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-kpi", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: currentBoard.metricLabel }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: formatBoardValue(currentBoard, selected) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-kpi", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "来源覆盖" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("strong", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-kpi", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "来源覆盖" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("strong", { children: [
                   selected.coverageCount,
                   "/",
                   selected.totalBoardSources,
                   " 源"
                 ] })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-kpi", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "单任务成本 (AA)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatUsd(selected.costPerTaskUsd) })
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-kpi", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "单任务成本 (AA)" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: formatUsd(selected.costPerTaskUsd) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-kpi", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "OpenRouter 单价" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatUsdPerM(selected.blendedUsdPerM) })
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-kpi", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "OpenRouter 单价" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: formatUsdPerM(selected.blendedUsdPerM) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("div", { className: "s500-ml-kpi", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { children: "上下文窗口" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("strong", { children: formatContextWindow(selected.contextWindow) })
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-ml-kpi", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { children: "上下文窗口" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("strong", { children: formatContextWindow(selected.contextWindow) })
               ] })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("h4", { className: "s500-ml-detail-sub", children: "四家来源原始指标与重归一权重" }),
-            /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("div", { className: "s500-model-table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("table", { className: "s500-model-table", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("tr", { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "来源" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "原始值" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "归一化分 (0–100)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "基准权重" }),
-                /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("th", { children: "生效权重" })
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("h4", { className: "s500-ml-detail-sub", children: "四家来源原始指标与重归一权重" }),
+            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-model-table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("table", { className: "s500-model-table", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("tr", { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "来源" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "原始值" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "归一化分 (0–100)" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "基准权重" }),
+                /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("th", { children: "生效权重" })
               ] }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("tbody", { children: Object.entries(selected.sourcesDetail).map(([srcId, det]) => {
+              /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("tbody", { children: Object.entries(selected.sourcesDetail).map(([srcId, det]) => {
                 if (!det) return null;
-                return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("tr", { children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("td", { children: [
-                    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("span", { className: `s500-ml-dot s500-ml-dot-${srcId}`, "aria-hidden": "true" }),
+                return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("tr", { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("td", { children: [
+                    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `s500-ml-dot s500-ml-dot-${srcId}`, "aria-hidden": "true" }),
                     " ",
                     det.sourceName
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: formatSourceRawValue(currentBoard.id, srcId, det.rawValue) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("td", { className: "s500-td-num", children: det.normalizedScore != null ? det.normalizedScore.toFixed(1) : "客观规格" }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("td", { className: "s500-td-num", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: formatSourceRawValue(currentBoard.id, srcId, det.rawValue) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("td", { className: "s500-td-num", children: det.normalizedScore != null ? det.normalizedScore.toFixed(1) : "客观规格" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("td", { className: "s500-td-num", children: [
                     Math.round(det.baseWeight * 100),
                     "%"
                   ] }),
-                  /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("td", { className: "s500-td-num", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("td", { className: "s500-td-num", children: [
                     Math.round(det.effectiveWeight * 100),
                     "%"
                   ] })
@@ -113523,78 +113811,33 @@ function ModelLeaderboards({ snapshot, active, beforeHide }) {
 }
 
 // src/client/RepositoryMarket.tsx
-var import_react7 = require("react");
-
-// src/client/repositoryFilter.ts
-function repositoryHref(entry) {
-  if (!/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\/(?!\.{1,2}$)[A-Za-z0-9_.-]+$/.test(entry.name)) return "";
-  return entry.repoUrl === `https://github.com/${entry.name}` ? entry.repoUrl : "";
-}
-var ALL_TAGS = { kind: "all" };
-var UNTAGGED_REPOS = { kind: "untagged" };
-var normalizeTag = (value) => value.trim().toLowerCase();
-function indexRepositories(rows, topics) {
-  const topicByAlias = new Map(topics.flatMap((topic) => topic.aliases.map((alias) => [normalizeTag(alias), topic])));
-  const searchTerms = new Map(topics.map(({ id, label, aliases }) => [id, [id, label, ...aliases].map(normalizeTag)]));
-  const repositories = [...rows].sort((a, b) => a.rank - b.rank);
-  const untagged = [];
-  const byTag = /* @__PURE__ */ new Map();
-  for (const repo of repositories) {
-    const keys2 = /* @__PURE__ */ new Set();
-    let hasRawTags = false;
-    for (const tag of repo.tags) {
-      const alias = normalizeTag(tag);
-      if (!alias) continue;
-      hasRawTags = true;
-      const topic = topicByAlias.get(alias);
-      if (!topic || keys2.has(topic.id)) continue;
-      const { id: key, label } = topic;
-      keys2.add(key);
-      const existing = byTag.get(key);
-      if (existing) existing.entries.push(repo);
-      else byTag.set(key, { label, entries: [repo] });
-    }
-    if (!hasRawTags) untagged.push(repo);
-  }
-  const tags = [...byTag].map(([key, { label, entries }]) => ({ key, label, count: entries.length }));
-  tags.sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  return { repositories, untagged, tags, byTag, searchTerms };
-}
-function searchTagOptions(index, query) {
-  const value = normalizeTag(query);
-  return value ? index.tags.filter(({ key }) => index.searchTerms.get(key)?.some((term) => term.includes(value))) : index.tags;
-}
-function filterRepositories(index, tag, query) {
-  const repositories = tag.kind === "all" ? index.repositories : tag.kind === "untagged" ? index.untagged : index.byTag.get(tag.key)?.entries ?? [];
-  const value = normalizeMarketQuery(query);
-  return value ? repositories.filter((repo) => matchesMarketQuery(repo.name, repo.description, value)) : repositories;
-}
+var import_react9 = require("react");
 
 // src/client/RepositoryTagPicker.tsx
-var import_react6 = require("react");
-var import_jsx_runtime5 = require("react/jsx-runtime");
+var import_react8 = require("react");
+var import_jsx_runtime6 = require("react/jsx-runtime");
 var QUICK_TAGS = 20;
 var TAGS_PER_GROUP = 24;
 var count = (value) => value.toLocaleString("en-US");
 function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }) {
-  const id = (0, import_react6.useId)();
-  const trigger = (0, import_react6.useRef)(null);
-  const search = (0, import_react6.useRef)(null);
-  const firstTag = (0, import_react6.useRef)(null);
-  const focusAfterToggle = (0, import_react6.useRef)(false);
-  const focusNewGroup = (0, import_react6.useRef)(false);
-  const [expanded, setExpanded] = (0, import_react6.useState)(false);
-  const [query, setQuery] = (0, import_react6.useState)("");
-  const [group, setGroup] = (0, import_react6.useState)(0);
-  const matches = (0, import_react6.useMemo)(() => searchTagOptions(index, query), [index, query]);
+  const id = (0, import_react8.useId)();
+  const trigger = (0, import_react8.useRef)(null);
+  const search = (0, import_react8.useRef)(null);
+  const firstTag = (0, import_react8.useRef)(null);
+  const focusAfterToggle = (0, import_react8.useRef)(false);
+  const focusNewGroup = (0, import_react8.useRef)(false);
+  const [expanded, setExpanded] = (0, import_react8.useState)(false);
+  const [query, setQuery] = (0, import_react8.useState)("");
+  const [group, setGroup] = (0, import_react8.useState)(0);
+  const matches = (0, import_react8.useMemo)(() => searchTagOptions(index, query), [index, query]);
   const groups = Math.ceil(matches.length / TAGS_PER_GROUP);
   const shown = matches.slice(group * TAGS_PER_GROUP, (group + 1) * TAGS_PER_GROUP);
-  (0, import_react6.useLayoutEffect)(() => {
+  (0, import_react8.useLayoutEffect)(() => {
     if (!focusAfterToggle.current) return;
     focusAfterToggle.current = false;
     if (active) revealFocus(expanded ? search.current : trigger.current);
   }, [active, expanded, revealFocus]);
-  (0, import_react6.useLayoutEffect)(() => {
+  (0, import_react8.useLayoutEffect)(() => {
     if (!active || !focusNewGroup.current) return;
     focusNewGroup.current = false;
     revealFocus(firstTag.current);
@@ -113612,8 +113855,8 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
     focusNewGroup.current = true;
     setGroup(next);
   };
-  const options = (tags) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+  const options = (tags) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
       "button",
       {
         type: "button",
@@ -113627,7 +113870,7 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
         ]
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
       "button",
       {
         type: "button",
@@ -113641,7 +113884,7 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
         ]
       }
     ),
-    tags.map(({ key, label, count: total }, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    tags.map(({ key, label, count: total }, i) => /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
       "button",
       {
         ref: expanded && i === 0 ? firstTag : void 0,
@@ -113660,21 +113903,21 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
       key
     ))
   ] });
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-tag-filter", onKeyDown: (event) => {
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-tag-filter", onKeyDown: (event) => {
     if (expanded && active && event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       togglePicker(false);
     }
   }, children: [
-    !expanded && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("p", { className: "s500-filter-note", children: [
+    !expanded && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { className: "s500-filter-note", children: [
       "主题标签 · 共 ",
       count(index.tags.length),
       " 个，在「更多」中搜索；括号内为仓库数"
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-filter-options", role: expanded ? void 0 : "group", "aria-label": expanded ? void 0 : "主题标签快捷筛选", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-filter-options", role: expanded ? void 0 : "group", "aria-label": expanded ? void 0 : "主题标签快捷筛选", children: [
       !expanded && options(index.tags.slice(0, QUICK_TAGS)),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
         "button",
         {
           ref: trigger,
@@ -113686,13 +113929,13 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
           onClick: () => togglePicker(!expanded),
           children: [
             expanded ? "收起" : "更多",
-            /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("svg", { "aria-hidden": "true", width: "12", height: "12", viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", strokeWidth: "1.4", children: /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("path", { d: expanded ? "m2 8 4-4 4 4" : "m2 4 4 4 4-4" }) })
+            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("svg", { "aria-hidden": "true", width: "12", height: "12", viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", strokeWidth: "1.4", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("path", { d: expanded ? "m2 8 4-4 4 4" : "m2 4 4 4 4-4" }) })
           ]
         }
       )
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { id, hidden: !expanded, className: "s500-tag-picker", children: expanded && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { id, hidden: !expanded, className: "s500-tag-picker", children: expanded && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
         "input",
         {
           ref: search,
@@ -113707,13 +113950,13 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
           }
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "s500-filter-note", children: "括号内为榜单中归入该主题的仓库数" }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("div", { className: "s500-filter-options", role: "group", "aria-label": "主题标签选项", children: options(shown) }),
-      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)("div", { className: "s500-page-controls", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: "s500-count", "aria-live": "polite", "aria-atomic": "true", children: groups ? `匹配 ${count(matches.length)} 个主题标签 · 第 ${group + 1} / ${groups} 组` : "没有匹配的主题标签" }),
-        groups > 1 && /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(import_jsx_runtime5.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "s500-clear-filter", disabled: group === 0, onClick: () => changeGroup(group - 1), children: "上一组标签" }),
-          /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("button", { type: "button", className: "s500-clear-filter", disabled: group + 1 >= groups, onClick: () => changeGroup(group + 1), children: "下一组标签" })
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "s500-filter-note", children: "括号内为榜单中归入该主题的仓库数" }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s500-filter-options", role: "group", "aria-label": "主题标签选项", children: options(shown) }),
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-page-controls", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "s500-count", "aria-live": "polite", "aria-atomic": "true", children: groups ? `匹配 ${count(matches.length)} 个主题标签 · 第 ${group + 1} / ${groups} 组` : "没有匹配的主题标签" }),
+        groups > 1 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "s500-clear-filter", disabled: group === 0, onClick: () => changeGroup(group - 1), children: "上一组标签" }),
+          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "s500-clear-filter", disabled: group + 1 >= groups, onClick: () => changeGroup(group + 1), children: "下一组标签" })
         ] })
       ] })
     ] }) })
@@ -113721,7 +113964,7 @@ function RepositoryTagPicker({ active, index, selection, onSelect, revealFocus }
 }
 
 // src/client/RepositoryMarket.tsx
-var import_jsx_runtime6 = require("react/jsx-runtime");
+var import_jsx_runtime7 = require("react/jsx-runtime");
 var dateFormat = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Shanghai",
   year: "numeric",
@@ -113737,7 +113980,7 @@ var PAGE_SIZE = 60;
 function PageControls({ page, pages, label, onPage }) {
   if (pages < 2) return null;
   const targets = [["首页", 0], ["上一页", page - 1], ["下一页", page + 1], ["末页", pages - 1]];
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("nav", { className: "s500-page-controls s500-repo-pagination", "aria-label": label, children: targets.map(([text, target]) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("nav", { className: "s500-page-controls s500-repo-pagination", "aria-label": label, children: targets.map(([text, target]) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
     "button",
     {
       type: "button",
@@ -113751,48 +113994,110 @@ function PageControls({ page, pages, label, onPage }) {
 }
 function RepoTags({ tags, compact = false }) {
   const shown = compact ? tags.slice(0, 3) : tags;
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-repo-tags", "aria-label": "GitHub 标签", role: "group", children: [
-    shown.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "s500-tag", children: "无标签" }),
-    shown.map((tag, index) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "s500-tag", children: tag }, `${index}:${tag}`)),
-    shown.length < tags.length && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "s500-tag", "aria-label": `另有 ${tags.length - shown.length} 个标签`, children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "s500-repo-tags", "aria-label": "GitHub 标签", role: "group", children: [
+    shown.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "s500-tag", children: "无标签" }),
+    shown.map((tag, index) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "s500-tag", children: tag }, `${index}:${tag}`)),
+    shown.length < tags.length && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "s500-tag", "aria-label": `另有 ${tags.length - shown.length} 个标签`, children: [
       "+",
       tags.length - shown.length
     ] })
   ] });
 }
 function SkillCount({ value }) {
-  return value === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("span", { className: "s500-skill-count", children: [
+  return value === void 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("span", { className: "s500-skill-count", children: [
     countText(value),
     " 个 Skill"
   ] });
 }
-function RepositoryMarket({ source, updatedAt, repositories, topics, noun, active, beforeHide }) {
-  const [query, setQuery] = (0, import_react7.useState)("");
-  const [tag, setTag] = (0, import_react7.useState)(ALL_TAGS);
-  const [page, setPage] = (0, import_react7.useState)(0);
-  const [mode, setMode] = (0, import_react7.useState)("card");
-  const [detail, setDetail] = (0, import_react7.useState)(null);
-  const closeDetail = (0, import_react7.useCallback)(() => setDetail(null), []);
-  const root = (0, import_react7.useRef)(null);
-  const toolbar = (0, import_react7.useRef)(null);
-  const grid = (0, import_react7.useRef)(null);
-  const search = (0, import_react7.useRef)(null);
-  const resultCount = (0, import_react7.useRef)(null);
-  const focusNewResults = (0, import_react7.useRef)(false);
-  const rangeId = (0, import_react7.useId)();
-  const revealFocus = (0, import_react7.useCallback)((target) => revealMarketFocus(target, root.current, toolbar.current), []);
-  const index = (0, import_react7.useMemo)(() => indexRepositories(repositories, topics), [repositories, topics]);
-  const results = (0, import_react7.useMemo)(() => filterRepositories(index, tag, query), [index, tag, query]);
+function RepositoryBrowseCard({ repo, onOpen }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+    MarketCard,
+    {
+      entry: repo,
+      href: repositoryHref(repo),
+      description: descriptionOf(repo),
+      meta: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(SkillCount, { value: repo.skillCount }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RepoTags, { tags: repo.tags, compact: true })
+      ] }),
+      onOpen
+    }
+  );
+}
+function SkillRepositoryCard({ repo, onOpen }) {
+  const usagePrompt = skillUsagePrompt(repo);
+  const installPrompt = skillInstallPrompt(repo);
+  const promptCopy = usePromptCopyFeedback();
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+    MarketCard,
+    {
+      entry: repo,
+      href: repositoryHref(repo),
+      description: descriptionOf(repo),
+      meta: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(SkillCount, { value: repo.skillCount }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RepoTags, { tags: repo.tags, compact: true })
+      ] }),
+      onOpen,
+      actions: /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(import_jsx_runtime7.Fragment, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "s500-card-action-btn s500-prompt-copy",
+            disabled: !usagePrompt,
+            "aria-describedby": promptCopy.describedByFor("usage"),
+            onClick: () => {
+              if (usagePrompt) void promptCopy.copyPrompt("usage", usagePrompt);
+            },
+            children: promptCopy.isCopied("usage") ? "已复制" : "使用提示词"
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+          "button",
+          {
+            type: "button",
+            className: "s500-card-action-btn s500-skill-prompt-install",
+            disabled: !installPrompt,
+            "aria-describedby": promptCopy.describedByFor("install"),
+            onClick: () => {
+              if (installPrompt) void promptCopy.copyPrompt("install", installPrompt);
+            },
+            children: promptCopy.isCopied("install") ? "已复制" : "安装"
+          }
+        )
+      ] }),
+      children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(PromptCopyFeedback, { state: promptCopy.state, feedbackId: promptCopy.feedbackId })
+    }
+  );
+}
+function RepositoryMarket({ source, updatedAt, kind, repositories, topics, noun, active, beforeHide }) {
+  const [query, setQuery] = (0, import_react9.useState)("");
+  const [tag, setTag] = (0, import_react9.useState)(ALL_TAGS);
+  const [page, setPage] = (0, import_react9.useState)(0);
+  const [mode, setMode] = (0, import_react9.useState)("card");
+  const [detail, setDetail] = (0, import_react9.useState)(null);
+  const closeDetail = (0, import_react9.useCallback)(() => setDetail(null), []);
+  const root = (0, import_react9.useRef)(null);
+  const toolbar = (0, import_react9.useRef)(null);
+  const grid = (0, import_react9.useRef)(null);
+  const search = (0, import_react9.useRef)(null);
+  const resultCount = (0, import_react9.useRef)(null);
+  const focusNewResults = (0, import_react9.useRef)(false);
+  const rangeId = (0, import_react9.useId)();
+  const revealFocus = (0, import_react9.useCallback)((target) => revealMarketFocus(target, root.current, toolbar.current), []);
+  const index = (0, import_react9.useMemo)(() => indexRepositories(repositories, topics), [repositories, topics]);
+  const results = (0, import_react9.useMemo)(() => filterRepositories(index, tag, query), [index, tag, query]);
   const activeTagLabel = tag.kind === "tag" ? index.byTag.get(tag.key)?.label : tag.kind === "untagged" ? "无标签" : void 0;
   const pages = Math.ceil(results.length / PAGE_SIZE);
   const offset = page * PAGE_SIZE;
-  const visible = (0, import_react7.useMemo)(() => results.slice(offset, offset + PAGE_SIZE), [results, offset]);
+  const visible = (0, import_react9.useMemo)(() => results.slice(offset, offset + PAGE_SIZE), [results, offset]);
   const capture = useMarketLayout(mode, visible, "", root, grid, toolbar, active);
-  (0, import_react7.useImperativeHandle)(beforeHide, () => () => {
+  (0, import_react9.useImperativeHandle)(beforeHide, () => () => {
     capture(true);
     closeDetail();
   });
-  (0, import_react7.useLayoutEffect)(() => {
+  (0, import_react9.useLayoutEffect)(() => {
     if (!active || !focusNewResults.current) return;
     focusNewResults.current = false;
     revealFocus(resultCount.current);
@@ -113815,9 +114120,9 @@ function RepositoryMarket({ source, updatedAt, repositories, topics, noun, activ
     focusNewResults.current = true;
     movePage(next);
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-root s500-repo-root", ref: root, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "s500-subtitle", children: `GitHub Stars > 1000 的 ${noun}，共 ${countText(repositories.length)} 个，按 Star 排名排列。数据来源：${source}，更新时间：${dateFormat.format(new Date(updatedAt))}（北京时间）` }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "s500-root s500-repo-root", ref: root, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { className: "s500-subtitle", children: `GitHub Stars > 1000 的 ${noun}，共 ${countText(repositories.length)} 个，按 Star 排名排列。数据来源：${source}，更新时间：${dateFormat.format(new Date(updatedAt))}（北京时间）` }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
       MarketToolbar,
       {
         active,
@@ -113835,9 +114140,9 @@ function RepositoryMarket({ source, updatedAt, repositories, topics, noun, activ
         }
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(RepositoryTagPicker, { active, index, selection: tag, onSelect: updateTag, revealFocus }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-results-summary", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RepositoryTagPicker, { active, index, selection: tag, onSelect: updateTag, revealFocus }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "s500-results-summary", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
         "span",
         {
           className: "s500-count",
@@ -113854,8 +114159,8 @@ function RepositoryMarket({ source, updatedAt, repositories, topics, noun, activ
           ]
         }
       ),
-      pages > 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { className: "s500-count s500-page-range", id: rangeId, children: `第 ${page + 1} / ${pages} 页 · 第 ${countText(offset + 1)}–${countText(offset + visible.length)} 条` }),
-      activeTagLabel && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
+      pages > 0 && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "s500-count s500-page-range", id: rangeId, children: `第 ${page + 1} / ${pages} 页 · 第 ${countText(offset + 1)}–${countText(offset + visible.length)} 条` }),
+      activeTagLabel && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(
         "button",
         {
           type: "button",
@@ -113869,53 +114174,42 @@ function RepositoryMarket({ source, updatedAt, repositories, topics, noun, activ
             "主题标签：",
             activeTagLabel,
             " ",
-            /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { "aria-hidden": "true", children: "×" })
+            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { "aria-hidden": "true", children: "×" })
           ]
         }
       )
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(PageControls, { page, pages, label: "仓库结果顶部翻页", onPage: pageTo }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s500-grid", "data-view": mode, ref: grid, children: visible.map((repo) => /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
-      MarketCard,
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(PageControls, { page, pages, label: "仓库结果顶部翻页", onPage: pageTo }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "s500-grid", "data-view": mode, ref: grid, children: visible.map((repo) => kind === "skill" ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(SkillRepositoryCard, { repo, onOpen: (opener) => setDetail({ repo, opener }) }, repo.id) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RepositoryBrowseCard, { repo, onOpen: (opener) => setDetail({ repo, opener }) }, repo.id)) }),
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(PageControls, { page, pages, label: "仓库结果底部翻页", onPage: pageTo }),
+    results.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+      EmptyState,
       {
-        entry: repo,
-        href: repositoryHref(repo),
-        description: descriptionOf(repo),
-        meta: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(import_jsx_runtime6.Fragment, { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(SkillCount, { value: repo.skillCount }),
-          /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(RepoTags, { tags: repo.tags, compact: true })
-        ] }),
-        onOpen: (opener) => setDetail({ repo, opener })
-      },
-      repo.id
-    )) }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(PageControls, { page, pages, label: "仓库结果底部翻页", onPage: pageTo }),
-    results.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("p", { children: [
-        "没有匹配的 ",
-        noun
+        className: "s500-empty",
+        titleAs: "p",
+        title: `没有匹配的 ${noun}`,
+        action: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { type: "button", className: "s500-clear-filter", onClick: () => {
+          movePage(0);
+          setQuery("");
+          setTag(ALL_TAGS);
+          search.current?.focus({ preventScroll: true });
+        }, children: "清除搜索与筛选" })
+      }
+    ),
+    active && detail && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)(MarketDialog, { entry: detail.repo, opener: detail.opener, fallback: resultCount, onClose: closeDetail, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "s500-modal-meta", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(StarCount, { stars: detail.repo.stars, exact: true }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(SkillCount, { value: detail.repo.skillCount })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { type: "button", className: "s500-clear-filter", onClick: () => {
-        movePage(0);
-        setQuery("");
-        setTag(ALL_TAGS);
-        search.current?.focus({ preventScroll: true });
-      }, children: "清除搜索与筛选" })
-    ] }),
-    active && detail && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(MarketDialog, { entry: detail.repo, opener: detail.opener, fallback: resultCount, onClose: closeDetail, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "s500-modal-meta", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(StarCount, { stars: detail.repo.stars, exact: true }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(SkillCount, { value: detail.repo.skillCount })
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("section", { className: "s500-modal-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h4", { className: "s500-modal-label", children: "简介" }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("p", { className: "s500-modal-desc", children: descriptionOf(detail.repo) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "s500-modal-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h4", { className: "s500-modal-label", children: "简介" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "s500-modal-desc", children: descriptionOf(detail.repo) })
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("section", { className: "s500-modal-section", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h4", { className: "s500-modal-label", children: "GitHub 标签" }),
+        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RepoTags, { tags: detail.repo.tags })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "s500-modal-section", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h4", { className: "s500-modal-label", children: "GitHub 标签" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(RepoTags, { tags: detail.repo.tags })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "s500-modal-section", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(ExternalLink, { href: repositoryHref(detail.repo), name: detail.repo.name, showUrl: true }) })
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "s500-modal-section", children: /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ExternalLink, { href: repositoryHref(detail.repo), name: detail.repo.name, showUrl: true }) })
     ] })
   ] });
 }
@@ -114496,20 +114790,78 @@ body[data-ds-dark-theme] .s500-panel-host {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.s500-install {
+.s500-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s500-space-2);
+}
+.s500-grid[data-view='list'] .s500-card-actions {
+  gap: var(--s500-space-2);
+}
+.s500-panel-host .s500-card-action-btn {
   flex: none;
-  min-height: 32px;
-  border: 1px solid var(--s500-action-bg);
-  background: var(--s500-action-bg);
-  color: var(--s500-on-action);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px var(--s500-space-2);
+  border-width: 1px;
+  border-style: solid;
   border-radius: var(--s500-radius-sm);
-  padding: var(--s500-space-1) var(--s500-space-3);
+  font-family: inherit;
   font-size: var(--s500-text-xs);
-  font-weight: 600;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.4;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--s500-dur-fast) var(--s500-ease-out), border-color var(--s500-dur-fast) var(--s500-ease-out);
+}
+.s500-prompt-copy {
+  border-color: var(--s500-border);
+  background: var(--s500-surface);
+  color: var(--s500-text);
+}
+.s500-prompt-copy:hover {
+  background: var(--s500-surface-2);
+  border-color: var(--s500-accent-strong);
+}
+.s500-prompt-copy:disabled,
+.s500-skill-prompt-install:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.s500-skill-prompt-install {
+  border-color: var(--s500-accent-strong);
+  background: var(--s500-accent-soft);
+  color: var(--s500-accent-strong);
+}
+.s500-skill-prompt-install:hover {
+  background: color-mix(in srgb, var(--s500-accent) 16%, var(--s500-surface));
+}
+.s500-prompt-feedback {
+  padding: var(--s500-space-3);
+  border: 1px solid var(--s500-border);
+  border-radius: var(--s500-radius-sm);
+  background: var(--s500-surface-2);
+  font-size: var(--s500-text-xs);
+  cursor: default;
+}
+.s500-prompt-text {
+  display: block;
+  margin-top: var(--s500-space-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--s500-text-xs);
+  line-height: 1.5;
+  color: var(--s500-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.s500-install {
+  border-color: var(--s500-action-bg);
+  background: var(--s500-action-bg);
+  color: var(--s500-on-action);
 }
 .s500-install:hover {
   border-color: var(--s500-action-hover);
@@ -114818,6 +115170,9 @@ body[data-ds-dark-theme] .s500-panel-host {
     min-height: 44px;
   }
   .s500-chip,
+  .s500-card-action-btn,
+  .s500-prompt-copy,
+  .s500-skill-prompt-install,
   .s500-install,
   .s500-install-confirm,
   .s500-install-cancel,
@@ -115620,37 +115975,23 @@ body[data-ds-dark-theme] .s500-panel-host {
 `;
 
 // src/client/index.tsx
-var import_jsx_runtime7 = require("react/jsx-runtime");
+var import_jsx_runtime8 = require("react/jsx-runtime");
 var PANEL_KEY = "star500-curated";
 var PANEL_LABEL = "精选插件";
 var STYLE_ID = "dsh-star500-plugin-style";
 var MARKETS = [["curated", PANEL_LABEL], ["skill", "Skill 市场"], ["mcp", "MCP 市场"], ["models", "模型排行"]];
 var REPOSITORY_MARKETS = {
-  skill: { ...skill_repositories_default, topics: skill_topics_default, noun: "Skill 仓库" },
-  mcp: { ...mcp_repositories_default, topics: mcp_topics_default, noun: "MCP 仓库" }
+  skill: { ...skill_repositories_default, topics: skill_topics_default, noun: "Skill 仓库", kind: "skill" },
+  mcp: { ...mcp_repositories_default, topics: mcp_topics_default, noun: "MCP 仓库", kind: "mcp" }
 };
 var name = "star500-client";
 var inject = ["slots"];
-function installStyle() {
-  if (typeof document === "undefined") return () => {
-  };
-  if (document.getElementById(STYLE_ID)) return () => {
-  };
-  const tag = document.createElement("style");
-  tag.id = STYLE_ID;
-  tag.dataset.plugin = "dsh-star500-plugin";
-  tag.textContent = CURATED_CSS;
-  document.head.appendChild(tag);
-  return () => {
-    tag.remove();
-  };
-}
 function StarIcon({ size }) {
   const px = size ?? 16;
-  return (0, import_react8.createElement)(
+  return (0, import_react10.createElement)(
     "svg",
     { width: px, height: px, viewBox: "0 0 16 16", fill: "none", "aria-hidden": true, focusable: false },
-    (0, import_react8.createElement)("path", {
+    (0, import_react10.createElement)("path", {
       d: "M8 1.6l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.4l-3.8 2 .7-4.3-3.1-3 4.3-.6L8 1.6z",
       stroke: "currentColor",
       strokeWidth: 1.3,
@@ -115683,10 +116024,10 @@ function apply(ctx) {
     }
   };
   function Panel() {
-    const id = (0, import_react8.useId)();
-    const [market, setMarket] = (0, import_react8.useState)("curated");
-    const [visited, setVisited] = (0, import_react8.useState)(() => /* @__PURE__ */ new Set(["curated"]));
-    const [beforeHide] = (0, import_react8.useState)(() => new Map(MARKETS.map(([tab]) => [tab, (0, import_react8.createRef)()])));
+    const id = (0, import_react10.useId)();
+    const [market, setMarket] = (0, import_react10.useState)("curated");
+    const [visited, setVisited] = (0, import_react10.useState)(() => /* @__PURE__ */ new Set(["curated"]));
+    const [beforeHide] = (0, import_react10.useState)(() => new Map(MARKETS.map(([tab]) => [tab, (0, import_react10.createRef)()])));
     const switchMarket = (next) => {
       if (next === market) return;
       beforeHide.get(market)?.current?.();
@@ -115716,16 +116057,16 @@ function apply(ctx) {
       switchMarket(next);
       event.currentTarget.ownerDocument.getElementById(`${id}-tab-${next}`)?.focus({ preventScroll: true });
     };
-    return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "s500-panel-host", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("header", { className: "s500-panel-header", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "s500-header", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h2", { className: "s500-title", children: PANEL_LABEL }),
-          canReturn() && /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("button", { type: "button", className: "s500-back", onClick: returnToChat, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(BackIcon, {}),
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "s500-panel-host", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("header", { className: "s500-panel-header", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "s500-header", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h2", { className: "s500-title", children: PANEL_LABEL }),
+          canReturn() && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { type: "button", className: "s500-back", onClick: returnToChat, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(BackIcon, {}),
             "返回对话"
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("div", { className: "s500-filter-tabs s500-market-tabs", role: "tablist", "aria-label": "市场榜单", children: MARKETS.map(([tab, label], index) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "s500-filter-tabs s500-market-tabs", role: "tablist", "aria-label": "市场榜单", children: MARKETS.map(([tab, label], index) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
           "button",
           {
             type: "button",
@@ -115741,7 +116082,7 @@ function apply(ctx) {
           tab
         )) })
       ] }),
-      MARKETS.map(([tab]) => /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
+      MARKETS.map(([tab]) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(
         "section",
         {
           className: "s500-market-page",
@@ -115750,13 +116091,13 @@ function apply(ctx) {
           "aria-labelledby": `${id}-tab-${tab}`,
           hidden: market !== tab,
           inert: market !== tab,
-          children: tab === "curated" ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(CuratedMarket, { ...data, active: market === tab, beforeHide: beforeHide.get(tab), getPluginManager }) : tab === "models" ? visited.has(tab) && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(ModelLeaderboards, { snapshot: model_leaderboards_default, active: market === tab, beforeHide: beforeHide.get(tab) }) : visited.has(tab) && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(RepositoryMarket, { ...REPOSITORY_MARKETS[tab], active: market === tab, beforeHide: beforeHide.get(tab) })
+          children: tab === "curated" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(CuratedMarket, { ...data, active: market === tab, beforeHide: beforeHide.get(tab), getPluginManager }) : tab === "models" ? visited.has(tab) && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ModelLeaderboards, { snapshot: model_leaderboards_default, active: market === tab, beforeHide: beforeHide.get(tab) }) : visited.has(tab) && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(RepositoryMarket, { ...REPOSITORY_MARKETS[tab], active: market === tab, beforeHide: beforeHide.get(tab) })
         },
         tab
       ))
     ] });
   }
-  ctx.effect(() => installStyle(), "star500: panel style");
+  ctx.effect(() => installStyle({ id: STYLE_ID, plugin: "dsh-star500-plugin", css: CURATED_CSS }), "star500: panel style");
   slots.inject("main", () => slots.register({ name: "main", key: PANEL_KEY, order: 0 }, Panel));
   slots.inject(
     "sidebar.panellist",

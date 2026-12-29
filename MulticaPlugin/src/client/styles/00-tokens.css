@@ -1,0 +1,147 @@
+/* Design tokens */
+.multica-plugin,
+.multica-popover,
+.multica-multi-popover,
+.multica-model-popover {
+  --multica-neutral-0: #ffffff;
+  --multica-neutral-200: var(--multica-dark-muted);
+  --multica-neutral-600: #5a6678;
+  --multica-shadow-soft: rgba(15, 23, 42, 0.16);
+  --multica-dark-0: #0b0f17;
+  --multica-dark-50: #141a26;
+  --multica-dark-100: rgba(255, 255, 255, 0.08);
+  --multica-dark-200: rgba(148, 163, 184, 0.18);
+  --multica-dark-text: #eef3fa;
+  --multica-dark-muted: #a3b0c0;
+  --multica-mint-400: #5ef2c0;
+  --multica-green-600: #0b7a5c;
+  --multica-amber-700: #b45309;
+  --multica-red-600: #dc2626;
+  --multica-red-soft: rgba(220, 38, 38, 0.1);
+  --multica-amber-soft: rgba(180, 83, 9, 0.12);
+  --multica-green-soft: rgba(13, 155, 118, 0.1);
+  --multica-active-soft: rgba(13, 155, 118, 0.12);
+  --multica-hover-soft: rgba(15, 23, 42, 0.06);
+  --multica-mask-soft: rgba(15, 23, 42, 0.36);
+  --multica-space-1: 4px;
+  --multica-space-2: 8px;
+  --multica-space-3: 12px;
+  --multica-space-4: 16px;
+  --multica-space-5: 20px;
+  --multica-space-6: 24px;
+  --multica-space-8: 32px;
+  --multica-space-10: 40px;
+  --multica-space-12: 48px;
+  --multica-radius-sm: 4px;
+  --multica-page-inset: var(--multica-space-5);
+  --multica-list-inset: var(--multica-space-4);
+  --multica-radius-1: 8px;
+
+  --multica-radius-pill: 999px;
+  --multica-text-xs: 12px;
+  --multica-text-sm: 14px;
+  --multica-text-base: 16px;
+  --multica-text-lg: 20px;
+  --multica-text-xl: 24px;
+  --multica-control-h-sm: 28px;
+  --multica-control-h: 32px;
+  --multica-control-h-lg: 36px;
+  --multica-control-h-touch: 44px;
+  --multica-duration-fast: 120ms;
+  --multica-duration-normal: 150ms;
+  --multica-duration-slow: 200ms;
+  --multica-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --multica-font: inherit;
+  --multica-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --multica-bg: var(--dsw-alias-bg-base, var(--multica-neutral-0));
+  --multica-surface: var(--dsw-alias-bg-layer-1, var(--multica-neutral-0));
+  --multica-surface-2: var(--dsw-alias-bg-layer-2, var(--multica-hover-soft));
+  --multica-surface-hover: var(--dsw-alias-interactive-bg-hover, var(--multica-hover-soft));
+  --multica-popover: var(--dsw-alias-bg-layer-2, var(--multica-neutral-0));
+  --multica-border: var(--dsw-alias-border-l1, var(--multica-neutral-200));
+  --multica-control-border: var(--dsw-alias-border-l2, var(--multica-neutral-200));
+  --multica-text: var(--dsw-alias-label-primary, var(--multica-dark-0));
+  --multica-text-muted: var(--dsw-alias-label-secondary, var(--multica-neutral-600));
+  --multica-accent: var(--dsw-alias-interactive-border-focus, var(--multica-green-600));
+  --multica-focus: var(--dsw-alias-interactive-border-focus, var(--multica-green-600));
+  --multica-accent-text: #096b52;
+  --multica-warning-text: #92400e;
+  --multica-danger-text: #b91c1c;
+  --multica-active: var(--dsw-alias-interactive-bg-active, var(--multica-active-soft));
+  --multica-on-accent: var(--dsw-alias-label-on-accent, var(--multica-neutral-0));
+  --multica-success-text: var(--multica-accent-text);
+  --multica-warning: var(--dsw-alias-state-warning-primary, var(--multica-amber-700));
+  --multica-danger: var(--dsw-alias-state-error-primary, var(--multica-red-600));
+  --multica-mask: var(--dsw-alias-bg-mask-1, var(--multica-mask-soft));
+  --multica-shadow-pop: 0 4px 16px var(--multica-shadow-soft);
+  --multica-shadow-modal: 0 8px 24px var(--multica-shadow-soft);
+  --multica-modal-inset-x: var(--multica-space-4);
+  --multica-shadow-toast: 0 4px 12px var(--multica-shadow-soft);
+  --multica-button-bg: var(--multica-surface);
+  --multica-button-bg-hover: var(--multica-surface-hover);
+  --multica-button-bg-active: var(--multica-active);
+  --multica-button-text: var(--multica-text);
+  --multica-button-border: var(--multica-control-border);
+  --multica-input-bg: var(--multica-surface);
+  --multica-input-border: var(--multica-control-border);
+  --multica-card-bg: var(--multica-surface);
+  --multica-badge-bg: var(--multica-surface-2);
+  --multica-status-backlog: var(--multica-text-muted);
+  --multica-status-todo: var(--multica-text-muted);
+  --multica-status-active: var(--multica-warning);
+  --multica-status-review: var(--multica-success-text);
+  --multica-status-done: var(--multica-success-text);
+  --multica-status-error: var(--multica-danger);
+  --multica-z-sticky: 20;
+  --multica-z-modal: 1200;
+  --multica-z-toast: 1300;
+  --multica-z-popover: 1400;
+}
+
+.multica-plugin {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--multica-text);
+  background: var(--multica-bg);
+  font-family: var(--multica-font);
+  font-size: var(--multica-text-sm);
+  line-height: 1.5;
+  color-scheme: light;
+  accent-color: var(--multica-accent);
+  caret-color: var(--multica-accent);
+  scrollbar-color: var(--multica-text-muted) var(--multica-surface);
+}
+
+body[data-ds-dark-theme] .multica-plugin,
+body[data-ds-dark-theme] .multica-popover,
+body[data-ds-dark-theme] .multica-multi-popover,
+body[data-ds-dark-theme] .multica-model-popover,
+:root[data-theme="dark"] :is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover),
+.dark :is(.multica-plugin, .multica-popover, .multica-multi-popover, .multica-model-popover) {
+  --multica-bg: var(--dsw-alias-bg-base, var(--multica-dark-0));
+  --multica-surface: var(--dsw-alias-bg-layer-1, var(--multica-dark-50));
+  --multica-surface-2: var(--dsw-alias-bg-layer-2, var(--multica-dark-100));
+  --multica-popover: var(--dsw-alias-bg-layer-2, var(--multica-dark-50));
+  --multica-border: var(--dsw-alias-border-l1, var(--multica-dark-200));
+  --multica-text: var(--dsw-alias-label-primary, var(--multica-dark-text));
+  --multica-text-muted: var(--dsw-alias-label-secondary, var(--multica-dark-muted));
+  --multica-danger: var(--dsw-alias-state-error-primary, #f87171);
+  --multica-warning: var(--dsw-alias-state-warning-primary, #f59e0b);
+  --multica-hover-soft: var(--multica-dark-100);
+  --multica-active-soft: var(--multica-dark-100);
+  --multica-red-soft: rgba(248, 113, 113, 0.14);
+  --multica-amber-soft: rgba(251, 191, 36, 0.14);
+  --multica-green-soft: rgba(94, 242, 192, 0.12);
+  --multica-control-border: var(--dsw-alias-border-l2, var(--multica-dark-200));
+  --multica-focus: var(--dsw-alias-interactive-border-focus, var(--multica-mint-400));
+  --multica-success-text: var(--multica-mint-400);
+  --multica-accent-text: var(--multica-mint-400);
+  --multica-warning-text: #fbbf24;
+  --multica-danger-text: #fca5a5;
+  --multica-shadow-soft: rgba(0, 0, 0, 0.24);
+  color-scheme: dark;
+}
+

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { openMockedContextPage, startHarness } from './visual-check.mjs';
+import { collectSurface, SURFACE_VARIANTS, surfaceChecks, surfaceFixture, surfaceScenarios } from './alignment-surfaces.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const outputRoot = path.join(root, '.cache/e2e/alignment');
@@ -17,6 +18,7 @@ function collectPage() {
   const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width || r.height ? { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom } : null; };
   const q = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.getBoundingClientRect().width > 0);
+  const chat = document.querySelector('.multica-team-detail multica-agent-chat')?.shadowRoot;
   return {
     viewport: { w: innerWidth, h: innerHeight },
     root: rect(q('section.multica-plugin:not(.multica-modal-backdrop)')),
@@ -34,10 +36,9 @@ function collectPage() {
     sectionTitles: all('.multica-team-detail .multica-team-section > h2').map(rect),
     teamContent: rect(q('.multica-team-content')),
     chatPanel: rect(q('.multica-team-detail .multica-chat-panel')),
-    chatTitle: rect(q('.multica-team-detail .multica-chat-conversation-heading strong, .multica-team-detail .multica-chat-panel-title')),
-    chatToolbarButtons: all('.multica-team-detail .multica-chat-session-toolbar .multica-btn').map(rect),
-    chatToolbarSelect: rect(q('.multica-team-detail .multica-chat-session-toolbar .multica-select')),
-    composer: rect(q('.multica-team-detail .multica-chat-composer')),
+    chatTitle: rect(chat?.querySelector('.sc-header .sc-title')),
+    chatToolbarButtons: [...(chat?.querySelectorAll('.sc-header .sc-icon-btn') ?? [])].filter((el) => el.checkVisibility()).map(rect),
+    composer: rect(chat?.querySelector('.sc-composer-card')),
     memberCards: all('.multica-member-card').map(rect),
     memberList: rect(q('.multica-member-list')),
     issueFilters: all('.multica-issue-filters > input, .multica-issue-filters .multica-select').map(rect),
@@ -50,6 +51,9 @@ function collectPage() {
     detailTitle: rect(q('.multica-issue-detail h1')),
     detailSections: all('.multica-issue-detail .multica-description, .multica-issue-detail .multica-detail-section').map(rect),
     propertyBar: rect(q('.multica-property-bar')),
+    asideSections: all('.multica-detail-aside .multica-detail-section').map(rect),
+    detailMain: rect(q('.multica-detail-main')),
+    detailAside: rect(q('.multica-detail-aside')),
     execHeading: rect(q('.multica-execution-log .multica-section-heading > button')),
     execButtons: all('.multica-execution-log .multica-section-heading .multica-btn').map(rect),
     horizontalOverflow: document.documentElement.scrollWidth - innerWidth,
@@ -63,6 +67,7 @@ function collectModal() {
   const body = d.querySelector('.multica-modal-body');
   const title = d.querySelector('.multica-modal-title');
   const close = d.querySelector('.multica-modal-header-actions > .multica-btn-icon');
+  const chat = d.querySelector('multica-agent-chat')?.shadowRoot;
   const lineHeight = parseFloat(getComputedStyle(title).lineHeight) || 30;
   const text = (el) => (el?.textContent ?? el?.getAttribute?.('aria-label') ?? '').trim().replace(/\s+/g, ' ').slice(0, 30);
   const control = (el) => ({ tag: el.tagName.toLowerCase(), cls: String(el.className), text: text(el), ...rect(el) });
@@ -93,10 +98,10 @@ function collectModal() {
     })),
     chat: {
       title: rect(body.querySelector('.multica-modal-title')),
-      toolbarButtons: [...body.querySelectorAll('.multica-chat-session-toolbar .multica-btn')].map(control),
-      composer: rect(body.querySelector('.multica-chat-composer')),
-      textarea: rect(body.querySelector('.multica-chat-composer textarea')),
-      send: rect(body.querySelector('.multica-chat-composer-bar .multica-btn')),
+      toolbarButtons: [...(chat?.querySelectorAll('.sc-header .sc-icon-btn') ?? [])].filter((el) => el.checkVisibility()).map(control),
+      composer: rect(chat?.querySelector('.sc-composer-card')),
+      textarea: rect(chat?.querySelector('textarea')),
+      send: rect(chat?.querySelector('.sc-send')),
     },
     modalTitle: rect(d.querySelector('.multica-modal-heading h2')),
   };
@@ -153,6 +158,34 @@ async function main() {
           await context.pages().at(-1)?.screenshot({ path: path.join(outputRoot, `${scenario.name}-${width}-error.png`) }).catch(() => {});
         } finally {
           await context.close();
+        }
+      }
+    }
+    for (const width of widths) {
+      for (const variant of SURFACE_VARIANTS) {
+        for (const scenario of surfaceScenarios) {
+          if (only && !only.includes(scenario.name)) continue;
+          const name = `${scenario.name}-${variant.theme}-${variant.language}`;
+          const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+          try {
+            const seed = await context.newPage();
+            await seed.goto(harness.serverUrl, { waitUntil: 'load' });
+            await seed.waitForTimeout(400);
+            await seed.close();
+            const { page } = await openMockedContextPage(context, harness.serverUrl, { ...variant, setupFixture: surfaceFixture });
+            await scenario.open(page, { ...variant, width });
+            await page.waitForTimeout(350);
+            const data = await page.evaluate(collectSurface, scenario.surface);
+            const shot = path.join(outputRoot, `${name}-${width}.png`);
+            await page.screenshot({ path: shot });
+            screenshots.push(shot);
+            surfaceChecks(name, scenario, { ...variant, width }, data, check);
+          } catch (error) {
+            check(width, name, 'scenario executed', false, String(error).split('\n').slice(0, 3).join(' ').slice(0, 300));
+            await context.pages().at(-1)?.screenshot({ path: path.join(outputRoot, `${name}-${width}-error.png`) }).catch(() => {});
+          } finally {
+            await context.close();
+          }
         }
       }
     }
@@ -242,7 +275,6 @@ function pageChecks(name, width, p, check, near, centerY, sameHeight, centerRows
     t('chat panel spans the detail column without inset', near(p.chatPanel.x, p.teamContent.x) && near(p.chatPanel.right, p.teamContent.right), `chat=${p.chatPanel.x}-${p.chatPanel.right} column=${p.teamContent.x}-${p.teamContent.right}`);
     t('chat title aligns with section titles', near(p.chatTitle.x, p.sectionTitles[0].x), `chat=${p.chatTitle.x} section=${p.sectionTitles[0].x}`);
     t('chat composer shares section left and right edges', near(p.composer.x, p.sectionTitles[0].x) && near(p.composer.right, p.sections[0].right), `composer=${p.composer.x}-${p.composer.right} section=${p.sectionTitles[0].x}-${p.sections[0].right}`);
-    if (p.chatToolbarButtons.length && p.chatToolbarSelect) t('chat toolbar buttons match the select height', sameHeight(p.chatToolbarButtons[0], p.chatToolbarSelect), `button=${p.chatToolbarButtons[0].h} select=${p.chatToolbarSelect.h}`);
   }
   if (name === 'page-runtimes') {
     t('runtime chat panel spans the detail column', p.chatPanel && near(p.chatPanel.x, p.teamContent.x) && near(p.chatPanel.right, p.teamContent.right), `chat=${p.chatPanel?.x}-${p.chatPanel?.right} column=${p.teamContent.x}-${p.teamContent.right}`);
@@ -258,7 +290,10 @@ function pageChecks(name, width, p, check, near, centerY, sameHeight, centerRows
   if (name === 'page-issue-detail') {
     t('execution log heading centers with its actions', p.execButtons.length > 0 && near(centerY(p.execHeading), centerY(p.execButtons[0])), `heading=${centerY(p.execHeading)} actions=${centerY(p.execButtons[0])}`);
     t('detail title aligns with the first section', near(p.detailTitle.x, p.detailSections[0].x), `title=${p.detailTitle.x} section=${p.detailSections[0].x}`);
-    t('property bar and sections share the right edge', near(p.propertyBar.right, p.detailSections[0].right), `property=${p.propertyBar.right} section=${p.detailSections[0].right}`);
+    t('property bar and relation sections share the right edge', near(p.propertyBar.right, p.asideSections[0].right), `property=${p.propertyBar.right} section=${p.asideSections[0].right}`);
+    const sideBySide = p.detailAside.x >= p.detailMain.right - 0.5;
+    if (width >= 1280) t('properties sit in a side column on wide screens', sideBySide, `main=${JSON.stringify(p.detailMain)} aside=${JSON.stringify(p.detailAside)}`);
+    if (width <= 640) t('properties follow the main column on narrow screens', !sideBySide && p.detailAside.y >= p.detailMain.bottom - 0.5, `main.bottom=${p.detailMain.bottom} aside.y=${p.detailAside.y}`);
   }
   if (name === 'page-inbox') {
     t('inbox tabs, filters and row text share a left edge', near(p.inboxTabs[0].x, p.inboxFilters[0].x) && near(p.inboxFilters[0].x, p.inboxRows[0].text.x), `tabs=${p.inboxTabs[0].x} filters=${p.inboxFilters[0].x} row=${p.inboxRows[0].text.x}`);
@@ -285,11 +320,11 @@ const modalScenarios = [
   { name: 'workspace-create', modal: true, open: async (page) => { await button(page, '新建工作区'); await page.locator('.multica-modal').waitFor(); } },
   { name: 'agent-create', modal: true, open: async (page) => { await nav(page, 'team'); await button(page, '新建智能体'); await page.locator('.multica-modal').waitFor(); } },
   { name: 'squad-create', modal: true, open: async (page) => { await nav(page, 'team'); await tab(page, '小队'); await button(page, '新建小队'); await page.locator('.multica-modal').waitFor(); } },
-  { name: 'inbox-preferences', modal: true, open: async (page) => { await nav(page, 'inbox'); await page.getByRole('button', { name: /偏好|通知设置|通知偏好/ }).first().click(); await page.locator('.multica-preference-row').first().waitFor(); } },
-  { name: 'issue-delete', modal: true, open: async (page) => { await openIssue(page); await button(page, '删除'); await page.locator('.multica-modal').waitFor(); } },
+  { name: 'inbox-preferences', modal: true, open: async (page) => { await nav(page, 'inbox'); await button(page, '收件箱的更多操作'); await page.getByRole('menuitem', { name: /偏好|通知设置|通知偏好/ }).first().click(); await page.locator('.multica-preference-row').first().waitFor(); } },
+  { name: 'issue-delete', modal: true, open: async (page) => { await openIssue(page); await button(page, '任务的更多操作'); await page.getByRole('menuitem', { name: '删除', exact: true }).click(); await page.locator('.multica-modal').waitFor(); } },
   { name: 'issue-runs', modal: true, open: async (page) => { await openIssue(page); await button(page, '查看全部运行'); await page.locator('.multica-run-history-row').first().waitFor(); } },
   { name: 'transcript', modal: true, open: async (page) => { await openIssue(page); await page.locator('.multica-run-open').first().click(); await page.locator('.multica-transcript').waitFor(); } },
-  { name: 'chat-dialog', modal: true, open: async (page) => { await nav(page, 'team'); await page.locator('.multica-team-list-row').first().waitFor(); if (page.viewportSize().width < 780) await page.locator('.multica-team-list-row').first().click(); const open = page.getByRole('button', { name: '在弹窗中打开', exact: true }).first(); await open.waitFor(); await open.click(); await page.locator('.multica-modal .multica-chat-composer').waitFor(); } },
+  { name: 'chat-dialog', modal: true, open: async (page) => { await nav(page, 'team'); await page.locator('.multica-team-list-row').first().waitFor(); if (page.viewportSize().width < 780) await page.locator('.multica-team-list-row').first().click(); const open = page.getByRole('button', { name: '在弹窗中打开', exact: true }).first(); await open.waitFor(); await open.click(); await page.locator('.multica-modal multica-agent-chat textarea').waitFor(); } },
 ];
 
 await main();

@@ -1,0 +1,101 @@
+:where([data-dshx="__SCOPE__"]) {
+  & .dshx-diagram-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--dshx-separator, rgba(0, 0, 0, 0.1));
+    border-radius: var(--dshx-radius-md, 12px);
+    background: var(--dshx-surface, #ffffff);
+    color: var(--dshx-text, #1d1d1f);
+    font-family: var(--dshx-font, sans-serif);
+    font-size: 13px;
+  }
+  & .dshx-diagram-editor > legend {
+    padding: 0 4px;
+    font-weight: 600;
+  }
+  & .dshx-diagram-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 10px 12px;
+  }
+  & .dshx-diagram-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  & .dshx-diagram-field input[type="text"],
+  & .dshx-diagram-field input[type="number"] {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 32px;
+    padding: 4px 8px;
+    border: 1px solid var(--dshx-separator, rgba(0, 0, 0, 0.15));
+    border-radius: var(--dshx-radius-sm, 8px);
+    background: var(--dshx-bg, #ffffff);
+    color: var(--dshx-text, #1d1d1f);
+    font: inherit;
+  }
+  & .dshx-diagram-field input[aria-invalid="true"] {
+    border-color: var(--dshx-danger, #d70015);
+  }
+  & .dshx-diagram-color {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  & .dshx-diagram-color input[type="color"] {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--dshx-separator, rgba(0, 0, 0, 0.15));
+    border-radius: var(--dshx-radius-sm, 8px);
+    background: transparent;
+    cursor: pointer;
+  }
+  & .dshx-diagram-hint {
+    margin: 0;
+    color: var(--dshx-text-2, #62626a);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  & .dshx-diagram-error {
+    color: var(--dshx-danger, #d70015);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  & .dshx-diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  & .dshx-diagram-canvas {
+    max-width: 100%;
+    overflow: auto;
+    text-align: center;
+    border-radius: var(--dshx-radius-sm, 8px);
+  }
+  & .dshx-diagram-canvas > svg {
+    max-width: 100%;
+    height: auto;
+  }
+  & .dshx-diagram-failure pre {
+    margin: 6px 0 0;
+    padding: 8px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border-radius: var(--dshx-radius-sm, 8px);
+    background: var(--dshx-fill, rgba(0, 0, 0, 0.05));
+    font-family: var(--dshx-mono, monospace);
+    font-size: 12px;
+  }
+}

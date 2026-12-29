@@ -14,6 +14,13 @@ function createMockContext(opts = {}) {
   const effects = [];
 
   const ctx = {
+    // 内存版存储域；真实宿主行为由 boot.test.mjs 覆盖。
+    storageDomain: {
+      async open(spec) {
+        let value = spec.global.initial;
+        return { global: { get: () => value, set: async (next) => { value = next; } }, close: async () => {} };
+      },
+    },
     tools: {
       register(tool) {
         registeredTools.set(tool.name, tool);
@@ -63,7 +70,7 @@ async function callApi(route, action, payload = {}, vaultId) {
   const req = new Request('http://localhost/api/knowledge-notes', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ contractVersion: 1, action, vaultId, payload }),
+    body: JSON.stringify({ contractVersion: 2, action, vaultId, payload }),
   });
   const res = await route.fetch(req);
   const body = await res.json();
@@ -76,9 +83,20 @@ describe('KnowledgeNotesPlugin Host integration', () => {
     hostPlugin.apply(ctx, { agentWriteEnabled: true });
 
     assert.ok(ctx.routes.has('/api/knowledge-notes'));
+    assert.equal(ctx.routes.size, 1);
     for (const name of ['kb_list', 'kb_search', 'kb_read', 'kb_backlinks', 'kb_create', 'kb_append', 'kb_update']) {
       assert.ok(ctx.registeredTools.has(name), `Expected tool ${name}`);
     }
+    assert.equal(ctx.registeredTools.size, 7);
+    const legacyRes = await ctx.routes.get('/api/knowledge-notes').fetch(new Request('http://localhost/api/knowledge-notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ contractVersion: 1, action: 'graph.get' }),
+    }));
+    const legacyBody = await legacyRes.json();
+    assert.equal(legacyBody.ok, false);
+    assert.equal(legacyBody.error.code, 'INVALID_INPUT');
+    assert.equal(legacyBody.result, undefined);
 
     const preListeners = ctx.listeners.get('tools/pre-execute') ?? [];
     assert.equal(preListeners.length, 1);

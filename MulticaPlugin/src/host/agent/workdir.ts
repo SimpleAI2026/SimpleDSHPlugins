@@ -5,6 +5,8 @@ import { RevisionConflictError, type HostDatabase } from '../db/transaction.ts';
 import { appendOutbox } from '../db/outbox.ts';
 import type { RunView } from '../modules/run/repository.ts';
 import { buildChildEnvironment, endManagedStdin, spawnManagedProcess } from './process.ts';
+import { readGit, registeredGitDir, SAFE_DIFF_FLAGS, worktreeArgs } from './git-safe.ts';
+import { backfillSourceRoots, isInside, listLineage, managedWorktreeRoot, pinnedWorkdir, selectLineage, type LineageWorkdir } from './workdir-lineage.ts';
 
 export class WorkdirError extends Error {
   readonly code: string;
@@ -152,6 +154,7 @@ export class WorkdirService {
     this.host = host;
     this.stateDir = realpathSync(options.stateDir);
     this.allowInPlace = options.allowInPlace;
+    backfillSourceRoots(host.db, this.stateDir);
   }
 
   existing(workspaceId: string, runId: string): PreparedWorkdir | null {
@@ -174,11 +177,11 @@ export class WorkdirService {
     const existing = this.existing(run.workspaceId, run.id);
     if (existing) return existing;
     if (run.triggerType === 'chat' && !run.issueId && run.triggerId && run.workdirMode === 'worktree') {
-      const first = this.host.db.prepare(`SELECT rw.original_path,rw.actual_path,rw.base_commit,rw.branch
+      const first = this.host.db.prepare(`SELECT rw.original_path,rw.actual_path,rw.base_commit,rw.branch,rw.source_root
         FROM run_workdirs rw JOIN runs r ON r.id=rw.run_id AND r.workspace_id=rw.workspace_id
         WHERE rw.workspace_id=? AND r.trigger_type='chat' AND r.trigger_id=? AND rw.mode='worktree'
         ORDER BY r.created_at ASC,r.id ASC,rw.rowid ASC LIMIT 1`)
-        .get(run.workspaceId, run.triggerId) as { original_path: string; actual_path: string; base_commit: string | null; branch: string | null } | undefined;
+        .get(run.workspaceId, run.triggerId) as { original_path: string; actual_path: string; base_commit: string | null; branch: string | null; source_root: string | null } | undefined;
       if (first) {
         if (!existsSync(first.actual_path)) {
           throw new WorkdirError('conversation_workdir_missing', `Conversation worktree no longer exists: ${first.actual_path}`, false);
@@ -195,11 +198,24 @@ export class WorkdirService {
           mode: 'worktree',
           baseCommit: first.base_commit,
           branch: first.branch,
+          sourceRoot: first.source_root ?? first.original_path,
           authorized: false,
         });
       }
     }
-    const originalPath = canonicalDirectory(run.workdirPath);
+    let sourceRoot: string | null = null;
+    if (run.issueId && run.workdirMode === 'worktree') {
+      const pinned = run.workdirPolicy !== 'new' ? pinnedWorkdir(this.host.db, run) : null;
+      if (pinned) return await this.continueWorktree(run, pinned);
+      const lineage = listLineage(this.host.db, { ...run, issueId: run.issueId });
+      if (lineage.length) {
+        const selected = selectLineage(lineage, await this.repositoryRoot(run.workdirPath, lineage));
+        if (run.workdirPolicy !== 'new' && selected.match) return await this.continueWorktree(run, selected.match);
+        sourceRoot = selected.sourceRoot;
+        if (!sourceRoot) throw new WorkdirError('workdir_source_unknown', 'The source repository of the previous worktree is unknown; run the Issue again');
+      }
+    }
+    const originalPath = canonicalDirectory(sourceRoot ?? run.workdirPath);
     if (run.workdirMode === 'in_place') {
       if (!this.allowInPlace || !confirmation.inPlace) {
         throw new WorkdirError('in_place_confirmation_required', 'In-place execution requires confirmation for this Run');
@@ -214,6 +230,7 @@ export class WorkdirService {
           mode: 'in_place',
           baseCommit: null,
           branch: null,
+          sourceRoot: originalPath,
           authorized: true,
         });
       } catch (cause) {
@@ -251,6 +268,7 @@ export class WorkdirService {
         mode: 'worktree',
         baseCommit,
         branch,
+        sourceRoot: canonicalRoot,
         authorized: false,
       });
     } catch (cause) {
@@ -265,12 +283,40 @@ export class WorkdirService {
     }
   }
 
+  /** Repository root of the requested directory. A directory that no longer exists stands for itself. */
+  private async repositoryRoot(directory: string, lineage: readonly LineageWorkdir[]): Promise<string> {
+    if (lineage.some((item) => item.actualPath === directory) || !existsSync(directory)) return directory;
+    const result = await git(['-C', directory, 'rev-parse', '--show-toplevel']);
+    return canonicalDirectory(result.code === 0 && result.stdout.trim() ? result.stdout.trim() : directory);
+  }
+
+  private async continueWorktree(run: RunView, previous: LineageWorkdir): Promise<PreparedWorkdir> {
+    const lost = (detail: string) => new WorkdirError('workdir_missing', `The previous worktree ${detail}: ${previous.actualPath}`);
+    if (!existsSync(previous.actualPath)) throw lost('no longer exists');
+    const actualPath = canonicalDirectory(previous.actualPath);
+    if (!isInside(managedWorktreeRoot(this.stateDir), actualPath)) throw lost('is outside the managed root');
+    const usable = previous.sourceRoot
+      ? await registeredGitDir(previous.sourceRoot, actualPath) !== null
+      : (await git(['-C', actualPath, 'rev-parse', '--show-toplevel'])).stdout.trim() === actualPath;
+    if (!usable) throw lost('is not a usable Git worktree');
+    return await this.record(run, {
+      originalPath: previous.sourceRoot ?? actualPath,
+      actualPath,
+      mode: 'worktree',
+      baseCommit: previous.baseCommit,
+      branch: previous.branch,
+      sourceRoot: previous.sourceRoot,
+      authorized: false,
+    });
+  }
+
   private async record(run: RunView, value: {
     originalPath: string;
     actualPath: string;
     mode: 'worktree' | 'in_place';
     baseCommit: string | null;
     branch: string | null;
+    sourceRoot: string | null;
     authorized: boolean;
   }): Promise<PreparedWorkdir> {
     await this.host.write((db) => {
@@ -281,9 +327,9 @@ export class WorkdirService {
       );
       if (result.changes !== 1) throw new RevisionConflictError(run.id, run.revision, null);
       db.prepare(`INSERT INTO run_workdirs (
-        run_id,workspace_id,original_path,actual_path,mode,base_commit,branch,diff_summary_json,created_at,updated_at
-      ) VALUES (?,?,?,?,?,?,?,'{}',?,?)`).run(
-        run.id, run.workspaceId, value.originalPath, value.actualPath, value.mode, value.baseCommit, value.branch, now, now,
+        run_id,workspace_id,original_path,actual_path,mode,base_commit,branch,source_root,diff_summary_json,created_at,updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,'{}',?,?)`).run(
+        run.id, run.workspaceId, value.originalPath, value.actualPath, value.mode, value.baseCommit, value.branch, value.sourceRoot, now, now,
       );
       db.prepare(`INSERT INTO agent_audit (
         id,workspace_id,run_id,agent_id,member_id,action,resource_id,details_json,created_at
@@ -323,11 +369,16 @@ export class WorkdirService {
     const workdir = this.existing(workspaceId, runId);
     if (!workdir) throw new WorkdirError('workdir_not_registered', 'The Run worktree has not been registered');
     if (workdir.mode !== 'worktree' || !workdir.baseCommit) throw new WorkdirError('diff_requires_git', 'Diff summaries require a Git worktree with a base commit');
-    const diff = await git(['-C', workdir.actualPath, 'diff', '--numstat', '-z', workdir.baseCommit]);
+    const row = this.host.db.prepare('SELECT source_root FROM run_workdirs WHERE run_id=?').get(runId) as { source_root: string | null };
+    const gitDir = row.source_root ? await registeredGitDir(row.source_root, workdir.actualPath) : null;
+    // A replaced `.git` pointer would let the agent choose the configuration Git runs with.
+    if (!gitDir) throw new WorkdirError('workdir_missing', 'The Run worktree is no longer registered in its source repository');
+    const args = worktreeArgs(gitDir, workdir.actualPath);
+    const diff = await readGit([...args, 'diff', ...SAFE_DIFF_FLAGS, '--numstat', '-z', workdir.baseCommit, '--']);
     if (diff.code !== 0) throw new WorkdirError('git_failed', `git diff failed: ${diff.stderr.trim()}`);
-    const summary = parseNumstat(Buffer.from(diff.stdout, 'utf8'));
-    const untracked = await gitOutput(['-C', workdir.actualPath, 'ls-files', '--others', '--exclude-standard', '-z']);
-    summary.untrackedFiles = untracked.split('\0').filter(Boolean).length;
+    const summary = parseNumstat(diff.stdout);
+    const untracked = await readGit([...args, 'ls-files', '--others', '--exclude-standard', '-z']);
+    summary.untrackedFiles = untracked.stdout.toString('utf8').split('\0').filter(Boolean).length;
     await this.host.write((db) => {
       const now = new Date().toISOString();
       db.prepare('UPDATE run_workdirs SET diff_summary_json=?,updated_at=? WHERE run_id=? AND workspace_id=?')

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { readClientStyles } from '../scripts/client-styles.mjs';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { build } from 'esbuild';
@@ -8,7 +8,7 @@ import React, { act, createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 const require = createRequire(import.meta.url);
-const css = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+const css = readClientStyles();
 
 async function loadComponents() {
   const result = await build({

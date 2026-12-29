@@ -735,20 +735,34 @@ test('小说通过 DSH exact Fetch 访问，未获授权或未确认不创建，
   const path = await realpath(ws);
   const input = { novelId: 'auth-book', title: '潮声', path, confirm: true };
   const spaces = new Map();
+  const spaceEnvs = new Map();
   const creates = [];
   const standaloneRoutes = [];
   const services = {
     webServer: { register(route) { standaloneRoutes.push(route.path); return () => {}; } },
     workspaceRegistry: {
       get: (id) => spaces.get(id),
-      async resolveByPath(path) { return [...spaces.values()].find((space) => space.path === path); },
+      environments: {
+        mainDirectory: (envId) => spaceEnvs.get(envId)?.resources[0]?.path,
+        get: (envId) => spaceEnvs.get(envId),
+      },
+      async resolveByPath(path) { return [...spaces.values()].find((space) => spaceEnvs.get(space.defaultEnvironmentId)?.resources[0]?.path === path); },
+      async delete(id) {
+        const space = spaces.get(id);
+        if (!space) return false;
+        spaces.delete(id);
+        spaceEnvs.delete(space.defaultEnvironmentId);
+        return true;
+      },
     },
     workspaceController: {
       async create(request) {
         creates.push(request);
         const id = `space-${creates.length}`;
-        spaces.set(id, { id, path: request.path, sessionIds: [] });
-        return { created: true, workspace: { workspaceId: id, path: request.path } };
+        const defaultEnvironmentId = `env-${id}`;
+        spaces.set(id, { id, defaultEnvironmentId, title: id, sessionIds: [] });
+        spaceEnvs.set(defaultEnvironmentId, { resources: [{ kind: 'dir', path: request.path }] });
+        return { created: true, workspace: { workspaceId: id, defaultEnvironmentId, path: request.path } };
       },
     },
   };
@@ -821,6 +835,122 @@ test('小说通过 DSH exact Fetch 访问，未获授权或未确认不创建，
   const again = await host.callApi('novel_library_delete', { novelId: input.novelId, confirm: true });
   assert.equal(again.data.ok, false);
   assert.equal(again.data.error.code, 'novel_not_found');
+});
+
+test('目录选择路由透传 request.signal，小说预检/未完成接口鉴权与数据契约正确', async (t) => {
+  const ws = await mkdtemp(join(tmpdir(), 'mc-novel-dir-api-'));
+  t.after(() => rm(ws, { recursive: true, force: true }));
+  const bookPath = join(ws, 'stuck-book');
+  await mkdir(bookPath);
+  const spaces = new Map();
+  const spaceEnvs = new Map();
+  let failCreateOnce = true;
+  const seen = {};
+  const services = {
+    workspaceRegistry: {
+      get: (id) => spaces.get(id),
+      environments: {
+        mainDirectory: (envId) => spaceEnvs.get(envId)?.resources[0]?.path,
+        get: (envId) => spaceEnvs.get(envId),
+      },
+      async resolveByPath(path) { return [...spaces.values()].find((s) => spaceEnvs.get(s.defaultEnvironmentId)?.resources[0]?.path === path); },
+      async delete(id) {
+        const s = spaces.get(id);
+        if (!s) return false;
+        spaces.delete(id);
+        spaceEnvs.delete(s.defaultEnvironmentId);
+        return true;
+      },
+    },
+    workspaceController: {
+      async create({ path }) {
+        if (failCreateOnce) { failCreateOnce = false; throw new Error('simulated controller failure'); }
+        const id = `space-${spaces.size + 1}`;
+        spaces.set(id, { id, defaultEnvironmentId: `env-${id}`, title: id, sessionIds: [] });
+        spaceEnvs.set(`env-${id}`, { resources: [{ kind: 'dir', path }] });
+        return { created: true, workspace: { workspaceId: id, path } };
+      },
+    },
+    directoryPicker: {
+      capability: () => ({
+        kind: 'browse',
+        list: async (path, signal) => {
+          seen.list = signal;
+          if (path === '/wait-abort') return new Promise((resolve) => {
+            if (signal.aborted) { resolve({ aborted: true }); return; }
+            signal.addEventListener('abort', () => resolve({ aborted: true }), { once: true });
+          });
+          return { path: path || '/tmp', home: '/tmp', crumbs: [], entries: [], truncated: false };
+        },
+        createDirectory: async (p, name) => `${p}/${name}`,
+      }),
+    },
+  };
+  const host = await setupHost(t, {}, { services });
+  const nativeHost = await setupHost(t, {}, {
+    services: {
+      ...services,
+      directoryPicker: {
+        capability: () => ({
+          kind: 'native',
+          pick: (signal) => { seen.pick = signal; return new Promise((resolve) => { if (signal.aborted) { resolve(null); return; } signal.addEventListener('abort', () => resolve(null), { once: true }); }); },
+        }),
+      },
+    },
+  });
+
+  const listAc = new AbortController();
+  const listReq = apiRequest('list_output_directory', { path: '/wait-abort' }, { signal: listAc.signal });
+  const listDone = host.fetchExact(listReq);
+  listAc.abort();
+  assert.deepEqual(await (await listDone).json(), { ok: true, aborted: true });
+  assert.equal(seen.list, listReq.signal, 'list_output_directory 把同一个 request.signal 交给 capability.list');
+
+  const pickAc = new AbortController();
+  const pickReq = apiRequest('pick_output_directory', {}, { signal: pickAc.signal });
+  const pickDone = nativeHost.fetchExact(pickReq);
+  pickAc.abort();
+  assert.deepEqual(await (await pickDone).json(), { ok: true, kind: 'native', path: '', cancelled: true });
+  assert.equal(seen.pick, pickReq.signal, 'pick_output_directory 把同一个 request.signal 交给 capability.pick');
+
+  for (const [action, payload] of [
+    ['novel_library_pending', {}],
+    ['novel_library_validate_directory', { path: bookPath }],
+    ['novel_library_discard_pending', { novelId: 'x', confirm: true }],
+  ]) {
+    assert.equal((await host.fetchExact(apiRequest(action, payload), null)).status, 401, `${action} 未认证 401`);
+    assert.equal((await host.fetchExact(apiRequest(action, payload), { kind: 'other' })).status, 403, `${action} 非 owner 403`);
+  }
+
+  const failed = await host.callApi('novel_library_create', { novelId: 'stuck-route', title: '路由卡死书', path: bookPath, confirm: true });
+  assert.equal(failed.data.ok, false);
+  assert.equal(failed.data.error.code, 'novel_workspace_create_failed');
+
+  const overlap = await host.callApi('novel_library_create', { novelId: 'stuck-route-2', title: '另一本', path: bookPath, confirm: true });
+  assert.equal(overlap.data.ok, false);
+  assert.equal(overlap.data.error.code, 'novel_directory_overlap');
+  assert.deepEqual(overlap.data.error.details, { conflictKind: 'pending', pendingNovelId: 'stuck-route' });
+
+  const pre = await host.callApi('novel_library_validate_directory', { path: bookPath });
+  assert.equal(pre.data.ok, true);
+  assert.equal(pre.data.valid, false);
+  assert.equal(pre.data.conflictKind, 'pending');
+
+  const pendList = await host.callApi('novel_library_pending');
+  assert.equal(pendList.data.ok, true);
+  assert.equal(pendList.data.pending.length, 1);
+  assert.equal(pendList.data.pending[0].novelId, 'stuck-route');
+
+  const noConfirm = await host.callApi('novel_library_discard_pending', { novelId: 'stuck-route' });
+  assert.equal(noConfirm.data.ok, false);
+  assert.equal(noConfirm.data.error.code, 'novel_delete_confirmation_required');
+
+  const discarded = await host.callApi('novel_library_discard_pending', { novelId: 'stuck-route', confirm: true });
+  assert.equal(discarded.data.ok, true);
+  assert.equal(discarded.data.novelId, 'stuck-route');
+  assert.deepEqual((await host.callApi('novel_library_pending')).data.pending, []);
+  const preAfter = await host.callApi('novel_library_validate_directory', { path: bookPath });
+  assert.deepEqual(preAfter.data, { ok: true, valid: true, canonicalPath: await realpath(bookPath) });
 });
 
 test('Scoped novel outline guard only blocks brand-new chapters without usable outline', async (t) => {

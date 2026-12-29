@@ -1,5 +1,8 @@
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type RefObject, type ButtonHTMLAttributes } from 'react';
+import { SegmentedControl } from '../../../libs/ui/controls.tsx';
+import { useDialogFocus } from '../../../libs/ui/focus.ts';
 import { formatStars, isSafeHttpUrl } from './filter.ts';
+import { writePromptToClipboard, type PromptActionSource } from './promptActions.ts';
 
 type RankedEntry = { id: string; rank: number; name: string; stars: number };
 
@@ -62,14 +65,73 @@ function NameWithBreaks({ name }: { name: string }) {
   );
 }
 
-const CARD_CONTROL = 'button, a, input, textarea, select, label, [role="button"], .s500-install-panel';
+const CARD_CONTROL = 'button, a, input, textarea, select, label, [role="button"], .s500-install-panel, .s500-card-actions, .s500-prompt-feedback';
 
-export function MarketCard({ entry, description, href, meta, action, children, onOpen }: {
+export type PromptFeedbackState =
+  | { kind: 'idle' }
+  | { kind: 'copied'; source: PromptActionSource }
+  | { kind: 'failed'; source: PromptActionSource; prompt: string };
+
+export function usePromptCopyFeedback() {
+  const [state, setState] = useState<PromptFeedbackState>({ kind: 'idle' });
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attemptRef = useRef(0);
+  const feedbackId = useId();
+
+  useEffect(() => () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    attemptRef.current += 1;
+  }, []);
+
+  const copyPrompt = async (source: PromptActionSource, text: string) => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const attempt = ++attemptRef.current;
+    setState({ kind: 'idle' });
+    const ok = await writePromptToClipboard(text);
+    if (attempt !== attemptRef.current) return;
+    if (!ok) {
+      setState({ kind: 'failed', source, prompt: text });
+      return;
+    }
+    setState({ kind: 'copied', source });
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setState({ kind: 'idle' });
+    }, 2000);
+  };
+
+  return {
+    state,
+    feedbackId,
+    copyPrompt,
+    isCopied: (source: PromptActionSource) => state.kind === 'copied' && state.source === source,
+    describedByFor: (source: PromptActionSource) => (state.kind === 'failed' && state.source === source ? feedbackId : undefined),
+  };
+}
+
+export function PromptCopyFeedback({ state, feedbackId }: {
+  state: PromptFeedbackState;
+  feedbackId: string;
+}) {
+  if (state.kind !== 'failed') return null;
+  return (
+    <div className="s500-prompt-feedback" role="group" aria-label="提示词复制反馈">
+      <span id={feedbackId} className="s500-copy-error" role="status">复制失败，请手动选择提示词</span>
+      <code className="s500-prompt-text">{state.prompt}</code>
+    </div>
+  );
+}
+
+export function MarketCard({ entry, description, href, meta, actions, children, onOpen }: {
   entry: RankedEntry;
   description: string;
   href: string;
   meta: ReactNode;
-  action?: ReactNode;
+  actions?: ReactNode;
   children?: ReactNode;
   onOpen: (opener: HTMLElement) => void;
 }) {
@@ -90,20 +152,20 @@ export function MarketCard({ entry, description, href, meta, action, children, o
       <header className="s500-card-head">
         <RankBadge rank={entry.rank} />
         <h3 className="s500-name" title={entry.name}><NameWithBreaks name={entry.name} /></h3>
-        {action}
       </header>
       <div className="s500-meta">{meta}</div>
       <p className="s500-desc" title={description}>{description}</p>
-      {children}
       <footer className="s500-card-foot">
         <StarCount stars={entry.stars} />
         <ExternalLink href={href} name={entry.name} />
       </footer>
+      {actions ? (
+        <div className="s500-card-actions" role="group" aria-label={`${entry.name} 的操作`}>{actions}</div>
+      ) : null}
+      {children}
     </article>
   );
 }
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function MarketDialog({ entry, opener, fallback, onClose, children }: {
   entry: RankedEntry;
@@ -112,43 +174,23 @@ export function MarketDialog({ entry, opener, fallback, onClose, children }: {
   onClose: () => void;
   children: ReactNode;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const { ref: dialogRef } = useDialogFocus({
+    onClose,
+    listenOn: 'document',
+    initialFocus: () => closeRef.current,
+    // 归还给打开详情的卡片；卡片已不可见时退回搜索框。
+    restoreTarget: () => (opener?.isConnected && !opener.closest('[hidden]') ? opener : fallback?.current),
+  });
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const doc = dialog.ownerDocument;
-    closeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const items = dialog.querySelectorAll<HTMLElement>(FOCUSABLE);
-      const first = items[0];
-      const last = items[items.length - 1];
-      const edge = event.shiftKey ? first : last;
-      const wrapTo = event.shiftKey ? last : first;
-      if (wrapTo && (doc.activeElement === edge || !dialog.contains(doc.activeElement))) {
-        event.preventDefault();
-        wrapTo.focus();
-      }
-    };
-    doc.addEventListener('keydown', onKey);
-    const prevOverflow = doc.body.style.overflow;
-    doc.body.style.overflow = 'hidden';
-    return () => {
-      doc.removeEventListener('keydown', onKey);
-      doc.body.style.overflow = prevOverflow;
-      const target = opener?.isConnected && !opener.closest('[hidden]') ? opener : fallback?.current;
-      if (target?.isConnected && !target.closest('[hidden]')) target.focus({ preventScroll: true });
-    };
-  }, [opener, fallback, onClose]);
+    const body = dialogRef.current?.ownerDocument.body;
+    if (!body) return;
+    const prevOverflow = body.style.overflow;
+    body.style.overflow = 'hidden';
+    return () => { body.style.overflow = prevOverflow; };
+  }, [dialogRef]);
 
   return (
     <div className="s500-modal-backdrop" onMouseDown={(event) => {
@@ -210,15 +252,23 @@ export function MarketToolbar({ active = true, toolbar, search, label, query, mo
     <div className="s500-toolbar" ref={toolbar}>
       <input type="search" ref={search} className="s500-search" placeholder={`${label}…`} aria-label={label}
         value={query} onChange={(event) => onQuery(event.currentTarget.value)} />
-      <div className="s500-view-switch" ref={viewSwitch} role="group" aria-label="显示方式" data-tip-dismissed={dismissViewTip || undefined}>
-        {VIEW_MODES.map(([viewMode, text]) => (
-          <button key={viewMode} type="button" aria-label={text} data-tooltip={text}
-            aria-pressed={mode === viewMode} onClick={() => onMode(viewMode)}
-            onMouseEnter={() => setDismissViewTip(false)} onFocus={() => setDismissViewTip(false)}>
-            <ViewIcon mode={viewMode} />
-          </button>
-        ))}
-      </div>
+      <SegmentedControl<ViewMode>
+        ariaLabel="显示方式"
+        value={mode}
+        onChange={onMode}
+        classNames={{ root: 's500-view-switch' }}
+        rootProps={{ ref: viewSwitch, 'data-tip-dismissed': dismissViewTip || undefined }}
+        options={VIEW_MODES.map(([viewMode, text]) => ({
+          value: viewMode,
+          label: <ViewIcon mode={viewMode} />,
+          buttonProps: {
+            'aria-label': text,
+            'data-tooltip': text,
+            onMouseEnter: () => setDismissViewTip(false),
+            onFocus: () => setDismissViewTip(false),
+          } as ButtonHTMLAttributes<HTMLButtonElement>,
+        }))}
+      />
     </div>
   );
 }

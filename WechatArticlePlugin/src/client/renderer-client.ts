@@ -1,4 +1,5 @@
 import { createBrowserMermaidRenderer, createWenyanCore } from '@wenyan-md/core';
+import { inlineDiagramSvg } from '../../../libs/diagram/svg.ts';
 import {
   COMPAT_PROFILE_VERSION,
   type ArticleAsset,
@@ -38,7 +39,13 @@ function getBrowserMermaid() {
     cachedMermaid = createBrowserMermaidRenderer({
       mermaidConfig: {
         securityLevel: 'strict',
+        // 文字用 SVG text：foreignObject 会在清洗时被删掉。
+        htmlLabels: false,
         flowchart: { htmlLabels: false },
+        // 固定甘特图排版宽度并省去年份，避免日期互相重叠。
+        gantt: { useWidth: 560, axisFormat: '%m-%d' },
+        // 思维导图圆形节点的文字从圆心起排，需要居中。
+        themeCSS: '.mindmap-node circle ~ .label text { text-anchor: middle; }',
       },
     });
   }
@@ -138,7 +145,8 @@ export async function renderArticleInClient(
           throw new Error(`Rendered SVG exceeds maxSvgBytes (${MAX_SVG_BYTES})`);
         }
         const wrapper = document.createElement('div');
-        wrapper.innerHTML = sanitizeHtmlWithWindow(window, renderedBlockHtml);
+        // 清洗会删除 <style>，必须先把样式写到元素上，否则节点按默认值填黑。
+        wrapper.innerHTML = sanitizeHtmlWithWindow(window, inlineDiagramSvg(renderedBlockHtml));
         const svgEl = wrapper.querySelector('svg');
         if (!svgEl) {
           throw new Error('Mermaid did not produce an SVG element');
